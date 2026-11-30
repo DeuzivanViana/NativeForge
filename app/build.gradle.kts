@@ -92,6 +92,9 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
     }
 }
 
+/** The Android jar Robolectric runs on; see robolectricJars below. */
+val robolectricAndroidAll: Configuration by configurations.creating { isTransitive = false }
+
 dependencies {
     implementation(projects.core.common)
     implementation(projects.core.project)
@@ -127,4 +130,20 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.compose.ui.test.manifest)
+    robolectricAndroidAll(libs.robolectric.android.all)
+}
+
+// Robolectric downloads its Android jar from Maven Central by itself while the tests run,
+// outside Gradle's retries and caches, so one "429 Too Many Requests" fails the build.
+// Gradle resolves the jar instead (cached like every other dependency) and Robolectric
+// runs offline from that folder.
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricAndroidAll)
+    into(layout.buildDirectory.dir("robolectric-jars"))
+}
+val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars").get().asFile.absolutePath
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJarsDir)
 }
