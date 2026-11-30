@@ -1,0 +1,1 @@
+• CMake and Make projects now also build outside NativeForge: the generated CMakeLists.txt and Makefile find the same libraries on Linux, macOS and Windows (find_package or pkg-config), so a project can move between the phone and a computer without changes

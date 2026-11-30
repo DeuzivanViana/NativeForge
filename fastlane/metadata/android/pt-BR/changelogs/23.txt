@@ -1,0 +1,1 @@
+• Projetos CMake e Make agora também compilam fora do NativeForge: o CMakeLists.txt e o Makefile gerados encontram as mesmas bibliotecas no Linux, macOS e Windows (find_package ou pkg-config), então o projeto passa do celular para o computador sem mudanças
