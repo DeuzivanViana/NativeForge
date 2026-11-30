@@ -222,8 +222,8 @@ fun NewProjectDialog(
                 Hint(
                     when (BuildSystemKind.valueOf(buildSystemName)) {
                         BuildSystemKind.SINGLE -> "NativeForge compiles every file in src/; nothing to configure."
-                        BuildSystemKind.CMAKE -> "A CMakeLists.txt you can extend; built with Ninja or Makefiles (Build settings)."
-                        BuildSystemKind.MAKE -> "A plain Makefile run by GNU Make. Edit the rules freely."
+                        BuildSystemKind.CMAKE -> "A CMakeLists.txt you can extend; built with Ninja or Makefiles (Build settings). Also builds on Linux, macOS and Windows."
+                        BuildSystemKind.MAKE -> "A plain Makefile run by GNU Make. Edit the rules freely. Also builds on Linux, macOS and Windows (MSYS2) with pkg-config."
                         BuildSystemKind.NINJA -> "Runs your own build.ninja."
                     },
                 )
