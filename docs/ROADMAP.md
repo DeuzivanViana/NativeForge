@@ -1,5 +1,20 @@
 # Roadmap
 
+## 0.13.0 — projects that build on desktop too
+
+* CMake and Make templates write build files with two branches. Inside NativeForge
+  (`NATIVEFORGE` set by the build) nothing changes: graphical runtimes build a shared
+  library and libraries come from More › Libraries. Elsewhere a desktop branch builds an
+  executable and finds the same libraries with `find_package()` (CMake) or `pkg-config`
+  (Make), as installed by apt, dnf, pacman, Homebrew, MSYS2 or vcpkg, so a project builds
+  on Linux, macOS and Windows without changes. The library mapping lives in
+  `DesktopLibraries`. Templates using `android_native_app_glue` still build with the NDK's
+  toolchain file and stop with a clear message on desktop; LVGL examples say they have no
+  desktop build yet. The Makefile lists sources with a pure Make wildcard instead of
+  `find(1)`, which differs on Windows.
+* CI: Robolectric's Android jar is resolved by Gradle from Google's Maven mirror, so app
+  tests no longer fail when Maven Central rate-limits the runner.
+
 ## 0.12.1 — libraries recognized at once, editor fixes
 
 * Fixed: in a project whose libraries were not installed yet, clangd reported their
