@@ -11,12 +11,6 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // Robolectric's 150 MB Android jar comes from Google's mirror of Maven Central:
-        // repo.maven.apache.org answers CI with "429 Too Many Requests" for big downloads.
-        exclusiveContent {
-            forRepository { maven("https://maven-central.storage-download.googleapis.com/maven2/") }
-            filter { includeModule("org.robolectric", "android-all-instrumented") }
-        }
         mavenCentral()
         // Termux terminal libraries are published through JitPack only.
         maven("https://jitpack.io") {

@@ -74,10 +74,6 @@ zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" 
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
-# The Android jar Robolectric runs @Config(sdk = [34]) on: android-all-instrumented
-# <release>-robolectric-<build>-i<PREINSTRUMENTED_VERSION>, as Robolectric's DefaultSdkProvider
-# names it. Change it together with robolectric (and the sdk in the tests).
-robolectric-android-all = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
 compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit", version.ref = "kotlin" }

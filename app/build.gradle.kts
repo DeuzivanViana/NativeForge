@@ -92,9 +92,6 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
     }
 }
 
-/** The Android jar Robolectric runs on; see robolectricJars below. */
-val robolectricAndroidAll: Configuration by configurations.creating { isTransitive = false }
-
 dependencies {
     implementation(projects.core.common)
     implementation(projects.core.project)
@@ -130,20 +127,13 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.compose.ui.test.manifest)
-    robolectricAndroidAll(libs.robolectric.android.all)
 }
 
-// Robolectric downloads its Android jar from Maven Central by itself while the tests run,
-// outside Gradle's retries and caches, so one "429 Too Many Requests" fails the build.
-// Gradle resolves the jar instead (cached like every other dependency) and Robolectric
-// runs offline from that folder.
-val robolectricJars = tasks.register<Sync>("robolectricJars") {
-    from(robolectricAndroidAll)
-    into(layout.buildDirectory.dir("robolectric-jars"))
-}
-val robolectricJarsDir = layout.buildDirectory.dir("robolectric-jars").get().asFile.absolutePath
 tasks.withType<Test>().configureEach {
-    dependsOn(robolectricJars)
-    systemProperty("robolectric.offline", "true")
-    systemProperty("robolectric.dependency.dir", robolectricJarsDir)
+    // Robolectric downloads its Android jar (150 MB) itself while the tests run, from
+    // repo1.maven.org by default, which answers CI with "429 Too Many Requests". Google's
+    // mirror of Maven Central serves the same files without that limit.
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+    // Print the exception message, not just its class, when a test fails.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }
