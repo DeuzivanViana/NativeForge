@@ -456,9 +456,9 @@ class SimpleTemplate(
         val files = sources(language).toMutableMap()
         var generatedConfig = config
         when (buildSystem) {
-            BuildSystemKind.CMAKE -> files["CMakeLists.txt"] = TemplateSources.cmakeLists(language, standard, runtime)
+            BuildSystemKind.CMAKE -> files["CMakeLists.txt"] = TemplateSources.cmakeLists(language, standard, runtime, packages)
             BuildSystemKind.MAKE -> {
-                files["Makefile"] = TemplateSources.makefile(language, standard, runtime)
+                files["Makefile"] = TemplateSources.makefile(language, standard, runtime, packages)
                 generatedConfig = config.copy(artifactPath = TemplateSources.makeArtifact(runtime))
             }
             BuildSystemKind.SINGLE, BuildSystemKind.NINJA -> Unit

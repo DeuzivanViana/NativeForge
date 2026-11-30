@@ -196,6 +196,14 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
 
+The CMakeLists.txt and Makefile that templates generate are portable: NativeForge
+sets `NATIVEFORGE` (a CMake cache entry, an environment variable for Make) and
+gets its usual shared library and libraries; without it a desktop branch builds an
+executable and finds the same packages with `find_package()` or `pkg-config`.
+The package → desktop mapping is `DesktopLibraries` (core/project). Templates using
+`native-app-glue` are Android only (CMake still builds them with the NDK's
+toolchain file); LVGL examples have no desktop build yet.
+
 External builds don't say where the program is, so `ArtifactLocator` picks the
 newest ELF of the right kind (read from its header, not its name) written since
 the build started, then the last program the compiler shims linked, unless

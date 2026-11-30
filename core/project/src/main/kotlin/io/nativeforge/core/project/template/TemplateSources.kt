@@ -38,77 +38,218 @@ internal object TemplateSources {
         |}
         |""".trimMargin()
 
-    /** CMakeLists.txt for a template: every source under src/, linked with the project's libraries. */
-    fun cmakeLists(language: Language, standard: String, runtime: RuntimeKind): String {
+    /**
+     * CMakeLists.txt for a template: every source under src/, linked with the project's libraries.
+     *
+     * Inside NativeForge (`NATIVEFORGE` is set) it behaves as it always did. Everywhere else a
+     * desktop branch builds an executable and finds the same [packages] with `find_package()`
+     * ([DesktopLibraries]), so the project also builds on Linux, macOS and Windows unchanged.
+     */
+    fun cmakeLists(
+        language: Language,
+        standard: String,
+        runtime: RuntimeKind,
+        packages: List<String> = emptyList(),
+    ): String = buildString {
         val cmakeLanguage = if (language == Language.C) "C" else "CXX"
         val version = standard.filter(Char::isDigit)
-        val target = if (runtime.producesSharedLibrary) {
-            "# Graphical programs are shared libraries loaded by NativeForge's activity.\n" +
-                "add_library(main SHARED ${'$'}{SOURCES})"
+        val androidOnly = DesktopLibraries.isAndroidOnly(packages)
+        appendLine("# 3.22 or newer; policies up to CMake 4.2 use their new behaviour.")
+        appendLine("cmake_minimum_required(VERSION 3.22...4.2)")
+        appendLine("project(@PROJECT_NAME@ LANGUAGES C CXX)")
+        appendLine()
+        appendLine("set(CMAKE_${cmakeLanguage}_STANDARD $version)")
+        appendLine("set(CMAKE_${cmakeLanguage}_STANDARD_REQUIRED ON)")
+        appendLine("set(CMAKE_EXPORT_COMPILE_COMMANDS ON)")
+        appendLine()
+        appendLine("file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.c src/*.cpp src/*.cc)")
+        appendLine()
+        if (androidOnly) {
+            appendLine("# Android only (android_native_app_glue). Builds in NativeForge, or with the Android NDK:")
+            appendLine("#   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a")
         } else {
-            "add_executable(main ${'$'}{SOURCES})"
+            appendLine("# Builds in NativeForge and on desktop Linux, macOS and Windows:")
+            appendLine("#   cmake -S . -B build && cmake --build build")
+            appendLine("# NativeForge sets NATIVEFORGE=ON; everywhere else the desktop branches below are used.")
         }
-        return """
-            |# 3.22 or newer; policies up to CMake 4.2 use their new behaviour.
-            |cmake_minimum_required(VERSION 3.22...4.2)
-            |project(@PROJECT_NAME@ LANGUAGES C CXX)
-            |
-            |set(CMAKE_${cmakeLanguage}_STANDARD $version)
-            |set(CMAKE_${cmakeLanguage}_STANDARD_REQUIRED ON)
-            |set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-            |
-            |file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.c src/*.cpp src/*.cc)
-            |
-            |# NativeForge runs the target named "main" (Build settings › CMake target).
-            |$target
-            |target_include_directories(main PRIVATE src include)
-            |
-            |# Libraries added in More › Libraries are linked automatically;
-            |# NATIVEFORGE_LIBRARIES lists them if a target needs them explicitly.
-            |target_link_libraries(main PRIVATE ${'$'}{NATIVEFORGE_LIBRARIES})
-            |""".trimMargin()
+        appendLine()
+        appendLine("# NativeForge runs the target named \"main\" (Build settings › CMake target).")
+        when {
+            !runtime.producesSharedLibrary -> appendLine("add_executable(main ${'$'}{SOURCES})")
+            androidOnly -> {
+                appendLine("# Graphical programs are shared libraries loaded by NativeForge's activity.")
+                appendLine("add_library(main SHARED ${'$'}{SOURCES})")
+            }
+            else -> {
+                appendLine("if(NATIVEFORGE OR ANDROID)")
+                appendLine("    # On Android, graphical programs are shared libraries loaded by an activity.")
+                appendLine("    add_library(main SHARED ${'$'}{SOURCES})")
+                appendLine("else()")
+                appendLine("    add_executable(main ${'$'}{SOURCES})")
+                appendLine("endif()")
+            }
+        }
+        appendLine("target_include_directories(main PRIVATE src include)")
+        appendLine()
+        appendLine("if(NATIVEFORGE)")
+        appendLine("    # Libraries added in More › Libraries are linked automatically;")
+        appendLine("    # NATIVEFORGE_LIBRARIES lists them if a target needs them explicitly.")
+        appendLine("    target_link_libraries(main PRIVATE ${'$'}{NATIVEFORGE_LIBRARIES})")
+        if (androidOnly) appendNdkBranch(packages) else appendDesktopCMake(packages)
+        appendLine("endif()")
     }
 
-    /** Output folder and program of [makefile]. */
+    /** `elseif(ANDROID)` for NDK builds outside NativeForge, and a clear error on desktop. */
+    private fun StringBuilder.appendNdkBranch(packages: List<String>) {
+        val ndkLibraries = packages.flatMap { DesktopLibraries.androidOnly[it] ?: DesktopLibraries.ndkLibraries[it].orEmpty() }
+        appendLine("elseif(ANDROID)")
+        appendLine("    # Outside NativeForge, with the NDK's toolchain file: the glue comes from the NDK.")
+        appendLine("    set(GLUE_DIR ${'$'}{ANDROID_NDK}/sources/android/native_app_glue)")
+        appendLine("    add_library(native_app_glue STATIC ${'$'}{GLUE_DIR}/android_native_app_glue.c)")
+        appendLine("    target_include_directories(native_app_glue PUBLIC ${'$'}{GLUE_DIR})")
+        appendLine("    # Keep the entry point exported although it comes from a static library.")
+        appendLine("    target_link_options(main PRIVATE -Wl,-u,ANativeActivity_onCreate)")
+        appendLine("    target_link_libraries(main PRIVATE " + (listOf("native_app_glue") + ndkLibraries + "m").distinct().joinToString(" ") + ")")
+        appendLine("else()")
+        appendLine("    message(FATAL_ERROR \"This program uses android_native_app_glue (android_main), which only exists on Android. \"")
+        appendLine("        \"Build it in NativeForge, or with the Android NDK's toolchain file.\")")
+    }
+
+    /** The `else()` branch: the same libraries found on a desktop system. */
+    private fun StringBuilder.appendDesktopCMake(packages: List<String>) {
+        appendLine("else()")
+        appendLine("    # Desktop: the same libraries from your package manager (apt, dnf, pacman, Homebrew,")
+        appendLine("    # MSYS2, vcpkg...). If one is not found, pass -DCMAKE_PREFIX_PATH=<its install folder>.")
+        appendLine("    # Libraries added later in More › Libraries need their find_package() here too.")
+        val links = mutableListOf<String>()
+        val includes = mutableListOf<String>()
+        val defines = mutableListOf<String>()
+        packages.forEach { name ->
+            DesktopLibraries.unsupported[name]?.let { reason ->
+                appendLine("    message(FATAL_ERROR \"$reason\")")
+                return@forEach
+            }
+            val library = DesktopLibraries.byPackage[name]
+            if (library == null) {
+                appendLine("    # $name: find it here and add it to target_link_libraries() below.")
+                return@forEach
+            }
+            library.note?.let { appendLine("    # $it") }
+            library.cmakeFind.forEach { appendLine("    $it") }
+            links += library.cmakeLink
+            includes += library.cmakeIncludes
+            defines += library.defines
+        }
+        if (links.isNotEmpty()) appendLine("    target_link_libraries(main PRIVATE ${links.distinct().joinToString(" ")})")
+        if (includes.isNotEmpty()) appendLine("    target_include_directories(main PRIVATE ${includes.distinct().joinToString(" ")})")
+        if (defines.isNotEmpty()) appendLine("    target_compile_definitions(main PRIVATE ${defines.distinct().joinToString(" ")})")
+        appendLine("    # libm is separate from libc on Linux and the BSDs.")
+        appendLine("    find_library(MATH_LIBRARY m)")
+        appendLine("    if(MATH_LIBRARY)")
+        appendLine("        target_link_libraries(main PRIVATE ${'$'}{MATH_LIBRARY})")
+        appendLine("    endif()")
+    }
+
+    /** Output folder and program of [makefile] inside NativeForge. */
     fun makeArtifact(runtime: RuntimeKind): String =
         if (runtime.producesSharedLibrary) "build/make/libmain.so" else "build/make/main"
 
-    /** GNU Makefile for a template; NativeForge passes CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS. */
-    fun makefile(language: Language, standard: String, runtime: RuntimeKind): String {
+    /**
+     * GNU Makefile for a template. In NativeForge, CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS
+     * come from the build; elsewhere a desktop block finds [packages] with pkg-config.
+     */
+    fun makefile(
+        language: Language,
+        standard: String,
+        runtime: RuntimeKind,
+        packages: List<String> = emptyList(),
+    ): String = buildString {
         val cStandard = if (language == Language.C) standard else Language.C.defaultStandard
         val cxxStandard = if (language == Language.CPP) standard else Language.CPP.defaultStandard
         val linker = if (language == Language.C) "${'$'}(CC)" else "${'$'}(CXX)"
-        return """
-            |# Built with GNU Make. NativeForge passes CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS
-            |# with the Android toolchain and the libraries from More › Libraries.
-            |OUT := build/make
-            |PROGRAM := ${makeArtifact(runtime)}
-            |SRCS := ${'$'}(shell find src -name '*.c' -o -name '*.cpp' -o -name '*.cc')
-            |OBJS := ${'$'}(patsubst %,${'$'}(OUT)/obj/%.o,${'$'}(SRCS))
-            |
-            |all: ${'$'}(PROGRAM)
-            |
-            |${'$'}(PROGRAM): ${'$'}(OBJS)
-            |»$linker ${'$'}(OBJS) -o ${'$'}@ ${'$'}(LDFLAGS) ${'$'}(LDLIBS)
-            |
-            |${'$'}(OUT)/obj/%.c.o: %.c
-            |»@mkdir -p ${'$'}(dir ${'$'}@)
-            |»${'$'}(CC) ${'$'}(CFLAGS) -std=$cStandard -MMD -MP -c ${'$'}< -o ${'$'}@
-            |
-            |${'$'}(OUT)/obj/%.cpp.o: %.cpp
-            |»@mkdir -p ${'$'}(dir ${'$'}@)
-            |»${'$'}(CXX) ${'$'}(CXXFLAGS) -std=$cxxStandard -MMD -MP -c ${'$'}< -o ${'$'}@
-            |
-            |${'$'}(OUT)/obj/%.cc.o: %.cc
-            |»@mkdir -p ${'$'}(dir ${'$'}@)
-            |»${'$'}(CXX) ${'$'}(CXXFLAGS) -std=$cxxStandard -MMD -MP -c ${'$'}< -o ${'$'}@
-            |
-            |clean:
-            |»rm -rf ${'$'}(OUT)
-            |
-            |-include ${'$'}(OBJS:.o=.d)
-            |.PHONY: all clean
-            |""".trimMargin().replace('»', '\t')
+        val androidOnly = DesktopLibraries.isAndroidOnly(packages)
+        appendLine("# Built with GNU Make. NativeForge passes CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS")
+        appendLine("# with the Android toolchain and the libraries from More › Libraries.")
+        if (androidOnly) {
+            appendLine("# Android only: this program uses android_native_app_glue (android_main).")
+        } else {
+            appendLine("# Elsewhere (Linux, macOS, or Windows with MSYS2) just run make: the desktop block")
+            appendLine("# below finds the same libraries with pkg-config.")
+        }
+        appendLine("OUT := build/make")
+        appendLine("EXE := ${'$'}(if ${'$'}(filter Windows_NT,${'$'}(OS)),.exe)")
+        appendLine("# Every .c, .cpp and .cc under src/, found by Make itself (no find, so it also works on Windows).")
+        appendLine("rwildcard = ${'$'}(foreach d,${'$'}(wildcard ${'$'}(1:=/*)),${'$'}(call rwildcard,${'$'}d,${'$'}2) ${'$'}(filter ${'$'}(subst *,%,${'$'}2),${'$'}d))")
+        appendLine("SRCS := ${'$'}(call rwildcard,src,*.c *.cpp *.cc)")
+        appendLine("OBJS := ${'$'}(patsubst %,${'$'}(OUT)/obj/%.o,${'$'}(SRCS))")
+        appendLine()
+        appendLine("ifdef NATIVEFORGE")
+        appendLine("PROGRAM := ${makeArtifact(runtime)}")
+        appendLine("else")
+        if (androidOnly) {
+            appendLine("${'$'}(error This program uses android_native_app_glue (android_main), which only exists on Android. Build it in NativeForge)")
+        } else {
+            appendDesktopMake(packages)
+        }
+        appendLine("endif")
+        appendLine()
+        appendLine("all: ${'$'}(PROGRAM)")
+        appendLine()
+        appendLine("${'$'}(PROGRAM): ${'$'}(OBJS)")
+        appendLine("\t$linker ${'$'}(OBJS) -o ${'$'}@ ${'$'}(LDFLAGS) ${'$'}(LDLIBS)")
+        listOf("c" to "${'$'}(CC) ${'$'}(CFLAGS) ${'$'}(CPPFLAGS) -std=$cStandard",
+            "cpp" to "${'$'}(CXX) ${'$'}(CXXFLAGS) ${'$'}(CPPFLAGS) -std=$cxxStandard",
+            "cc" to "${'$'}(CXX) ${'$'}(CXXFLAGS) ${'$'}(CPPFLAGS) -std=$cxxStandard",
+        ).forEach { (extension, compile) ->
+            appendLine()
+            appendLine("${'$'}(OUT)/obj/%.$extension.o: %.$extension")
+            appendLine("\t@mkdir -p ${'$'}(dir ${'$'}@)")
+            appendLine("\t$compile -MMD -MP -c ${'$'}< -o ${'$'}@")
+        }
+        appendLine()
+        appendLine("clean:")
+        appendLine("\trm -rf ${'$'}(OUT)")
+        appendLine()
+        appendLine("-include ${'$'}(OBJS:.o=.d)")
+        appendLine(".PHONY: all clean")
+    }
+
+    /** Desktop half of [makefile]: the program name, default flags and pkg-config. */
+    private fun StringBuilder.appendDesktopMake(packages: List<String>) {
+        appendLine("# Desktop: libraries from your package manager (apt, dnf, pacman, Homebrew, MSYS2).")
+        appendLine("# Libraries added later in More › Libraries need their pkg-config name in PKGS too.")
+        appendLine("PROGRAM := ${'$'}(OUT)/main${'$'}(EXE)")
+        appendLine("CFLAGS ?= -O2 -g")
+        appendLine("CXXFLAGS ?= -O2 -g")
+        appendLine("CPPFLAGS += -Isrc -Iinclude")
+        appendLine("# MinGW has gcc but no cc.")
+        appendLine("ifeq (${'$'}(EXE)${'$'}(origin CC),.exedefault)")
+        appendLine("CC := gcc")
+        appendLine("endif")
+        val modules = mutableListOf<String>()
+        val libs = mutableListOf<String>()
+        val defines = mutableListOf<String>()
+        packages.forEach { name ->
+            DesktopLibraries.unsupported[name]?.let { reason ->
+                appendLine("${'$'}(error ${reason.replace(",", "")})")
+                return@forEach
+            }
+            val library = DesktopLibraries.byPackage[name]
+            if (library == null) {
+                appendLine("# $name: add its flags to CPPFLAGS and LDLIBS.")
+                return@forEach
+            }
+            modules += library.pkgConfig
+            libs += library.makeLibs
+            defines += library.defines
+        }
+        if (modules.isNotEmpty()) {
+            appendLine("PKGS := ${modules.distinct().joinToString(" ")}")
+            appendLine("CPPFLAGS += ${'$'}(shell pkg-config --cflags ${'$'}(PKGS))")
+            appendLine("LDLIBS += ${'$'}(shell pkg-config --libs ${'$'}(PKGS))")
+        }
+        if (defines.isNotEmpty()) appendLine("CPPFLAGS += " + defines.distinct().joinToString(" ") { "-D$it" })
+        appendLine("LDLIBS += " + (libs.distinct() + "-lm").joinToString(" "))
     }
 
     val SDL3 = """
