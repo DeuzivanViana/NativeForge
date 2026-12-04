@@ -33,7 +33,7 @@ Read only what the task needs. Deeper docs:
 | `feature/assets` | Android | asset viewer (images, audio, GLES model preview) |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |
-| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`) |
+| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), Slint platform on SDL3 (`slint/slint_nativeforge.h`) |
 
 Rule: `core/*` (except `core/ui`) has **no Android dependency**; put logic there
 and test it with JUnit. Only `app` picks implementations (`AppContainer`).

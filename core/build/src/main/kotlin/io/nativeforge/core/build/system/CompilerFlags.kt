@@ -48,6 +48,8 @@ internal object CompilerFlags {
         add("-DNATIVEFORGE_RUNTIME_${project.config.runtime.name}=1")
         add("-I${project.sourceDirectory.path}")
         File(project.root, "include").takeIf { it.isDirectory }?.let { add("-I${it.path}") }
+        // Headers written by code generators (ui.slint -> ui.h), included as "ui.h".
+        if (request.dependencies.any { it.generators.isNotEmpty() }) add("-I${generatedDirectory(request).path}")
         request.dependencies.forEach { dep ->
             // -isystem: warnings inside library headers (raygui, glm...) are not the user's problem.
             dep.includeDirectories.forEach { add("-isystem"); add(it.path) }
@@ -55,6 +57,10 @@ internal object CompilerFlags {
         }
         addAll(project.config.compilerFlags)
     }
+
+    /** Where the built-in build writes the files of packages' code generators. */
+    fun generatedDirectory(request: BuildRequest): File =
+        File(request.project.buildDirectory(request.buildType), "generated")
 
     fun link(request: BuildRequest): List<String> = linkOptions(request) + linkLibraries(request)
 

@@ -1767,6 +1767,144 @@
           "ncursesw"
         ]
       }
+    },
+    {
+      "name": "slint",
+      "version": "1.19.1",
+      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl3"
+      ],
+      "downloadUrl": "asset:packages/aarch64/slint-1.19.1.tar.xz",
+      "sha256": "6e513d336de925b9e3a969c6fdfbef67c8a3956554ff481906132d1af9f4f6a3",
+      "sizeBytes": 5659632,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/slint"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "slint_cpp"
+        ],
+        "runtimeLibraries": [
+          "lib/libslint_cpp.so"
+        ],
+        "generators": [
+          {
+            "inputExtension": "slint",
+            "program": "bin/slint-compiler",
+            "output": "{name}.h",
+            "arguments": [
+              "{input}",
+              "-o",
+              "{output}",
+              "--depfile",
+              "{depfile}",
+              "--embed-resources=embed-files",
+              "--style",
+              "material",
+              "--edition=1.19"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "slint",
+      "version": "1.19.1",
+      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+      "architecture": "arm",
+      "depends": [
+        "sdl3"
+      ],
+      "downloadUrl": "asset:packages/arm/slint-1.19.1.tar.xz",
+      "sha256": "607c8d6a22df41f68b0a58e7160f9e6208a42b5e972e4bc021a3decdd7e3d6e2",
+      "sizeBytes": 5695184,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/slint"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "slint_cpp"
+        ],
+        "runtimeLibraries": [
+          "lib/libslint_cpp.so"
+        ],
+        "generators": [
+          {
+            "inputExtension": "slint",
+            "program": "bin/slint-compiler",
+            "output": "{name}.h",
+            "arguments": [
+              "{input}",
+              "-o",
+              "{output}",
+              "--depfile",
+              "{depfile}",
+              "--embed-resources=embed-files",
+              "--style",
+              "material",
+              "--edition=1.19"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "slint",
+      "version": "1.19.1",
+      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+      "architecture": "x86_64",
+      "depends": [
+        "sdl3"
+      ],
+      "downloadUrl": "asset:packages/x86_64/slint-1.19.1.tar.xz",
+      "sha256": "6699977dae562c24c7720904e7cde33889e608dc07e7e62eead59c505d22097d",
+      "sizeBytes": 6193656,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/slint"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "slint_cpp"
+        ],
+        "runtimeLibraries": [
+          "lib/libslint_cpp.so"
+        ],
+        "generators": [
+          {
+            "inputExtension": "slint",
+            "program": "bin/slint-compiler",
+            "output": "{name}.h",
+            "arguments": [
+              "{input}",
+              "-o",
+              "{output}",
+              "--depfile",
+              "{depfile}",
+              "--embed-resources=embed-files",
+              "--style",
+              "material",
+              "--edition=1.19"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

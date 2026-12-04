@@ -33,7 +33,11 @@ repository, and how to submit. Policy references are from the
    (Ubuntu archive), single files from upstream git tags and the Box3D and
    LVGL git tags (each checked against its commit), all checked against
    `packages/sources.sha256`. The LVGL clone needs `git`, which the recipe
-   already installs. SQLite's single-file source is generated with the host C
+   already installs. Slint is cloned from its release tag the same way and
+   built with Rust: the recipe needs `rustup` (the script installs the pinned
+   toolchain and the Android targets) and network access to crates.io for
+   `cargo fetch --locked`, whose crates are checked against Slint's
+   `Cargo.lock`. SQLite's single-file source is generated with the host C
    compiler, so the recipe's `apt-get install` line needs `gcc` and
    `libc6-dev` too. `libs-from-source.yml`
    runs the same rebuild on GitHub. Reviewers may still ask to turn the

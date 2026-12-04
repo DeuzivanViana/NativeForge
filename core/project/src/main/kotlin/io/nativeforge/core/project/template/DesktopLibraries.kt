@@ -142,6 +142,11 @@ internal object DesktopLibraries {
                 "find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h HINTS ${'$'}{CMAKE_CURRENT_SOURCE_DIR}/include REQUIRED)",
                 "find_package(Threads REQUIRED)",
             ), cmakeLink = listOf("Threads::Threads", "${'$'}{CMAKE_DL_LIBS}"), makeLibs = listOf("-lpthread")),
+        "slint" to DesktopLibrary(
+            cmakeFind = listOf("find_package(Slint REQUIRED)"),
+            cmakeLink = listOf("Slint::Slint"),
+            note = "Slint's C++ release (https://slint.dev/docs/cpp); slint_target_sources() compiles the .slint files.",
+        ),
         "stb" to header("STB_INCLUDE_DIR", "stb_image.h", "stb is a set of headers: install them or put them in include/."),
     )
 

@@ -1,0 +1,3 @@
+• Slint: new bundled library for declarative UIs in .slint files with C++ logic. The Slint compiler runs on the phone, so app.slint becomes app.h before each build
+• New templates: "Slint app" and the "Phone dashboard" example (battery, CPU, RAM, storage and temperatures, black theme, Android APIs through JNI)
+• Errors in .slint files show up in Problems

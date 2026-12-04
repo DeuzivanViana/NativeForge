@@ -19,10 +19,13 @@ object SourceFiles {
      * Collects compilable sources below [directory], sorted for reproducible builds.
      * Hidden folders, build output folders and symbolic links are skipped.
      */
-    fun collectSources(directory: File): List<File> =
+    fun collectSources(directory: File): List<File> = collectFiles(directory, ::isCompilable)
+
+    /** Files under [directory] that [accept] takes, skipping the same folders as [collectSources]. */
+    fun collectFiles(directory: File, accept: (File) -> Boolean): List<File> =
         directory.walkTopDown()
             .onEnter { it == directory || (!it.name.startsWith(".") && it.name !in IGNORED_DIRS && !isSymlink(it)) }
-            .filter { it.isFile && isCompilable(it) && !isSymlink(it) }
+            .filter { it.isFile && accept(it) && !isSymlink(it) }
             .sortedBy { it.path }
             .toList()
 

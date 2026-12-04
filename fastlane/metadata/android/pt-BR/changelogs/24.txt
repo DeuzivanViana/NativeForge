@@ -1,0 +1,3 @@
+• Slint: nova biblioteca incluída para interfaces declarativas em arquivos .slint com lógica em C++. O compilador do Slint roda no celular, então app.slint vira app.h antes de cada build
+• Novos modelos: "Slint app" e o exemplo "Painel do celular" (bateria, CPU, RAM, armazenamento e temperaturas, tema preto, APIs do Android via JNI)
+• Erros em arquivos .slint aparecem em Problemas

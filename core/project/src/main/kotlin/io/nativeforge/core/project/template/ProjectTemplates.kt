@@ -14,6 +14,9 @@ object ProjectTemplates {
     /** libandroid (sensors, looper, configuration) and liblog (the Android log) of the NDK. */
     private val ANDROID_LIBRARIES = listOf("-landroid", "-llog")
 
+    /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
+    private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
+
     val all: List<ProjectTemplate> = listOf(
         SimpleTemplate(
             id = "console",
@@ -167,6 +170,29 @@ object ProjectTemplates {
             sources = { language ->
                 if (language == Language.C) mapOf("src/main.c" to TemplateResources.read("lvgl/main.c"))
                 else mapOf("src/main.cpp" to TemplateResources.read("lvgl/main.cpp"))
+            },
+        ),
+        SimpleTemplate(
+            id = "slint",
+            displayName = "Slint app",
+            description = "Declarative UI in a .slint file, logic in C++.",
+            details = "Slint describes the screen in its own small language (app.slint): text, a text field, " +
+                "buttons, a slider and a switch from its Material widgets, with properties and callbacks that " +
+                "main.cpp reads and implements. NativeForge runs the Slint compiler on the phone to turn " +
+                "app.slint into app.h. Runs in the SDL host; slint_nativeforge.h sets up the screen, touch " +
+                "and the keyboard. Sizes are in dp.",
+            category = TemplateCategory.GRAPHICS,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            buildSystems = SLINT_BUILD_SYSTEMS,
+            packages = listOf("sdl3", "slint"),
+            minimumStandard = "c++20",
+            cmakeLists = { slintCmake("src/main.cpp", "src/app.slint") },
+            sources = {
+                mapOf(
+                    "src/main.cpp" to TemplateResources.read("slint/main.cpp"),
+                    "src/app.slint" to TemplateResources.read("slint/app.slint"),
+                )
             },
         ),
         SimpleTemplate(
@@ -404,6 +430,27 @@ object ProjectTemplates {
             sources = { mapOf("src/main.cpp" to TemplateResources.read("android-raylib/main.cpp")) },
         ),
         SimpleTemplate(
+            id = "slint-dashboard",
+            displayName = "Phone dashboard (Slint)",
+            description = "Live battery, CPU, RAM, storage and temperatures; black theme.",
+            details = "A dark, monochrome dashboard written with Slint: a battery ring with temperature, voltage and " +
+                "current, CPU usage with a one-minute graph and a bar per core, RAM, swap, storage, the thermal " +
+                "status, the temperature sensors and the screen. The data comes from Android through JNI " +
+                "(BatteryManager, PowerManager), NDK functions and Linux files, read on a background thread once " +
+                "a second. The screen is described in dashboard.slint, compiled on the phone.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            buildSystems = SLINT_BUILD_SYSTEMS,
+            packages = listOf("sdl3", "slint"),
+            minimumStandard = "c++20",
+            cmakeLists = { slintCmake("src/main.cpp src/device_stats.cpp", "src/dashboard.slint") },
+            sources = {
+                listOf("main.cpp", "device_stats.cpp", "device_stats.h", "dashboard.slint")
+                    .associate { "src/$it" to TemplateResources.read("slint-dashboard/$it") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.4 in C; interactive prompt.",
@@ -452,6 +499,13 @@ object ProjectTemplates {
 
     fun byId(id: String): ProjectTemplate? = all.firstOrNull { it.id == id }
 
+    /** CMakeLists.txt of a Slint template: find_package(Slint) and slint_target_sources(). */
+    private fun slintCmake(sources: String, slintFile: String): String =
+        TemplateResources.read("slint/CMakeLists.txt")
+            .replace("@SOURCES@", sources)
+            .replace("@SLINT_FILE@", slintFile)
+            .replace("@SLINT_HEADER@", slintFile.substringAfterLast('/').substringBeforeLast('.') + ".h")
+
     /** src/main.c or src/main.cpp from the template's resource folder, for the chosen language. */
     private fun resourceSources(language: Language, folder: String): Map<String, String> =
         if (language == Language.C) mapOf("src/main.c" to TemplateResources.read("$folder/main.c"))
@@ -471,6 +525,10 @@ class SimpleTemplate(
     override val buildSystems: List<BuildSystemKind> = SimpleTemplate.DEFAULT_BUILD_SYSTEMS,
     private val packages: List<String> = emptyList(),
     private val linkerFlags: List<String> = emptyList(),
+    /** Oldest language standard the sources compile with; older choices are raised to it. */
+    private val minimumStandard: String? = null,
+    /** The template's own CMakeLists.txt, instead of the generated one. */
+    private val cmakeLists: (() -> String)? = null,
 ) : ProjectTemplate {
 
     override val requiredPackages: List<String> get() = packages
@@ -478,7 +536,9 @@ class SimpleTemplate(
     override fun generate(projectName: String, options: ProjectOptions): GeneratedProject {
         val language = options.language.takeIf { it in languages } ?: languages.first()
         val buildSystem = options.buildSystem.takeIf { it in buildSystems } ?: buildSystems.first()
-        val standard = options.standard.takeIf { it in ProjectOptions.standardsFor(language) } ?: language.defaultStandard
+        val standards = ProjectOptions.standardsFor(language)
+        val chosen = options.standard.takeIf { it in standards } ?: language.defaultStandard
+        val standard = minimumStandard?.takeIf { standards.indexOf(it) > standards.indexOf(chosen) } ?: chosen
         val config = ProjectConfig(
             name = projectName,
             language = language,
@@ -491,7 +551,7 @@ class SimpleTemplate(
         val files = sources(language).toMutableMap()
         var generatedConfig = config
         when (buildSystem) {
-            BuildSystemKind.CMAKE -> files["CMakeLists.txt"] = TemplateSources.cmakeLists(language, standard, runtime, packages)
+            BuildSystemKind.CMAKE -> files["CMakeLists.txt"] = cmakeLists?.invoke() ?: TemplateSources.cmakeLists(language, standard, runtime, packages)
             BuildSystemKind.MAKE -> {
                 files["Makefile"] = TemplateSources.makefile(language, standard, runtime, packages)
                 generatedConfig = config.copy(artifactPath = TemplateSources.makeArtifact(runtime))

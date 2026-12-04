@@ -29,6 +29,8 @@
 | [LVGL](https://lvgl.io/) 9.6.0 with its widgets demo, and the libraries inside it that the build enables: LodePNG (Zlib), TJpgDec (TJpgDec license, permissive), AnimatedGIF (Apache-2.0), QR Code generator (MIT), code128 (BSD-2-Clause), Tiny TTF from stb_truetype (MIT or Unlicense); fonts Montserrat and Font Awesome symbols | Bundled Android library | MIT; fonts SIL OFL 1.1 |
 | `lv_nativeforge` (`packages/lvgl/`), LVGL setup for Android shipped in the `lvgl` package | Bundled Android library | Zlib |
 | [Box3D](https://github.com/erincatto/box3d) 0.1.0 | Bundled Android library | MIT |
+| [Slint](https://slint.dev/) 1.19.1: C++ runtime (`libslint_cpp.so`, with the Inter font as fallback) and `slint-compiler`, with the Rust crates listed in the package's `share/licenses/slint/CRATES.txt` (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 and similar permissive licenses) | Bundled Android library | GPL-3.0-only as redistributed by NativeForge (Slint is GPL-3.0-only OR Slint Royalty-free 2.0 OR Slint commercial, at the user's choice); Inter: SIL OFL 1.1 |
+| `slint_nativeforge.h` (`packages/slint/`), Slint platform on SDL3 shipped in the `slint` package | Bundled Android library | Zlib |
 | [JGit](https://www.eclipse.org/jgit/) 5.13.5 | Git client | EDL-1.0 (BSD-3-Clause) |
 | [JavaEWAH](https://github.com/lemire/javaewah) (JGit dependency) | Git bitmaps | Apache-2.0 |
 | [SLF4J](https://www.slf4j.org/) 1.7.36 API and no-op binding | Logging facade used by JGit | MIT |
@@ -48,7 +50,7 @@ Grammar and theme JSON files were taken from the `tm-grammars` 1.32.22 and
 `tm-themes` 1.12.12 npm packages.
 
 The Android libraries in `app/src/main/assets/packages/` are built from the
-Ubuntu source packages of each project (Box3D and LVGL from their git tags, commits checked) by `packages/build-android-libs.sh`.
+Ubuntu source packages of each project (Box3D, LVGL and Slint from their git tags, commits checked; Slint's Rust crates from crates.io, checked against its `Cargo.lock`) by `packages/build-android-libs.sh`.
 Each archive ships the project's license file under `share/licenses/`.
 | [CodeMirror 6](https://codemirror.net/) (state, view, language, commands, autocomplete, lint, search, lang-cpp, streamparser, legacy-modes for CMake, shell, YAML, TOML, properties, XML, JSON, diff and Python) and [Lezer](https://lezer.codemirror.net/) (common, highlight, lr, cpp), with style-mod, w3c-keyname, crelt and find-cluster-break; files copied unchanged from npm by `core/remote/web/vendor.sh` | Editor of the remote web IDE (browser) | MIT |
 | [xterm.js](https://xtermjs.org/) 6.0.0 and its fit add-on | Terminal of the remote web IDE (browser) | MIT |

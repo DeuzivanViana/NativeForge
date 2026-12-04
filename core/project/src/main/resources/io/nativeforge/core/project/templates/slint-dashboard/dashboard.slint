@@ -1,0 +1,558 @@
+// The dashboard's user interface. NativeForge compiles this file to dashboard.h before the C++
+// files (the Slint compiler runs on the phone); main.cpp fills the Stats global every second.
+//
+// Monochrome dark theme: true black background, cards one step lighter, white for values.
+// Sizes are in dp, like Android layouts.
+
+export struct DeviceInfo {
+    name: string,       // "Google Pixel 8"
+    android: string,    // "Android 15 · API 35"
+    chip: string,       // "Tensor G3 · 9 cores"
+    display: string,    // "1080 × 2400 · 120 Hz · 420 dpi"
+    uptime: string,     // "3 d 4 h"
+}
+
+export struct BatteryInfo {
+    level: float,       // 0 to 1, drives the ring
+    percent: string,    // "87"
+    state: string,      // "Charging" / "Discharging" / "Full"
+    charging: bool,
+    temperature: string,
+    voltage: string,
+    current: string,
+    health: string,
+    source: string,
+    technology: string,
+}
+
+export struct CoreLoad {
+    load: float,        // 0 to 1 of the core's top frequency
+    online: bool,
+}
+
+export struct CpuInfo {
+    usage: float,       // 0 to 1
+    percent: string,
+    method: string,     // how usage was measured
+    history: string,    // SVG path commands of the last minute, in a 100 × 100 box
+    history-fill: string,
+    frequency: string,  // "1.8 GHz avg"
+    cores: [CoreLoad],
+}
+
+export struct MemoryInfo {
+    ram: float,
+    ram-used: string,
+    ram-total: string,
+    ram-percent: string,
+    available: string,
+    swap: float,
+    swap-text: string,
+}
+
+export struct StorageInfo {
+    used: float,
+    used-text: string,
+    free-text: string,
+    total-text: string,
+}
+
+export struct Sensor {
+    name: string,
+    value: string,      // "41.5 °C"
+    level: float,       // 0 to 1 between 20 °C and 90 °C
+}
+
+export struct ThermalInfo {
+    status: string,     // "None", "Light", "Moderate"...
+    level: int,         // 0 to 6 (Android's PowerManager.THERMAL_STATUS_*), -1 unknown
+    headroom: string,
+    sensors: [Sensor],
+}
+
+export global Stats {
+    in property <DeviceInfo> device;
+    in property <BatteryInfo> battery;
+    in property <CpuInfo> cpu;
+    in property <MemoryInfo> memory;
+    in property <StorageInfo> storage;
+    in property <ThermalInfo> thermal;
+    in property <string> clock;
+    in property <bool> tick;     // flips every update: the "live" dot pulses
+}
+
+global Theme {
+    out property <color> background: #000000;
+    out property <color> card: #0b0b0b;
+    out property <color> raised: #151515;
+    out property <color> line: #1e1e1e;
+    out property <color> track: #1f1f1f;
+    out property <color> text: #f4f4f4;
+    out property <color> muted: #a0a0a0;
+    out property <color> faint: #5e5e5e;
+    out property <length> radius: 20px;
+    out property <length> gap: 12px;
+}
+
+component Label inherits Text {
+    color: Theme.faint;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    font-weight: 600;
+}
+
+component Value inherits Text {
+    color: Theme.text;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+// A card with a small caption row on top.
+component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> caption;
+    background: Theme.card;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        HorizontalLayout {
+            Label { text: root.title; }
+            Label {
+                text: root.caption;
+                horizontal-alignment: right;
+                font-weight: 400;
+                letter-spacing: 0.4px;
+            }
+        }
+        @children
+    }
+}
+
+component Stat inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 3px;
+    Text {
+        text: root.label;
+        color: Theme.faint;
+        font-size: 11px;
+    }
+    Value { text: root.value; }
+}
+
+// Horizontal bar: track plus a white fill.
+component Meter inherits Rectangle {
+    in property <float> value;
+    in property <color> fill: Theme.text;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: Theme.track;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: parent.border-radius;
+        background: root.fill;
+        animate width { duration: 600ms; easing: ease-out; }
+    }
+}
+
+// Circular gauge drawn with two arcs: the track and the value.
+component Ring inherits Rectangle {
+    in property <float> value;
+    in property <length> thickness: 10px;
+    property <angle> sweep: clamp(root.value, 0, 0.9999) * 360deg;
+    animate sweep { duration: 800ms; easing: ease-out; }
+
+    Path {
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Theme.track;
+        stroke-width: root.thickness;
+        MoveTo { x: 50; y: 6; }
+        ArcTo { x: 50; y: 94; radius-x: 44; radius-y: 44; sweep: true; }
+        ArcTo { x: 50; y: 6; radius-x: 44; radius-y: 44; sweep: true; }
+    }
+
+    Path {
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Theme.text;
+        stroke-width: root.thickness;
+        stroke-line-cap: round;
+        MoveTo { x: 50; y: 6; }
+        ArcTo {
+            x: 50 + 44 * Math.sin(root.sweep);
+            y: 50 - 44 * Math.cos(root.sweep);
+            radius-x: 44;
+            radius-y: 44;
+            large-arc: root.sweep > 180deg;
+            sweep: true;
+        }
+    }
+
+    @children
+}
+
+component Header inherits HorizontalLayout {
+    spacing: 12px;
+    VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: Stats.device.name;
+            color: Theme.text;
+            font-size: 24px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: Stats.device.android;
+            color: Theme.muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        spacing: 4px;
+        Text {
+            text: Stats.clock;
+            color: Theme.text;
+            font-size: 24px;
+            font-weight: 300;
+            horizontal-alignment: right;
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 6px;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 3px;
+                background: Theme.text;
+                opacity: Stats.tick ? 1 : 0.25;
+                animate opacity { duration: 450ms; }
+            }
+            Text {
+                text: "LIVE · up " + Stats.device.uptime;
+                color: Theme.muted;
+                font-size: 12px;
+            }
+        }
+    }
+}
+
+component BatteryCard inherits Card {
+    title: "BATTERY";
+    caption: Stats.battery.source;
+    HorizontalLayout {
+        spacing: 22px;
+        Ring {
+            width: 132px;
+            height: 132px;
+            value: Stats.battery.level;
+            thickness: 11px;
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Text {
+                        text: Stats.battery.percent;
+                        color: Theme.text;
+                        font-size: 40px;
+                        font-weight: 300;
+                    }
+                    Text {
+                        text: "%";
+                        visible: Stats.battery.level > 0;
+                        color: Theme.muted;
+                        font-size: 16px;
+                    }
+                }
+                Text {
+                    text: Stats.battery.state;
+                    color: Stats.battery.charging ? Theme.text : Theme.muted;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+        GridLayout {
+            spacing-horizontal: 14px;
+            spacing-vertical: 12px;
+            Row {
+                Stat { label: "Temperature"; value: Stats.battery.temperature; }
+                Stat { label: "Voltage"; value: Stats.battery.voltage; }
+            }
+            Row {
+                Stat { label: "Current"; value: Stats.battery.current; }
+                Stat { label: "Health"; value: Stats.battery.health; }
+            }
+            Row {
+                Stat { label: "Technology"; value: Stats.battery.technology; }
+                Stat { label: "Status"; value: Stats.battery.charging ? "Plugged in" : "On battery"; }
+            }
+        }
+    }
+}
+
+component CpuCard inherits Card {
+    title: "PROCESSOR";
+    caption: Stats.device.chip;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            alignment: start;
+            spacing: 2px;
+            HorizontalLayout {
+                alignment: start;
+                Text {
+                    text: Stats.cpu.percent;
+                    color: Theme.text;
+                    font-size: 44px;
+                    font-weight: 300;
+                }
+                Text {
+                    text: "%";
+                    color: Theme.muted;
+                    font-size: 16px;
+                }
+            }
+            Text {
+                text: Stats.cpu.frequency;
+                color: Theme.muted;
+                font-size: 12px;
+            }
+            Text {
+                text: Stats.cpu.method;
+                color: Theme.faint;
+                font-size: 10px;
+            }
+        }
+        // The last 60 seconds.
+        Rectangle {
+            horizontal-stretch: 1;
+            min-height: 92px;
+            background: Theme.raised;
+            border-radius: 12px;
+            clip: true;
+            Path {
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: Stats.cpu.history-fill;
+                fit: fill;
+                fill: @linear-gradient(180deg, #ffffff38 0%, #ffffff00 100%);
+            }
+            Path {
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: Stats.cpu.history;
+                fit: fill;
+                stroke: Theme.text;
+                stroke-width: 1.5px;
+            }
+            Text {
+                x: 8px;
+                y: 6px;
+                text: "60 s";
+                color: Theme.faint;
+                font-size: 10px;
+            }
+        }
+    }
+    // One bar per core: its frequency against its maximum.
+    HorizontalLayout {
+        spacing: 6px;
+        height: 46px;
+        for core in Stats.cpu.cores: Rectangle {
+            background: Theme.track;
+            border-radius: 4px;
+            Rectangle {
+                width: 100%;
+                height: core.online ? max(3px, parent.height * clamp(core.load, 0, 1)) : 0px;
+                y: parent.height - self.height;
+                border-radius: 4px;
+                background: Theme.text;
+                opacity: 0.35 + 0.65 * core.load;
+                animate height { duration: 500ms; easing: ease-out; }
+            }
+        }
+    }
+}
+
+component MemoryCard inherits Card {
+    title: "MEMORY";
+    caption: Stats.memory.ram-total + " RAM";
+    HorizontalLayout {
+        alignment: space-between;
+        HorizontalLayout {
+            spacing: 4px;
+            Text {
+                text: Stats.memory.ram-used;
+                color: Theme.text;
+                font-size: 30px;
+                font-weight: 300;
+            }
+            Text {
+                text: "/ " + Stats.memory.ram-total;
+                color: Theme.muted;
+                font-size: 14px;
+                vertical-alignment: bottom;
+            }
+        }
+        Text {
+            text: Stats.memory.ram-percent + "%";
+            color: Theme.text;
+            font-size: 18px;
+            vertical-alignment: center;
+        }
+    }
+    Meter { value: Stats.memory.ram; }
+    HorizontalLayout {
+        Stat { label: "Available"; value: Stats.memory.available; }
+        Stat { label: "Swap / zram"; value: Stats.memory.swap-text; }
+    }
+}
+
+component StorageCard inherits Card {
+    title: "STORAGE";
+    caption: Stats.storage.total-text;
+    Meter { value: Stats.storage.used; }
+    HorizontalLayout {
+        Stat { label: "Used"; value: Stats.storage.used-text; }
+        Stat { label: "Free"; value: Stats.storage.free-text; }
+    }
+}
+
+component ThermalCard inherits Card {
+    title: "THERMAL";
+    caption: Stats.thermal.headroom;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: Stats.thermal.status;
+            color: Theme.text;
+            font-size: 22px;
+            font-weight: 400;
+            vertical-alignment: center;
+        }
+        // Android's thermal status: 6 steps from light to shutdown.
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            for step in 6: Rectangle {
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: Stats.thermal.level > step ? Theme.text : Theme.track;
+            }
+        }
+    }
+    for sensor in Stats.thermal.sensors: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            width: 34%;
+            text: sensor.name;
+            color: Theme.muted;
+            font-size: 12px;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Meter {
+            horizontal-stretch: 1;
+            y: (parent.height - self.height) / 2;
+            value: sensor.level;
+            fill: #d8d8d8;
+        }
+        Text {
+            width: 62px;
+            text: sensor.value;
+            color: Theme.text;
+            font-size: 12px;
+            horizontal-alignment: right;
+        }
+    }
+    if Stats.thermal.sensors.length == 0: Text {
+        text: "This phone does not let apps read its temperature sensors.";
+        color: Theme.faint;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+}
+
+component DisplayCard inherits Card {
+    title: "DISPLAY";
+    Value { text: Stats.device.display; }
+}
+
+export component Dashboard inherits Window {
+    // Space under the status bar and above the navigation bar, set from main.cpp.
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> inset-left;
+    in property <length> inset-right;
+
+    title: "Slint dashboard";
+    background: Theme.background;
+    default-font-size: 14px;
+    preferred-width: 400px;
+    preferred-height: 860px;
+
+    property <bool> wide: self.width > 720px;
+
+    Flickable {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            padding-top: root.inset-top + 16px;
+            padding-bottom: root.inset-bottom + 16px;
+            padding-left: root.inset-left + 14px;
+            padding-right: root.inset-right + 14px;
+            spacing: Theme.gap;
+
+            Header { }
+
+            if !root.wide: VerticalLayout {
+                spacing: Theme.gap;
+                BatteryCard { }
+                CpuCard { }
+                MemoryCard { }
+                StorageCard { }
+                ThermalCard { }
+                DisplayCard { }
+            }
+            // Landscape and tablets: two columns.
+            if root.wide: HorizontalLayout {
+                spacing: Theme.gap;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Theme.gap;
+                    BatteryCard { }
+                    CpuCard { }
+                    DisplayCard { }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Theme.gap;
+                    MemoryCard { }
+                    StorageCard { }
+                    ThermalCard { }
+                }
+            }
+
+            Text {
+                text: "Updated every second · Made with Slint";
+                color: Theme.faint;
+                font-size: 11px;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

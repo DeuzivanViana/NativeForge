@@ -4,6 +4,7 @@ import io.nativeforge.core.common.Logger
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.NoOpLogger
 import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.coroutines.DefaultDispatcherProvider
 import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.outcomeOf
@@ -18,6 +19,7 @@ import io.nativeforge.core.packages.model.PackageInfo
 import io.nativeforge.core.packages.net.HttpClient
 import io.nativeforge.core.packages.source.PackageSource
 import io.nativeforge.core.toolchain.Abi
+import io.nativeforge.core.toolchain.CodeGenerator
 import io.nativeforge.core.toolchain.NativeDependency
 import io.nativeforge.core.toolchain.ToolchainLayout
 import kotlinx.coroutines.flow.Flow
@@ -351,6 +353,14 @@ class PackageManager(
             linkFlags = build.linkFlags,
             cmakePrefixes = if (info.target == InstallTarget.ISOLATED) listOf(root) else emptyList(),
             runtimeLibraries = build.runtimeLibraries.map { File(root, it) },
+            generators = if (info.target == InstallTarget.ISOLATED) {
+                // A generator is a program run on the phone: only one inside the package's own folder.
+                build.generators.mapNotNull { gen ->
+                    SafeFiles.resolveInside(root, gen.program)?.let { CodeGenerator(gen.inputExtension, it, gen.arguments, gen.output) }
+                }
+            } else {
+                emptyList()
+            },
         )
     }
 

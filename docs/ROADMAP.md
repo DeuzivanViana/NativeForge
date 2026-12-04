@@ -1,5 +1,34 @@
 # Roadmap
 
+## 0.14.0 — Slint
+
+* New bundled library `slint`: [Slint](https://slint.dev) 1.19.1, a declarative UI toolkit
+  (screens described in `.slint` files, logic in C++). The package holds `libslint_cpp.so`
+  with Slint's software renderer, its C++ headers, and `slint-compiler` built for Android.
+  Slint's own Android backend needs Skia, so programs use `slint_nativeforge.h` instead: a
+  Slint platform on the SDL3 host that copies the rendered pixels to the window (only the
+  parts that changed), turns taps, keys and text into Slint events, follows rotation, screen
+  density and the system bars, and shows the keyboard on request. Built from Slint's release
+  tag with Rust by `packages/build-android-libs.sh`; see `packages/README.md` for the
+  license choice (GPL-3.0-only as redistributed; programs may use Slint's Royalty-free
+  License).
+* Packages can ship code generators (`generators` in the index). The built-in build runs
+  them before compiling, so every `.slint` file becomes a header (`app.slint` → `app.h`)
+  in `build/<type>/generated/`, which is on the include path. The step is skipped while
+  the header is newer than the `.slint` file and its imports (the compiler's depfile), and
+  C++ files that include a regenerated header are rebuilt. CMake projects use Slint's
+  `find_package(Slint)` and `slint_target_sources()`, with the same on-device compiler.
+* Errors and warnings of the Slint compiler (and other tools with Rust-style
+  `error:` / `-->` messages) show up in Problems with their file and line.
+* New templates: "Slint app" (a text field with the keyboard, buttons, a slider and a dark
+  mode switch from Slint's Material widgets, with a C++ callback) and the "Phone dashboard
+  (Slint)" example: a black, monochrome dashboard with a battery ring (level, temperature,
+  voltage, current, health), CPU usage with a one-minute graph and a bar per core, RAM and
+  swap, storage, Android's thermal status and headroom, the temperature sensors and the
+  screen. Data comes from JNI (`ACTION_BATTERY_CHANGED`, `BatteryManager`,
+  `PowerManager`), system properties, `statvfs()` and Linux files, read on a background
+  thread once a second and passed to the UI with `slint::invoke_from_event_loop()`.
+
 ## 0.13.0 — projects that build on desktop too
 
 * CMake and Make templates write build files with two branches. Inside NativeForge
