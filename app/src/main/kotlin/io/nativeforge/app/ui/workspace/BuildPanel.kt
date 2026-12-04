@@ -45,9 +45,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.nativeforge.core.build.diagnostics.Diagnostic
@@ -75,6 +73,7 @@ fun BuildPanel(
     modifier: Modifier = Modifier,
     onResize: (Float) -> Unit = {},
     onResizeEnd: () -> Unit = {},
+    onMessage: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val colors = LocalDiagnosticColors.current
@@ -84,7 +83,6 @@ fun BuildPanel(
     val resizeEnd by rememberUpdatedState(onResizeEnd)
     val header = remember { HeaderPosition() }
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
     val copyTab = {
         val text = if (tab == 0) {
             log.value.joinToString("\n") { it.text }
@@ -95,7 +93,7 @@ fun BuildPanel(
             }
         }
         clipboard.setText(AnnotatedString(text))
-        Toast.makeText(context, if (text.isEmpty()) "Nothing to copy" else "Copied", Toast.LENGTH_SHORT).show()
+        onMessage(if (text.isEmpty()) "Nothing to copy" else "Copied")
     }
 
     val panelColor = MaterialTheme.colorScheme.surfaceContainerLow

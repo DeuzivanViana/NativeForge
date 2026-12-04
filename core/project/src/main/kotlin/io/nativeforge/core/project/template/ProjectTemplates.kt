@@ -11,6 +11,9 @@ object ProjectTemplates {
     private val C_AND_CPP = listOf(Language.C, Language.CPP)
     private val CPP_AND_C = listOf(Language.CPP, Language.C)
 
+    /** libandroid (sensors, looper, configuration) and liblog (the Android log) of the NDK. */
+    private val ANDROID_LIBRARIES = listOf("-landroid", "-llog")
+
     val all: List<ProjectTemplate> = listOf(
         SimpleTemplate(
             id = "console",
@@ -367,6 +370,38 @@ object ProjectTemplates {
             languages = listOf(Language.CPP),
             packages = listOf("raylib", "entt"),
             sources = { mapOf("src/main.cpp" to TemplateResources.read("ecs-particles/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "android-console",
+            displayName = "Android APIs (terminal)",
+            description = "Device info, live sensors and the Android log, from C in the terminal.",
+            details = "A terminal program that calls the Android NDK's C functions directly, with no Java: the device " +
+                "model and Android version from system properties, CPU and memory, a list of the phone's sensors " +
+                "and live accelerometer, gyroscope and light readings (ASensorManager), and lines written to " +
+                "the Android log. Links -landroid and -llog. The same source builds as C or C++.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = C_AND_CPP,
+            linkerFlags = ANDROID_LIBRARIES,
+            // Written in the common part of C and C++: the same file serves both languages.
+            sources = { language ->
+                mapOf((if (language == Language.C) "src/main.c" else "src/main.cpp") to TemplateResources.read("android-console/main.c"))
+            },
+        ),
+        SimpleTemplate(
+            id = "android-raylib",
+            displayName = "Android APIs (raylib)",
+            description = "raylib + NDK + JNI: sensors, battery, Intents.",
+            details = "A raylib screen that talks to Android in both ways native code can: NDK C APIs for the " +
+                "accelerometer and light sensor (tilt the phone to roll a ball), the language, dark mode and " +
+                "density, and the log; and Java APIs through JNI for the device name (android.os.Build), the " +
+                "battery level and temperature, and Intents that open a web page or share text with another app.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("android-raylib/main.cpp")) },
         ),
         SimpleTemplate(
             id = "lua-console",

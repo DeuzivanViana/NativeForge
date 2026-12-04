@@ -43,7 +43,16 @@ data class ProjectSummary(
     /** Current branch when the project is a git repository. */
     val branch: String? = null,
     val changes: Int = 0,
-)
+) {
+    /** Lowercase name, language, build system, runtime and libraries, for the home search. */
+    val searchText: String by lazy {
+        val config = project.config
+        listOf(project.name, config.language.name, if (config.language.name == "CPP") "c++" else "", config.buildSystem.name, config.runtime.name)
+            .plus(config.packages)
+            .joinToString(" ")
+            .lowercase()
+    }
+}
 
 /** Progress of "Clone repository". */
 data class CloneState(val message: String, val percent: Int? = null, val error: String? = null)

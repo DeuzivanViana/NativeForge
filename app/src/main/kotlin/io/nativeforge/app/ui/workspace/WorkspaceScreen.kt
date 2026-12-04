@@ -42,8 +42,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import io.nativeforge.core.ui.component.NfSnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -328,7 +328,7 @@ fun WorkspaceScreen(
                                 item("Program log") { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }
                                 item("Terminal") { ProgramRunner.openShell(context, container) }
                                 item("Packages") { onOpenPackages() }
-                                item("Export APK") { viewModel.saveAll(); onExport() }
+                                item("Export (Android, Web)") { viewModel.saveAll(); onExport() }
                                 item("Settings") { onOpenSettings() }
                             }
                         }
@@ -388,6 +388,7 @@ fun WorkspaceScreen(
                         diagnostics = state.diagnostics,
                         onDiagnosticClick = viewModel::openDiagnostic,
                         onClose = viewModel::hidePanel,
+                        onMessage = viewModel::showMessage,
                         onResize = { deltaPx ->
                             panelHeight = (panelHeight - deltaPx / density.density).coerceIn(0f, maxPanelHeight)
                         },
@@ -411,7 +412,7 @@ fun WorkspaceScreen(
                     onTogglePanel = viewModel::togglePanel,
                 )
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
+            NfSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp))
         }
         }
     }

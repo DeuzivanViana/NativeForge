@@ -1116,7 +1116,7 @@ int resizeterm(int lines, int cols)
 bool is_term_resized(int lines, int cols) { return lines != LINES || cols != COLS; }
 void use_env(bool flag) { (void)flag; }
 
-const char *curses_version(void) { return "ncurses 6.6 (NativeForge web curses)"; }
+const char *curses_version(void) { return "ncurses 6.6 (web)"; }
 const char *longname(void) { return "xterm with 256 colors (NativeForge web page)"; }
 const char *termname(void) { return "xterm-256color"; }
 int baudrate(void) { return 38400; }

@@ -62,7 +62,37 @@ body.screen-mode #grid {
   display: block; flex: 1 1 auto; min-height: 0; overflow: hidden; white-space: pre;
   font: 13px/1.2 var(--mono); cursor: default; touch-action: manipulation; user-select: none;
 }
-#grid .row { height: 1.2em; overflow: hidden; }
+#grid { --cw: 0.6em; --ch: 1.2em; --lw: 1px; }
+#grid .row { height: var(--ch); line-height: var(--ch); overflow: hidden; }
+#grid .g {
+  display: inline-block; position: relative; width: var(--cw); height: var(--ch);
+  vertical-align: top; overflow: hidden; text-align: center;
+}
+#grid .bx { overflow: visible; }
+#grid .bx.hv { --lw: 2px; }
+#grid .bx::before, #grid .bx::after, #grid .blk::before { content: ""; position: absolute; display: none; background: currentColor; }
+#grid .bx::before {
+  top: calc(50% - var(--lw) / 2); height: var(--lw);
+  left: calc(50% - var(--lw) / 2); right: calc(50% - var(--lw) / 2);
+}
+#grid .bx::after {
+  left: calc(50% - var(--lw) / 2); width: var(--lw);
+  top: calc(50% - var(--lw) / 2); bottom: calc(50% - var(--lw) / 2);
+}
+#grid .bx.l::before, #grid .bx.r::before, #grid .bx.u::after, #grid .bx.d::after, #grid .blk::before { display: block; }
+/* Segments reach a little into the next cell, so lines show no seams at fractional cell edges. */
+#grid .bx.l::before { left: -0.5px; }
+#grid .bx.r::before { right: -0.5px; }
+#grid .bx.u::after { top: -0.5px; }
+#grid .bx.d::after { bottom: -0.5px; }
+#grid .blk.full::before { inset: 0; }
+#grid .blk.up::before { inset: 0 0 50% 0; }
+#grid .blk.lo::before { inset: 50% 0 0 0; }
+#grid .blk.le::before { inset: 0 50% 0 0; }
+#grid .blk.ri::before { inset: 0 0 0 50%; }
+#grid .blk.s1::before { opacity: .25; }
+#grid .blk.s2::before { opacity: .5; }
+#grid .blk.s3::before { opacity: .75; }
 #grid .probe { position: absolute; visibility: hidden; white-space: pre; }
 #grid .cursor { background: var(--fg); color: var(--bg); }
 body.screen-mode #keyin {

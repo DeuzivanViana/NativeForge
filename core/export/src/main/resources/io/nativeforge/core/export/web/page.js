@@ -62,7 +62,14 @@
         i += 4;
       }
     }
-    return s;
+    return intern(s);
+  }
+  // Equal styles share one object: runs of cells are cut only where the style really changes.
+  var STYLES = {};
+  function intern(s) {
+    var key = [s.fg || "", s.bg || "", !!s.bold, !!s.dim, !!s.italic, !!s.underline, !!s.inverse, !!s.hidden].join("|");
+    if (key === "||false|false|false|false|false|false") return PLAIN;
+    return STYLES[key] || (STYLES[key] = s);
   }
 
   function paint(span, s) {
@@ -164,6 +171,31 @@
     lastLine: function () { return this.line ? this.line.textContent : ""; },
   };
 
+  // ---- Glyphs: box drawing and block characters drawn as shapes, so lines join across
+  // cells in any font; other non-ASCII characters are boxed to one cell. ----
+  var BOX = {};
+  function boxes(chars, sides, heavy) { Array.from(chars).forEach(function (c) { BOX[c] = sides + (heavy ? " hv" : ""); }); }
+  boxes("─┄┈╌", "l r"); boxes("━┅┉╍═", "l r", true);
+  boxes("│┆┊╎", "u d"); boxes("┃┇┋╏║", "u d", true);
+  boxes("┌╭╒╓", "r d"); boxes("┏╔", "r d", true);
+  boxes("┐╮╕╖", "l d"); boxes("┓╗", "l d", true);
+  boxes("└╰╘╙", "u r"); boxes("┗╚", "u r", true);
+  boxes("┘╯╛╜", "u l"); boxes("┛╝", "u l", true);
+  boxes("├╞╟", "u d r"); boxes("┣╠", "u d r", true);
+  boxes("┤╡╢", "u d l"); boxes("┫╣", "u d l", true);
+  boxes("┬╤╥", "l r d"); boxes("┳╦", "l r d", true);
+  boxes("┴╧╨", "l r u"); boxes("┻╩", "l r u", true);
+  boxes("┼╪╫", "u d l r"); boxes("╋╬", "u d l r", true);
+  boxes("╴", "l"); boxes("╵", "u"); boxes("╶", "r"); boxes("╷", "d");
+  var BLOCKS = { "█": "full", "▀": "up", "▄": "lo", "▌": "le", "▐": "ri", "░": "full s1", "▒": "full s2", "▓": "full s3" };
+  function glyph(ch) {
+    var span = document.createElement("span");
+    if (BOX[ch]) span.className = "g bx " + BOX[ch];
+    else if (BLOCKS[ch]) span.className = "g blk " + BLOCKS[ch];
+    else { span.className = "g"; span.textContent = ch; }
+    return span;
+  }
+
   // ---- Screen: a grid of cells with a cursor, for curses and other full-screen programs. ----
   var screen = {
     active: false, rows: 24, cols: 80, cells: [], dirty: [], y: 0, x: 0, wrap: false, style: PLAIN,
@@ -179,8 +211,11 @@
       gridEl.appendChild(probe);
       var box = probe.getBoundingClientRect();
       this.cellW = box.width / 10 || 8;
-      this.cellH = box.height || 16;
+      // Whole pixels per row, so line drawing joins from one row to the next without gaps.
+      this.cellH = Math.round(box.height) || 16;
       gridEl.removeChild(probe);
+      gridEl.style.setProperty("--cw", this.cellW + "px");
+      gridEl.style.setProperty("--ch", this.cellH + "px");
       var size = {
         rows: Math.max(5, Math.min(300, Math.floor(gridEl.clientHeight / this.cellH))),
         cols: Math.max(20, Math.min(500, Math.floor(gridEl.clientWidth / this.cellW))),
@@ -334,8 +369,14 @@
             (cursor !== null && y === this.y && (x === this.x || x === this.x + 1));
           if (!cut) continue;
           var span = document.createElement("span"), text = "";
-          for (var i = start; i < x; i++) text += row[i].ch;
-          span.textContent = text;
+          for (var i = start; i < x; i++) {
+            var ch = row[i].ch;
+            if (ch < "\x7f") { text += ch; continue; }
+            // Other characters take exactly one cell, whatever width the font gives them.
+            if (text) { span.appendChild(document.createTextNode(text)); text = ""; }
+            span.appendChild(glyph(ch));
+          }
+          if (text) span.appendChild(document.createTextNode(text));
           paint(span, row[start].s);
           if (cursor !== null && y === this.y && start === this.x) span.className = "cursor";
           rowEl.appendChild(span);

@@ -76,7 +76,7 @@ enum class WorkspaceCommand(val title: String, val chords: List<KeyChord>) {
     LIBRARIES("Libraries…", emptyList()),
     BUILD_SETTINGS("Build settings…", emptyList()),
     PROGRAM_LOG("Show program log", emptyList()),
-    EXPORT("Export APK / AAB", emptyList()),
+    EXPORT("Export: Android app or web page", emptyList()),
     PACKAGES("Open packages", emptyList()),
     SETTINGS("Open settings", listOf(KeyChord(KeyEvent.KEYCODE_COMMA, ctrl = true))),
     ;
