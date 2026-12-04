@@ -1,1 +1,4 @@
 • CMake and Make projects now also build outside NativeForge: the generated CMakeLists.txt and Makefile find the same libraries on Linux, macOS and Windows (find_package or pkg-config), so a project can move between the phone and a computer without changes
+• Export: one screen for Android apps and web pages; ncurses programs export to the web
+• Redesigned home screen; snackbars follow the dark theme
+• New examples using Android APIs (terminal and raylib)

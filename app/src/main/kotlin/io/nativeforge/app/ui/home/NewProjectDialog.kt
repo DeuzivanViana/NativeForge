@@ -249,7 +249,7 @@ fun NewProjectDialog(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Hint("Used when running and when exporting; change it later in Export APK.")
+                    Hint("Used when running and when exporting; change it later in Export.")
                 }
             }
         }

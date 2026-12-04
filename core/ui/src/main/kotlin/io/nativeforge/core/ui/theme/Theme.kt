@@ -53,8 +53,11 @@ private fun AppPalette.toColorScheme(): ColorScheme {
         surfaceContainer = panel,
         surfaceContainerHigh = raised,
         surfaceContainerHighest = overlay,
-        inverseSurface = text,
-        inverseOnSurface = background,
+        // Snackbars use the inverse colors. Material's light-on-dark inversion turns them into
+        // white boxes in a dark theme; a raised dark surface fits the editor-like palettes better.
+        inverseSurface = if (isDark) overlay else text,
+        inverseOnSurface = if (isDark) text else background,
+        inversePrimary = if (isDark) accent else accentContainer,
         outline = textMuted.copy(alpha = 0.6f),
         outlineVariant = border,
         error = error,

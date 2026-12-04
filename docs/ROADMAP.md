@@ -22,6 +22,29 @@
   once, a key bar for phones, taps as clicks and rotation as `KEY_RESIZE`. A failed web
   build lists every error, with undefined symbols summed up and a hint about libraries
   that exist only for Android.
+* Web page terminal: box-drawing and block characters are drawn by the page (CSS lines
+  on fixed-width cells) instead of the font, so borders join up on phones whose fonts
+  have no such glyphs or give them another width. Text with the same colors shares one
+  span, which also removes seams between cells.
+* The in-app preview of a web export loads the page from a fixed https address answered
+  by the app itself (a real origin, nothing reaches the network) instead of a data URL,
+  shows script errors under the page, and says when the phone's WebView is too old for
+  JavaScript Promise Integration.
+* Export screen: one screen for both targets. Two cards at the top choose "Android app"
+  (APK or AAB) or "Web page" (WebAssembly); each shows only its own settings, and the
+  progress, result and build button stay at the bottom. The workspace menu entry is now
+  "Export (Android, Web)".
+* Home screen: "New project" is a large filled button at the top, with Open folder and
+  Clone beside it, and stays at hand as a floating button once the list scrolls. Longer
+  lists get a search field (name, language, build system, libraries). The empty screen
+  explains what NativeForge does.
+* Messages ("Copied", "Project deleted") follow the app theme: snackbars were white in
+  dark themes, and the build panel's copy button used a system toast.
+* New examples calling Android's own APIs: "Android APIs (terminal)" (C or C++: system
+  properties, CPU and memory, the sensor list and live readings with ASensorManager, the
+  Android log) and "Android APIs (raylib)" (C++: sensors to roll a ball, AConfiguration,
+  and JNI for android.os.Build, the battery broadcast, Display rotation and Intents that
+  open a web page or share text).
 
 ## 0.12.1 — libraries recognized at once, editor fixes
 
