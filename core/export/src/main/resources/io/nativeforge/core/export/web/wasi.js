@@ -67,12 +67,15 @@ var NFWasi = (function () {
 
   // options: args, env (array of "K=V"), fs (MemFS), write(fd, bytes) and read(), which
   // returns a Uint8Array, null at end of input, or a promise of either (async hosts only).
+  // Async hosts may also give waitInput(ms): a promise of true once input is available, or
+  // of false after ms milliseconds (Infinity: no limit).
   function Wasi(options) {
     this.args = options.args || ["program"];
     this.env = options.env || [];
     this.fs = options.fs || new MemFS();
     this.write = options.write;
     this.read = options.read;
+    this.waitInput = options.waitInput || null;
     this.memory = null;
     this.stdin = new Uint8Array(0);
     this.fds = new Map([
@@ -434,8 +437,10 @@ var NFWasi = (function () {
       path_symlink: function () { return E.NOTSUP; },
       path_link: function () { return E.NOTSUP; },
 
+      // Clocks wait with sleep(). A read subscription on stdin waits for input when the host
+      // can (waitInput), so programs that poll() with a timeout, such as curses' getch(), work.
       poll_oneoff: function (inPtr, outPtr, count, eventsPtr) {
-        var view = self.view(), clocks = [], ready = [], wait = Infinity;
+        var view = self.view(), clocks = [], ready = [], input = [], wait = Infinity;
         for (var i = 0; i < count; i++) {
           var s = inPtr + i * 48;
           var sub = { userdata: view.getBigUint64(s, true), tag: view.getUint8(s + 8) };
@@ -447,12 +452,13 @@ var NFWasi = (function () {
             sub.ms = Math.max(0, ns / 1e6);
             wait = Math.min(wait, sub.ms);
             clocks.push(sub);
+          } else if (sub.tag === 1 && view.getUint32(s + 16, true) === 0 && self.stdin.length === 0 && self.waitInput) {
+            input.push(sub);
           } else {
-            ready.push(sub); // stdin and files never block here; a read may wait instead
+            ready.push(sub); // files and output never block; without waitInput a read may wait instead
           }
         }
-        function report() {
-          var events = ready.length ? ready : clocks.filter(function (c) { return c.ms <= wait; });
+        function report(events) {
           var v = self.view();
           events.forEach(function (sub, i) {
             var e = outPtr + i * 32;
@@ -463,8 +469,13 @@ var NFWasi = (function () {
           });
           return u32(eventsPtr, events.length);
         }
-        if (ready.length || wait === Infinity || wait <= 0) return report();
-        return then(self.sleep(wait), report);
+        function expired() { return clocks.filter(function (c) { return c.ms <= wait; }); }
+        if (ready.length) return report(ready);
+        if (input.length) {
+          return then(self.waitInput(wait), function (hasInput) { return report(hasInput ? input : expired()); });
+        }
+        if (wait === Infinity || wait <= 0) return report(expired());
+        return then(self.sleep(wait), function () { return report(expired()); });
       },
     };
 

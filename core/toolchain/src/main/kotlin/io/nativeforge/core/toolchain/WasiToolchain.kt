@@ -53,12 +53,51 @@ class WasiToolchain(
      * Android ELF files that wasm-ld cannot link, and headers in the Termux prefix
      * (`<prefix>/include`, which also holds Android's libc headers) would shadow
      * wasi-libc's, so both are left out.
+     *
+     * ncurses is the exception: programs that use it (by package, or by including a curses
+     * header in one of [sources]) get [webCurses], an implementation for the web page's
+     * terminal that is compiled with the program.
      */
-    fun webDependencies(dependencies: List<NativeDependency>): List<NativeDependency> =
-        dependencies.mapNotNull { dep ->
-            val headers = dep.includeDirectories.filterNot { it.toPath().normalize().startsWith(layout.prefix.toPath().normalize()) }
-            if (headers.isEmpty()) null else NativeDependency(dep.name, includeDirectories = headers)
+    fun webDependencies(dependencies: List<NativeDependency>, sources: List<File> = emptyList()): List<NativeDependency> {
+        val curses = dependencies.any { it.name in CURSES_PACKAGES } || usesCurses(sources)
+        val headers = dependencies.filterNot { it.name in CURSES_PACKAGES }.mapNotNull { dep ->
+            val dirs = dep.includeDirectories.filterNot { it.toPath().normalize().startsWith(layout.prefix.toPath().normalize()) }
+            if (dirs.isEmpty()) null else NativeDependency(dep.name, includeDirectories = dirs)
         }
+        return if (curses) listOf(webCurses()) + headers else headers
+    }
+
+    /**
+     * Linker flags of the project without the Android curses libraries (`-lncursesw`,
+     * `-lpanelw`, `-ltinfo`...), which [webCurses] replaces in a web build.
+     */
+    fun webLinkerFlags(flags: List<String>): List<String> = flags.filterNot { CURSES_LIBRARY_FLAG.matches(it) }
+
+    /**
+     * NativeForge's curses for WASI: headers (`curses.h`, `ncurses.h`, `ncursesw/...`,
+     * `panel.h`) and sources, unpacked from the app into [webCursesDirectory]. Files are
+     * only rewritten when they changed, so incremental builds stay incremental.
+     */
+    fun webCurses(): NativeDependency {
+        val root = webCursesDirectory
+        CURSES_FILES.forEach { path ->
+            val bytes = requireNotNull(WasiToolchain::class.java.getResourceAsStream("$CURSES_RESOURCES/$path")) {
+                "Missing web curses file $path"
+            }.use { it.readBytes() }
+            val target = File(root, path)
+            if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
+                target.parentFile.mkdirs()
+                target.writeBytes(bytes)
+            }
+        }
+        return NativeDependency(
+            name = WEB_CURSES,
+            includeDirectories = listOf(File(root, "include")),
+            sources = CURSES_FILES.filter { it.startsWith("src/") }.map { File(root, it) },
+        )
+    }
+
+    val webCursesDirectory: File get() = File(layout.filesDir, "wasm-libs/curses")
 
     private fun targetFlags() = listOf("--no-default-config", "--target=$TARGET", "--sysroot=${sysroot.path}")
 
@@ -102,5 +141,23 @@ class WasiToolchain(
          * Each is a small static library, linked only when the program uses it.
          */
         val EMULATIONS = listOf("signal", "process-clocks", "mman", "getpid")
+
+        /** Name of the [webCurses] dependency. */
+        const val WEB_CURSES = "curses (web)"
+
+        /** Packages that provide ncurses on Android (bundled, or from Termux). */
+        val CURSES_PACKAGES = setOf("ncursesw", "ncurses", "ncurses-ui-libs", "pdcurses")
+
+        private val CURSES_LIBRARY_FLAG = Regex("""-l(ncurses|ncursesw|curses|tinfo|tinfow|panel|panelw)""")
+        private val CURSES_INCLUDE = Regex("""^\s*#\s*include\s*[<"](?:ncursesw?/)?(?:n?curses|panel)\.h[>"]""", RegexOption.MULTILINE)
+        private const val CURSES_RESOURCES = "/io/nativeforge/core/toolchain/wasm/curses"
+        private val CURSES_FILES = listOf("", "ncursesw/", "ncurses/").flatMap { dir ->
+            listOf("curses.h", "ncurses.h", "panel.h", "menu.h", "form.h").map { "include/$dir$it" }
+        } + listOf("src/nfcurses.c", "src/nfpanel.c")
+
+        /** True when one of [sources] includes a curses header (`<ncurses.h>`, `<curses.h>`, `<ncursesw/ncurses.h>`...). */
+        fun usesCurses(sources: List<File>): Boolean = sources.any { file ->
+            file.isFile && file.length() < 4L shl 20 && CURSES_INCLUDE.containsMatchIn(file.readText())
+        }
     }
 }

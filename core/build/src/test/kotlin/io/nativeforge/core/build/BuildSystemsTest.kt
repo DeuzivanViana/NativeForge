@@ -52,6 +52,21 @@ class BuildSystemsTest {
     }
 
     @Test
+    fun `library sources are compiled in their own folder and linked with the program`() {
+        val project = project(ProjectConfig(name = "tui", language = Language.C), "src/main.c" to "int main(){}")
+        val shim = File(root, "web-curses/src/nfcurses.c").apply { parentFile.mkdirs(); writeText("int initscr;") }
+        val dep = NativeDependency("curses (web)", includeDirectories = listOf(File(root, "web-curses/include")), sources = listOf(shim))
+        val plan = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain, dependencies = listOf(dep)))
+
+        val compile = plan.steps.first { it.description.contains("nfcurses.c") }
+        assertEquals("Compiling deps/curses__web_/nfcurses.c", compile.description)
+        assertTrue(shim.path in compile.process.command)
+        val obj = compile.process.command[compile.process.command.indexOf("-o") + 1]
+        assertTrue(obj.endsWith("obj/deps/curses__web_/nfcurses.c.o"), obj)
+        assertTrue(obj in plan.steps.last().process.command, "the library object is linked")
+    }
+
+    @Test
     fun `graphical runtime produces a position independent shared library`() {
         val sdlRoot = File(root, "sdl2")
         val project = project(

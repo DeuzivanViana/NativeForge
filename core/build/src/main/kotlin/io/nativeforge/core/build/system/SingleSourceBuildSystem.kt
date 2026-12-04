@@ -74,8 +74,13 @@ class SingleSourceBuildSystem(
             }
         }
 
-        val objects = sources.map { source ->
-            val relative = source.relativeTo(project.sourceDirectory).path
+        // Libraries shipped as source build next to the project's files, in their own folder.
+        val librarySources = request.dependencies.flatMap { dep ->
+            val folder = "deps/" + dep.name.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+            dep.sources.map { it to "$folder/${it.name}" }
+        }
+        val compiled = sources.map { it to it.relativeTo(project.sourceDirectory).path } + librarySources
+        val objects = compiled.map { (source, relative) ->
             val objectFile = File(objectDir, "$relative.o")
             val depFile = File(objectDir, "$relative.d")
             val isCpp = SourceFiles.isCppSource(source)

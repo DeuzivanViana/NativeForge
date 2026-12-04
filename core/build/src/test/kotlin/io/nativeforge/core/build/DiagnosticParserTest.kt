@@ -29,6 +29,11 @@ class DiagnosticParserTest {
             Diagnostic(Severity.ERROR, "undefined symbol: foo"),
             parser.parse("ld.lld: error: undefined symbol: foo"),
         )
+        assertEquals(
+            Diagnostic(Severity.ERROR, "obj/main.c.o: undefined symbol: initscr"),
+            parser.parse("/data/user/0/io.github.deuzivanviana.nativeforge/files/usr/bin/wasm-ld: error: obj/main.c.o: undefined symbol: initscr"),
+        )
+        assertEquals(Severity.ERROR, parser.parse("wasm-ld-18: error: unable to find library -lncursesw")?.severity)
         val cmake = parser.parse("CMake Error at CMakeLists.txt:7 (add_executable):")
         assertEquals("CMakeLists.txt", cmake?.file)
         assertEquals(7, cmake?.line)

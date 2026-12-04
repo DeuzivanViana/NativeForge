@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +49,10 @@ import java.io.File
 internal const val WEB_CONSOLE_ONLY = "Only console programs can be exported for the web. Graphical programs (SDL, raylib, " +
     "OpenGL ES) would need Emscripten, which does not run on Android."
 
+internal const val WEB_MISSING_LIBRARY = "These functions come from a compiled library, and the libraries NativeForge installs " +
+    "are built for Android only. A web build can use the C and C++ standard libraries, header-only libraries " +
+    "(glm, nlohmann-json, stb...) and ncurses, which NativeForge provides for the web page's terminal."
+
 /**
  * "Web (WebAssembly)" on the export screen: builds the console program for WASI and
  * packages it as a page with a terminal, plus a zip to save or share.
@@ -65,7 +70,8 @@ internal fun WebExportSection(
         Text(
             "Runs the program in any browser: a page with a terminal (index.html) and the .wasm module, in a zip. " +
                 "Every C/C++ file in the source folder is compiled with clang for WASI; the app name, arguments, " +
-                "assets and build type above are used too.",
+                "assets and build type above are used too. Full-screen ncurses programs work: the page shows " +
+                "their screen and sends keys, taps and rotations.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -77,12 +83,15 @@ internal fun WebExportSection(
                 Text(status.step, style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            is ExportStatus.Failed -> Text(
-                status.message,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-            )
+            // Every error line, selectable so it can be copied into a search or a question.
+            is ExportStatus.Failed -> SelectionContainer {
+                Text(
+                    status.message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
             is ExportStatus.Done -> {
                 Text("Web page ready: ${status.apk.name}", style = MaterialTheme.typography.bodyMedium)
                 Text(

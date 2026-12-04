@@ -54,3 +54,20 @@ main {
   padding: 6px 16px; padding-bottom: max(6px, env(safe-area-inset-bottom));
   font-size: 11px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--border);
 }
+/* Full-screen programs (curses): a grid of cells instead of lines, and a key bar for phones. */
+#grid, #keys, #keyin { display: none; }
+body.screen-mode main { overflow: hidden; padding: 6px 8px; position: relative; }
+body.screen-mode #screen, body.screen-mode .prompt { display: none; }
+body.screen-mode #grid {
+  display: block; flex: 1 1 auto; min-height: 0; overflow: hidden; white-space: pre;
+  font: 13px/1.2 var(--mono); cursor: default; touch-action: manipulation; user-select: none;
+}
+#grid .row { height: 1.2em; overflow: hidden; }
+#grid .probe { position: absolute; visibility: hidden; white-space: pre; }
+#grid .cursor { background: var(--fg); color: var(--bg); }
+body.screen-mode #keyin {
+  display: block; position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+  border: 0; padding: 0; resize: none; font-size: 16px; caret-color: transparent;
+}
+body.screen-mode #keys { display: flex; gap: 6px; flex: none; padding-top: 6px; overflow-x: auto; }
+.keys button { flex: 1 0 auto; min-width: 40px; padding: 6px 8px; font-family: var(--mono); touch-action: manipulation; }

@@ -22,14 +22,14 @@ import io.nativeforge.core.export.signing.KeystoreException
 import io.nativeforge.core.export.signing.Keystores
 import io.nativeforge.core.export.ExportRequest
 import io.nativeforge.core.export.ExportValidator
-import io.nativeforge.core.build.diagnostics.Severity
-import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.build.diagnostics.BuildFailureLog
 import io.nativeforge.core.export.web.WebExportRequest
 import io.nativeforge.core.export.web.WebExporter
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.RuntimeKind
+import io.nativeforge.core.project.model.SourceFiles
 import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
@@ -274,38 +274,38 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             saveJob?.cancel()
             val current = save() ?: project
             // A separate build folder, so web and Android objects never overwrite each other.
+            // Android's curses libraries give way to the web curses (WasiToolchain.webCurses).
             val webProject = current.copy(
                 buildRoot = File(current.buildDirectory, WebExporter.OUTPUT_FOLDER),
-                config = current.config.copy(buildSystem = BuildSystemKind.SINGLE),
+                config = current.config.copy(
+                    buildSystem = BuildSystemKind.SINGLE,
+                    linkerFlags = wasi.webLinkerFlags(current.config.linkerFlags),
+                ),
             )
             _state.update { it.copy(webStatus = ExportStatus.Working("Compiling to WebAssembly…")) }
+            val dependencies = withContext(Dispatchers.IO) {
+                val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
+                runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
+            }
             val request = BuildRequest(
                 project = webProject,
                 toolchain = wasi,
                 buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG,
-                dependencies = wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages)),
+                dependencies = dependencies.getOrElse { error ->
+                    _state.update { it.copy(webStatus = ExportStatus.Failed("Could not prepare the web libraries: ${error.message}")) }
+                    return@launch
+                },
             )
             var finished: BuildEvent.Finished? = null
-            val errors = mutableListOf<String>()
-            val stderr = ArrayDeque<String>()
+            val log = BuildFailureLog()
             container.buildService.build(request).collect { event ->
-                when (event) {
-                    is BuildEvent.Finished -> finished = event
-                    is BuildEvent.DiagnosticReported -> if (event.diagnostic.severity == Severity.ERROR && errors.size < 5) {
-                        val d = event.diagnostic
-                        errors += listOfNotNull(d.file?.let { File(it).name }, d.line?.toString()).joinToString(":").let { if (it.isEmpty()) d.message else "$it: ${d.message}" }
-                    }
-                    is BuildEvent.Output -> if (event.stream == OutputStream.STDERR) {
-                        stderr.addLast(event.line)
-                        if (stderr.size > 8) stderr.removeFirst()
-                    }
-                    else -> Unit
-                }
+                if (event is BuildEvent.Finished) finished = event
+                log.add(event)
             }
             val artifact = finished?.result?.takeIf { it.success }?.artifact
             if (artifact == null) {
-                val details = errors.ifEmpty { stderr.toList() }.joinToString("\n")
-                _state.update { it.copy(webStatus = ExportStatus.Failed("The WebAssembly build failed.\n$details".trim())) }
+                val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n$WEB_MISSING_LIBRARY" else ""
+                _state.update { it.copy(webStatus = ExportStatus.Failed("The WebAssembly build failed.\n${log.summary()}".trim() + hint)) }
                 return@launch
             }
 

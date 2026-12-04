@@ -34,8 +34,8 @@ class ToolchainDiagnosticParser : DiagnosticParser {
         /** `src/main.c:12:5: error: use of undeclared identifier 'x'` */
         val CLANG = Regex("""^(.+?):(\d+):(?:(\d+):)?\s+(fatal error|error|warning|note|remark):\s+(.*)$""")
 
-        /** `ld.lld: error: undefined symbol: foo` */
-        val LINKER = Regex("""^(?:.*/)?(?:ld\.lld|ld|lld|clang(?:\+\+)?)(?:-\d+)?:\s+(error|warning):\s+(.*)$""")
+        /** `ld.lld: error: undefined symbol: foo`, `wasm-ld: error: main.o: undefined symbol: initscr` */
+        val LINKER = Regex("""^(?:.*/)?(?:ld\.lld|ld|lld|wasm-ld|clang(?:\+\+)?)(?:-\d+)?:\s+(error|warning):\s+(.*)$""")
 
         /** `CMake Error at CMakeLists.txt:7 (add_executable):` */
         val CMAKE = Regex("""^CMake (Error|Warning)(?: \(dev\))? at (.+?):(\d+)(?: \(.*\))?:?$""")
