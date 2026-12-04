@@ -24,6 +24,24 @@ class DiagnosticParserTest {
     }
 
     @Test
+    fun `parses the slint compiler's two line errors`() {
+        val lines = listOf(
+            "info: Property 'width' is set to its default value, its binding can be removed",
+            "   --> /p/src/app.slint:3:5",
+            "error: Unknown property colour in Text",
+            "   --> /p/src/app.slint:12:9",
+            "    |",
+            "12 |         colour: red;",
+        )
+        assertEquals(
+            listOf(Diagnostic(Severity.ERROR, "Unknown property colour in Text", "/p/src/app.slint", 12, 9)),
+            lines.mapNotNull(parser::parse),
+        )
+        // A location line without a message before it is not a diagnostic.
+        assertNull(parser.parse("   --> /p/src/app.slint:1:1"))
+    }
+
+    @Test
     fun `parses linker and cmake messages`() {
         assertEquals(
             Diagnostic(Severity.ERROR, "undefined symbol: foo"),

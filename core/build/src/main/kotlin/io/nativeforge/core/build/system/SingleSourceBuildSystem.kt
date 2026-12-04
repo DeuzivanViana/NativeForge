@@ -47,6 +47,15 @@ class SingleSourceBuildSystem(
 
         val steps = mutableListOf<BuildStep>()
 
+        // Code generators first (the Slint compiler turns ui.slint into ui.h): sources and the
+        // precompiled header may include what they write.
+        val generated = generatorSteps(request, env)
+        steps += generated.map { it.first }
+        // Outputs about to be rewritten still carry their old time: objects that include them are stale.
+        val regenerated = generated.map { it.second }.toSet()
+        fun includesRegenerated(depFile: File) = regenerated.isNotEmpty() && depFile.isFile &&
+            IncrementalChecker.parseDepFile(depFile.readText()).any { File(it) in regenerated }
+
         // The precompiled header, once per language in use: a C++ PCH cannot serve C files.
         // Built before the objects (not parallel), which then load it with -include-pch.
         val header = precompiledHeader(request)
@@ -65,7 +74,7 @@ class SingleSourceBuildSystem(
                     addAll(listOf("-Xclang", "-fno-pch-timestamp"))
                     addAll(listOf("-MMD", "-MF", depFile.path, "-o", pch.path))
                 }
-                if (!upToDate.isObjectUpToDate(header, pch, depFile, command)) {
+                if (includesRegenerated(depFile) || !upToDate.isObjectUpToDate(header, pch, depFile, command)) {
                     steps += BuildStep("Precompiling ${header.name}" + if (isCpp) " (C++)" else " (C)", ProcessSpec(command, project.root, env))
                     upToDate.recordPending(pch, command)
                     pchRebuilt = true
@@ -96,7 +105,7 @@ class SingleSourceBuildSystem(
                     addAll(listOf("-MMD", "-MF", depFile.path, "-c", source.path, "-o", objectFile.path))
                 },
             )
-            val stale = (pch != null && pchRebuilt) ||
+            val stale = (pch != null && pchRebuilt) || includesRegenerated(depFile) ||
                 !upToDate.isObjectUpToDate(source, objectFile, depFile, command, listOfNotNull(pch))
             if (stale) {
                 steps += BuildStep(
@@ -133,6 +142,37 @@ class SingleSourceBuildSystem(
             // Cores, limited by free memory: each clang can take several hundred MB on a phone.
             parallelJobs = toolchain.parallelJobs,
         )
+    }
+
+    /**
+     * One step per project file a package's [io.nativeforge.core.toolchain.CodeGenerator] handles,
+     * skipped when the generated file is newer than its input and every file in its depfile.
+     * Not parallel: the compile steps that follow need their output.
+     */
+    private fun generatorSteps(request: BuildRequest, env: Map<String, String>): List<Pair<BuildStep, File>> {
+        val generators = request.dependencies.flatMap { it.generators }
+        if (generators.isEmpty()) return emptyList()
+        val project = request.project
+        val outputDir = CompilerFlags.generatedDirectory(request)
+        val outputs = mutableMapOf<File, File>()
+        return generators.flatMap { generator ->
+            SourceFiles.collectFiles(project.sourceDirectory) { it.extension.equals(generator.inputExtension, ignoreCase = true) }
+                .mapNotNull { input ->
+                    val name = generator.output.replace("{name}", input.nameWithoutExtension)
+                    val output = requireNotNull(SafeFiles.resolveInside(outputDir, name)) { "Generated file outside the build folder: $name" }
+                    outputs.put(output, input)?.let { other ->
+                        throw IllegalArgumentException("${other.name} and ${input.relativeTo(project.root).path} both generate ${output.name}: rename one of them")
+                    }
+                    val depFile = File(output.path + ".d")
+                    val usesDepFile = generator.arguments.any { "{depfile}" in it }
+                    val command = listOf(generator.program.path) + generator.arguments.map {
+                        it.replace("{input}", input.path).replace("{output}", output.path).replace("{depfile}", depFile.path)
+                    }
+                    if (upToDate.isGeneratedUpToDate(input, output, depFile.takeIf { usesDepFile }, command)) return@mapNotNull null
+                    upToDate.recordPending(output, command)
+                    BuildStep("Generating ${output.name} from ${input.relativeTo(project.sourceDirectory).path}", ProcessSpec(command, project.root, env)) to output
+                }
+        }
     }
 
     /** The configured precompiled header, or null. It must exist inside the project. */
@@ -174,6 +214,15 @@ class IncrementalChecker {
         val outputTime = objectFile.lastModified()
         val inputs = parseDepFile(depFile.readText()).map(::File) + source + extraInputs
         return inputs.all { it.isFile && it.lastModified() <= outputTime }
+    }
+
+    /**
+     * Like [isObjectUpToDate] for a code generator's output. Without a [depFile] (the tool does
+     * not write one) only [input] itself is compared.
+     */
+    fun isGeneratedUpToDate(input: File, output: File, depFile: File?, command: List<String>): Boolean {
+        if (depFile != null) return isObjectUpToDate(input, output, depFile, command)
+        return output.isFile && commandMatches(output, command) && input.isFile && input.lastModified() <= output.lastModified()
     }
 
     fun isLinkUpToDate(artifact: File, objects: List<File>, command: List<String>): Boolean {

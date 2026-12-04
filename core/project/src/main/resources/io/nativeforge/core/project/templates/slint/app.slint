@@ -1,0 +1,94 @@
+// The user interface, in Slint's declarative language. NativeForge compiles this file to app.h
+// before the C++ files: every exported component becomes a C++ class (see main.cpp).
+//
+// Sizes are in dp, like Android layouts. Edit, press Run, and the new UI is on the screen.
+import { Button, LineEdit, Slider, Switch, Palette } from "std-widgets.slint";
+
+export component App inherits Window {
+    // Read and written from C++: ui->get_counter(), ui->set_counter(...).
+    in-out property <int> counter: 0;
+    in-out property <string> name;
+    // Implemented in C++: ui->on_greet(...), ui->on_show_keyboard(...).
+    callback greet(string) -> string;
+    callback show-keyboard(bool);
+
+    property <string> greeting: "Type your name below.";
+
+    title: "@PROJECT_NAME@";
+    preferred-width: 360px;
+    preferred-height: 640px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 18px;
+        alignment: center;
+
+        Text {
+            text: "Hello, Slint";
+            font-size: 32px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.greeting;
+            font-size: 16px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        name-field := LineEdit {
+            placeholder-text: "Your name";
+            text <=> root.name;
+            // The on-screen keyboard follows the focus.
+            changed has-focus => { root.show-keyboard(self.has-focus); }
+            accepted => {
+                root.greeting = root.greet(self.text);
+                root.show-keyboard(false);
+            }
+        }
+        Button {
+            text: "Greet";
+            primary: true;
+            clicked => { root.greeting = root.greet(root.name); }
+        }
+
+        Rectangle { height: 8px; }
+
+        HorizontalLayout {
+            spacing: 12px;
+            Button {
+                text: "−";
+                clicked => { root.counter -= 1; }
+            }
+            Text {
+                text: root.counter;
+                font-size: 40px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: "+";
+                clicked => { root.counter += 1; }
+            }
+        }
+        Slider {
+            minimum: -20;
+            maximum: 20;
+            value: root.counter;
+            changed(v) => { root.counter = Math.round(v); }
+        }
+        HorizontalLayout {
+            Text {
+                text: "Dark mode";
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Switch {
+                checked: Palette.color-scheme == ColorScheme.dark;
+                toggled => { Palette.color-scheme = self.checked ? ColorScheme.dark : ColorScheme.light; }
+            }
+        }
+    }
+}

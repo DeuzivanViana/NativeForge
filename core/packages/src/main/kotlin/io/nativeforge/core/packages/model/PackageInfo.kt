@@ -31,6 +31,21 @@ data class BuildMetadata(
     val linkFlags: List<String> = emptyList(),
     /** Shared libraries to preload/bundle, relative to the install root, in load order. */
     val runtimeLibraries: List<String> = emptyList(),
+    /** Code generators the built-in build runs before compiling (for example the Slint compiler). */
+    val generators: List<GeneratorMetadata> = emptyList(),
+)
+
+/**
+ * A code generator shipped in a package, run for every project file ending in `.<inputExtension>`.
+ * [program] is relative to the install root; see [io.nativeforge.core.toolchain.CodeGenerator] for
+ * the placeholders in [arguments] and [output].
+ */
+@Serializable
+data class GeneratorMetadata(
+    val inputExtension: String,
+    val program: String,
+    val arguments: List<String> = listOf("{input}", "-o", "{output}"),
+    val output: String = "{name}.h",
 )
 
 /** A package as described by a source index. */

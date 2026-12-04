@@ -205,7 +205,7 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 
 | Kind | Command | Notes |
 | --- | --- | --- |
-| `SINGLE` | clang per file, then link | incremental, sources from `sourceDir` |
+| `SINGLE` | packages' code generators, then clang per file, then link | incremental, sources from `sourceDir`; generated headers in `build/<type>/generated` |
 | `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them |
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
@@ -388,6 +388,7 @@ and never create symlinks; clones are HTTPS-only without submodules. See
 | A project template | `ProjectTemplate` (or a `SimpleTemplate`) | `ProjectTemplates.all` |
 | A runtime (e.g. GLFW-style host) | host `Activity` + `RuntimeKind` value | `ProgramLauncher.hostFor()` |
 | A diagnostic format | `DiagnosticParser` | `BuildExecutor` constructor |
+| A code generator (like `slint-compiler`) | `generators` in the package's index entry | nothing: `SingleSourceBuildSystem` runs it for matching files |
 | An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorTheme` |
 | A screen | Composable + ViewModel | `Routes` / `NativeForgeNavHost` |
 | A remote (browser) API | route in `RemoteServer.authenticated` + UI in `web/js/` | `RemoteBackend` when it needs the app |

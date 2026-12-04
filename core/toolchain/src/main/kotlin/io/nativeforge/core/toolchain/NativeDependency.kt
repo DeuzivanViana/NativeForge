@@ -24,4 +24,24 @@ data class NativeDependency(
      * libraries shipped as source (the curses of web builds). Build scripts ignore them.
      */
     val sources: List<File> = emptyList(),
+    /**
+     * Tools that turn project files into C/C++ before compiling, such as the Slint compiler
+     * (`ui.slint` to `ui.h`). Run by the built-in build system; build scripts call them themselves.
+     */
+    val generators: List<CodeGenerator> = emptyList(),
+)
+
+/**
+ * A code generator run by the built-in build for every project file ending in `.<inputExtension>`.
+ *
+ * [arguments] may contain `{input}` (the source file), `{output}` (the generated file) and
+ * `{depfile}` (a Makefile-style list of the files the output depends on, written by the tool).
+ * [output] names the generated file from `{name}`, the input's name without its extension; it
+ * is written to a folder of the build directory that is on the include path.
+ */
+data class CodeGenerator(
+    val inputExtension: String,
+    val program: File,
+    val arguments: List<String>,
+    val output: String,
 )

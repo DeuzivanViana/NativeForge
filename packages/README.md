@@ -46,6 +46,34 @@ to `org.libsdl.sdl2` (`feature/runner/src/main/java/org/libsdl/sdl2/`) and the
 script renames the JNI symbols in `libSDL2.so` to match. Apply the same rename
 when updating `SDL2_VERSION`.
 
+### Slint (Rust)
+
+Slint is a Rust library with a C++ API, so its step needs `rustup`: the script installs the
+pinned toolchain (`RUST_VERSION`) with the three Android targets, clones Slint's release tag
+(checked against `SLINT_COMMIT`) and fetches its crates with `cargo fetch --locked`, which
+checks each crate against the SHA-256 in Slint's `Cargo.lock`. The build itself runs offline.
+
+Slint's own Android support (`android-activity`) draws with Skia, which needs prebuilt Skia
+binaries (not reproducible, and built against a newer NDK's libc++) or a very long Skia build.
+NativeForge drops that backend from `slint-cpp` (a two-line patch in `fetch_slint`) and uses
+Slint's software renderer through a custom platform instead: `slint_nativeforge.h` copies the
+rendered pixels to an SDL3 window and turns SDL events into Slint events. Only the changed
+parts of the screen are redrawn.
+
+Each ABI adds about 4.3 MB (library) and 1.3 MB (compiler) of `.tar.xz` to the APK.
+
+#### License
+
+Slint is available under GPL-3.0-only, the Slint Royalty-free License 2.0 or a commercial
+license, at the user's choice. NativeForge redistributes it under **GPL-3.0-only**, which is
+compatible with NativeForge's GPL-3.0-or-later. Programs written with NativeForge may use
+Slint under any of the three licenses: GPLv3 for free software, or the Royalty-free License
+for proprietary desktop, mobile and web apps, which asks for Slint's attribution (the
+`AboutSlint` widget or a "Made with Slint" badge; the dashboard example shows "Made with
+Slint" in its footer). The license texts and the list of Rust crates inside the binaries
+(`CRATES.txt`) are in the package's `share/licenses/slint/`. `slint_nativeforge.h` is Zlib,
+like the other files NativeForge copies into exported apps.
+
 ## Format
 
 ```json
@@ -83,6 +111,11 @@ when updating `SDL2_VERSION`.
 * `linkFlags` are added to the final link (raylib needs `-Wl,--wrap=fopen`, which
   cannot be recorded in a static archive).
 * `runtimeLibraries` are preloaded before the program and bundled into exported APKs.
+* `generators` are programs from the package that the built-in build runs before compiling, once
+  per project file ending in `.<inputExtension>`: `{"inputExtension": "slint", "program": "bin/slint-compiler",
+  "arguments": ["{input}", "-o", "{output}", "--depfile", "{depfile}"], "output": "{name}.h"}`.
+  Outputs go to `build/<type>/generated/`, which is on the include path. `program` must be inside the
+  package; a `{depfile}` lets the build skip the step while nothing the output depends on changed.
 
 ## Bundled packages
 
@@ -96,6 +129,7 @@ when updating `SDL2_VERSION`.
 | raylib, raygui | static / header | raylib links with `-Wl,--wrap=fopen`; `libraylib.a` also carries a `__real_fopen` fallback |
 | sfml | shared | graphics, window, audio, network, system |
 | box2d, box3d, lua | static | Box3D 0.1 is an alpha C API; SIMD is off on armeabi-v7a |
+| slint | shared + compiler | Slint 1.19 (C++ API): `libslint_cpp.so` with the software renderer and no windowing backend, its headers in `include/slint/`, and `bin/slint-compiler` built for Android, which the built-in build runs on every `.slint` file of the project (`generators` in the index) so `app.slint` becomes `app.h` on the phone. `slint_nativeforge.h` (`packages/slint/`) registers a Slint platform on SDL3 (depends on sdl3); `find_package(Slint)` and `slint_target_sources()` work in CMake projects. Built from the release tag with Rust; see below |
 | sqlite3 | static | SQLite 3 with FTS5, R*Tree, JSON and math functions; `find_package(SQLite3)` works through CMake's own module. The amalgamation is generated from the canonical sources with the host `cc` (SQLite's configure builds its own jimsh, so no Tcl) |
 | ncursesw | static | ncurses 6.6 with wide characters (`-lncursesw`, panel, menu and form). No terminfo database: `xterm-256color`, `xterm`, `vt100`, `linux` and `dumb` are compiled in (`--with-fallbacks`, generated with `tic`/`infocmp` built from the same sources), so text UIs also run in exported apps |
 | native-app-glue, opengles | static / headers | raw NativeActivity + EGL/GLES programs |

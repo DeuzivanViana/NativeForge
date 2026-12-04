@@ -3,6 +3,8 @@ package io.nativeforge.core.packages
 import io.nativeforge.core.packages.install.Checksums
 import io.nativeforge.core.packages.install.InstalledPackageDatabase
 import io.nativeforge.core.packages.model.ArchiveFormat
+import io.nativeforge.core.packages.model.BuildMetadata
+import io.nativeforge.core.packages.model.GeneratorMetadata
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.packages.model.InstallTarget
 import io.nativeforge.core.packages.model.PackageInfo
@@ -46,6 +48,7 @@ class PackageManagerInstalledTest {
     private val archives = mapOf(
         "https://example.invalid/liba.zip" to zip("include/a.h" to "int a(void);\n", "lib/liba.a" to "!<arch>\n"),
         "https://example.invalid/libb.zip" to zip("include/b.h" to "int b(void);\n"),
+        "https://example.invalid/gen.zip" to zip("include/slint/slint.h" to "", "bin/slint-compiler" to "#!/bin/sh\n"),
     )
 
     /** Serves the archives; libb's checksum in the index is wrong, so its install fails. */
@@ -62,10 +65,15 @@ class PackageManagerInstalledTest {
         return Checksums.sha256(file).also { file.delete() }
     }
 
-    private fun library(name: String, sha256: String, depends: List<String> = emptyList()) = PackageInfo(
+    private fun library(
+        name: String,
+        sha256: String,
+        depends: List<String> = emptyList(),
+        build: BuildMetadata = BuildMetadata(),
+    ) = PackageInfo(
         name = name, version = "1", architecture = "aarch64", depends = depends,
         downloadUrl = "https://example.invalid/$name.zip", sha256 = sha256,
-        format = ArchiveFormat.ZIP, target = InstallTarget.ISOLATED, sourceId = "bundled",
+        format = ArchiveFormat.ZIP, target = InstallTarget.ISOLATED, sourceId = "bundled", build = build,
     )
 
     private val source = object : PackageSource {
@@ -74,6 +82,17 @@ class PackageManagerInstalledTest {
         override suspend fun fetchIndex(abi: Abi) = listOf(
             library("liba", sha256(archives.getValue("https://example.invalid/liba.zip"))),
             library("libb", "0".repeat(64), depends = listOf("liba")),
+            library(
+                "gen", sha256(archives.getValue("https://example.invalid/gen.zip")),
+                build = BuildMetadata(
+                    includeDirs = listOf("include/slint"),
+                    generators = listOf(
+                        GeneratorMetadata(inputExtension = "slint", program = "bin/slint-compiler"),
+                        // A program outside the package's folder is never run.
+                        GeneratorMetadata(inputExtension = "evil", program = "../../usr/bin/sh"),
+                    ),
+                ),
+            ),
         )
     }
 
@@ -97,6 +116,18 @@ class PackageManagerInstalledTest {
         val dependency = manager.nativeDependencies(listOf("liba")).single()
         assertEquals(listOf(File(root, "android-libs/liba/include").canonicalPath), dependency.includeDirectories.map { it.canonicalPath })
         assertTrue(File(dependency.includeDirectories.single(), "a.h").isFile)
+    }
+
+    @Test
+    fun `code generators of a package run from its own folder`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("gen")).toList().last())
+
+        val generator = manager.nativeDependencies(listOf("gen")).single().generators.single()
+        assertEquals("slint", generator.inputExtension)
+        assertEquals(File(root, "android-libs/gen/bin/slint-compiler").canonicalPath, generator.program.canonicalPath)
+        assertEquals(listOf("{input}", "-o", "{output}"), generator.arguments)
+        assertEquals("{name}.h", generator.output)
     }
 
     @Test

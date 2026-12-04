@@ -43,6 +43,14 @@ jobs:
           path: build/android-libs/src/*.tar.*
           key: android-lib-sources-${{ hashFiles('packages/sources.sha256') }}
 
+      - name: Cache Rust crates (Slint)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+          key: cargo-crates-${{ hashFiles('packages/build-android-libs.sh') }}
+
       - name: Keep the committed index for comparison
         run: cp app/src/main/assets/packages/index.json "$RUNNER_TEMP/committed-index.json"
 

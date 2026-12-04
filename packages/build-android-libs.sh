@@ -60,6 +60,10 @@ LVGL_VERSION=9.6.0
 LVGL_COMMIT=80ca777e37a2b176770726a02e07a6fb79ef0b39
 SQLITE_VERSION=3.54.1
 NCURSES_VERSION=6.6+20251231
+SLINT_VERSION=1.19.1
+SLINT_COMMIT=5d235f5fbf237c74d18c1c6af4dd1821fe46acd0
+# Slint is written in Rust: this toolchain (installed with rustup) builds it.
+RUST_VERSION=1.97.0
 # Packages built by ONLY=... runs (names as in the index); empty means everything.
 ONLY=${ONLY:-}
 wanted() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
@@ -104,6 +108,7 @@ fetch_new_sources() {
       "SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3/$f"
   done
   fetch_lvgl
+  fetch_slint
 }
 
 # LVGL is not in the Ubuntu archive: shallow clone of the release tag, checked against its commit.
@@ -116,6 +121,36 @@ fetch_lvgl() {
   # Upstream bug: finger positions are divided by the zoom twice (hor_res is already the
   # zoomed-out size), so touches land in the wrong place when lv_sdl_window_set_zoom() is used.
   sed -i 's|event->tfinger\.\([xy]\) / zoom)|event->tfinger.\1)|' "$L/src/drivers/sdl/lv_sdl_mouse.c"
+}
+
+# Slint is not in the Ubuntu archive: shallow clone of the release tag, checked against its commit.
+# Its Rust crates come from crates.io, pinned with their SHA-256 sums by Slint's own Cargo.lock.
+fetch_slint() {
+  local L=$SRC/slint-$SLINT_VERSION
+  command -v rustup >/dev/null || { echo "Slint needs rustup (https://rustup.rs)" >&2; exit 1; }
+  rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update \
+    --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android >/dev/null 2>&1
+  [ -d "$L" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "v$SLINT_VERSION" \
+    https://github.com/slint-ui/slint "$L"
+  [ "$(git -C "$L" rev-parse HEAD)" = "$SLINT_COMMIT" ] ||
+    { echo "Slint tag v$SLINT_VERSION is not commit $SLINT_COMMIT" >&2; exit 1; }
+  grep -q "NativeForge" "$L/api/cpp/lib.rs" && return
+  cargo +"$RUST_VERSION" fetch --locked --manifest-path "$L/Cargo.toml" >/dev/null
+  # Programs bring their own platform (slint_nativeforge.h on SDL3), so slint-cpp drops the
+  # android-activity backend, which needs Skia (prebuilt binaries or a long build) and Java.
+  python3 - "$L" <<'PY2'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+cargo = root / "api/cpp/Cargo.toml"
+text = cargo.read_text().replace('  "i-slint-backend-selector/backend-android-activity",\n', '')
+text = re.sub(r"\[target\.'cfg\(target_os = \"android\"\)'\.dependencies\]\ni-slint-backend-android-activity = [^\n]*\n\n", "", text)
+assert "android-activity" not in text, "api/cpp/Cargo.toml changed upstream"
+cargo.write_text(text)
+lib = root / "api/cpp/lib.rs"
+old = '#[cfg(target_os = "android")]\nmod android {'
+assert old in lib.read_text(), "api/cpp/lib.rs changed upstream"
+lib.write_text(lib.read_text().replace(old, '#[cfg(any())] // NativeForge: programs register their own platform\nmod android {'))
+PY2
 }
 
 fetch_sources() {
@@ -410,6 +445,69 @@ PY
   cp "$REPO/LICENSE.runtime" "$S/share/licenses/lvgl/lv_nativeforge-LICENSE"
 }
 
+rust_target() {
+  case $1 in
+    arm64-v8a) echo aarch64-linux-android ;; armeabi-v7a) echo armv7-linux-androideabi ;;
+    x86_64) echo x86_64-linux-android ;; x86) echo i686-linux-android ;;
+  esac
+}
+
+# Slint's C++ API with the software renderer and no windowing backend: programs draw through
+# slint_nativeforge.h (packages/slint/) on SDL3. Two Rust builds per ABI: libslint_cpp.so, and
+# slint-compiler, which turns .slint files into C++ headers on the phone (built for size).
+build_slint() { # abi
+  local abi=$1 L=$SRC/slint-$SLINT_VERSION S=$WORK/stage/$1/slint B=$WORK/build/$1/slint P=$REPO/packages/slint
+  [ -f "$S/lib/libslint_cpp.so" ] && [ -x "$S/bin/slint-compiler" ] && return
+  rm -rf "$S" "$B.log"; mkdir -p "$S/include/slint" "$S/lib/cmake/Slint" "$S/bin" "$S/share/licenses/slint" "$B"
+  local rt cc var
+  rt=$(rust_target "$abi"); cc=$LLVM/$(triple "$abi")$API-clang; var=${rt//-/_}
+  # No build paths or build ids in the binaries, so rebuilds give the same bytes.
+  local flags="--remap-path-prefix=$L=/slint --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+  flags="$flags -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,--build-id=none"
+  slint_cargo() { # opt-level rustflags cargo-args...
+    local opt=$1 rustflags=$2; shift 2
+    env "CARGO_TARGET_${var^^}_LINKER=$cc" "CC_$var=$cc" "CXX_$var=$cc++" "AR_$var=$LLVM/llvm-ar" \
+      CARGO_TARGET_DIR="$B/target" CARGO_PROFILE_RELEASE_OPT_LEVEL="$opt" CARGO_PROFILE_RELEASE_LTO=true \
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=true CARGO_PROFILE_RELEASE_PANIC=abort \
+      RUSTFLAGS="$rustflags" SLINT_GENERATED_INCLUDE_DIR="$B/include" SOURCE_DATE_EPOCH=0 \
+      cargo +"$RUST_VERSION" build --offline --release --manifest-path "$L/Cargo.toml" --target "$rt" "$@" \
+      >>"$B.log" 2>&1 || { tail -30 "$B.log"; exit 1; }
+  }
+  slint_cargo 3 "$flags -C link-arg=-Wl,-soname,libslint_cpp.so" -p slint-cpp --no-default-features --features std,renderer-software
+  slint_cargo z "$flags" -p slint-compiler --no-default-features --features cpp
+  cp "$B/target/$rt/release/libslint_cpp.so" "$S/lib/"
+  cp "$B/target/$rt/release/slint-compiler" "$S/bin/"
+  # Headers in Slint's installed layout (include/slint/), minus the APIs of features not built.
+  cp -r "$L/api/cpp/include/." "$B/include/." "$S/include/slint/"
+  rm -f "$S/include/slint/"{slint-interpreter.h,slint_interpreter.h,slint-stm32.h,slint-testing.h}
+  cp "$P/slint_nativeforge.h" "$S/include/slint/"
+  cp "$P/SlintConfig.cmake" "$L/api/cpp/cmake/SlintMacro.cmake" "$S/lib/cmake/Slint/"
+  cat > "$S/lib/cmake/Slint/SlintConfigVersion.cmake" <<EOF
+set(PACKAGE_VERSION "$SLINT_VERSION")
+if(PACKAGE_FIND_VERSION VERSION_GREATER PACKAGE_VERSION OR NOT PACKAGE_FIND_VERSION_MAJOR EQUAL ${SLINT_VERSION%%.*})
+  set(PACKAGE_VERSION_COMPATIBLE FALSE)
+else()
+  set(PACKAGE_VERSION_COMPATIBLE TRUE)
+  if(PACKAGE_FIND_VERSION STREQUAL PACKAGE_VERSION)
+    set(PACKAGE_VERSION_EXACT TRUE)
+  endif()
+endif()
+EOF
+  local lic=$S/share/licenses/slint
+  cp "$L/LICENSE.md" "$lic/LICENSE.md"
+  cp "$L/LICENSES/GPL-3.0-only.txt" "$L/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md" \
+    "$L/LICENSES/LicenseRef-Slint-Software-3.0.md" "$L/LICENSES/OFL-1.1.txt" "$L/LICENSES/MIT.txt" \
+    "$L/LICENSES/Apache-2.0.txt" "$L/LICENSES/BSD-3-Clause.txt" "$L/LICENSES/ISC.txt" "$L/LICENSES/Unlicense.txt" "$lic/"
+  cp "$REPO/LICENSE.runtime" "$lic/slint_nativeforge-LICENSE"
+  # The Rust crates linked into the library and the compiler, with their licenses (Inter, the
+  # fallback font inside the library, is under OFL-1.1).
+  for crate in "slint-cpp --no-default-features --features std,renderer-software" "slint-compiler --no-default-features --features cpp"; do
+    # shellcheck disable=SC2086
+    cargo +"$RUST_VERSION" tree --offline --manifest-path "$L/Cargo.toml" --target "$rt" -e normal \
+      --prefix none --format "{p} ({l})" -p $crate 2>/dev/null
+  done | sed 's| (/slint[^)]*)||; s| (\*)$||' | sed "s|($L[^)]*) ||" | LC_ALL=C sort -u > "$lic/CRATES.txt"
+}
+
 # tic and infocmp for the build machine, from the same ncurses sources: they turn
 # misc/terminfo.src into the compiled-in terminal descriptions below, so the result does not
 # depend on the build machine's own ncurses.
@@ -569,7 +667,7 @@ package() {
   SDL2_MIXER_VERSION=$SDL2_MIXER_VERSION IMGUI_VERSION=$IMGUI_VERSION LVGL_VERSION=$LVGL_VERSION \
   SDL3_IMAGE_VERSION=$SDL3_IMAGE_VERSION SDL3_TTF_VERSION=$SDL3_TTF_VERSION SDL3_MIXER_VERSION=$SDL3_MIXER_VERSION \
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
-  RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION \
+  RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -627,6 +725,15 @@ specs = {
     "ncursesw": dict(version=v["NCURSES_VERSION"].split("+")[0],
                     description="ncurses 6: text user interfaces in the terminal (windows, colors, keys, mouse, menus, forms)",
                     build=dict(linkLibraries=["formw", "menuw", "panelw", "ncursesw"])),
+    "slint": dict(version=v["SLINT_VERSION"], depends=["sdl3"],
+                  description="Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+                  build=dict(includeDirs=["include/slint"], linkLibraries=["slint_cpp"],
+                             runtimeLibraries=["lib/libslint_cpp.so"],
+                             # .slint files become C++ headers on the phone before the C++ compiles.
+                             generators=[dict(inputExtension="slint", program="bin/slint-compiler", output="{name}.h",
+                                              arguments=["{input}", "-o", "{output}", "--depfile", "{depfile}",
+                                                         "--embed-resources=embed-files", "--style", "material",
+                                                         "--edition=" + ".".join(v["SLINT_VERSION"].split(".")[:2])])])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -656,8 +763,9 @@ def pack(name, spec, stage_dir, architecture):
     archive = os.path.join(out, rel)
     os.makedirs(os.path.dirname(archive), exist_ok=True)
     os.makedirs(os.path.join(stage_dir, "lib"), exist_ok=True)
+    dirs = ["include", "lib", "share"] + (["bin"] if os.path.isdir(os.path.join(stage_dir, "bin")) else [])
     subprocess.run(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@0",
-                    "-cJf", archive, "-C", stage_dir, "include", "lib", "share"], check=True)
+                    "-cJf", archive, "-C", stage_dir] + dirs, check=True)
     data = open(archive, "rb").read()
     packages.append(dict(name=name, version=spec["version"], description=spec["description"],
                          architecture=architecture, depends=spec.get("depends", []),
@@ -696,6 +804,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
       fi
     fi
     if wanted sqlite3; then build_sqlite "$abi"; fi
+    if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi
     if wanted lvgl; then
       # LVGL's SDL driver needs SDL2's headers; an ONLY run reads them from the bundled archive.
