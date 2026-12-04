@@ -45,6 +45,12 @@
   Android log) and "Android APIs (raylib)" (C++: sensors to roll a ball, AConfiguration,
   and JNI for android.os.Build, the battery broadcast, Display rotation and Intents that
   open a web page or share text).
+* Fixed: console programs that use Android's libraries (libandroid, as in the terminal
+  example) stopped at start with `cannot locate symbol "Xzs_Construct"`: the toolchain's
+  `LD_LIBRARY_PATH` gave system libraries Termux's `liblzma.so`, which has the same name
+  but another API. Console runs now preload the system's copy (`ProgramEnvironment`),
+  unless the program links liblzma itself. The home screen's "New project" button uses
+  the same neutral style as the other tiles.
 
 ## 0.12.1 — libraries recognized at once, editor fixes
 

@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.Intent
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.model.BuildArtifact
+import io.nativeforge.core.export.ElfDynamicInfo
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.runtime.LaunchSpec
+import io.nativeforge.core.toolchain.ProgramEnvironment
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.feature.runner.LaunchResult
 import io.nativeforge.feature.runner.ProgramLauncher
@@ -34,7 +36,11 @@ object ProgramRunner {
                         workingDirectory = project.root.path,
                         executable = artifact.file.path,
                         arguments = project.config.runArguments,
-                        environment = environment,
+                        environment = ProgramEnvironment.console(
+                            environment,
+                            container.abi,
+                            needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty(),
+                        ),
                         fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
                     ),
                 )
