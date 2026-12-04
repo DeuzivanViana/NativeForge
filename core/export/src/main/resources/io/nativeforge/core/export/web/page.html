@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="{{CSP}}">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
@@ -21,6 +21,18 @@
 </header>
 <main id="terminal" tabindex="-1">
   <div id="screen" role="log" aria-live="polite"></div>
+  <div id="grid" aria-label="Program screen"></div>
+  <textarea id="keyin" aria-label="Keyboard input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" rows="1"></textarea>
+  <div id="keys" class="keys" role="toolbar" aria-label="Keys">
+    <button type="button" data-key="keyboard" title="Show or hide the keyboard">⌨</button>
+    <button type="button" data-key="\e">Esc</button>
+    <button type="button" data-key="\t">Tab</button>
+    <button type="button" data-key="\e[D" aria-label="Left">←</button>
+    <button type="button" data-key="\e[A" aria-label="Up">↑</button>
+    <button type="button" data-key="\e[B" aria-label="Down">↓</button>
+    <button type="button" data-key="\e[C" aria-label="Right">→</button>
+    <button type="button" data-key="\r">Enter</button>
+  </div>
   <form id="prompt" class="prompt" autocomplete="off" hidden>
     <span class="caret" aria-hidden="true">›</span>
     <input id="stdin" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="send" aria-label="Program input" placeholder="Type input, then Enter">

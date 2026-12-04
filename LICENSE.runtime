@@ -11,6 +11,8 @@ written with NativeForge can be distributed under any license. These files are:
   * feature/runner/              (program hosts and the native shim, nativeforge_shim.c)
   * core/export/src/main/resources/io/nativeforge/core/export/web/
                                  (the web page, WASI runtime and terminal of web exports)
+  * core/toolchain/src/main/resources/io/nativeforge/core/toolchain/wasm/
+                                 (the curses library linked into web exports)
 
 The org.libsdl.app Java files in feature/runner/src/main/java are part of SDL
 and are already under the zlib license.

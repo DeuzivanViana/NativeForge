@@ -147,11 +147,14 @@ class WebExporter(private val limits: Limits = Limits()) {
         |
         |In the page, the program has a terminal with stdin, the files of the project's
         |assets/ folder (copies: changes and new files last until the page is closed),
-        |a clock and random numbers. There are no threads, sockets or graphics.
+        |a clock and random numbers. Full-screen (curses) programs get a screen with
+        |colors, keys, a key bar for phones, taps as mouse clicks and size changes.
+        |There are no threads, sockets or graphics.
         |
         |The page's scripts are under the zlib license (NativeForge runtime exception). The
-        |module statically links wasi-libc (MIT, BSD-2-Clause, Apache-2.0) and, for C++,
-        |libc++ (Apache-2.0 WITH LLVM-exception).
+        |module statically links wasi-libc (MIT, BSD-2-Clause, Apache-2.0), for C++
+        |libc++ (Apache-2.0 WITH LLVM-exception) and, for curses programs, NativeForge's
+        |web curses (zlib).
         |""".trimMargin()
 
     companion object {

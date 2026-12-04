@@ -14,6 +14,14 @@
   `find(1)`, which differs on Windows.
 * CI: Robolectric's Android jar is resolved by Gradle from Google's Maven mirror, so app
   tests no longer fail when Maven Central rate-limits the runner.
+* Web export of ncurses programs: the "Text UI (ncurses)" example failed to link for
+  WebAssembly (the bundled ncurses is an Android library) and the export screen showed
+  only clang's last line. Web builds now compile NativeForge's own curses for WASI with
+  the program (windows, colors, line drawing, keys, mouse, panels, wide characters), and
+  the page's terminal switches to a full screen for it: cursor addressing, keys sent at
+  once, a key bar for phones, taps as clicks and rotation as `KEY_RESIZE`. A failed web
+  build lists every error, with undefined symbols summed up and a hint about libraries
+  that exist only for Android.
 
 ## 0.12.1 — libraries recognized at once, editor fixes
 

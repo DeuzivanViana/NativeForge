@@ -19,4 +19,9 @@ data class NativeDependency(
     val cmakePrefixes: List<File> = emptyList(),
     /** Shared libraries that must be loaded (or bundled) before the program, in order. */
     val runtimeLibraries: List<File> = emptyList(),
+    /**
+     * C/C++ sources compiled and linked with the program by the built-in build system, for
+     * libraries shipped as source (the curses of web builds). Build scripts ignore them.
+     */
+    val sources: List<File> = emptyList(),
 )

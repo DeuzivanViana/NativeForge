@@ -164,21 +164,35 @@ downloaded once after a consent dialog):
    a 1 MiB stack, and links the wasm builtins into the resource directory of the
    installed clang when `wasi-libc` was built for another clang version.
    Packages contribute only header folders outside the Termux prefix
-   (`webDependencies`), so header-only libraries work.
+   (`webDependencies`), so header-only libraries work. ncurses is replaced by
+   NativeForge's web curses (`resources/.../toolchain/wasm/curses/`: `curses.h`,
+   `ncurses.h`, `ncursesw/*`, `panel.h`, `nfcurses.c`, `nfpanel.c`), unpacked to
+   `files/wasm-libs/curses/` and compiled with the program through
+   `NativeDependency.sources`, when the project lists an ncurses package or a
+   source includes a curses header; `-lncursesw`-style linker flags are dropped.
+   It keeps windows in memory and draws the changes with ANSI sequences on the
+   alternate screen; `getch()` polls stdin with its timeout and decodes xterm
+   keys, SGR mouse reports and `CSI 8;rows;cols t` size reports.
 2. The export screen builds with the built-in build system into
-   `build/web/<type>/`, so web objects never replace Android ones.
+   `build/web/<type>/`, so web objects never replace Android ones. A failed
+   build shows every error (`BuildFailureLog`, undefined symbols summed up) instead
+   of clang's last line.
 3. `WebExporter` (`core/export`) writes `exports/web/<name>/` and
    `exports/<name>-web.zip` with a self-contained `index.html`, the `.wasm` and
    a README. The page inlines the module and the project's `assets/` (base64),
    the WASI preview 1 host (`resources/.../web/wasi.js`: args, environment,
    clocks, random, an in-memory file system with the assets preopened at `/`,
-   stdin) and a terminal (`page.js`: ANSI colours, `\r`, clear screen). Its
+   stdin) and a terminal (`page.js`: ANSI colours, `\r`, clear screen; on the
+   alternate screen, `?1049h`, a grid of cells with cursor addressing, raw keys,
+   a key bar for phones, taps as mouse reports and size reports on resize; the
+   size at start goes in `LINES`/`COLUMNS`). Its
    Content-Security-Policy allows only that script and style by SHA-256 plus
    `'wasm-unsafe-eval'`, with no network access.
 4. Programs run on the page's thread. With JavaScript Promise Integration
    (Chromium 137+, Android WebView) `fd_read`, `fd_write` and `poll_oneoff` are
    `WebAssembly.Suspending` imports: input is typed in the terminal, output
-   appears while the program runs, `sleep()` does not spin and Stop works.
+   appears while the program runs, `sleep()` does not spin and Stop works. A
+   `poll_oneoff` read subscription on stdin waits for input or its timeout.
    Other browsers ask for input with `prompt()`. The export screen previews the
    page in a WebView loaded as data, without file, content or network access.
 
