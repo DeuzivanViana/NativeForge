@@ -26,6 +26,8 @@ data class LaunchSpec(
     /** Hide the system bars while the program runs. */
     val immersive: Boolean = false,
     val keepScreenOn: Boolean = false,
+    /** Show the performance overlay (IDE runs only; see ProjectConfig.performanceOverlay). */
+    val performanceOverlay: Boolean = false,
 ) {
     companion object {
         const val ASSET_PATH = "nativeforge/launch.json"

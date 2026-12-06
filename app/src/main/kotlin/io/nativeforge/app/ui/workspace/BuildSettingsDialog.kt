@@ -47,6 +47,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     var sourceDir by remember { mutableStateOf(config.sourceDir) }
     var precompiledHeader by remember { mutableStateOf(config.precompiledHeader.orEmpty()) }
     var compilerCache by remember { mutableStateOf(config.compilerCache) }
+    var performanceOverlay by remember { mutableStateOf(config.performanceOverlay) }
     val scripts = remember(project.root) {
         BuildSystemKind.entries.associateWith { kind ->
             when (kind) {
@@ -76,6 +77,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         sourceDir = sourceDir.trim().trimStart('/').ifEmpty { "." },
                         precompiledHeader = precompiledHeader.trim().trimStart('/').ifEmpty { null },
                         compilerCache = compilerCache,
+                        performanceOverlay = performanceOverlay,
                     )
                 }
                 onDismiss()
@@ -177,6 +179,16 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     placeholder = if (buildSystem == BuildSystemKind.SINGLE) "build/debug/…" else "found automatically",
                     supportingText = "Relative to the project. Empty: the build's default, or the newest program it wrote.",
                     monospace = true,
+                )
+                SwitchRow(
+                    title = "Performance overlay",
+                    checked = performanceOverlay,
+                    onCheckedChange = { performanceOverlay = it },
+                    subtitle = if (runtime == RuntimeKind.CONSOLE) {
+                        "Shows the program's CPU, memory and threads above the terminal while it runs. Tap the bar for details."
+                    } else {
+                        "Shows FPS, frame times, CPU, memory, threads, and GPU and battery data where the phone allows, over the program. Exported apps never show it."
+                    },
                 )
             }
         }

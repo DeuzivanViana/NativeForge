@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import com.termux.terminal.KeyHandler
 import com.termux.terminal.TerminalSession
 import com.termux.view.TerminalView
+import io.nativeforge.feature.metrics.ConsoleMetricsBar
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -41,6 +42,7 @@ class ConsoleActivity : Activity() {
         }
     /** Whole sp, as in Settings; pinch zoom steps it by one. */
     private var fontSizeSp = ConsoleRequest.DEFAULT_FONT_SIZE
+    private var performance: ConsoleMetricsBar? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,9 +67,12 @@ class ConsoleActivity : Activity() {
             onToggleAlt = { altActive = !altActive },
             onKey = ::sendExtraKey,
         )
+        // Only for programs run from the IDE with the project's performance overlay on.
+        performance = if (request.performanceOverlay && request.executable != null) ConsoleMetricsBar(this) { session.pid } else null
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(android.graphics.Color.BLACK)
+            performance?.let { addView(it.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
             addView(terminalView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(extraKeys, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
@@ -94,6 +99,16 @@ class ConsoleActivity : Activity() {
 
     private fun fontSizePx(sp: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), resources.displayMetrics).roundToInt()
+
+    override fun onStart() {
+        super.onStart()
+        performance?.onStart()
+    }
+
+    override fun onStop() {
+        performance?.onStop()
+        super.onStop()
+    }
 
     override fun onDestroy() {
         super.onDestroy()

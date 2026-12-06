@@ -17,8 +17,9 @@ app ──► every feature/* and core/* module; embeds runtime-template's APK
 runtime-template ──► feature/runner, feature/terminal
 
 feature/editor   ──► core/ui, core/lsp
-feature/terminal ──► core/ui
-feature/runner   ──► core/project          (+ NDK shim in src/main/cpp)
+feature/terminal ──► core/ui, feature/metrics
+feature/runner   ──► core/project, feature/metrics (+ NDK shim in src/main/cpp)
+feature/metrics  ──► core/common          (performance overlay, plain Views)
 feature/assets   ──► core/ui, core/assets
 
 core/codeintel ──► core/lsp, core/build
@@ -272,6 +273,24 @@ handler, from `feature/runner`'s native signal handler (`nf_crash_handler.c`, ID
 process only; it chains to debuggerd so tombstones still happen) and, on Android 11+,
 from `ApplicationExitInfo` (tombstones decoded by `TombstoneDecoder`). The next start
 shows new reports; Settings lists them. Nothing is uploaded.
+
+### Performance overlay
+
+A project's `performanceOverlay` (Build settings › Run as) shows live numbers while the
+program runs from the IDE; exported apps never show it. `core/common`'s `metrics` package
+does the work that can be tested on the JVM: `ProcessSampler` reads `/proc/<pid>/stat`,
+`status` and `task/*/stat` (CPU %, RSS and peak, threads and the busiest ones, context
+switches, major faults) and the cores' `scaling_cur_freq`; `GpuProbe` tries the known GPU
+sysfs files once and stops if SELinux blocks them (most recent phones); `FrameTracker`
+turns frame counters into FPS, frame times and stutters; `MetricsText` writes the lines.
+`feature/metrics` samples on a background thread about once a second, only while the host
+is visible (`PerformanceMonitor`), adds what only Android knows (battery, thermal status,
+malloc heap, graphics memory from `Debug.MemoryInfo` every few samples) and draws it:
+`PerformanceOverlay` is a panel window over the graphical hosts that takes no touches or
+focus; `ConsoleMetricsBar` is a bar above the terminal that samples the program's pid.
+FPS comes from the shim's `frame_stats.c`, which PLT-hooks the program's own libraries
+(never system ones) for `eglSwapBuffers`, `SDL_GL_SwapWindow`, `SDL_RenderPresent` and
+`vkQueuePresentKHR`; nothing is hooked while the overlay is off.
 
 ### Asset viewer
 

@@ -13,6 +13,8 @@ data class ConsoleRequest(
     val shell: String = DEFAULT_SHELL,
     /** Terminal font size; null uses the default. */
     val fontSizeSp: Int? = null,
+    /** Show the program's CPU and memory use above the terminal. */
+    val performanceOverlay: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_SHELL = "/system/bin/sh"
@@ -48,6 +50,7 @@ object ConsoleContract {
     private const val EXTRA_ENV = "io.nativeforge.console.ENV"
     private const val EXTRA_SHELL = "io.nativeforge.console.SHELL"
     private const val EXTRA_FONT_SIZE = "io.nativeforge.console.FONT_SIZE"
+    private const val EXTRA_PERFORMANCE = "io.nativeforge.console.PERFORMANCE_OVERLAY"
 
     /**
      * Told the new size (whole sp) after each pinch zoom step. The IDE saves it in Settings so the
@@ -63,6 +66,7 @@ object ConsoleContract {
             .putExtra(EXTRA_ARGS, request.arguments.toTypedArray())
             .putExtra(EXTRA_ENV, request.environment.map { (k, v) -> "$k=$v" }.toTypedArray())
             .putExtra(EXTRA_SHELL, request.shell)
+            .putExtra(EXTRA_PERFORMANCE, request.performanceOverlay)
             .apply { request.fontSizeSp?.let { putExtra(EXTRA_FONT_SIZE, it) } }
 
     fun parse(intent: Intent): ConsoleRequest = ConsoleRequest(
@@ -75,5 +79,6 @@ object ConsoleContract {
             .toMap(),
         shell = intent.getStringExtra(EXTRA_SHELL) ?: ConsoleRequest.DEFAULT_SHELL,
         fontSizeSp = intent.getIntExtra(EXTRA_FONT_SIZE, 0).takeIf { it > 0 },
+        performanceOverlay = intent.getBooleanExtra(EXTRA_PERFORMANCE, false),
     )
 }

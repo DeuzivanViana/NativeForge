@@ -192,6 +192,11 @@ data class ProjectConfig(
     val precompiledHeader: String? = null,
     /** Run compiles through ccache when it is installed (built-in build, CMake, Make, Ninja). */
     val compilerCache: Boolean = true,
+    /**
+     * Show live performance numbers (CPU, memory, threads; FPS and frame times for graphical
+     * programs) over the program when it runs from the IDE. Exported apps never show it.
+     */
+    val performanceOverlay: Boolean = false,
     val export: ExportSettings = ExportSettings(appName = name, packageId = defaultPackageId(name)),
 ) {
     companion object {
