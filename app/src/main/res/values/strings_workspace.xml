@@ -222,4 +222,5 @@
     <string name="go_to_line_label">Line (1–%1$d), or line:column</string>
     <string name="rename_symbol_subtitle">Every use of \'%1$s\' in the project</string>
     <string name="symbol_info_title">Symbol information</string>
+    <string name="run_copy_failed">Could not copy %1$s to NativeForge\'s storage to run it</string>
 </resources>

@@ -1,5 +1,8 @@
 package io.nativeforge.app.remote
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.nativeforge.app.R
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -101,28 +104,28 @@ private fun AwakeContent(state: RemoteAccessState, onStop: () -> Unit, onExit: (
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Remote access is on", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.remote_notification_title), color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text(
-            state.primaryUrl ?: "Connect the phone to Wi-Fi or a VPN",
+            state.primaryUrl ?: stringResource(R.string.remote_connect_network),
             color = Color.White,
             fontFamily = FontFamily.Monospace,
             fontSize = 18.sp,
             textAlign = TextAlign.Center,
         )
         Text(
-            "${state.connectedBrowsers} browser${if (state.connectedBrowsers == 1) "" else "s"} connected",
+            pluralStringResource(R.plurals.remote_browsers_connected, state.connectedBrowsers, state.connectedBrowsers),
             color = dim,
             style = MaterialTheme.typography.bodySmall,
         )
         state.pairingCode?.let { code ->
-            Text("Pairing code", color = dim, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.remote_pairing_code), color = dim, style = MaterialTheme.typography.labelSmall)
             Text(AccessControl.formatCode(code.code), color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 26.sp, letterSpacing = 3.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onExit) { Text("Leave black screen") }
-            Button(onClick = onStop) { Text("Stop remote access") }
+            OutlinedButton(onClick = onExit) { Text(stringResource(R.string.remote_leave_black_screen)) }
+            Button(onClick = onStop) { Text(stringResource(R.string.remote_stop_remote_access)) }
         }
-        Text("Goes black again after 10 seconds. Tap to show this.", color = dim, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.remote_black_screen_hint), color = dim, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
 }
 

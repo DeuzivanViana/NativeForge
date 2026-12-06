@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_title">NativeForge closed unexpectedly</string>
+    <string name="crash_more_in_settings">%1$d more in Settings › Crash reports</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_share_hint">Share this report when you describe what you were doing. It stays on this phone unless you share it.</string>
+    <string name="crash_none">No crashes recorded.</string>
+    <string name="crash_delete_all">Delete all</string>
+    <string name="crash_list_hint">Kotlin and native crashes of the IDE are written here (the newest %1$d). Nothing is sent anywhere.</string>
+    <string name="crash_delete_all_title">Delete all crash reports?</string>
+    <plurals name="crash_delete_all_message">
+        <item quantity="one">The saved report is removed from this phone.</item>
+        <item quantity="other">The %1$d saved reports are removed from this phone.</item>
+    </plurals>
+    <string name="crash_share_chooser">Share crash report</string>
+</resources>

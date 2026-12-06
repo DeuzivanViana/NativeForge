@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.packages
 
+import io.nativeforge.app.R
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.di.AppContainer
@@ -19,7 +21,12 @@ data class PackageRow(val info: PackageInfo, val installed: Boolean) {
     val isAndroidLibrary: Boolean get() = info.sourceId.startsWith("nativeforge")
 }
 
-enum class PackageFilter(val label: String) { ALL("All"), ANDROID("Android graphics"), TERMUX("Termux"), INSTALLED("Installed") }
+enum class PackageFilter(@StringRes val label: Int) {
+    ALL(R.string.packages_filter_all),
+    ANDROID(R.string.packages_filter_android),
+    TERMUX(R.string.packages_filter_termux),
+    INSTALLED(R.string.packages_filter_installed),
+}
 
 data class PackagesUiState(
     val query: String = "",
@@ -77,10 +84,10 @@ class PackagesViewModel(private val container: AppContainer) : ViewModel() {
             manager.install(listOf(name)).collect { event ->
                 val status = when (event) {
                     is InstallEvent.Preparing -> event.message
-                    is InstallEvent.Resolved -> "Installing ${event.packages.joinToString { it.name }}"
-                    is InstallEvent.Extracting -> "Extracting ${event.pkg.name}…"
+                    is InstallEvent.Resolved -> container.strings.get(R.string.packages_installing, event.packages.joinToString { it.name })
+                    is InstallEvent.Extracting -> container.strings.get(R.string.packages_extracting, event.pkg.name)
                     is InstallEvent.Failed -> event.error.message
-                    InstallEvent.Completed -> "$name installed"
+                    InstallEvent.Completed -> container.strings.get(R.string.packages_installed, name)
                     else -> null
                 }
                 if (status != null) ui.update { it.copy(status = status) }
@@ -93,7 +100,7 @@ class PackagesViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             ui.update { it.copy(busyPackage = name) }
             val result = manager.uninstall(name)
-            ui.update { it.copy(busyPackage = null, status = (result as? Outcome.Failure)?.error?.message ?: "$name removed") }
+            ui.update { it.copy(busyPackage = null, status = (result as? Outcome.Failure)?.error?.message ?: container.strings.get(R.string.packages_removed, name)) }
         }
     }
 

@@ -1,5 +1,6 @@
 package io.nativeforge.app.run
 
+import io.nativeforge.app.R
 import android.content.Context
 import android.content.Intent
 import io.nativeforge.app.di.AppContainer
@@ -23,7 +24,7 @@ object ProgramRunner {
     /** @return an error message, or null when the program was started. */
     fun run(context: Context, container: AppContainer, project: Project, builtArtifact: BuildArtifact): String? {
         val artifact = stageIfOutside(context, builtArtifact)
-            ?: return "Could not copy ${builtArtifact.file.name} to NativeForge's storage to run it"
+            ?: return context.getString(R.string.run_copy_failed, builtArtifact.file.name)
         val environment = container.toolchain.environment()
         return when (project.config.runtime) {
             RuntimeKind.CONSOLE -> {
@@ -125,7 +126,7 @@ object ProgramRunner {
             context,
             container,
             ConsoleRequest(
-                title = "Terminal",
+                title = context.getString(R.string.common_terminal),
                 workingDirectory = container.layout.homeDir.path,
                 shell = shell.executable,
                 arguments = shell.arguments,

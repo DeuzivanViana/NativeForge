@@ -1,5 +1,6 @@
 package io.nativeforge.app.crash
 
+import io.nativeforge.app.R
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -79,7 +80,7 @@ object CrashReporter {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
-        context.startActivity(Intent.createChooser(intent, "Share crash report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.crash_share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** App and device facts written at the top of every report. */

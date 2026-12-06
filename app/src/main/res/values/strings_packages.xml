@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="packages_filter_all">All</string>
+    <string name="packages_filter_android">Android graphics</string>
+    <string name="packages_filter_termux">Termux</string>
+    <string name="packages_filter_installed">Installed</string>
+    <string name="packages_installing">Installing %1$s</string>
+    <string name="packages_extracting">Extracting %1$s…</string>
+    <string name="packages_installed">%1$s installed</string>
+    <string name="packages_removed">%1$s removed</string>
+    <string name="packages_subtitle">Libraries for your projects</string>
+    <string name="packages_search_placeholder">Search (sdl3, raylib, sfml, zlib, ncurses…)</string>
+</resources>

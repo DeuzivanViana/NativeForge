@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.packages
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -58,10 +60,10 @@ fun PackagesScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
-            title = "Packages",
-            subtitle = "Libraries for your projects",
-            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
-            actions = { ToolbarIconButton(Icons.Filled.Refresh, "Refresh", viewModel::refresh) },
+            title = stringResource(R.string.common_packages),
+            subtitle = stringResource(R.string.packages_subtitle),
+            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
+            actions = { ToolbarIconButton(Icons.Filled.Refresh, stringResource(R.string.explorer_refresh), viewModel::refresh) },
         )
         SearchField(state.query, viewModel::setQuery)
         Row(
@@ -72,7 +74,7 @@ fun PackagesScreen(onBack: () -> Unit) {
                 FilterChip(
                     selected = state.filter == filter,
                     onClick = { viewModel.setFilter(filter) },
-                    label = { Text(filter.label, style = MaterialTheme.typography.labelMedium) },
+                    label = { Text(stringResource(filter.label), style = MaterialTheme.typography.labelMedium) },
                     modifier = Modifier.height(28.dp),
                 )
             }
@@ -119,7 +121,7 @@ fun PackagesScreen(onBack: () -> Unit) {
                             }
                             if (row.installed) {
                                 Spacer(Modifier.width(6.dp))
-                                Tag("Installed", color = LocalDiagnosticColors.current.success)
+                                Tag(stringResource(R.string.packages_filter_installed), color = LocalDiagnosticColors.current.success)
                             }
                         }
                         Text(
@@ -133,10 +135,10 @@ fun PackagesScreen(onBack: () -> Unit) {
                     when {
                         state.busyPackage == row.info.name -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         row.installed -> TextButton(onClick = { viewModel.uninstall(row.info.name) }) {
-                            Text("Remove", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
                         }
                         else -> TextButton(onClick = { viewModel.install(row.info.name) }, enabled = state.busyPackage == null) {
-                            Text("Install", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.action_install), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -158,7 +160,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
             Spacer(Modifier.width(6.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
-                    Text("Search (sdl3, raylib, sfml, zlib, ncurses…)", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.packages_search_placeholder), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
                 BasicTextField(
                     value = query,
