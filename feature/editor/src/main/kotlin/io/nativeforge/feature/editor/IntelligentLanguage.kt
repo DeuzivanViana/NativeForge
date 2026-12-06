@@ -16,6 +16,7 @@ import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 import io.nativeforge.core.lsp.CompletionKind
+import io.nativeforge.core.lsp.CompletionTriggers
 import io.nativeforge.core.lsp.CompletionResult
 import io.nativeforge.core.lsp.Position
 import io.nativeforge.core.lsp.TextEdit
@@ -43,6 +44,8 @@ internal class IntelligentLanguage(
     /** Replaces the base language's analyzer (highlighting), or null to keep it. */
     private val analyzer: AnalyzeManager?,
     private val intelligence: () -> EditorIntelligence?,
+    /** True when the user asked for completion at this caret position (Ctrl+Space, toolbar). */
+    private val requestedAt: (Position) -> Boolean = { false },
 ) : Language {
 
     override fun requireAutoComplete(
@@ -51,19 +54,21 @@ internal class IntelligentLanguage(
         publisher: CompletionPublisher,
         extraArguments: Bundle,
     ) {
+        val caret = Position(position.line, position.column)
+        val line = content.getLine(position.line)
+        // Typing `;`, `)` or a space asks too: show nothing then, or Enter would insert the
+        // first suggestion (issue #51).
+        if (!requestedAt(caret) && !CompletionTriggers.shouldComplete(line, position.column)) return
         val provider = intelligence()
         val result = provider?.let {
-            runCatching { it.completion(path, content.reference.toString(), Position(position.line, position.column)) }.getOrNull()
+            runCatching { it.completion(path, content.reference.toString(), caret) }.getOrNull()
         }
+        publisher.checkCancelled()
         if (result == null) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
             return
         }
-        publisher.checkCancelled()
-        val line = content.getLine(position.line)
-        var start = position.column
-        while (start > 0 && (line[start - 1].isLetterOrDigit() || line[start - 1] == '_')) start--
-        val prefix = line.substring(start, position.column)
+        val prefix = line.substring(CompletionTriggers.wordStart(line, position.column), position.column)
         publisher.setComparator(compareBy<CompletionItem> { it.sortText ?: "" }.thenBy { it.label.toString() })
         publisher.addItems(result.items.map { LspEditorCompletionItem(it, prefix.length) })
     }

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -116,8 +117,16 @@ class LspClient(private val connection: JsonRpcConnection) {
 
     fun didClose(uri: String) = connection.notify("textDocument/didClose", documentParams(uri))
 
-    fun completion(uri: String, position: Position): CompletableFuture<CompletionResult> =
-        connection.request("textDocument/completion", positionParams(uri, position)).thenApply(LspDecoding::completion)
+    /**
+     * Completion at [position]. Cancelling the returned future also cancels the request at the
+     * server, so outdated requests (the user kept typing) don't hold up the next ones.
+     */
+    fun completion(uri: String, position: Position): CompletableFuture<CompletionResult> {
+        val request = connection.request("textDocument/completion", positionParams(uri, position))
+        val result = request.thenApply(LspDecoding::completion)
+        result.whenComplete { _, error -> if (error is CancellationException) connection.cancel(request) }
+        return result
+    }
 
     fun hover(uri: String, position: Position): CompletableFuture<String?> =
         connection.request("textDocument/hover", positionParams(uri, position)).thenApply(LspDecoding::hover)

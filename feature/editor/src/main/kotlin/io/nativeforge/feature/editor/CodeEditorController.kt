@@ -10,6 +10,7 @@ import io.github.rosemoe.sora.lang.diagnostic.DiagnosticDetail
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
+import io.nativeforge.core.lsp.CompletionTriggers
 import io.nativeforge.core.lsp.DiagnosticSeverity
 import io.nativeforge.core.lsp.LspDiagnostic
 import io.nativeforge.core.lsp.Position
@@ -121,6 +122,9 @@ class CodeEditorController {
         view.typefaceText = Typeface.MONOSPACE
         view.typefaceLineNumber = Typeface.MONOSPACE
         view.setPinLineNumber(true)
+        // Enter on a phone keyboard makes a new line; it accepts a suggestion only once one is
+        // highlighted (arrow keys). Tap a suggestion or press the toolbar's Tab to accept it.
+        view.props.selectCompletionItemOnEnterForSoftKbd = false
         // Pinch zoom stays inside the sizes Settings offers (sora's own limits are 8 to 26 sp).
         view.setScaleTextSizes(spToPx(view, EditorFontSize.RANGE.first.toFloat()), spToPx(view, EditorFontSize.RANGE.last.toFloat()))
         applyPreferences(preferences)
@@ -157,18 +161,9 @@ class CodeEditorController {
 
     /** `.`, `->` and `::` open the completion list, as in desktop IDEs. */
     private fun isMemberAccessTrigger(event: ContentChangeEvent): Boolean {
-        val inserted = event.changedText
-        if (inserted.length != 1 || intelligence == null) return false
-        val text = event.editor.text
-        val line = event.changeStart.line
-        val column = event.changeStart.column
-        val previous = if (column > 0) text.charAt(line, column - 1) else ' '
-        return when (inserted[0]) {
-            '.' -> !previous.isDigit()
-            '>' -> previous == '-'
-            ':' -> previous == ':'
-            else -> false
-        }
+        if (event.changedText.length != 1 || intelligence == null) return false
+        val end = event.changeEnd
+        return CompletionTriggers.isMemberAccess(event.editor.text.getLine(end.line), end.column)
     }
 
     internal fun detach() {
@@ -252,6 +247,7 @@ class CodeEditorController {
 
     fun open(document: EditorDocument) {
         this.document = document
+        completionRequestedAt = null
         val view = editor ?: run { pendingDocument = document; return }
         // Drop the old language first: setText would make it copy and analyze the new text.
         highlighter = null
@@ -273,7 +269,7 @@ class CodeEditorController {
         if (mode == HighlightMode.OFF) return EmptyLanguage()
         val textMate = TextMateLanguage.create(scope, mode == HighlightMode.FULL)
         val analyzer = ProgressiveTextMateAnalyzer(textMate, mode).also { highlighter = it }
-        return IntelligentLanguage(textMate, document.path, analyzer) { intelligence }
+        return IntelligentLanguage(textMate, document.path, analyzer, { intelligence }, { it == completionRequestedAt })
     }
 
     /** Tells the highlighter which lines are on screen. */
@@ -351,9 +347,23 @@ class CodeEditorController {
         return line.substring(start, end)
     }
 
+    /** Caret position of the last explicit completion request; completion shows there even with no word typed. */
+    @Volatile private var completionRequestedAt: Position? = null
+
     /** Opens the completion list now (Ctrl+Space). */
     fun requestCompletion() {
+        completionRequestedAt = caretPosition()
         runCatching { editor?.getComponent(EditorAutoCompletion::class.java)?.requireCompletion() }
+    }
+
+    /** Accepts the highlighted suggestion, or the first one, when the completion list is open. */
+    private fun acceptCompletion(): Boolean {
+        val completion = editor?.getComponent(EditorAutoCompletion::class.java) ?: return false
+        return runCatching {
+            if (!completion.isShowing) return@runCatching false
+            if (completion.currentPosition == -1) completion.moveDown()
+            completion.select()
+        }.getOrDefault(false)
     }
 
     /** Applies LSP text edits to the open document as one undo step. */
@@ -459,8 +469,14 @@ class CodeEditorController {
         editor?.insertText(text, caretOffset)
     }
 
-    /** Inserts one indentation step (spaces, [EditorPreferences.tabWidth] wide). */
-    fun insertTab() = insert(" ".repeat(preferences.tabWidth))
+    /**
+     * Accepts the open completion suggestion, as Tab does in desktop IDEs; otherwise inserts
+     * one indentation step (spaces, [EditorPreferences.tabWidth] wide).
+     */
+    fun insertTab() {
+        if (acceptCompletion()) return
+        insert(" ".repeat(preferences.tabWidth))
+    }
 
     fun undo() { editor?.undo(); refreshUndoState() }
     fun redo() { editor?.redo(); refreshUndoState() }
