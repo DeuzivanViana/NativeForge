@@ -42,6 +42,7 @@ object ProgramRunner {
                             needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty(),
                         ),
                         fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
+                        performanceOverlay = project.config.performanceOverlay,
                     ),
                 )
                 null
@@ -69,6 +70,7 @@ object ProgramRunner {
             orientation = project.config.export.orientation,
             immersive = project.config.export.immersive,
             keepScreenOn = project.config.export.keepScreenOn,
+            performanceOverlay = project.config.performanceOverlay,
         )
     }
 

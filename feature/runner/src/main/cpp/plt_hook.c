@@ -24,7 +24,17 @@ struct context {
     struct nf_plt_hook* hooks;
     size_t count;
     int patched;
+    int programs_only;
 };
+
+static int is_system_library(const char* path) {
+    static const char* const roots[] = {"/system/", "/vendor/", "/apex/", "/product/", "/odm/", "/system_ext/"};
+    if (path == NULL || path[0] != '/') return 1; // the main executable (app_process) and the linker
+    for (size_t i = 0; i < sizeof(roots) / sizeof(roots[0]); i++) {
+        if (strncmp(path, roots[i], strlen(roots[i])) == 0) return 1;
+    }
+    return 0;
+}
 
 // Bionic leaves the dynamic section's addresses relative to the load bias; glibc rewrites
 // most of them to absolute addresses when it loads the library.
@@ -58,6 +68,7 @@ static int visit(struct dl_phdr_info* info, size_t size, void* data) {
         }
     }
     if (base == 0 || dynamic == NULL) return 0;
+    if (ctx->programs_only && is_system_library(info->dlpi_name)) return 0;
 
     const ElfW(Sym)* symbols = NULL;
     const char* strings = NULL;
@@ -95,7 +106,13 @@ static int visit(struct dl_phdr_info* info, size_t size, void* data) {
 }
 
 int nf_plt_hook_all(struct nf_plt_hook* hooks, size_t count) {
-    struct context ctx = { hooks, count, 0 };
+    struct context ctx = { hooks, count, 0, 0 };
+    dl_iterate_phdr(visit, &ctx);
+    return ctx.patched;
+}
+
+int nf_plt_hook_programs(struct nf_plt_hook* hooks, size_t count) {
+    struct context ctx = { hooks, count, 0, 1 };
     dl_iterate_phdr(visit, &ctx);
     return ctx.patched;
 }

@@ -7,6 +7,7 @@ import android.system.Os
 import android.util.Log
 import android.view.View
 import android.widget.Toast
+import io.nativeforge.feature.metrics.PerformanceOverlay
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -48,6 +49,20 @@ class NativeProgramActivity : NativeActivity() {
         immersive = spec.immersive
         remote = RemoteHost.fromIntent(this)?.also(::showInBrowser)
         remoteReady.countDown()
+        // The shim loaded the program in super.onCreate, so its present calls can be hooked now.
+        performance = RunnerPerformance.create(this, spec, streamed = remote != null)
+    }
+
+    private var performance: PerformanceOverlay? = null
+
+    override fun onStart() {
+        super.onStart()
+        performance?.onStart()
+    }
+
+    override fun onStop() {
+        performance?.onStop()
+        super.onStop()
     }
 
     @Volatile private var remote: RemoteHost? = null
@@ -105,6 +120,7 @@ class NativeProgramActivity : NativeActivity() {
     }
 
     override fun onDestroy() {
+        performance?.onDestroy()
         remote?.close()
         super.onDestroy()
         // Native globals cannot be unloaded; end the process so the next run starts clean.

@@ -10,6 +10,7 @@ android {
 dependencies {
     api(libs.termux.terminal.view)
     api(libs.termux.terminal.emulator)
+    implementation(projects.feature.metrics)
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
 }

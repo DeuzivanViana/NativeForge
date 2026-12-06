@@ -12,3 +12,7 @@ struct nf_plt_hook {
 // Points every loaded library's PLT slots for the given symbols at their replacements.
 // Returns how many slots were changed.
 int nf_plt_hook_all(struct nf_plt_hook* hooks, size_t count);
+
+// Like nf_plt_hook_all, but leaves the system's libraries (/system, /vendor, /apex...)
+// alone: only the program and the libraries it brought are changed.
+int nf_plt_hook_programs(struct nf_plt_hook* hooks, size_t count);

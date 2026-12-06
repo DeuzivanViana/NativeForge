@@ -24,6 +24,7 @@ android {
 
 dependencies {
     api(projects.core.project)
+    implementation(projects.feature.metrics)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.core.ktx)
 }

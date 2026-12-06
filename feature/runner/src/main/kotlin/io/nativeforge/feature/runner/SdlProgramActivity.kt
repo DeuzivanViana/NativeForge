@@ -6,6 +6,7 @@ import android.os.Process
 import android.system.Os
 import android.util.Log
 import io.nativeforge.core.project.runtime.LaunchSpec
+import io.nativeforge.feature.metrics.PerformanceOverlay
 import org.libsdl.app.SDLActivity
 
 /**
@@ -28,6 +29,20 @@ class SdlProgramActivity : SDLActivity() {
         super.onCreate(savedInstanceState)
         spec?.let { RunnerWindow.apply(this, it) }
         remote?.let { SdlHosts.startInBrowser(this, it) { resumeNativeThread() } }
+        // SDL loaded the program in super.onCreate; its thread starts once the surface exists.
+        performance = RunnerPerformance.create(this, spec, streamed = remote != null)
+    }
+
+    private var performance: PerformanceOverlay? = null
+
+    override fun onStart() {
+        super.onStart()
+        performance?.onStart()
+    }
+
+    override fun onStop() {
+        performance?.onStop()
+        super.onStop()
     }
 
     /** SDL puts its surface in the content view; a streamed run shows it on the remote host instead. */
@@ -63,6 +78,7 @@ class SdlProgramActivity : SDLActivity() {
     override fun getArguments(): Array<String> = spec?.arguments?.toTypedArray() ?: emptyArray()
 
     override fun onDestroy() {
+        performance?.onDestroy()
         remote?.close()
         super.onDestroy()
         SdlHosts.endProcessIfFinishing(this)

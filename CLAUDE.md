@@ -31,6 +31,7 @@ Read only what the task needs. Deeper docs:
 | `feature/terminal` | Android | `ConsoleActivity` (Termux terminal-view, PTY) |
 | `feature/runner` | Android | program hosts (NativeActivity, SDL3, SDL2) in `:runner` process; native shim in `src/main/cpp`; SDL Java glue in `java/org/libsdl/{app,sdl2}` (vendored, don't edit) |
 | `feature/assets` | Android | asset viewer (images, audio, GLES model preview) |
+| `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |
 | `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), Slint platform on SDL3 (`slint/slint_nativeforge.h`) |
