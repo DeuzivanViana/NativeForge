@@ -33,8 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.CMakeGenerator
 import io.nativeforge.core.project.model.Language
@@ -96,7 +99,7 @@ fun ProjectCard(summary: ProjectSummary, onOpen: () -> Unit, onDelete: () -> Uni
                 }
                 if (summary.project.isExternal) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.FolderOpen, contentDescription = "Folder on the phone", tint = colors.onSurfaceVariant, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.home_project_external), tint = colors.onSurfaceVariant, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(
                             summary.project.root.path.removePrefix("/storage/emulated/0/"),
@@ -116,19 +119,19 @@ fun ProjectCard(summary: ProjectSummary, onOpen: () -> Unit, onDelete: () -> Uni
                 )
             }
             Box {
-                ToolbarIconButton(Icons.Filled.MoreVert, "Project actions", { menuOpen = true })
+                ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.home_project_actions), { menuOpen = true })
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Open", style = MaterialTheme.typography.bodyMedium) },
+                        text = { Text(stringResource(R.string.action_open), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { menuOpen = false; onOpen() },
                         modifier = Modifier.height(36.dp),
                     )
                     DropdownMenuItem(
                         text = {
                             if (summary.project.isExternal) {
-                                Text("Remove from list", style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.home_remove_from_list), style = MaterialTheme.typography.bodyMedium)
                             } else {
-                                Text("Delete", style = MaterialTheme.typography.bodyMedium, color = colors.error)
+                                Text(stringResource(R.string.action_delete), style = MaterialTheme.typography.bodyMedium, color = colors.error)
                             }
                         },
                         onClick = { menuOpen = false; onDelete() },
@@ -147,28 +150,31 @@ private fun runtimeIcon(runtime: RuntimeKind, accent: Color, success: Color, sec
         RuntimeKind.NATIVE_ACTIVITY -> Icons.Filled.SportsEsports to accent
     }
 
+@Composable
 private fun buildLabel(kind: BuildSystemKind, generator: CMakeGenerator): String = when (kind) {
-    BuildSystemKind.SINGLE -> "Built-in"
+    BuildSystemKind.SINGLE -> stringResource(R.string.home_build_builtin)
     BuildSystemKind.CMAKE -> if (generator == CMakeGenerator.NINJA) "CMake" else "CMake·Make"
     BuildSystemKind.MAKE -> "Make"
     BuildSystemKind.NINJA -> "Ninja"
 }
 
+@Composable
 private fun detailLine(summary: ProjectSummary): String = buildList {
-    add(if (summary.sourceFiles == 1) "1 source" else "${summary.sourceFiles} sources")
-    add("edited " + relativeTime(summary.modifiedMillis))
+    add(pluralStringResource(R.plurals.home_source_count, summary.sourceFiles, summary.sourceFiles))
+    add(stringResource(R.string.home_edited, relativeTime(summary.modifiedMillis)))
     summary.branch?.let { add("⎇ $it" + if (summary.changes > 0) " +${summary.changes}" else "") }
 }.joinToString("  ·  ")
 
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago" or a date. */
+@Composable
 internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String {
     val elapsed = (now - millis).coerceAtLeast(0)
     return when {
-        elapsed < TimeUnit.MINUTES.toMillis(1) -> "just now"
-        elapsed < TimeUnit.HOURS.toMillis(1) -> "${TimeUnit.MILLISECONDS.toMinutes(elapsed)} min ago"
-        elapsed < TimeUnit.DAYS.toMillis(1) -> "${TimeUnit.MILLISECONDS.toHours(elapsed)} h ago"
-        elapsed < TimeUnit.DAYS.toMillis(2) -> "yesterday"
-        elapsed < TimeUnit.DAYS.toMillis(7) -> "${TimeUnit.MILLISECONDS.toDays(elapsed)} days ago"
+        elapsed < TimeUnit.MINUTES.toMillis(1) -> stringResource(R.string.home_time_just_now)
+        elapsed < TimeUnit.HOURS.toMillis(1) -> stringResource(R.string.home_time_minutes_ago, TimeUnit.MILLISECONDS.toMinutes(elapsed))
+        elapsed < TimeUnit.DAYS.toMillis(1) -> stringResource(R.string.home_time_hours_ago, TimeUnit.MILLISECONDS.toHours(elapsed))
+        elapsed < TimeUnit.DAYS.toMillis(2) -> stringResource(R.string.home_time_yesterday)
+        elapsed < TimeUnit.DAYS.toMillis(7) -> pluralStringResource(R.plurals.home_time_days_ago, TimeUnit.MILLISECONDS.toDays(elapsed).toInt(), TimeUnit.MILLISECONDS.toDays(elapsed))
         else -> SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(millis))
     }
 }

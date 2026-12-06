@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.settings
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.widthIn
@@ -84,9 +86,9 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
-            title = "Settings",
-            subtitle = "Appearance, editor, terminal, git and packages",
-            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            title = stringResource(R.string.settings_title),
+            subtitle = stringResource(R.string.settings_subtitle),
+            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
         )
         Column(
             Modifier
@@ -97,51 +99,51 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .widthIn(max = 720.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            FormSection("Appearance") {
-                FieldLabel("App theme")
+            FormSection(stringResource(R.string.settings_section_appearance)) {
+                FieldLabel(stringResource(R.string.settings_app_theme))
                 AppThemeList(selected = settings.appTheme, onSelect = repository::setAppTheme)
-                Hint("Choosing an app theme also picks the matching editor theme.")
-                FieldLabel("Editor theme")
+                Hint(stringResource(R.string.settings_app_theme_hint))
+                FieldLabel(stringResource(R.string.settings_editor_theme))
                 EditorThemeList(selected = settings.editor.theme) { theme ->
                     update { it.copy(editor = it.editor.copy(theme = theme)) }
                 }
             }
 
-            FormSection("Editor") {
-                StepperRow("Editor font size", settings.editor.fontSizeSp.roundToInt(), AppSettings.FONT_SIZES) { delta ->
+            FormSection(stringResource(R.string.settings_section_editor)) {
+                StepperRow(stringResource(R.string.settings_editor_font_size), settings.editor.fontSizeSp.roundToInt(), AppSettings.FONT_SIZES) { delta ->
                     update { it.withEditorFontSize(EditorFontSize.step(it.editor.fontSizeSp, delta).toFloat()) }
                 }
-                Hint("Pinch the editor, or press Ctrl+= and Ctrl+-, to change it from the editor too.")
+                Hint(stringResource(R.string.settings_editor_font_size_hint))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tab width", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.settings_tab_width), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     SegmentedChoice(
                         options = AppSettings.TAB_WIDTHS,
                         selected = settings.editor.tabWidth,
                         onSelect = { width -> update { it.copy(editor = it.editor.copy(tabWidth = width)) } },
-                        label = { "$it spaces" },
+                        label = { stringResource(R.string.settings_tab_width_spaces, it) },
                         modifier = Modifier.width(240.dp),
                     )
                 }
-                SwitchRow("Word wrap", settings.editor.wordWrap, { on -> update { it.copy(editor = it.editor.copy(wordWrap = on)) } },
-                    subtitle = "Wrap long lines instead of scrolling sideways")
-                SwitchRow("Line numbers", settings.editor.lineNumbers, { on -> update { it.copy(editor = it.editor.copy(lineNumbers = on)) } })
-                SwitchRow("Highlight current line", settings.editor.highlightCurrentLine,
+                SwitchRow(stringResource(R.string.settings_word_wrap), settings.editor.wordWrap, { on -> update { it.copy(editor = it.editor.copy(wordWrap = on)) } },
+                    subtitle = stringResource(R.string.settings_word_wrap_summary))
+                SwitchRow(stringResource(R.string.settings_line_numbers), settings.editor.lineNumbers, { on -> update { it.copy(editor = it.editor.copy(lineNumbers = on)) } })
+                SwitchRow(stringResource(R.string.settings_highlight_line), settings.editor.highlightCurrentLine,
                     { on -> update { it.copy(editor = it.editor.copy(highlightCurrentLine = on)) } })
-                SwitchRow("Editing toolbar", settings.showEditorToolbar, { on -> update { it.copy(showEditorToolbar = on) } },
-                    subtitle = "Undo, redo, arrows, comment, copy/paste, find")
-                SwitchRow("Symbol row", settings.showSymbolRow, { on -> update { it.copy(showSymbolRow = on) } },
-                    subtitle = "{ } ( ) ; and snippets above the keyboard")
+                SwitchRow(stringResource(R.string.settings_editing_toolbar), settings.showEditorToolbar, { on -> update { it.copy(showEditorToolbar = on) } },
+                    subtitle = stringResource(R.string.settings_editing_toolbar_summary))
+                SwitchRow(stringResource(R.string.settings_symbol_row), settings.showSymbolRow, { on -> update { it.copy(showSymbolRow = on) } },
+                    subtitle = stringResource(R.string.settings_symbol_row_summary))
             }
 
-            FormSection("Code intelligence") {
-                SwitchRow("Completion and live errors", settings.codeIntelligence, { on -> update { it.copy(codeIntelligence = on) } },
-                    subtitle = "clangd: suggestions while typing, red/yellow underlines, go to definition (F12) and rename (F2)")
-                SwitchRow("Enter accepts suggestion", settings.editor.enterAcceptsCompletion,
+            FormSection(stringResource(R.string.settings_section_code_intel)) {
+                SwitchRow(stringResource(R.string.settings_completion), settings.codeIntelligence, { on -> update { it.copy(codeIntelligence = on) } },
+                    subtitle = stringResource(R.string.settings_completion_summary))
+                SwitchRow(stringResource(R.string.settings_enter_accepts), settings.editor.enterAcceptsCompletion,
                     { on -> update { it.copy(editor = it.editor.copy(enterAcceptsCompletion = on)) } },
-                    subtitle = "Enter inserts the highlighted suggestion (the first one). Off: Enter always starts a new line; tap a suggestion or use Tab")
-                SwitchRow("clang-tidy checks", settings.clangTidy, { on -> update { it.copy(clangTidy = on) } },
-                    subtitle = "Extra warnings about likely bugs and slow code (uses more CPU)")
-                FieldLabel("Format style (when the project has no .clang-format)")
+                    subtitle = stringResource(R.string.settings_enter_accepts_summary))
+                SwitchRow(stringResource(R.string.settings_clang_tidy), settings.clangTidy, { on -> update { it.copy(clangTidy = on) } },
+                    subtitle = stringResource(R.string.settings_clang_tidy_summary))
+                FieldLabel(stringResource(R.string.settings_format_style))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     io.nativeforge.core.codeintel.FormatStyle.entries.forEach { style ->
                         androidx.compose.material3.FilterChip(
@@ -151,52 +153,52 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                SwitchRow("Format on save", settings.formatOnSave, { on -> update { it.copy(formatOnSave = on) } },
-                    subtitle = "Run clang-format on C/C++ files when saving (Shift+Alt+F formats any time)")
+                SwitchRow(stringResource(R.string.settings_format_on_save), settings.formatOnSave, { on -> update { it.copy(formatOnSave = on) } },
+                    subtitle = stringResource(R.string.settings_format_on_save_summary))
             }
 
-            FormSection("Workspace") {
-                SwitchRow("Auto save", settings.autoSave, { on -> update { it.copy(autoSave = on) } },
-                    subtitle = "Save files when leaving a project or the app")
-                SwitchRow("Swipe to open the explorer", settings.explorerSwipe, { on -> update { it.copy(explorerSwipe = on) } },
-                    subtitle = "Off: only the folder button opens it, so scrolling code never pulls it out")
+            FormSection(stringResource(R.string.settings_section_workspace)) {
+                SwitchRow(stringResource(R.string.settings_auto_save), settings.autoSave, { on -> update { it.copy(autoSave = on) } },
+                    subtitle = stringResource(R.string.settings_auto_save_summary))
+                SwitchRow(stringResource(R.string.settings_explorer_swipe), settings.explorerSwipe, { on -> update { it.copy(explorerSwipe = on) } },
+                    subtitle = stringResource(R.string.settings_explorer_swipe_summary))
             }
 
-            FormSection("Terminal") {
-                StepperRow("Terminal font size", settings.terminalFontSizeSp, AppSettings.TERMINAL_FONT_SIZES) { delta ->
+            FormSection(stringResource(R.string.settings_section_terminal)) {
+                StepperRow(stringResource(R.string.settings_terminal_font_size), settings.terminalFontSizeSp, AppSettings.TERMINAL_FONT_SIZES) { delta ->
                     update { it.withTerminalFontSize(it.terminalFontSizeSp + delta) }
                 }
-                Hint("The terminal always uses a black background. Pinch to zoom while it is open; the size is kept here.")
+                Hint(stringResource(R.string.settings_terminal_hint))
             }
 
-            FormSection("Git") {
-                NfTextField(settings.gitName, { value -> update { it.copy(gitName = value) } }, label = "Author name", placeholder = "Your Name")
+            FormSection(stringResource(R.string.settings_section_git)) {
+                NfTextField(settings.gitName, { value -> update { it.copy(gitName = value) } }, label = stringResource(R.string.settings_git_author_name), placeholder = stringResource(R.string.settings_git_author_name_placeholder))
                 NfTextField(
                     settings.gitEmail,
                     { value -> update { it.copy(gitEmail = value) } },
-                    label = "Author e-mail",
+                    label = stringResource(R.string.settings_git_author_email),
                     placeholder = "you@example.com",
-                    supportingText = "Written into commits you make in the Changes tab of the explorer.",
+                    supportingText = stringResource(R.string.settings_git_author_email_hint),
                     keyboardType = KeyboardType.Email,
                 )
             }
 
-            FormSection("Package repositories") {
+            FormSection(stringResource(R.string.settings_section_repositories)) {
                 PackageRepositories(settings.packageRepositories) { urls ->
                     update { it.copy(packageRepositories = urls) }
                     container.applyPackageRepositories(urls)
                 }
             }
 
-            FormSection("Crash reports") {
+            FormSection(stringResource(R.string.settings_section_crash_reports)) {
                 CrashReportList()
             }
 
-            FormSection("About") {
-                InfoRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                InfoRow("Device ABI", container.abi.androidName)
+            FormSection(stringResource(R.string.settings_section_about)) {
+                InfoRow(stringResource(R.string.settings_about_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                InfoRow(stringResource(R.string.settings_about_abi), container.abi.androidName)
                 InfoRow("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                InfoRow("Toolchain", if (container.toolchain.missingComponents().isEmpty()) "Installed" else "Not installed")
+                InfoRow(stringResource(R.string.settings_about_toolchain), if (container.toolchain.missingComponents().isEmpty()) stringResource(R.string.settings_toolchain_installed) else stringResource(R.string.settings_toolchain_not_installed))
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -213,7 +215,7 @@ private fun AppThemeList(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
     Column {
         if (expanded) {
             val (dark, light) = remember { AppTheme.entries.partition { it.palette.isDark } }
-            listOf("Dark" to dark, "Light" to light).forEach { (group, themes) ->
+            listOf(stringResource(R.string.common_dark) to dark, stringResource(R.string.common_light) to light).forEach { (group, themes) ->
                 Hint(group)
                 themes.forEach { theme -> AppThemeRow(theme, theme == selected, onClick = { onSelect(theme) }) }
             }
@@ -221,7 +223,7 @@ private fun AppThemeList(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
             AppThemeRow(selected, selected = true, onClick = { expanded = true })
         }
         TextButton(onClick = { expanded = !expanded }) {
-            Text(if (expanded) "Show fewer" else "Show all ${AppTheme.entries.size} app themes")
+            Text(if (expanded) stringResource(R.string.common_show_fewer) else stringResource(R.string.settings_show_all_app_themes, AppTheme.entries.size))
         }
     }
 }
@@ -259,7 +261,7 @@ private fun AppThemeRow(theme: AppTheme, selected: Boolean, onClick: () -> Unit)
         }
         Spacer(Modifier.width(12.dp))
         Text(theme.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.common_selected), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -270,7 +272,7 @@ private fun EditorThemeList(selected: EditorTheme, onSelect: (EditorTheme) -> Un
     Column {
         if (expanded) {
             val (dark, light) = remember { EditorTheme.entries.partition { it.isDark } }
-            listOf("Dark" to dark, "Light" to light).forEach { (group, themes) ->
+            listOf(stringResource(R.string.common_dark) to dark, stringResource(R.string.common_light) to light).forEach { (group, themes) ->
                 Hint(group)
                 themes.forEach { theme -> EditorThemeRow(theme, theme == selected, onClick = { onSelect(theme) }) }
             }
@@ -278,7 +280,7 @@ private fun EditorThemeList(selected: EditorTheme, onSelect: (EditorTheme) -> Un
             EditorThemeRow(selected, selected = true, onClick = { expanded = true })
         }
         TextButton(onClick = { expanded = !expanded }) {
-            Text(if (expanded) "Show fewer" else "Show all ${EditorTheme.entries.size} editor themes")
+            Text(if (expanded) stringResource(R.string.common_show_fewer) else stringResource(R.string.settings_show_all_editor_themes, EditorTheme.entries.size))
         }
     }
 }
@@ -322,7 +324,7 @@ private fun EditorThemeRow(theme: EditorTheme, selected: Boolean, onClick: () ->
         }
         Spacer(Modifier.width(12.dp))
         Text(theme.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.common_selected), modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -341,9 +343,9 @@ private fun StepperRow(label: String, value: Int, range: IntRange, onStep: (Int)
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ToolbarIconButton(Icons.Filled.Remove, "Smaller", { onStep(-1) }, enabled = value > range.first)
+                ToolbarIconButton(Icons.Filled.Remove, stringResource(R.string.settings_font_smaller), { onStep(-1) }, enabled = value > range.first)
                 Text("$value sp", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(52.dp), textAlign = TextAlign.Center)
-                ToolbarIconButton(Icons.Filled.Add, "Larger", { onStep(1) }, enabled = value < range.last)
+                ToolbarIconButton(Icons.Filled.Add, stringResource(R.string.settings_font_larger), { onStep(1) }, enabled = value < range.last)
             }
         }
     }
@@ -373,11 +375,11 @@ private fun PackageRepositories(urls: List<String>, onChange: (List<String>) -> 
     val trimmed = draft.trim()
     val error = when {
         trimmed.isEmpty() -> null
-        !AppContainer.isRepositoryUrl(trimmed) -> "Use an https:// address of an index.json"
-        trimmed in urls -> "Already added"
+        !AppContainer.isRepositoryUrl(trimmed) -> stringResource(R.string.settings_repo_error_https)
+        trimmed in urls -> stringResource(R.string.settings_repo_error_duplicate)
         else -> null
     }
-    Hint("Packages from these indexes are prebuilt binaries that neither NativeForge nor F-Droid has checked. Add only indexes you trust.")
+    Hint(stringResource(R.string.settings_repo_warning))
     urls.forEach { url ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -388,7 +390,7 @@ private fun PackageRepositories(urls: List<String>, onChange: (List<String>) -> 
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            ToolbarIconButton(Icons.Filled.Remove, "Remove $url", onClick = { onChange(urls - url) })
+            ToolbarIconButton(Icons.Filled.Remove, stringResource(R.string.settings_repo_remove, url), onClick = { onChange(urls - url) })
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -401,7 +403,7 @@ private fun PackageRepositories(urls: List<String>, onChange: (List<String>) -> 
             monospace = true,
             keyboardType = KeyboardType.Uri,
         )
-        ToolbarIconButton(Icons.Filled.Add, "Add repository", onClick = {
+        ToolbarIconButton(Icons.Filled.Add, stringResource(R.string.settings_repo_add), onClick = {
             if (trimmed.isNotEmpty() && error == null) { onChange(urls + trimmed); draft = "" }
         })
     }

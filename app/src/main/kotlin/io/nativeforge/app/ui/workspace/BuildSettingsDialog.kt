@@ -14,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.CMakeGenerator
 import io.nativeforge.core.project.model.Project
@@ -59,12 +61,12 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     }
 
     NfDialog(
-        title = "Build settings",
+        title = stringResource(R.string.build_settings_title),
         subtitle = project.name,
         onDismiss = onDismiss,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Save", {
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.action_save), {
                 onSave {
                     it.copy(
                         buildSystem = buildSystem,
@@ -88,7 +90,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
             Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            FormSection("Build with") {
+            FormSection(stringResource(R.string.build_settings_section_build_with)) {
                 SegmentedChoice(
                     options = BuildSystemKind.entries,
                     selected = buildSystem,
@@ -99,18 +101,18 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                 )
                 Hint(
                     when (buildSystem) {
-                        BuildSystemKind.SINGLE -> "NativeForge compiles every C/C++ file in the source folder. No build script needed."
-                        BuildSystemKind.CMAKE -> "Runs CMakeLists.txt. Libraries from More › Libraries are linked into every target."
-                        BuildSystemKind.MAKE -> "Runs the Makefile with GNU Make. CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS are set for Android; desktop Makefiles calling gcc or g++ get the project's libraries and the right program type automatically."
-                        BuildSystemKind.NINJA -> "Runs build.ninja directly. clang finds the Android sysroot on its own."
+                        BuildSystemKind.SINGLE -> stringResource(R.string.build_settings_single_hint)
+                        BuildSystemKind.CMAKE -> stringResource(R.string.build_settings_cmake_hint)
+                        BuildSystemKind.MAKE -> stringResource(R.string.build_settings_make_hint)
+                        BuildSystemKind.NINJA -> stringResource(R.string.build_settings_ninja_hint)
                     },
                 )
                 if (scripts.values.count { it } < BuildSystemKind.entries.size) {
-                    Hint("Greyed out options need their script (CMakeLists.txt, Makefile or build.ninja) in the project root.")
+                    Hint(stringResource(R.string.build_settings_greyed_hint))
                 }
                 when (buildSystem) {
                     BuildSystemKind.CMAKE -> {
-                        FieldLabel("CMake generator")
+                        FieldLabel(stringResource(R.string.build_settings_cmake_generator))
                         SegmentedChoice(
                             options = CMakeGenerator.entries,
                             selected = generator,
@@ -118,46 +120,46 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                             label = { it.cmakeName },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        NfTextField(cmakeTarget, { cmakeTarget = it }, label = "Target", placeholder = "all targets", monospace = true)
+                        NfTextField(cmakeTarget, { cmakeTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_all_targets), monospace = true)
                     }
                     BuildSystemKind.MAKE, BuildSystemKind.NINJA ->
-                        NfTextField(buildTarget, { buildTarget = it }, label = "Target", placeholder = "default target", monospace = true)
+                        NfTextField(buildTarget, { buildTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_default_target), monospace = true)
                     BuildSystemKind.SINGLE -> {
-                        NfTextField(sourceDir, { sourceDir = it }, label = "Source folder", placeholder = ". (project root)", monospace = true)
+                        NfTextField(sourceDir, { sourceDir = it }, label = stringResource(R.string.build_settings_source_folder), placeholder = stringResource(R.string.build_settings_source_folder_placeholder), monospace = true)
                         NfTextField(
                             precompiledHeader,
                             { precompiledHeader = it },
-                            label = "Precompiled header",
-                            placeholder = "none (for example src/pch.h)",
-                            supportingText = "Compiled once and loaded by every source: put the big library headers (raylib.h, <vector>, imgui.h) in it.",
+                            label = stringResource(R.string.build_settings_pch),
+                            placeholder = stringResource(R.string.build_settings_pch_placeholder),
+                            supportingText = stringResource(R.string.build_settings_pch_hint),
                             monospace = true,
                         )
                     }
                 }
                 SwitchRow(
-                    title = "Compiler cache (ccache)",
+                    title = stringResource(R.string.build_settings_ccache),
                     checked = compilerCache,
                     onCheckedChange = { compilerCache = it },
-                    subtitle = "Reuses earlier compiles after a clean or a debug/release switch. Needs the ccache package (pkg install ccache).",
+                    subtitle = stringResource(R.string.build_settings_ccache_summary),
                 )
                 if (buildSystem != BuildSystemKind.SINGLE) {
                     NfTextField(
                         arguments,
                         { arguments = it },
-                        label = "Extra arguments",
-                        placeholder = if (buildSystem == BuildSystemKind.CMAKE) "passed to the build tool" else "VERBOSE=1",
+                        label = stringResource(R.string.build_settings_extra_args),
+                        placeholder = if (buildSystem == BuildSystemKind.CMAKE) stringResource(R.string.build_settings_extra_args_cmake_placeholder) else "VERBOSE=1",
                         monospace = true,
                     )
                 }
             }
-            FormSection("Run as") {
+            FormSection(stringResource(R.string.build_settings_section_run_as)) {
                 SegmentedChoice(
                     options = listOf(RuntimeKind.CONSOLE, RuntimeKind.NATIVE_ACTIVITY, RuntimeKind.SDL3, RuntimeKind.SDL2),
                     selected = runtime,
                     onSelect = { runtime = it },
                     label = {
                         when (it) {
-                            RuntimeKind.CONSOLE -> "Terminal"
+                            RuntimeKind.CONSOLE -> stringResource(R.string.common_terminal)
                             RuntimeKind.NATIVE_ACTIVITY -> "NativeActivity"
                             RuntimeKind.SDL2 -> "SDL2"
                             else -> "SDL3"
@@ -167,27 +169,27 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                 )
                 Hint(
                     if (runtime == RuntimeKind.CONSOLE) {
-                        "The program is an executable; it runs in the terminal."
+                        stringResource(R.string.build_settings_run_console_hint)
                     } else {
-                        "The program is a shared library (.so) shown full screen: raylib, SFML, OpenGL ES, Vulkan (NativeActivity), SDL3 or SDL2."
+                        stringResource(R.string.build_settings_run_graphical_hint)
                     },
                 )
                 NfTextField(
                     artifact,
                     { artifact = it },
-                    label = "Program file",
-                    placeholder = if (buildSystem == BuildSystemKind.SINGLE) "build/debug/…" else "found automatically",
-                    supportingText = "Relative to the project. Empty: the build's default, or the newest program it wrote.",
+                    label = stringResource(R.string.build_settings_program_file),
+                    placeholder = if (buildSystem == BuildSystemKind.SINGLE) "build/debug/…" else stringResource(R.string.build_settings_found_automatically),
+                    supportingText = stringResource(R.string.build_settings_program_file_hint),
                     monospace = true,
                 )
                 SwitchRow(
-                    title = "Performance overlay",
+                    title = stringResource(R.string.build_settings_overlay),
                     checked = performanceOverlay,
                     onCheckedChange = { performanceOverlay = it },
                     subtitle = if (runtime == RuntimeKind.CONSOLE) {
-                        "Shows the program's CPU, memory and threads above the terminal while it runs. Tap the bar for details."
+                        stringResource(R.string.build_settings_overlay_console_summary)
                     } else {
-                        "Shows FPS, frame times, CPU, memory, threads, and GPU and battery data where the phone allows, over the program. Tap it to collapse or expand, drag to move. Exported apps never show it."
+                        stringResource(R.string.build_settings_overlay_graphical_summary)
                     },
                 )
             }

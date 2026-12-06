@@ -30,9 +30,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.nativeforge.app.R
 import io.nativeforge.core.packages.model.PackageInfo
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.ui.component.DialogPrimaryButton
@@ -69,13 +71,13 @@ fun LibrariesDialog(
         .take(if (query.isBlank()) 40 else 80)
 
     NfDialog(
-        title = "Project libraries",
-        subtitle = "Link any number of libraries; their dependencies come along",
+        title = stringResource(R.string.libraries_title),
+        subtitle = stringResource(R.string.libraries_subtitle),
         onDismiss = onDismiss,
         maxWidth = 640.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Save", onClick = {
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.action_save), onClick = {
                 viewModel.updateLibraries(selected.toList(), compilerFlags.splitFlags(), linkerFlags.splitFlags())
                 onDismiss()
             })
@@ -83,18 +85,18 @@ fun LibrariesDialog(
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
-                FieldLabel("In this project (${selected.size})")
+                FieldLabel(stringResource(R.string.libraries_in_project, selected.size))
                 if (selected.isEmpty()) {
-                    Text("No libraries yet. Add some below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.libraries_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 selected.forEach { name ->
                     val info = byName[name]
-                    LibraryRow(name, info, trailing = { ToolbarIconButton(Icons.Filled.Close, "Remove $name", { selected.remove(name) }) })
+                    LibraryRow(name, info, trailing = { ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.settings_repo_remove, name), { selected.remove(name) }) })
                     info?.depends?.map { it.substringBefore(' ') }?.filter { it.isNotBlank() && it !in selected && byName[it]?.isBundled() == true }
                         ?.takeIf { it.isNotEmpty() }
                         ?.let { deps ->
                             Text(
-                                "   also links ${deps.joinToString()}",
+                                "   " + stringResource(R.string.libraries_also_links, deps.joinToString()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -102,32 +104,32 @@ fun LibrariesDialog(
                 }
             }
             Column {
-                FieldLabel("Add a library")
-                NfTextField(value = query, onValueChange = { query = it }, placeholder = "Search: box2d, sdl3-image, lua, glm, ncurses…")
+                FieldLabel(stringResource(R.string.libraries_add))
+                NfTextField(value = query, onValueChange = { query = it }, placeholder = stringResource(R.string.libraries_search_placeholder))
                 Spacer(Modifier.size(6.dp))
                 if (catalog.isEmpty()) {
-                    Text("Loading the package list…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.libraries_loading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 candidates.forEach { info ->
                     LibraryRow(info.name, info, onClick = { selected.add(info.name) }, trailing = {
-                        Icon(Icons.Filled.Add, contentDescription = "Add ${info.name}", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.libraries_add_named, info.name), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     })
                 }
             }
             NfTextField(
                 value = compilerFlags,
                 onValueChange = { compilerFlags = it },
-                label = "Extra compiler flags",
+                label = stringResource(R.string.libraries_compiler_flags),
                 placeholder = "-Wall -DDEBUG_DRAW",
                 monospace = true,
             )
             NfTextField(
                 value = linkerFlags,
                 onValueChange = { linkerFlags = it },
-                label = "Extra linker flags",
+                label = stringResource(R.string.libraries_linker_flags),
                 placeholder = "-lncursesw -lz",
                 monospace = true,
-                supportingText = "Termux libraries need their -l flag here; bundled Android libraries link automatically.",
+                supportingText = stringResource(R.string.libraries_linker_flags_hint),
             )
         }
     }

@@ -26,10 +26,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.nativeforge.core.ui.R
 
 /** Padding for compact buttons in dialog footers and forms. */
 val CompactButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
@@ -68,7 +70,7 @@ fun NfDialog(
                             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    ToolbarIconButton(Icons.Filled.Close, "Close", onDismiss)
+                    ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.action_close), onDismiss)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.weight(1f, fill = false)) { content() }
@@ -130,7 +132,7 @@ fun NfConfirmDialog(
         onDismiss = onDismiss,
         maxWidth = 420.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
             DialogPrimaryButton(confirmLabel, onConfirm, destructive = destructive)
         },
     ) {

@@ -110,8 +110,8 @@ class RemoteAccessService : Service() {
         val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notifications.getNotificationChannel(CHANNEL) == null) {
             notifications.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Remote access", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shown while browsers can connect to NativeForge"
+                NotificationChannel(CHANNEL, getString(R.string.remote_title), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = getString(R.string.remote_channel_description)
                     setShowBadge(false)
                 },
             )
@@ -127,21 +127,21 @@ class RemoteAccessService : Service() {
             this, 1, Intent(this, RemoteAccessService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or immutable,
         )
         val text = when {
-            state.error != null -> "Could not start: ${state.error}"
-            !state.running -> "Starting…"
-            state.primaryUrl == null -> "Connect the phone to Wi-Fi or a VPN"
-            state.connectedBrowsers > 0 -> "${state.primaryUrl} · ${state.connectedBrowsers} browser${if (state.connectedBrowsers == 1) "" else "s"} connected"
+            state.error != null -> getString(R.string.remote_start_failed, state.error)
+            !state.running -> getString(R.string.remote_starting)
+            state.primaryUrl == null -> getString(R.string.remote_connect_network)
+            state.connectedBrowsers > 0 -> state.primaryUrl + " · " + resources.getQuantityString(R.plurals.remote_browsers_connected, state.connectedBrowsers, state.connectedBrowsers)
             else -> state.primaryUrl!!
         }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder
             .setSmallIcon(R.drawable.ic_remote_access)
-            .setContentTitle("Remote access is on")
+            .setContentTitle(getString(R.string.remote_notification_title))
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
             .setShowWhen(false)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.remote_stop), stop).build())
             .build()
     }
 

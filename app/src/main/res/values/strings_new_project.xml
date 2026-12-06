@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- New project screen. -->
+<resources>
+    <string name="new_project_error_empty_name">Give the project a name</string>
+    <string name="new_project_error_exists">A project with this name already exists</string>
+    <string name="new_project_error_folder_exists">This folder already has a \'%1$s\' folder</string>
+    <string name="new_project_subtitle">Pick a template, a language and how it builds</string>
+    <string name="new_project_create">Create project</string>
+    <string name="new_project_section_project">Project</string>
+    <string name="new_project_name">Name</string>
+    <string name="new_project_name_hint">Letters, digits, spaces, \'.\', \'_\' and \'-\'.</string>
+    <string name="new_project_location">Location</string>
+    <string name="new_project_location_app_summary">Private to the app. Removed when NativeForge is uninstalled.</string>
+    <string name="new_project_location_phone">Folder on the phone</string>
+    <string name="new_project_location_phone_summary">File managers, Termux and git see it. Stays after uninstalling.</string>
+    <string name="new_project_change_folder">Change folder</string>
+    <string name="new_project_template_header">TEMPLATE</string>
+    <string name="new_project_category_all">All</string>
+    <string name="new_project_category_examples">Examples</string>
+    <string name="new_project_search_placeholder">Search: raylib, lvgl, sqlite, 3D…</string>
+    <string name="new_project_no_match">No template matches \"%1$s\".</string>
+    <string name="new_project_examples_hint">Complete programs that combine several libraries. Start from one and make it yours.</string>
+    <string name="new_project_detail_runs">Runs</string>
+    <string name="new_project_detail_libraries">Libraries</string>
+    <string name="new_project_libraries_bundled_suffix">\u0020(bundled, installed on first build)</string>
+    <string name="new_project_detail_files">Files</string>
+    <string name="new_project_section_build">Language and build</string>
+    <string name="new_project_language">Language</string>
+    <string name="new_project_language_only">%1$s is %2$s only.</string>
+    <string name="new_project_standard">Standard</string>
+    <string name="new_project_build_system">Build system</string>
+    <string name="new_project_build_single_hint">NativeForge compiles every file in src/; nothing to configure.</string>
+    <string name="new_project_build_cmake_hint">A CMakeLists.txt you can extend; built with Ninja or Makefiles (Build settings). Also builds on Linux, macOS and Windows.</string>
+    <string name="new_project_build_make_hint">A plain Makefile run by GNU Make. Edit the rules freely. Also builds on Linux, macOS and Windows (MSYS2) with pkg-config.</string>
+    <string name="new_project_build_ninja_hint">Runs your own build.ninja.</string>
+    <string name="new_project_section_display">Display</string>
+    <string name="new_project_orientation">Screen orientation</string>
+    <string name="new_project_orientation_hint">Used when running and when exporting; change it later in Export.</string>
+    <string name="new_project_unnamed">Unnamed project</string>
+    <string name="new_project_runs_console">In the built-in terminal</string>
+    <string name="new_project_runs_sdl3">Full screen, in SDL 3\'s activity</string>
+    <string name="new_project_runs_native_activity">Full screen, in a NativeActivity</string>
+    <string name="new_project_runs_sdl2">Full screen, in SDL 2\'s activity</string>
+</resources>

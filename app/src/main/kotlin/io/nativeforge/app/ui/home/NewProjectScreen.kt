@@ -71,10 +71,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.ProjectNameValidator
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.ExportSettings
@@ -135,9 +137,9 @@ fun NewProjectScreen(
     val name = if (nameTyped) typedName else suggestion
     val trimmed = name.trim()
     val nameError = when {
-        trimmed.isEmpty() -> if (nameTyped) "Give the project a name" else null
-        location == null && trimmed in existingNames -> "A project with this name already exists"
-        location != null && File(location, trimmed).exists() -> "This folder already has a '$trimmed' folder"
+        trimmed.isEmpty() -> if (nameTyped) stringResource(R.string.new_project_error_empty_name) else null
+        location == null && trimmed in existingNames -> stringResource(R.string.new_project_error_exists)
+        location != null && File(location, trimmed).exists() -> stringResource(R.string.new_project_error_folder_exists, trimmed)
         else -> ProjectNameValidator.validate(trimmed)
     }
 
@@ -160,9 +162,9 @@ fun NewProjectScreen(
             .imePadding(),
     ) {
         CompactTopBar(
-            title = "New project",
-            subtitle = "Pick a template, a language and how it builds",
-            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            title = stringResource(R.string.home_new_project),
+            subtitle = stringResource(R.string.new_project_subtitle),
+            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
         )
 
         val projectSection: @Composable () -> Unit = {
@@ -215,7 +217,7 @@ fun NewProjectScreen(
         BottomActionBar {
             val create: @Composable (Modifier) -> Unit = { modifier ->
                 PrimaryActionButton(
-                    text = "Create project",
+                    text = stringResource(R.string.new_project_create),
                     icon = Icons.Filled.Add,
                     enabled = canCreate,
                     onClick = { onCreate(trimmed, template, options, location) },
@@ -257,37 +259,37 @@ private fun ProjectSection(
     onChooseLocation: () -> Unit,
     onResetLocation: () -> Unit,
 ) {
-    FormSection("Project") {
+    FormSection(stringResource(R.string.new_project_section_project)) {
         NfTextField(
             value = name,
             onValueChange = onNameChange,
-            label = "Name",
+            label = stringResource(R.string.new_project_name),
             placeholder = "my_game",
             error = nameError,
-            supportingText = "Letters, digits, spaces, '.', '_' and '-'.",
+            supportingText = stringResource(R.string.new_project_name_hint),
         )
         Column {
-            FieldLabel("Location")
+            FieldLabel(stringResource(R.string.new_project_location))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
                 ChoiceCard(
                     icon = Icons.Filled.Inventory2,
                     title = "NativeForge",
-                    subtitle = "Private to the app. Removed when NativeForge is uninstalled.",
+                    subtitle = stringResource(R.string.new_project_location_app_summary),
                     selected = location == null,
                     onClick = onResetLocation,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
                 ChoiceCard(
                     icon = Icons.Filled.FolderOpen,
-                    title = "Folder on the phone",
-                    subtitle = location?.path ?: "File managers, Termux and git see it. Stays after uninstalling.",
+                    title = stringResource(R.string.new_project_location_phone),
+                    subtitle = location?.path ?: stringResource(R.string.new_project_location_phone_summary),
                     selected = location != null,
                     onClick = onChooseLocation,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
             if (location != null) {
-                TextButton(onClick = onChooseLocation, modifier = Modifier.align(Alignment.End)) { Text("Change folder") }
+                TextButton(onClick = onChooseLocation, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.new_project_change_folder)) }
             }
         }
     }
@@ -303,7 +305,7 @@ private fun TemplateGallery(selectedId: String, onSelect: (ProjectTemplate) -> U
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "TEMPLATE",
+            stringResource(R.string.new_project_template_header),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 2.dp),
@@ -315,8 +317,8 @@ private fun TemplateGallery(selectedId: String, onSelect: (ProjectTemplate) -> U
             onSelect = { categoryName = it?.name },
             label = { item ->
                 when (item) {
-                    null -> "All"
-                    TemplateCategory.EXAMPLE -> "Examples"
+                    null -> stringResource(R.string.new_project_category_all)
+                    TemplateCategory.EXAMPLE -> stringResource(R.string.new_project_category_examples)
                     else -> item.displayName
                 }
             },
@@ -325,13 +327,13 @@ private fun TemplateGallery(selectedId: String, onSelect: (ProjectTemplate) -> U
         NfTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = "Search: raylib, lvgl, sqlite, 3D…",
+            placeholder = stringResource(R.string.new_project_search_placeholder),
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns = (maxWidth / 180.dp).toInt().coerceIn(2, 4)
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (shown.isEmpty()) {
-                    Hint("No template matches \"${query.trim()}\".")
+                    Hint(stringResource(R.string.new_project_no_match, query.trim()))
                 }
                 TemplateCategory.entries.forEach { group ->
                     val templates = shown.filter { it.category == group }
@@ -339,7 +341,7 @@ private fun TemplateGallery(selectedId: String, onSelect: (ProjectTemplate) -> U
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FieldLabel("${group.displayName} · ${templates.size}")
                         if (group == TemplateCategory.EXAMPLE) {
-                            Hint("Complete programs that combine several libraries. Start from one and make it yours.")
+                            Hint(stringResource(R.string.new_project_examples_hint))
                             CardGrid(templates, columns = if (columns >= 3) 2 else 1) { item, modifier ->
                                 ExampleCard(item, selected = item.id == selectedId, modifier = modifier) { onSelect(item) }
                             }
@@ -461,13 +463,13 @@ private fun TemplateDetails(template: ProjectTemplate, files: List<String>) {
     FormSection(template.displayName) {
         Text(template.details, style = MaterialTheme.typography.bodySmall)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DetailLine("Runs", runsIn(template.runtime))
+            DetailLine(stringResource(R.string.new_project_detail_runs), runsIn(template.runtime))
             DetailLine(
-                "Libraries",
-                template.requiredPackages.joinToString().ifEmpty { "None" } +
-                    if (template.requiredPackages.isNotEmpty()) " (bundled, installed on first build)" else "",
+                stringResource(R.string.new_project_detail_libraries),
+                template.requiredPackages.joinToString().ifEmpty { stringResource(R.string.common_none) } +
+                    if (template.requiredPackages.isNotEmpty()) stringResource(R.string.new_project_libraries_bundled_suffix) else "",
             )
-            DetailLine("Files", files.joinToString())
+            DetailLine(stringResource(R.string.new_project_detail_files), files.joinToString())
         }
     }
 }
@@ -482,23 +484,23 @@ private fun BuildOptions(
     buildSystem: BuildSystemKind,
     onBuildSystem: (BuildSystemKind) -> Unit,
 ) {
-    FormSection("Language and build") {
+    FormSection(stringResource(R.string.new_project_section_build)) {
         Column {
-            FieldLabel("Language")
+            FieldLabel(stringResource(R.string.new_project_language))
             SegmentedChoice(
                 options = listOf(Language.C, Language.CPP),
                 selected = language,
                 onSelect = onLanguage,
-                label = ::languageLabel,
+                label = { languageLabel(it) },
                 enabled = { it in template.languages },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (template.languages.size == 1) {
-                Hint("${template.displayName} is ${languageLabel(template.languages.first())} only.")
+                Hint(stringResource(R.string.new_project_language_only, template.displayName, languageLabel(template.languages.first())))
             }
         }
         Column {
-            FieldLabel("Standard")
+            FieldLabel(stringResource(R.string.new_project_standard))
             SegmentedChoice(
                 options = ProjectOptions.standardsFor(language),
                 selected = standard,
@@ -508,7 +510,7 @@ private fun BuildOptions(
             )
         }
         Column {
-            FieldLabel("Build system")
+            FieldLabel(stringResource(R.string.new_project_build_system))
             SegmentedChoice(
                 options = template.buildSystems,
                 selected = buildSystem,
@@ -518,10 +520,10 @@ private fun BuildOptions(
             )
             Hint(
                 when (buildSystem) {
-                    BuildSystemKind.SINGLE -> "NativeForge compiles every file in src/; nothing to configure."
-                    BuildSystemKind.CMAKE -> "A CMakeLists.txt you can extend; built with Ninja or Makefiles (Build settings). Also builds on Linux, macOS and Windows."
-                    BuildSystemKind.MAKE -> "A plain Makefile run by GNU Make. Edit the rules freely. Also builds on Linux, macOS and Windows (MSYS2) with pkg-config."
-                    BuildSystemKind.NINJA -> "Runs your own build.ninja."
+                    BuildSystemKind.SINGLE -> stringResource(R.string.new_project_build_single_hint)
+                    BuildSystemKind.CMAKE -> stringResource(R.string.new_project_build_cmake_hint)
+                    BuildSystemKind.MAKE -> stringResource(R.string.new_project_build_make_hint)
+                    BuildSystemKind.NINJA -> stringResource(R.string.new_project_build_ninja_hint)
                 },
             )
         }
@@ -530,9 +532,9 @@ private fun BuildOptions(
 
 @Composable
 private fun DisplayOptions(orientation: ExportSettings.Orientation, onOrientation: (ExportSettings.Orientation) -> Unit) {
-    FormSection("Display") {
+    FormSection(stringResource(R.string.new_project_section_display)) {
         Column {
-            FieldLabel("Screen orientation")
+            FieldLabel(stringResource(R.string.new_project_orientation))
             SegmentedChoice(
                 options = listOf(
                     ExportSettings.Orientation.UNSPECIFIED,
@@ -543,14 +545,14 @@ private fun DisplayOptions(orientation: ExportSettings.Orientation, onOrientatio
                 onSelect = onOrientation,
                 label = {
                     when (it) {
-                        ExportSettings.Orientation.SENSOR_PORTRAIT -> "Portrait"
-                        ExportSettings.Orientation.SENSOR_LANDSCAPE -> "Landscape"
-                        else -> "Auto"
+                        ExportSettings.Orientation.SENSOR_PORTRAIT -> stringResource(R.string.common_orientation_portrait)
+                        ExportSettings.Orientation.SENSOR_LANDSCAPE -> stringResource(R.string.common_orientation_landscape)
+                        else -> stringResource(R.string.common_orientation_auto)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Hint("Used when running and when exporting; change it later in Export.")
+            Hint(stringResource(R.string.new_project_orientation_hint))
         }
     }
 }
@@ -563,7 +565,7 @@ private fun CreateSummary(template: ProjectTemplate, name: String, options: Proj
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                name.ifEmpty { "Unnamed project" },
+                name.ifEmpty { stringResource(R.string.new_project_unnamed) },
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -595,11 +597,12 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
 
 private fun languageLabel(language: Language): String = if (language == Language.C) "C" else "C++"
 
+@Composable
 private fun runsIn(runtime: RuntimeKind): String = when (runtime) {
-    RuntimeKind.CONSOLE -> "In the built-in terminal"
-    RuntimeKind.SDL3 -> "Full screen, in SDL 3's activity"
-    RuntimeKind.NATIVE_ACTIVITY -> "Full screen, in a NativeActivity"
-    RuntimeKind.SDL2 -> "Full screen, in SDL 2's activity"
+    RuntimeKind.CONSOLE -> stringResource(R.string.new_project_runs_console)
+    RuntimeKind.SDL3 -> stringResource(R.string.new_project_runs_sdl3)
+    RuntimeKind.NATIVE_ACTIVITY -> stringResource(R.string.new_project_runs_native_activity)
+    RuntimeKind.SDL2 -> stringResource(R.string.new_project_runs_sdl2)
 }
 
 private fun templateIcon(template: ProjectTemplate): ImageVector = when (template.id) {

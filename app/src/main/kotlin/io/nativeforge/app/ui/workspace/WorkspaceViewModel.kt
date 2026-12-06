@@ -1,5 +1,6 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.di.AppContainer
@@ -290,18 +291,18 @@ class WorkspaceViewModel(
                 when {
                     !file.isFile -> null
                     escapesProject(file) -> {
-                        showMessage("${file.name} is a link to a file outside the project and was not opened"); null
+                        showMessage(container.strings.get(R.string.editor_file_is_link, file.name)); null
                     }
-                    file.length() > MAX_EDITABLE_BYTES -> { showMessage("${file.name} is too large to edit (over 16 MB)"); null }
-                    isBinary(file) -> { showMessage("${file.name} is a binary file"); null }
+                    file.length() > MAX_EDITABLE_BYTES -> { showMessage(container.strings.get(R.string.editor_file_too_large, file.name)); null }
+                    isBinary(file) -> { showMessage(container.strings.get(R.string.editor_file_binary, file.name)); null }
                     else -> EditorDocument(file.path, file.readText())
                 }
             }?.also { documents[file.path] = it } ?: return@launch
             editor.open(document)
             when (document.highlightMode) {
                 HighlightMode.FULL -> Unit
-                HighlightMode.VIEWPORT -> showMessage("${file.name} is large: colors only around the screen, no word completion")
-                HighlightMode.OFF -> showMessage("${file.name} is very large: shown without colors")
+                HighlightMode.VIEWPORT -> showMessage(container.strings.get(R.string.editor_file_large, file.name))
+                HighlightMode.OFF -> showMessage(container.strings.get(R.string.editor_file_very_large, file.name))
             }
             intel.opened(document.path) { document.text() }
             editor.setDiagnostics(document.path, intel.diagnostics.value[document.path].orEmpty())
@@ -351,11 +352,11 @@ class WorkspaceViewModel(
         if (file.path == _state.value.activeFile) {
             // Move the file to the split pane and show another tab on the left.
             val other = _state.value.openFiles.firstOrNull { it != file.path && it != _state.value.splitFile }
-            if (other == null) return showMessage("Open another file to show two files side by side")
+            if (other == null) return showMessage(container.strings.get(R.string.editor_split_needs_other_file))
             openFile(File(other), inSplit = false)
         }
         viewModelScope.launch {
-            val document = loadDocument(file) ?: return@launch showMessage("${file.name} cannot be opened in the editor")
+            val document = loadDocument(file) ?: return@launch showMessage(container.strings.get(R.string.editor_cannot_open, file.name))
             _state.value.splitFile?.takeIf { it != file.path }?.let { save(it) }
             splitEditor.open(document)
             intel.opened(document.path) { document.text() }
@@ -405,15 +406,15 @@ class WorkspaceViewModel(
         val controller = focusedEditor
         val document = controller.document ?: return
         val position = controller.caretPosition() ?: return
-        if (!ClangdSession.supports(File(document.path))) return showMessage("Go to definition works in C and C++ files")
+        if (!ClangdSession.supports(File(document.path))) return showMessage(container.strings.get(R.string.editor_definition_c_only))
         if (intel.status.value != IntelStatus.Ready) return showMessage(intelUnavailableMessage())
         viewModelScope.launch {
             val target = intel.definition(document.path, document.text(), position).firstOrNull()
-            val file = target?.file ?: return@launch showMessage("No definition found for '${controller.wordAtCaret()}'")
+            val file = target?.file ?: return@launch showMessage(container.strings.get(R.string.editor_no_definition, controller.wordAtCaret()))
             val inProject = _state.value.project?.root?.let { file.absolutePath.startsWith(it.absolutePath + File.separator) } == true
             if (!inProject) {
                 // Library or system header: open read-only would need more UI; show where it is.
-                showMessage("Defined in ${file.name}:${target.range.start.line + 1} (outside the project)")
+                showMessage(container.strings.get(R.string.editor_defined_outside, file.name, target.range.start.line + 1))
                 return@launch
             }
             if (file.path == controller.document?.path) {
@@ -434,7 +435,7 @@ class WorkspaceViewModel(
         if (intel.status.value != IntelStatus.Ready) return showMessage(intelUnavailableMessage())
         viewModelScope.launch {
             val text = intel.hover(document.path, document.text(), position)
-            if (text.isNullOrBlank()) showMessage("Nothing to show here") else _state.update { it.copy(hoverText = text.trim()) }
+            if (text.isNullOrBlank()) showMessage(container.strings.get(R.string.editor_nothing_to_show)) else _state.update { it.copy(hoverText = text.trim()) }
         }
     }
 
@@ -446,12 +447,12 @@ class WorkspaceViewModel(
         val document = controller.document ?: return
         val position = controller.caretPosition() ?: return
         val name = newName.trim()
-        if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) return showMessage("'$name' is not a valid C/C++ name")
+        if (!Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name)) return showMessage(container.strings.get(R.string.editor_invalid_identifier, name))
         if (intel.status.value != IntelStatus.Ready) return showMessage(intelUnavailableMessage())
         val root = _state.value.project?.root ?: return
         viewModelScope.launch {
             val edit = intel.rename(document.path, document.text(), position, name)
-            if (edit == null || edit.changes.isEmpty()) return@launch showMessage("This symbol cannot be renamed")
+            if (edit == null || edit.changes.isEmpty()) return@launch showMessage(container.strings.get(R.string.editor_cannot_rename_symbol))
             var files = 0
             edit.changes.forEach { (uri, edits) ->
                 val file = io.nativeforge.core.lsp.DocumentUri.toFile(uri) ?: return@forEach
@@ -469,7 +470,7 @@ class WorkspaceViewModel(
                     }
                 }
             }
-            showMessage("Renamed to '$name' in $files file" + if (files == 1) "" else "s")
+            showMessage(container.strings.get(R.string.editor_renamed_symbol, name, container.strings.plural(R.plurals.common_file_count, files, files)))
         }
     }
 
@@ -483,7 +484,7 @@ class WorkspaceViewModel(
     private suspend fun formatInPlace(controller: CodeEditorController, document: EditorDocument, quiet: Boolean): Boolean {
         val file = File(document.path)
         if (!ClangdSession.supports(file)) {
-            if (!quiet) showMessage("Format document works in C and C++ files")
+            if (!quiet) showMessage(container.strings.get(R.string.editor_format_c_only))
             return false
         }
         val root = _state.value.project?.root ?: return false
@@ -493,15 +494,15 @@ class WorkspaceViewModel(
         }
         result.onSuccess { replacements ->
             if (replacements.isNotEmpty()) controller.applyReplacements(replacements.map { Triple(it.offset, it.length, it.text) })
-            if (!quiet) showMessage(if (replacements.isEmpty()) "Already formatted" else "Formatted")
-        }.onFailure { if (!quiet) showMessage(it.message ?: "clang-format failed") }
+            if (!quiet) showMessage(if (replacements.isEmpty()) container.strings.get(R.string.editor_already_formatted) else container.strings.get(R.string.editor_formatted))
+        }.onFailure { if (!quiet) showMessage(it.message ?: container.strings.get(R.string.editor_clang_format_failed)) }
         return result.isSuccess
     }
 
     private fun intelUnavailableMessage(): String = when (val status = intel.status.value) {
-        IntelStatus.Off -> "Code intelligence is off (Settings › Code intelligence)"
-        IntelStatus.Starting -> "clangd is still starting…"
-        is IntelStatus.Unavailable -> "clangd is not available: ${status.reason}. Reinstall the toolchain to get it."
+        IntelStatus.Off -> container.strings.get(R.string.editor_intel_off)
+        IntelStatus.Starting -> container.strings.get(R.string.editor_clangd_starting)
+        is IntelStatus.Unavailable -> container.strings.get(R.string.editor_clangd_unavailable, status.reason)
         IntelStatus.Ready -> ""
     }
 
@@ -528,7 +529,7 @@ class WorkspaceViewModel(
 
     fun createFile(relativePath: String) {
         val project = _state.value.project ?: return
-        val file = insideProject(project, relativePath) ?: return showMessage("Invalid file name")
+        val file = insideProject(project, relativePath) ?: return showMessage(container.strings.get(R.string.explorer_invalid_file_name))
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 file.parentFile?.mkdirs()
@@ -541,7 +542,7 @@ class WorkspaceViewModel(
 
     fun createFolder(relativePath: String) {
         val project = _state.value.project ?: return
-        val dir = insideProject(project, relativePath) ?: return showMessage("Invalid folder name")
+        val dir = insideProject(project, relativePath) ?: return showMessage(container.strings.get(R.string.explorer_invalid_folder_name))
         viewModelScope.launch {
             withContext(Dispatchers.IO) { dir.mkdirs() }
             val rel = dir.relativeTo(project.root).invariantSeparatorsPath
@@ -554,13 +555,13 @@ class WorkspaceViewModel(
     fun rename(file: File, newName: String) {
         val project = _state.value.project ?: return
         val name = newName.trim()
-        if (name.isEmpty() || '/' in name || name == "." || name == "..") return showMessage("Invalid name")
+        if (name.isEmpty() || '/' in name || name == "." || name == "..") return showMessage(container.strings.get(R.string.explorer_invalid_name))
         val target = File(file.parentFile, name)
-        if (insideProject(project, target.relativeTo(project.root).path) == null) return showMessage("Invalid name")
+        if (insideProject(project, target.relativeTo(project.root).path) == null) return showMessage(container.strings.get(R.string.explorer_invalid_name))
         viewModelScope.launch {
             saveAll()
             val moved = withContext(Dispatchers.IO) { !target.exists() && file.renameTo(target) }
-            if (!moved) return@launch showMessage("Could not rename ${file.name}")
+            if (!moved) return@launch showMessage(container.strings.get(R.string.explorer_rename_failed, file.name))
             remapPaths(file.path, target.path)
             refreshFiles()
         }
@@ -570,14 +571,14 @@ class WorkspaceViewModel(
     fun delete(file: File) {
         val project = _state.value.project ?: return
         if (file.canonicalFile == project.root.canonicalFile || file.name == ProjectConfig.FILE_NAME) {
-            return showMessage("${file.name} cannot be deleted here")
+            return showMessage(container.strings.get(R.string.explorer_cannot_delete, file.name))
         }
         viewModelScope.launch {
             val deleted = withContext(Dispatchers.IO) {
                 // Links are removed, never followed out of the project.
                 io.nativeforge.core.common.SafeFiles.deleteTree(file)
             }
-            if (!deleted) showMessage("Could not delete ${file.name}")
+            if (!deleted) showMessage(container.strings.get(R.string.explorer_delete_failed, file.name))
             val prefix = file.path
             _state.value.openFiles.filter { it == prefix || it.startsWith("$prefix/") }.forEach { path ->
                 documents.remove(path)
@@ -638,28 +639,28 @@ class WorkspaceViewModel(
         }
     }
 
-    fun initGit() = gitTask("Creating repository…") { root ->
+    fun initGit() = gitTask(container.strings.get(R.string.git_creating_repository)) { root ->
         container.git.init(root)
-        "Repository created"
+        container.strings.get(R.string.git_repository_created)
     }
 
-    fun commit(message: String) = gitTask("Committing…") { root ->
+    fun commit(message: String) = gitTask(container.strings.get(R.string.git_committing)) { root ->
         val settings = container.settings.settings.value
         val identity = GitIdentity(
             settings.gitName.ifBlank { "NativeForge user" },
             settings.gitEmail.ifBlank { "user@nativeforge.invalid" },
         )
         val commit = container.git.commitAll(root, message, identity)
-        "Committed ${commit.shortId}"
+        container.strings.get(R.string.git_committed, commit.shortId)
     }
 
-    fun pull(credentials: GitCredentials?) = gitTask("Pulling…") { root ->
+    fun pull(credentials: GitCredentials?) = gitTask(container.strings.get(R.string.git_pulling)) { root ->
         val result = container.git.pull(root, credentials)
         withContext(Dispatchers.Main) { reloadOpenDocuments() }
-        "Pull: $result"
+        container.strings.get(R.string.git_pull_result, result)
     }
 
-    fun push(credentials: GitCredentials?) = gitTask("Pushing…") { root -> "Push: " + container.git.push(root, credentials) }
+    fun push(credentials: GitCredentials?) = gitTask(container.strings.get(R.string.git_pushing)) { root -> container.strings.get(R.string.git_push_result, container.git.push(root, credentials)) }
 
     fun showDiff(relativePath: String) {
         val project = _state.value.project ?: return
@@ -674,13 +675,13 @@ class WorkspaceViewModel(
 
     fun closeDiff() = _state.update { it.copy(diff = null) }
 
-    fun discard(relativePath: String) = gitTask("Discarding…") { root ->
+    fun discard(relativePath: String) = gitTask(container.strings.get(R.string.git_discarding)) { root ->
         container.git.discard(root, relativePath)
         withContext(Dispatchers.Main) {
             _state.update { it.copy(diff = null) }
             reloadOpenDocuments()
         }
-        "Changes in $relativePath discarded"
+        container.strings.get(R.string.git_discarded, relativePath)
     }
 
     private fun gitTask(label: String, block: suspend (File) -> String) {
@@ -722,7 +723,7 @@ class WorkspaceViewModel(
             when (val saved = container.projectRepository.saveConfig(project, transform(project.config))) {
                 is Outcome.Success -> {
                     _state.update { it.copy(project = saved.value) }
-                    showMessage("Build settings saved")
+                    showMessage(container.strings.get(R.string.build_settings_saved))
                 }
                 is Outcome.Failure -> showMessage(saved.error.message)
             }
@@ -738,7 +739,7 @@ class WorkspaceViewModel(
      * demand (build, run, dialogs, saving the file), so nothing watches it in the background.
      */
     private suspend fun reloadConfig(): Outcome<Project> {
-        val project = _state.value.project ?: return Outcome.Failure(io.nativeforge.core.common.NfError.NotFound("No project is open"))
+        val project = _state.value.project ?: return Outcome.Failure(io.nativeforge.core.common.NfError.NotFound(container.strings.get(R.string.workspace_no_project_open)))
         val fresh = container.projectRepository.reload(project)
         if (fresh is Outcome.Success && fresh.value != project) {
             _state.update { it.copy(project = fresh.value) }
@@ -822,7 +823,7 @@ class WorkspaceViewModel(
                 is Outcome.Success -> fresh.value
                 is Outcome.Failure -> {
                     appendLog(fresh.error.message, true)
-                    appendLog("Fix ${ProjectConfig.FILE_NAME} and build again.", false)
+                    appendLog(container.strings.get(R.string.build_log_fix_config, ProjectConfig.FILE_NAME), false)
                     flushLog()
                     _state.update { it.copy(buildStatus = BuildStatus.FAILED) }
                     return@launch
@@ -849,15 +850,15 @@ class WorkspaceViewModel(
     }
 
     private suspend fun installMissingPackages(project: Project): Boolean {
-        container.updateBundledPackages().takeIf { it.isNotEmpty() }?.let { appendLog("Updated libraries: ${it.joinToString()}", false) }
+        container.updateBundledPackages().takeIf { it.isNotEmpty() }?.let { appendLog(container.strings.get(R.string.home_updated_libraries, it.joinToString()), false) }
         val missing = project.config.packages.filterNot(container.packageManager::isInstalled)
         if (missing.isEmpty()) return true
-        appendLog("Installing packages: ${missing.joinToString()}", isError = false)
+        appendLog(container.strings.get(R.string.build_log_installing_packages, missing.joinToString()), isError = false)
         var success = true
         container.packageManager.install(missing).collect { event ->
             when (event) {
                 is InstallEvent.Preparing -> appendLog("  ${event.message}", false)
-                is InstallEvent.Downloading -> if (event.bytesRead == 0L) appendLog("  downloading ${event.pkg.name} ${event.pkg.version}", false)
+                is InstallEvent.Downloading -> if (event.bytesRead == 0L) appendLog(container.strings.get(R.string.build_log_downloading, event.pkg.name, event.pkg.version), false)
                 is InstallEvent.Failed -> { appendLog(event.error.message, true); success = false }
                 else -> Unit
             }
@@ -872,11 +873,11 @@ class WorkspaceViewModel(
             is BuildEvent.DiagnosticReported -> _state.update {
                 if (it.diagnostics.size >= MAX_DIAGNOSTICS) it else it.copy(diagnostics = it.diagnostics + event.diagnostic)
             }
-            is BuildEvent.StepFinished -> if (event.exitCode != 0) appendLog("Step failed with exit code ${event.exitCode}", true)
+            is BuildEvent.StepFinished -> if (event.exitCode != 0) appendLog(container.strings.get(R.string.build_log_step_failed, event.exitCode), true)
             is BuildEvent.Finished -> {
                 lastArtifact = event.result.artifact
                 val seconds = event.result.durationMillis / 1000.0
-                appendLog(if (event.result.success) "Build succeeded in %.1fs".format(seconds) else "Build failed", !event.result.success)
+                appendLog(if (event.result.success) container.strings.get(R.string.build_log_succeeded, seconds) else container.strings.get(R.string.build_log_failed), !event.result.success)
                 flushLog()
                 _state.update { it.copy(buildStatus = if (event.result.success) BuildStatus.SUCCEEDED else BuildStatus.FAILED) }
                 // CMake writes a more exact compilation database while configuring.
@@ -888,7 +889,7 @@ class WorkspaceViewModel(
     fun cancelBuild() {
         buildJob?.cancel()
         _state.update { it.copy(buildStatus = BuildStatus.IDLE) }
-        appendLog("Build cancelled", true)
+        appendLog(container.strings.get(R.string.build_log_cancelled), true)
     }
 
     fun openDiagnostic(diagnostic: Diagnostic) {
@@ -903,9 +904,9 @@ class WorkspaceViewModel(
     /** Shows why a graphical program closed right after starting, when the runner reported it. */
     fun reportStartError(error: String?) {
         if (error == null) return
-        appendLog("The program stopped while starting:", true)
+        appendLog(container.strings.get(R.string.build_log_program_stopped), true)
         error.lines().forEach { appendLog("  $it", true) }
-        appendLog("Use More › Program log for the full log.", false)
+        appendLog(container.strings.get(R.string.build_log_see_program_log), false)
         _state.update { it.copy(panelVisible = true) }
     }
 
@@ -913,7 +914,7 @@ class WorkspaceViewModel(
     fun showProgramLog(read: () -> List<String>) {
         viewModelScope.launch {
             val lines = withContext(Dispatchers.IO) { read() }
-            appendLog("── Program log (last ${lines.size} lines) ──", false)
+            appendLog(container.strings.get(R.string.build_log_program_log_header, lines.size), false)
             lines.forEach { line ->
                 // logcat "time" format: "MM-DD hh:mm:ss.mmm L/Tag(pid): message"
                 val level = line.substringAfter(' ').substringAfter(' ').firstOrNull()
@@ -946,10 +947,10 @@ class WorkspaceViewModel(
                     _state.update { it.copy(project = saved.value) }
                     val missing = packages.filterNot(container.packageManager::isInstalled)
                     if (missing.isNotEmpty()) {
-                        appendLog("Installing ${missing.joinToString()}…", false)
+                        appendLog(container.strings.get(R.string.build_log_installing, missing.joinToString()), false)
                         _state.update { it.copy(panelVisible = true) }
                         installMissingPackages(saved.value)
-                        appendLog("Libraries ready", false)
+                        appendLog(container.strings.get(R.string.build_log_libraries_ready), false)
                     }
                     // Once, with the libraries that are installed now (not again for the install).
                     refreshCodeIntelligence()
@@ -976,7 +977,7 @@ class WorkspaceViewModel(
         }
         ProjectSearch.compile(query).exceptionOrNull()?.let { error ->
             val reason = error.message?.lineSequence()?.firstOrNull().orEmpty()
-            _search.update { it.copy(running = false, result = SearchResult.EMPTY, error = "Invalid regular expression: $reason") }
+            _search.update { it.copy(running = false, result = SearchResult.EMPTY, error = container.strings.get(R.string.search_invalid_regex, reason)) }
             return
         }
         searchJob = viewModelScope.launch {
@@ -1067,8 +1068,8 @@ class WorkspaceViewModel(
                 }
                 if (count > 0) { total += count; changed++ }
             }
-            val summary = "Replaced $total occurrence" + (if (total == 1) "" else "s") + " in $changed file" + (if (changed == 1) "" else "s")
-            showMessage(if (failed > 0) "$summary ($failed could not be written)" else summary)
+            val summary = container.strings.get(R.string.search_replaced_summary, container.strings.plural(R.plurals.search_occurrence_count, total, total), container.strings.plural(R.plurals.common_file_count, changed, changed))
+            showMessage(if (failed > 0) container.strings.get(R.string.search_replaced_with_failures, summary, failed) else summary)
             if (_state.value.git != null) refreshGit()
             searchInProject(search.query)
         }

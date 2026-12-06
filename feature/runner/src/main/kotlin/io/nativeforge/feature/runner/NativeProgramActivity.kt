@@ -41,8 +41,8 @@ class NativeProgramActivity : NativeActivity() {
             if (RemoteHost.isStreamed(intent)) Os.setenv(REMOTE_WINDOW_ENV, "1", true) else Os.unsetenv(REMOTE_WINDOW_ENV)
         } catch (e: Throwable) {
             Log.e(TAG, "Failed to prepare ${spec.program}", e)
-            RunErrors.write("Could not prepare ${spec.program}: ${e.message}")
-            Toast.makeText(this, "Could not load program: ${e.message}", Toast.LENGTH_LONG).show()
+            RunErrors.write(getString(R.string.runner_prepare_failed, spec.program, e.message))
+            Toast.makeText(this, getString(R.string.runner_load_failed_toast, e.message), Toast.LENGTH_LONG).show()
         }
         super.onCreate(savedInstanceState)
         RunnerWindow.apply(this, spec)

@@ -1,5 +1,8 @@
 package io.nativeforge.app.ui.remote
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -97,9 +100,9 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
-            title = "Remote access",
-            subtitle = "Use NativeForge from a computer's browser",
-            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            title = stringResource(R.string.remote_title),
+            subtitle = stringResource(R.string.remote_subtitle),
+            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
         )
         Column(
             Modifier
@@ -110,28 +113,28 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                 .widthIn(max = 720.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            FormSection("Server") {
+            FormSection(stringResource(R.string.remote_section_server)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             when {
-                                state.running -> "On"
-                                state.starting -> "Starting…"
-                                else -> "Off"
+                                state.running -> stringResource(R.string.remote_on)
+                                state.starting -> stringResource(R.string.remote_starting)
+                                else -> stringResource(R.string.remote_off)
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = if (state.running) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            if (state.running) "${state.connectedBrowsers} browser${if (state.connectedBrowsers == 1) "" else "s"} connected"
-                            else "Compiling, files and terminals stay on this phone; the browser is only the screen.",
+                            if (state.running) pluralStringResource(R.plurals.remote_browsers_connected, state.connectedBrowsers, state.connectedBrowsers)
+                            else stringResource(R.string.remote_server_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     if (state.running) {
-                        OutlinedButton(onClick = manager::stop) { Text("Stop") }
+                        OutlinedButton(onClick = manager::stop) { Text(stringResource(R.string.remote_stop)) }
                     } else {
                         Button(
                             onClick = {
@@ -139,64 +142,62 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                                 if (settings.blackScreen) context.startActivity(RemoteScreenActivity.intent(context))
                             },
                             enabled = !state.starting,
-                        ) { Text("Start") }
+                        ) { Text(stringResource(R.string.remote_start)) }
                     }
                 }
-                state.error?.let { Text("Could not start: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                state.error?.let { Text(stringResource(R.string.remote_start_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
 
             if (state.running) {
                 ConnectSection(state, onCopy = { clipboard.setText(AnnotatedString(it)) }, onNewCode = manager::newPairingCode)
             }
 
-            FormSection("Screen off") {
+            FormSection(stringResource(R.string.remote_section_screen_off)) {
                 SwitchRow(
-                    "Black screen while on",
+                    stringResource(R.string.remote_black_screen),
                     settings.blackScreen,
                     { on -> manager.updateSettings { it.copy(blackScreen = on) } },
-                    subtitle = "Starting remote access turns the screen black but keeps it on and unlocked (OLED pixels stay off). " +
-                        "A tap shows the address for 10 seconds. Graphical programs can only start from the browser while the phone is unlocked.",
+                    subtitle = stringResource(R.string.remote_black_screen_summary),
                 )
                 if (state.running) {
-                    TextButton(onClick = { context.startActivity(RemoteScreenActivity.intent(context)) }) { Text("Show black screen") }
+                    TextButton(onClick = { context.startActivity(RemoteScreenActivity.intent(context)) }) { Text(stringResource(R.string.remote_show_black_screen)) }
                 }
                 Text(
-                    "While remote access is on, a notification keeps NativeForge running and the phone keeps the CPU and Wi-Fi awake, " +
-                        "so you can lock the screen and keep working from the computer.",
+                    stringResource(R.string.remote_keep_awake_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Battery optimization", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.remote_battery), style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (batteryExempt) "Not restricted: Android will not pause NativeForge" else "Restricted: some phones pause apps with the screen off",
+                            if (batteryExempt) stringResource(R.string.remote_battery_exempt) else stringResource(R.string.remote_battery_restricted),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (batteryExempt) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (!batteryExempt) {
-                        TextButton(onClick = { requestBatteryExemption(context) }) { Text("Allow") }
+                        TextButton(onClick = { requestBatteryExemption(context) }) { Text(stringResource(R.string.remote_allow)) }
                     }
                 }
-                Text("Stop when idle", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.remote_stop_when_idle), style = MaterialTheme.typography.bodyMedium)
                 SegmentedChoice(
                     options = RemoteAccessSettings.IDLE_CHOICES,
                     selected = settings.idleMinutes,
                     onSelect = { minutes -> manager.updateSettings { it.copy(idleMinutes = minutes) } },
-                    label = { if (it == 0) "Never" else if (it < 60) "$it min" else "${it / 60} h" },
+                    label = { if (it == 0) stringResource(R.string.remote_idle_never) else if (it < 60) stringResource(R.string.remote_idle_minutes, it) else stringResource(R.string.remote_idle_hours, it / 60) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Stops after this long without anything done from a browser (builds and typing count). Applies on the next start.",
+                    stringResource(R.string.remote_idle_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            FormSection("Trusted browsers") {
+            FormSection(stringResource(R.string.remote_section_trusted)) {
                 if (state.browsers.isEmpty()) {
-                    Text("No browser is paired yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.remote_no_browsers), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 val format = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
                 state.browsers.forEach { browser ->
@@ -204,44 +205,40 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(browser.label, style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "Paired ${format.format(Date(browser.createdAtMillis))} · last used ${format.format(Date(browser.lastSeenAtMillis))}",
+                                stringResource(R.string.remote_browser_dates, format.format(Date(browser.createdAtMillis)), format.format(Date(browser.lastSeenAtMillis))),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { manager.revoke(browser) }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { manager.revoke(browser) }) { Text(stringResource(R.string.remote_revoke), color = MaterialTheme.colorScheme.error) }
                     }
                 }
                 if (state.browsers.size > 1) {
-                    TextButton(onClick = { confirmRevokeAll = true }) { Text("Revoke all", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { confirmRevokeAll = true }) { Text(stringResource(R.string.remote_revoke_all), color = MaterialTheme.colorScheme.error) }
                 }
                 Text(
-                    "A paired browser stays signed in for 30 days after its last use. Revoking signs it out at once.",
+                    stringResource(R.string.remote_trusted_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            FormSection("Security") {
+            FormSection(stringResource(R.string.remote_section_security)) {
                 Text(
-                    "• Only devices on your local network (or a VPN such as Tailscale) can connect; the phone is never exposed to the internet.\n" +
-                        "• The connection is encrypted (HTTPS) with a certificate made on this phone. The browser warns once because no " +
-                        "authority signed it: compare its SHA-256 fingerprint with the one shown above before continuing.\n" +
-                        "• A browser needs a one-time pairing code; after 5 wrong codes the code is destroyed.\n" +
-                        "• To work away from home, install a VPN such as Tailscale or WireGuard on both devices instead of forwarding ports.",
+                    stringResource(R.string.remote_security_notes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { confirmNewCertificate = true }, enabled = !state.running) { Text("Make a new certificate") }
+                TextButton(onClick = { confirmNewCertificate = true }, enabled = !state.running) { Text(stringResource(R.string.remote_new_certificate_button)) }
             }
         }
     }
 
     if (confirmRevokeAll) {
         NfConfirmDialog(
-            title = "Revoke all browsers",
-            message = "Every browser will need a new pairing code to connect again.",
-            confirmLabel = "Revoke all",
+            title = stringResource(R.string.remote_revoke_all_title),
+            message = stringResource(R.string.remote_revoke_all_message),
+            confirmLabel = stringResource(R.string.remote_revoke_all),
             onConfirm = { confirmRevokeAll = false; manager.revokeAll() },
             onDismiss = { confirmRevokeAll = false },
             destructive = true,
@@ -249,9 +246,9 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
     }
     if (confirmNewCertificate) {
         NfConfirmDialog(
-            title = "New certificate",
-            message = "The fingerprint changes; browsers will warn again and you should compare the new fingerprint.",
-            confirmLabel = "Make new",
+            title = stringResource(R.string.remote_new_certificate_title),
+            message = stringResource(R.string.remote_new_certificate_message),
+            confirmLabel = stringResource(R.string.remote_make_new),
             onConfirm = { confirmNewCertificate = false; manager.resetCertificate() },
             onDismiss = { confirmNewCertificate = false },
         )
@@ -260,17 +257,17 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
 
 @Composable
 private fun ConnectSection(state: RemoteAccessState, onCopy: (String) -> Unit, onNewCode: () -> Unit) {
-    FormSection("Connect a browser") {
+    FormSection(stringResource(R.string.remote_section_connect)) {
         val url = state.primaryUrl
         if (url == null) {
             Text(
-                "No local network found. Connect the phone to Wi-Fi (or turn on its hotspot or a VPN), then come back.",
+                stringResource(R.string.remote_no_network),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
             return@FormSection
         }
-        Text("1. On the computer, open:", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.remote_step_open), style = MaterialTheme.typography.bodyMedium)
         state.addresses.forEachIndexed { index, address ->
             val full = "https://${RemoteAccessState.hostPart(address)}:${state.port}"
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -283,10 +280,10 @@ private fun ConnectSection(state: RemoteAccessState, onCopy: (String) -> Unit, o
                         color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ToolbarIconButton(Icons.Filled.ContentCopy, "Copy address", { onCopy(full) })
+                ToolbarIconButton(Icons.Filled.ContentCopy, stringResource(R.string.remote_copy_address), { onCopy(full) })
             }
         }
-        Text("2. The browser warns about the certificate. Check that its SHA-256 fingerprint starts with:", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.remote_step_certificate), style = MaterialTheme.typography.bodyMedium)
         SelectionContainer {
             Text(
                 state.fingerprint.split(':').take(8).joinToString(":"),
@@ -295,8 +292,8 @@ private fun ConnectSection(state: RemoteAccessState, onCopy: (String) -> Unit, o
                 color = MaterialTheme.colorScheme.secondary,
             )
         }
-        Text("then continue to the site.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("3. Type this pairing code:", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.remote_step_continue), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.remote_step_code), style = MaterialTheme.typography.bodyMedium)
         val code = state.pairingCode
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(code) {
@@ -317,19 +314,19 @@ private fun ConnectSection(state: RemoteAccessState, onCopy: (String) -> Unit, o
                     )
                     val left = (code.expiresAtMillis - now) / 1000
                     Text(
-                        "Works once · expires in ${left / 60}:${"%02d".format(left % 60)}",
+                        stringResource(R.string.remote_code_expires, left / 60, left % 60),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ToolbarIconButton(Icons.Filled.Refresh, "New code", onNewCode)
+                ToolbarIconButton(Icons.Filled.Refresh, stringResource(R.string.remote_new_code), onNewCode)
             } else {
-                Button(onClick = onNewCode) { Text("Show a pairing code") }
+                Button(onClick = onNewCode) { Text(stringResource(R.string.remote_show_code)) }
             }
         }
         if (code != null && code.expiresAtMillis > now) {
             Text(
-                "Or scan this with a tablet or a laptop camera (it opens the address and fills the code):",
+                stringResource(R.string.remote_scan_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -351,7 +348,7 @@ private fun QrCode(text: String, modifier: Modifier = Modifier) {
         Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     Box(modifier.clip(RoundedCornerShape(8.dp))) {
-        Image(bitmap, contentDescription = "QR code of the address and pairing code", modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+        Image(bitmap, contentDescription = stringResource(R.string.remote_qr_description), modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
     }
 }
 

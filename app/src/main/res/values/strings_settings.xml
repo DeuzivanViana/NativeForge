@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings screen. -->
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Appearance, editor, terminal, git and packages</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_app_theme">App theme</string>
+    <string name="settings_app_theme_hint">Choosing an app theme also picks the matching editor theme.</string>
+    <string name="settings_editor_theme">Editor theme</string>
+    <string name="settings_section_editor">Editor</string>
+    <string name="settings_editor_font_size">Editor font size</string>
+    <string name="settings_editor_font_size_hint">Pinch the editor, or press Ctrl+= and Ctrl+-, to change it from the editor too.</string>
+    <string name="settings_tab_width">Tab width</string>
+    <string name="settings_tab_width_spaces">%1$d spaces</string>
+    <string name="settings_word_wrap">Word wrap</string>
+    <string name="settings_word_wrap_summary">Wrap long lines instead of scrolling sideways</string>
+    <string name="settings_line_numbers">Line numbers</string>
+    <string name="settings_highlight_line">Highlight current line</string>
+    <string name="settings_editing_toolbar">Editing toolbar</string>
+    <string name="settings_editing_toolbar_summary">Undo, redo, arrows, comment, copy/paste, find</string>
+    <string name="settings_symbol_row">Symbol row</string>
+    <string name="settings_symbol_row_summary">{ } ( ) ; and snippets above the keyboard</string>
+    <string name="settings_section_code_intel">Code intelligence</string>
+    <string name="settings_completion">Completion and live errors</string>
+    <string name="settings_completion_summary">clangd: suggestions while typing, red/yellow underlines, go to definition (F12) and rename (F2)</string>
+    <string name="settings_enter_accepts">Enter accepts suggestion</string>
+    <string name="settings_enter_accepts_summary">Enter inserts the highlighted suggestion (the first one). Off: Enter always starts a new line; tap a suggestion or use Tab</string>
+    <string name="settings_clang_tidy">clang-tidy checks</string>
+    <string name="settings_clang_tidy_summary">Extra warnings about likely bugs and slow code (uses more CPU)</string>
+    <string name="settings_format_style">Format style (when the project has no .clang-format)</string>
+    <string name="settings_format_on_save">Format on save</string>
+    <string name="settings_format_on_save_summary">Run clang-format on C/C++ files when saving (Shift+Alt+F formats any time)</string>
+    <string name="settings_section_workspace">Workspace</string>
+    <string name="settings_auto_save">Auto save</string>
+    <string name="settings_auto_save_summary">Save files when leaving a project or the app</string>
+    <string name="settings_explorer_swipe">Swipe to open the explorer</string>
+    <string name="settings_explorer_swipe_summary">Off: only the folder button opens it, so scrolling code never pulls it out</string>
+    <string name="settings_section_terminal">Terminal</string>
+    <string name="settings_terminal_font_size">Terminal font size</string>
+    <string name="settings_terminal_hint">The terminal always uses a black background. Pinch to zoom while it is open; the size is kept here.</string>
+    <string name="settings_section_git">Git</string>
+    <string name="settings_git_author_name">Author name</string>
+    <string name="settings_git_author_name_placeholder">Your Name</string>
+    <string name="settings_git_author_email">Author e-mail</string>
+    <string name="settings_git_author_email_hint">Written into commits you make in the Changes tab of the explorer.</string>
+    <string name="settings_section_repositories">Package repositories</string>
+    <string name="settings_section_crash_reports">Crash reports</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_version">Version</string>
+    <string name="settings_about_abi">Device ABI</string>
+    <string name="settings_about_toolchain">Toolchain</string>
+    <string name="settings_toolchain_installed">Installed</string>
+    <string name="settings_toolchain_not_installed">Not installed</string>
+    <string name="settings_show_all_app_themes">Show all %1$d app themes</string>
+    <string name="settings_show_all_editor_themes">Show all %1$d editor themes</string>
+    <string name="settings_font_smaller">Smaller</string>
+    <string name="settings_font_larger">Larger</string>
+    <string name="settings_repo_error_https">Use an https:// address of an index.json</string>
+    <string name="settings_repo_error_duplicate">Already added</string>
+    <string name="settings_repo_warning">Packages from these indexes are prebuilt binaries that neither NativeForge nor F-Droid has checked. Add only indexes you trust.</string>
+    <string name="settings_repo_remove">Remove %1$s</string>
+    <string name="settings_repo_add">Add repository</string>
+</resources>

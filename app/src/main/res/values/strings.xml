@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Text of the IDE, in English (the default). One file per screen: strings_<screen>.xml.
+  A translation adds res/values-<language>/ with the same file names and keys.
+  Shared button labels (action_*) and words used on several screens (common_*) live here.
+-->
 <resources>
     <string name="app_name">NativeForge</string>
+
+    <!-- Buttons and menu actions used on several screens -->
+    <string name="action_add">Add</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_create">Create</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_download">Download</string>
+    <string name="action_install">Install</string>
+    <string name="action_more">More</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_open">Open</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_save">Save</string>
+
+    <!-- Words used on several screens -->
+    <string name="common_copied">Copied</string>
+    <string name="common_dark">Dark</string>
+    <plurals name="common_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="common_light">Light</string>
+    <string name="common_none">None</string>
+    <string name="common_orientation_auto">Auto</string>
+    <string name="common_orientation_landscape">Landscape</string>
+    <string name="common_orientation_portrait">Portrait</string>
+    <string name="common_packages">Packages</string>
+    <string name="common_selected">Selected</string>
+    <string name="common_show_fewer">Show fewer</string>
+    <string name="common_terminal">Terminal</string>
+    <string name="common_write_failed">Could not write the file</string>
 </resources>

@@ -15,8 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.app.signing.KeystorePasswords
 import io.nativeforge.app.signing.SavedKeystore
 import io.nativeforge.app.signing.SigningKeyRepository
@@ -33,7 +35,8 @@ import kotlinx.coroutines.launch
 /** "New signing key": the fields of Android Studio's "New Key Store" dialog. */
 @Composable
 fun CreateKeyDialog(viewModel: ExportViewModel, defaultName: String, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf("$defaultName upload key") }
+    val defaultKeyName = stringResource(R.string.signing_default_key_name, defaultName)
+    var name by remember { mutableStateOf(defaultKeyName) }
     var alias by remember { mutableStateOf("upload") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -53,13 +56,13 @@ fun CreateKeyDialog(viewModel: ExportViewModel, defaultName: String, onDismiss: 
         confirm == password && owner.isNotBlank() && validYears != null && (country.isEmpty() || country.length == 2)
 
     NfDialog(
-        title = "New signing key",
-        subtitle = "A PKCS#12 keystore with one RSA 2048 key",
+        title = stringResource(R.string.signing_new_key_title),
+        subtitle = stringResource(R.string.signing_new_key_subtitle),
         onDismiss = onDismiss,
         maxWidth = 480.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton(if (busy) "Creating…" else "Create", enabled = ready, onClick = {
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(if (busy) stringResource(R.string.signing_creating) else stringResource(R.string.action_create), enabled = ready, onClick = {
                 busy = true
                 scope.launch {
                     error = viewModel.createKey(
@@ -77,31 +80,31 @@ fun CreateKeyDialog(viewModel: ExportViewModel, defaultName: String, onDismiss: 
             Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            NfTextField(name, { name = it }, label = "Name in NativeForge")
-            NfTextField(alias, { alias = it.trim() }, label = "Key alias", monospace = true)
+            NfTextField(name, { name = it }, label = stringResource(R.string.signing_name_in_app))
+            NfTextField(alias, { alias = it.trim() }, label = stringResource(R.string.signing_key_alias), monospace = true)
             NfTextField(
-                password, { password = it }, label = "Password", password = true,
-                error = "At least ${SigningKeyRepository.MIN_PASSWORD} characters".takeIf { shortPassword },
-                supportingText = "Used for the keystore and the key, as Android Studio does.",
+                password, { password = it }, label = stringResource(R.string.signing_password), password = true,
+                error = stringResource(R.string.signing_password_too_short, SigningKeyRepository.MIN_PASSWORD).takeIf { shortPassword },
+                supportingText = stringResource(R.string.signing_password_hint),
             )
-            NfTextField(confirm, { confirm = it }, label = "Confirm password", password = true, error = "Passwords differ".takeIf { mismatch })
-            NfTextField(owner, { owner = it }, label = "Your name or company", supportingText = "Stored in the certificate (CN).")
+            NfTextField(confirm, { confirm = it }, label = stringResource(R.string.signing_confirm_password), password = true, error = stringResource(R.string.signing_passwords_differ).takeIf { mismatch })
+            NfTextField(owner, { owner = it }, label = stringResource(R.string.signing_owner), supportingText = stringResource(R.string.signing_owner_hint))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NfTextField(organization, { organization = it }, label = "Organization (optional)", modifier = Modifier.weight(1f))
-                NfTextField(country, { country = it.take(2).uppercase() }, label = "Country", placeholder = "BR", modifier = Modifier.weight(0.5f))
+                NfTextField(organization, { organization = it }, label = stringResource(R.string.signing_organization), modifier = Modifier.weight(1f))
+                NfTextField(country, { country = it.take(2).uppercase() }, label = stringResource(R.string.signing_country), placeholder = "BR", modifier = Modifier.weight(0.5f))
             }
             NfTextField(
-                years, { years = it.filter(Char::isDigit).take(3) }, label = "Valid for (years)", keyboardType = KeyboardType.Number,
-                supportingText = "Google Play needs at least 25 years.",
+                years, { years = it.filter(Char::isDigit).take(3) }, label = stringResource(R.string.signing_validity), keyboardType = KeyboardType.Number,
+                supportingText = stringResource(R.string.signing_validity_hint),
             )
             SwitchRow(
-                title = "Remember the password",
-                subtitle = "Encrypted with this device's keystore",
+                title = stringResource(R.string.signing_remember_password),
+                subtitle = stringResource(R.string.signing_encrypted_hint),
                 checked = remember,
                 onCheckedChange = { remember = it },
             )
             Text(
-                "Back up the key after creating it. If you lose the file or its password, you cannot publish updates to apps signed with it.",
+                stringResource(R.string.signing_backup_warning),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -117,7 +120,8 @@ fun ImportKeyDialog(viewModel: ExportViewModel, pending: PendingImport, onDismis
     var keyPassword by remember { mutableStateOf("") }
     var separateKeyPassword by remember { mutableStateOf(false) }
     var alias by remember(pending.aliases) { mutableStateOf(pending.aliases?.firstOrNull()?.alias.orEmpty()) }
-    var name by remember { mutableStateOf(pending.fileName.substringBeforeLast('.').ifBlank { "Imported key" }) }
+    val importedKeyName = stringResource(R.string.signing_imported_key_name)
+    var name by remember { mutableStateOf(pending.fileName.substringBeforeLast('.').ifBlank { importedKeyName }) }
     var remember by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -125,19 +129,19 @@ fun ImportKeyDialog(viewModel: ExportViewModel, pending: PendingImport, onDismis
     val unlocked = pending.aliases != null
 
     NfDialog(
-        title = "Import signing key",
+        title = stringResource(R.string.signing_import_title),
         subtitle = pending.fileName,
         onDismiss = onDismiss,
         maxWidth = 480.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
             if (!unlocked) {
-                DialogPrimaryButton("Open", enabled = !busy && storePassword.isNotEmpty(), onClick = {
+                DialogPrimaryButton(stringResource(R.string.action_open), enabled = !busy && storePassword.isNotEmpty(), onClick = {
                     busy = true
                     scope.launch { error = viewModel.unlockImport(storePassword.toCharArray()); busy = false }
                 })
             } else {
-                DialogPrimaryButton("Import", enabled = !busy && alias.isNotEmpty() && name.isNotBlank(), onClick = {
+                DialogPrimaryButton(stringResource(R.string.signing_import), enabled = !busy && alias.isNotEmpty() && name.isNotBlank(), onClick = {
                     busy = true
                     scope.launch {
                         val passwords = KeystorePasswords(storePassword.toCharArray(), keyPassword.takeIf { separateKeyPassword }?.toCharArray())
@@ -149,9 +153,9 @@ fun ImportKeyDialog(viewModel: ExportViewModel, pending: PendingImport, onDismis
         },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            NfTextField(storePassword, { storePassword = it }, label = "Keystore password", password = true)
+            NfTextField(storePassword, { storePassword = it }, label = stringResource(R.string.signing_keystore_password), password = true)
             if (unlocked) {
-                Text("Key", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.signing_key), style = MaterialTheme.typography.labelMedium)
                 Column {
                     pending.aliases.orEmpty().forEach { entry ->
                         DenseRow(
@@ -163,22 +167,22 @@ fun ImportKeyDialog(viewModel: ExportViewModel, pending: PendingImport, onDismis
                     }
                 }
                 SwitchRow(
-                    title = "The key has its own password",
-                    subtitle = "Off: same as the keystore password",
+                    title = stringResource(R.string.signing_separate_key_password),
+                    subtitle = stringResource(R.string.signing_separate_key_password_summary),
                     checked = separateKeyPassword,
                     onCheckedChange = { separateKeyPassword = it },
                 )
-                if (separateKeyPassword) NfTextField(keyPassword, { keyPassword = it }, label = "Key password", password = true)
-                NfTextField(name, { name = it }, label = "Name in NativeForge")
+                if (separateKeyPassword) NfTextField(keyPassword, { keyPassword = it }, label = stringResource(R.string.signing_key_password), password = true)
+                NfTextField(name, { name = it }, label = stringResource(R.string.signing_name_in_app))
                 SwitchRow(
-                    title = "Remember the passwords",
-                    subtitle = "Encrypted with this device's keystore",
+                    title = stringResource(R.string.signing_remember_passwords),
+                    subtitle = stringResource(R.string.signing_encrypted_hint),
                     checked = remember,
                     onCheckedChange = { remember = it },
                 )
             } else {
                 Text(
-                    "JKS, PKCS#12 (.p12, .pfx) and BKS files from keytool or Android Studio work. The file is copied into NativeForge's private storage.",
+                    stringResource(R.string.signing_import_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -196,22 +200,22 @@ fun KeyPasswordDialog(keystore: SavedKeystore, error: String?, onExport: (Keysto
     var separate by remember { mutableStateOf(false) }
     var remember by remember { mutableStateOf(false) }
     NfDialog(
-        title = "Unlock '${keystore.name}'",
-        subtitle = "Alias ${keystore.alias}",
+        title = stringResource(R.string.signing_unlock_title, keystore.name),
+        subtitle = stringResource(R.string.signing_alias, keystore.alias),
         onDismiss = onDismiss,
         maxWidth = 420.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Export", enabled = storePassword.isNotEmpty(), onClick = {
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.export_title), enabled = storePassword.isNotEmpty(), onClick = {
                 onExport(KeystorePasswords(storePassword.toCharArray(), keyPassword.takeIf { separate }?.toCharArray()), remember)
             })
         },
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            NfTextField(storePassword, { storePassword = it }, label = "Keystore password", password = true)
-            SwitchRow(title = "The key has its own password", checked = separate, onCheckedChange = { separate = it })
-            if (separate) NfTextField(keyPassword, { keyPassword = it }, label = "Key password", password = true)
-            SwitchRow(title = "Remember on this device", checked = remember, onCheckedChange = { remember = it })
+            NfTextField(storePassword, { storePassword = it }, label = stringResource(R.string.signing_keystore_password), password = true)
+            SwitchRow(title = stringResource(R.string.signing_separate_key_password), checked = separate, onCheckedChange = { separate = it })
+            if (separate) NfTextField(keyPassword, { keyPassword = it }, label = stringResource(R.string.signing_key_password), password = true)
+            SwitchRow(title = stringResource(R.string.signing_remember_on_device), checked = remember, onCheckedChange = { remember = it })
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
     }

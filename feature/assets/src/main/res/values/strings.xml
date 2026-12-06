@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assets_close">Close</string>
+    <string name="assets_no_viewer">This file type has no viewer</string>
+    <string name="assets_image_decode_failed">Android cannot decode this image</string>
+    <string name="assets_image_open_failed">Could not open the image</string>
+    <string name="assets_loading">Loading…</string>
+    <string name="assets_pixel_art">Pixel art</string>
+    <string name="assets_reset_zoom">Reset zoom</string>
+    <string name="assets_audio_play_failed">Android cannot play this file (%1$s)</string>
+    <string name="assets_audio_open_failed">Could not open the sound</string>
+    <string name="assets_pause">Pause</string>
+    <string name="assets_play">Play</string>
+    <string name="assets_loop">Loop</string>
+    <string name="assets_model_read_failed">Could not read the model</string>
+    <string name="assets_loading_model">Loading model…</string>
+    <string name="assets_wireframe">Wireframe</string>
+    <string name="assets_reset_view">Reset view</string>
+    <string name="assets_font_load_failed">Android cannot load this font</string>
+    <string name="assets_font_sample">The quick brown fox jumps over the lazy dog</string>
+    <plurals name="assets_vertex_count">
+        <item quantity="one">%1$d vertex</item>
+        <item quantity="other">%1$d vertices</item>
+    </plurals>
+    <plurals name="assets_triangle_count">
+        <item quantity="one">%1$d triangle</item>
+        <item quantity="other">%1$d triangles</item>
+    </plurals>
+    <string name="assets_model_hint">Drag to rotate, pinch to zoom</string>
+    <string name="assets_glyphs">Glyphs: %1$s</string>
+</resources>

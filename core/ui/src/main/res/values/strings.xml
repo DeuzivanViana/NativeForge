@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared with the app module, which declares the same keys so its translations cover these too. -->
+<resources>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+</resources>

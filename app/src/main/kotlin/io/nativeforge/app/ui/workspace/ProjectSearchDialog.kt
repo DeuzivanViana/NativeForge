@@ -33,6 +33,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.search.FileMatches
 import io.nativeforge.core.project.search.SearchMatch
 import io.nativeforge.core.project.search.SearchQuery
@@ -80,14 +83,15 @@ fun ProjectSearchDialog(
     }
     val summary = when {
         query.text.isEmpty() -> null
-        state.running -> "Searching…"
-        result.totalMatches == 0 -> "No results"
-        else -> buildString {
-            append("${result.totalMatches} result")
-            if (result.totalMatches != 1) append("s")
-            append(" in ${result.files.size} file")
-            if (result.files.size != 1) append("s")
-            if (result.truncated) append(" (stopped at the first ${result.totalMatches})")
+        state.running -> stringResource(R.string.search_searching)
+        result.totalMatches == 0 -> stringResource(R.string.search_no_results)
+        else -> {
+            val counts = stringResource(
+                R.string.search_results_summary,
+                pluralStringResource(R.plurals.search_result_count, result.totalMatches, result.totalMatches),
+                pluralStringResource(R.plurals.common_file_count, result.files.size, result.files.size),
+            )
+            if (result.truncated) stringResource(R.string.search_results_truncated, counts, result.totalMatches) else counts
         }
     }
     val escToClose = Modifier.onPreviewKeyEvent { event ->
@@ -95,14 +99,14 @@ fun ProjectSearchDialog(
     }
 
     NfDialog(
-        title = "Search in project",
+        title = stringResource(R.string.search_title),
         subtitle = summary,
         onDismiss = onDismiss,
         maxWidth = 720.dp,
         actions = if (showReplace) {
             {
                 DialogPrimaryButton(
-                    "Replace all",
+                    stringResource(R.string.search_replace_all),
                     { confirmReplace = true },
                     enabled = result.totalMatches > 0 && !state.running && state.error == null,
                 )
@@ -112,7 +116,7 @@ fun ProjectSearchDialog(
         NfTextField(
             value = query.text,
             onValueChange = { onSearch(query.copy(text = it)) },
-            placeholder = "Search",
+            placeholder = stringResource(R.string.search_placeholder),
             monospace = true,
             error = state.error,
             imeAction = ImeAction.Search,
@@ -124,7 +128,7 @@ fun ProjectSearchDialog(
             NfTextField(
                 value = state.replacement,
                 onValueChange = onReplacementChange,
-                placeholder = if (query.regex) "Replace (\$1 for groups)" else "Replace",
+                placeholder = if (query.regex) stringResource(R.string.search_replace_placeholder_regex) else stringResource(R.string.search_replace),
                 monospace = true,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp).then(escToClose),
             )
@@ -133,10 +137,10 @@ fun ProjectSearchDialog(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Option("Match case", query.matchCase) { onSearch(query.copy(matchCase = !query.matchCase)) }
-            Option("Whole word", query.wholeWord) { onSearch(query.copy(wholeWord = !query.wholeWord)) }
-            Option("Regex", query.regex) { onSearch(query.copy(regex = !query.regex)) }
-            Option("Replace", showReplace) { showReplace = !showReplace }
+            Option(stringResource(R.string.search_match_case), query.matchCase) { onSearch(query.copy(matchCase = !query.matchCase)) }
+            Option(stringResource(R.string.search_whole_word), query.wholeWord) { onSearch(query.copy(wholeWord = !query.wholeWord)) }
+            Option(stringResource(R.string.search_regex), query.regex) { onSearch(query.copy(regex = !query.regex)) }
+            Option(stringResource(R.string.search_replace), showReplace) { showReplace = !showReplace }
         }
         if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
@@ -152,11 +156,14 @@ fun ProjectSearchDialog(
     if (confirmReplace) {
         val files = result.files.size
         NfConfirmDialog(
-            title = "Replace all",
-            message = "Replace ${result.totalMatches} match" + (if (result.totalMatches == 1) "" else "es") +
-                " in $files file" + (if (files == 1) "" else "s") + " with \"${state.replacement}\"? " +
-                "Files open in the editor can be undone there; other files are saved right away.",
-            confirmLabel = "Replace",
+            title = stringResource(R.string.search_replace_all),
+            message = stringResource(
+                R.string.search_replace_all_message,
+                pluralStringResource(R.plurals.search_match_count, result.totalMatches, result.totalMatches),
+                pluralStringResource(R.plurals.common_file_count, files, files),
+                state.replacement,
+            ),
+            confirmLabel = stringResource(R.string.search_replace),
             destructive = true,
             onConfirm = { confirmReplace = false; onReplaceAll() },
             onDismiss = { confirmReplace = false },

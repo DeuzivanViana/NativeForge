@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.home
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -122,7 +124,7 @@ fun HomeScreen(
             FolderPurpose.NEW_PROJECT_LOCATION -> if (path != null) {
                 newProjectParent = path.path
             } else {
-                viewModel.showMessage("Choose a folder on the phone's storage or SD card, and allow access to files")
+                viewModel.showMessage(context.getString(R.string.home_choose_folder_hint))
             }
         }
     }
@@ -146,18 +148,18 @@ fun HomeScreen(
         Column(Modifier.fillMaxSize().then(if (showNewProject) Modifier.clearAndSetSemantics {} else Modifier)) {
             CompactTopBar(
                 title = "NativeForge",
-                subtitle = "C/C++ on Android",
+                subtitle = stringResource(R.string.home_subtitle),
                 actions = {
                     // App-wide tools only: the project actions (new, open, clone) live once, in the content below.
-                    ToolbarIconButton(Icons.Filled.Terminal, "Terminal", { ProgramRunner.openShell(context, container) })
-                    ToolbarIconButton(Icons.Filled.Inventory2, "Packages", onOpenPackages)
+                    ToolbarIconButton(Icons.Filled.Terminal, stringResource(R.string.common_terminal), { ProgramRunner.openShell(context, container) })
+                    ToolbarIconButton(Icons.Filled.Inventory2, stringResource(R.string.common_packages), onOpenPackages)
                     ToolbarIconButton(
                         if (remote.running) Icons.Filled.CastConnected else Icons.Filled.Cast,
-                        "Remote access (use from a computer's browser)",
+                        stringResource(R.string.home_remote_access),
                         onOpenRemote,
                         highlighted = remote.running,
                     )
-                    ToolbarIconButton(Icons.Filled.Settings, "Settings", onOpenSettings)
+                    ToolbarIconButton(Icons.Filled.Settings, stringResource(R.string.settings_title), onOpenSettings)
                 },
             )
             var consentOpen by remember { mutableStateOf(false) }
@@ -206,7 +208,7 @@ fun HomeScreen(
                     if (shown.isEmpty()) {
                         item(key = "none") {
                             Text(
-                                "No project matches \"${query.trim()}\".",
+                                stringResource(R.string.home_no_match, query.trim()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp),
@@ -227,7 +229,7 @@ fun HomeScreen(
             ExtendedFloatingActionButton(
                 onClick = { showNewProject = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                text = { Text("New project") },
+                text = { Text(stringResource(R.string.home_new_project)) },
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 shape = MaterialTheme.shapes.large,
@@ -265,7 +267,7 @@ fun HomeScreen(
     }
 
     pendingCopy?.let { uri ->
-        val folderName = remember(uri) { DeviceFolders.nameOf(context, uri) ?: "Imported" }
+        val folderName = remember(uri) { DeviceFolders.nameOf(context, uri) ?: context.getString(R.string.home_imported_folder) }
         ImportCopyDialog(
             folderName = folderName,
             onPhoneStorage = DeviceFolders.pathOf(context, uri) != null,
@@ -296,13 +298,13 @@ fun HomeScreen(
 
     pendingDelete?.let { project ->
         NfConfirmDialog(
-            title = if (project.isExternal) "Remove ${project.name} from the list?" else "Delete ${project.name}?",
+            title = if (project.isExternal) stringResource(R.string.home_remove_project_title, project.name) else stringResource(R.string.home_delete_project_title, project.name),
             message = if (project.isExternal) {
-                "The folder ${project.root.path} and its files stay on your phone; only NativeForge's build files are removed. Open it again at any time."
+                stringResource(R.string.home_remove_project_message, project.root.path)
             } else {
-                "The project folder and all its files are removed. This cannot be undone."
+                stringResource(R.string.home_delete_project_message)
             },
-            confirmLabel = if (project.isExternal) "Remove" else "Delete",
+            confirmLabel = if (project.isExternal) stringResource(R.string.action_remove) else stringResource(R.string.action_delete),
             destructive = !project.isExternal,
             onConfirm = { viewModel.deleteProject(project); pendingDelete = null },
             onDismiss = { pendingDelete = null },
@@ -317,20 +319,16 @@ fun HomeScreen(
 @Composable
 private fun ToolchainConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) {
     io.nativeforge.core.ui.component.NfDialog(
-        title = "Download the compiler toolchain?",
+        title = stringResource(R.string.home_toolchain_consent_title),
         onDismiss = onDecline,
         maxWidth = 480.dp,
         actions = {
-            io.nativeforge.core.ui.component.DialogSecondaryButton("Not now", onDecline)
-            DialogPrimaryButton("Download", onAccept)
+            io.nativeforge.core.ui.component.DialogSecondaryButton(stringResource(R.string.action_not_now), onDecline)
+            DialogPrimaryButton(stringResource(R.string.action_download), onAccept)
         },
     ) {
         Text(
-            "NativeForge will download clang, clangd, clang-format, CMake, Ninja, Make, their libraries and a terminal " +
-                "with bash, coreutils, nano and curl (about 170 MB) from the Termux package repository (packages-cf.termux.dev, or packages.termux.dev when it fails) and run them on this device.\n\n" +
-                "These programs are free software, but they are not built or checked by F-Droid or by the store you " +
-                "installed NativeForge from. Downloading them bypasses those checks. Libraries you add to a project later " +
-                "are downloaded the same way.\n\nYou can keep using the editor without them; building and running needs them.",
+            stringResource(R.string.home_toolchain_consent_message),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(14.dp),
         )
@@ -345,16 +343,16 @@ private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Compiler toolchain", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_toolchain_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 when (status) {
-                    is ToolchainStatus.Missing -> DialogPrimaryButton("Install", onInstall)
-                    is ToolchainStatus.Failed -> DialogPrimaryButton("Retry", onInstall)
+                    is ToolchainStatus.Missing -> DialogPrimaryButton(stringResource(R.string.action_install), onInstall)
+                    is ToolchainStatus.Failed -> DialogPrimaryButton(stringResource(R.string.action_retry), onInstall)
                     else -> Unit
                 }
             }
             when (status) {
                 is ToolchainStatus.Missing -> Text(
-                    "Clang, CMake, Ninja, Make and bash are downloaded once (about 170 MB) and run fully on your device.",
+                    stringResource(R.string.home_toolchain_missing_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -397,9 +395,9 @@ private fun StartActions(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onC
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("New project", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.home_new_project), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Templates and examples: console, raylib, SDL, LVGL, OpenGL ES",
+                        stringResource(R.string.home_new_project_summary),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,
@@ -410,8 +408,8 @@ private fun StartActions(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onC
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-            ActionTile(Icons.Filled.FolderOpen, "Open folder", "From the phone", onOpenFolder, Modifier.weight(1f).fillMaxHeight())
-            ActionTile(Icons.Filled.Download, "Clone", "Git repository", onClone, Modifier.weight(1f).fillMaxHeight())
+            ActionTile(Icons.Filled.FolderOpen, stringResource(R.string.home_open_folder), stringResource(R.string.home_open_folder_summary), onOpenFolder, Modifier.weight(1f).fillMaxHeight())
+            ActionTile(Icons.Filled.Download, stringResource(R.string.home_clone), stringResource(R.string.home_clone_summary), onClone, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
@@ -443,14 +441,14 @@ private fun ActionTile(icon: ImageVector, title: String, subtitle: String, onCli
 private fun ProjectsHeader(count: Int, query: String, onQueryChange: (String) -> Unit, searchable: Boolean) {
     Column(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp)) {
-            Text("Projects", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+            Text(stringResource(R.string.home_projects), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(6.dp))
             Tag("$count", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Text("Most recent first", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_most_recent_first), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (searchable || query.isNotEmpty()) {
-            NfTextField(value = query, onValueChange = onQueryChange, placeholder = "Search by name, language or library")
+            NfTextField(value = query, onValueChange = onQueryChange, placeholder = stringResource(R.string.home_search_placeholder))
         }
     }
 }
@@ -469,10 +467,9 @@ internal fun NoProjects(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onCl
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Write C and C++ on your phone", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.home_welcome_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(
-                "Build and run console programs, games and graphical apps on this device, then export them as an " +
-                    "Android app or a web page.",
+                stringResource(R.string.home_welcome_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

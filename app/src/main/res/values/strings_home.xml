@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen: project list, toolchain, clone and folder dialogs. -->
+<resources>
+    <string name="home_new_project">New project</string>
+    <string name="home_choose_folder_hint">Choose a folder on the phone\'s storage or SD card, and allow access to files</string>
+    <string name="home_subtitle">C/C++ on Android</string>
+    <string name="home_remote_access">Remote access (use from a computer\'s browser)</string>
+    <string name="home_no_match">No project matches \"%1$s\".</string>
+    <string name="home_imported_folder">Imported</string>
+    <string name="home_remove_project_title">Remove %1$s from the list?</string>
+    <string name="home_delete_project_title">Delete %1$s?</string>
+    <string name="home_remove_project_message">The folder %1$s and its files stay on your phone; only NativeForge\'s build files are removed. Open it again at any time.</string>
+    <string name="home_delete_project_message">The project folder and all its files are removed. This cannot be undone.</string>
+    <string name="home_toolchain_consent_title">Download the compiler toolchain?</string>
+    <string name="home_toolchain_title">Compiler toolchain</string>
+    <string name="home_toolchain_missing_hint">Clang, CMake, Ninja, Make and bash are downloaded once (about 170 MB) and run fully on your device.</string>
+    <string name="home_new_project_summary">Templates and examples: console, raylib, SDL, LVGL, OpenGL ES</string>
+    <string name="home_open_folder">Open folder</string>
+    <string name="home_open_folder_summary">From the phone</string>
+    <string name="home_clone">Clone</string>
+    <string name="home_clone_summary">Git repository</string>
+    <string name="home_projects">Projects</string>
+    <string name="home_most_recent_first">Most recent first</string>
+    <string name="home_search_placeholder">Search by name, language or library</string>
+    <string name="home_welcome_title">Write C and C++ on your phone</string>
+    <string name="home_project_external">Folder on the phone</string>
+    <string name="home_project_actions">Project actions</string>
+    <string name="home_remove_from_list">Remove from list</string>
+    <string name="home_build_builtin">Built-in</string>
+    <plurals name="home_source_count">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <string name="home_edited">edited %1$s</string>
+    <string name="home_time_just_now">just now</string>
+    <string name="home_time_minutes_ago">%1$d min ago</string>
+    <string name="home_time_hours_ago">%1$d h ago</string>
+    <string name="home_time_yesterday">yesterday</string>
+    <plurals name="home_time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="home_toolchain_consent_message">NativeForge will download clang, clangd, clang-format, CMake, Ninja, Make, their libraries and a terminal with bash, coreutils, nano and curl (about 170 MB) from the Termux package repository (packages-cf.termux.dev, or packages.termux.dev when it fails) and run them on this device.\n\nThese programs are free software, but they are not built or checked by F-Droid or by the store you installed NativeForge from. Downloading them bypasses those checks. Libraries you add to a project later are downloaded the same way.\n\nYou can keep using the editor without them; building and running needs them.</string>
+    <string name="home_welcome_message">Build and run console programs, games and graphical apps on this device, then export them as an Android app or a web page.</string>
+    <string name="clone_title">Clone repository</string>
+    <string name="clone_subtitle">Download a project from GitHub, GitLab, Codeberg…</string>
+    <string name="clone_repository_address">Repository address</string>
+    <string name="clone_project_name">Project name</string>
+    <string name="clone_branch">Branch or tag</string>
+    <string name="clone_branch_placeholder">default branch</string>
+    <string name="clone_section_private">Private repository</string>
+    <string name="clone_sign_in">Sign in</string>
+    <string name="clone_sign_in_summary">User name and access token, used only for this download</string>
+    <string name="clone_user_name">User name</string>
+    <string name="clone_access_token">Access token</string>
+    <string name="clone_detection_note">The build system (CMake, Makefile or Ninja), language and libraries are detected and can be changed in Build settings. Submodules are not downloaded and nothing in the repository runs until you build it.</string>
+    <string name="folder_access_title_open">Open a folder from your phone</string>
+    <string name="folder_access_title_create">Create the project in a folder</string>
+    <string name="folder_import_copy">Import a copy</string>
+    <string name="folder_allow_access">Allow access</string>
+    <string name="folder_import_title">Import a copy of %1$s?</string>
+    <string name="folder_import_no_permission">NativeForge has no permission to access files, so it cannot build this folder where it is. Allow access in Android\'s settings (Permissions › Files and media) and open it again, or import a copy into NativeForge\'s own storage. Changes to a copy do not reach the original folder.</string>
+    <string name="folder_import_not_on_phone">This folder is not on the phone\'s storage (it may be a cloud drive or another app\'s files), so it cannot be built where it is. NativeForge can copy it into its own storage as a new project. Changes to the copy do not reach the original folder.</string>
+    <string name="home_updated_libraries">Updated libraries: %1$s</string>
+    <string name="clone_connecting">Connecting…</string>
+    <string name="clone_cancelled">Clone cancelled</string>
+    <string name="home_copying">Copying %1$s…</string>
+    <string name="home_copy_failed">Could not copy the folder: %1$s</string>
+    <plurals name="home_copied_files">
+        <item quantity="one">Copied %1$d file into NativeForge</item>
+        <item quantity="other">Copied %1$d files into NativeForge</item>
+    </plurals>
+    <string name="toolchain_starting">Starting…</string>
+    <string name="toolchain_install_stopped">Installation stopped: %1$s</string>
+    <plurals name="toolchain_installing_packages">
+        <item quantity="one">Installing %1$d package…</item>
+        <item quantity="other">Installing %1$d packages…</item>
+    </plurals>
+    <string name="toolchain_installing_package">Installing %1$s (%2$d of %3$d)…</string>
+    <string name="folder_access_message_open">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nWithout the permission you can still import a copy of a folder. NativeForge only reads the folders you open.</string>
+    <string name="folder_access_message_create">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nNativeForge only reads the folders you open.</string>
+</resources>

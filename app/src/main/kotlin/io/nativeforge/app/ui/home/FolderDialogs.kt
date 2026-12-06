@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.ProjectNameValidator
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
@@ -21,22 +23,18 @@ enum class FolderPurpose { OPEN_PROJECT, NEW_PROJECT_LOCATION }
 @Composable
 fun StorageAccessDialog(purpose: FolderPurpose, onAllow: () -> Unit, onCopyInstead: () -> Unit, onDismiss: () -> Unit) {
     NfDialog(
-        title = if (purpose == FolderPurpose.OPEN_PROJECT) "Open a folder from your phone" else "Create the project in a folder",
+        title = if (purpose == FolderPurpose.OPEN_PROJECT) stringResource(R.string.folder_access_title_open) else stringResource(R.string.folder_access_title_create),
         onDismiss = onDismiss,
         maxWidth = 480.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            if (purpose == FolderPurpose.OPEN_PROJECT) DialogSecondaryButton("Import a copy", onCopyInstead)
-            DialogPrimaryButton("Allow access", onAllow)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            if (purpose == FolderPurpose.OPEN_PROJECT) DialogSecondaryButton(stringResource(R.string.folder_import_copy), onCopyInstead)
+            DialogPrimaryButton(stringResource(R.string.folder_allow_access), onAllow)
         },
     ) {
         Text(
-            "To edit and build a project where it is (for example in Documents, Download or on an SD card), " +
-                "NativeForge needs Android's permission to access files. The compiler, CMake, Make and git work " +
-                "with ordinary folders, so the files stay where they are and other apps keep seeing your changes. " +
-                "Build outputs go to NativeForge's private storage.\n\n" +
-                (if (purpose == FolderPurpose.OPEN_PROJECT) "Without the permission you can still import a copy of a folder." else "") +
-                "NativeForge only reads the folders you open.",
+            if (purpose == FolderPurpose.OPEN_PROJECT) stringResource(R.string.folder_access_message_open)
+            else stringResource(R.string.folder_access_message_create),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(14.dp),
         )
@@ -56,24 +54,20 @@ fun ImportCopyDialog(
     onDismiss: () -> Unit,
 ) {
     NfDialog(
-        title = "Import a copy of $folderName?",
+        title = stringResource(R.string.folder_import_title, folderName),
         onDismiss = onDismiss,
         maxWidth = 480.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            if (onPhoneStorage) DialogSecondaryButton("Allow access", onOpenSettings)
-            DialogPrimaryButton("Import a copy", onImport)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            if (onPhoneStorage) DialogSecondaryButton(stringResource(R.string.folder_allow_access), onOpenSettings)
+            DialogPrimaryButton(stringResource(R.string.folder_import_copy), onImport)
         },
     ) {
         Text(
             if (onPhoneStorage) {
-                "NativeForge has no permission to access files, so it cannot build this folder where it is. " +
-                    "Allow access in Android's settings (Permissions › Files and media) and open it again, " +
-                    "or import a copy into NativeForge's own storage. Changes to a copy do not reach the original folder."
+                stringResource(R.string.folder_import_no_permission)
             } else {
-                "This folder is not on the phone's storage (it may be a cloud drive or another app's files), so it " +
-                    "cannot be built where it is. NativeForge can copy it into its own storage as a new project. " +
-                    "Changes to the copy do not reach the original folder."
+                stringResource(R.string.folder_import_not_on_phone)
             },
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(14.dp),

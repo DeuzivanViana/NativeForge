@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Titles of the workspace commands (command palette and keyboard shortcuts). -->
+<resources>
+    <string name="command_command_palette">Show all commands</string>
+    <string name="command_quick_open">Go to file…</string>
+    <string name="command_save">Save all</string>
+    <string name="command_build">Build</string>
+    <string name="command_run">Build and run</string>
+    <string name="command_cancel_build">Cancel build</string>
+    <string name="command_find">Find</string>
+    <string name="command_replace">Find and replace</string>
+    <string name="command_search_in_project">Search in project</string>
+    <string name="command_find_next">Find next</string>
+    <string name="command_find_previous">Find previous</string>
+    <string name="command_go_to_line">Go to line…</string>
+    <string name="command_complete">Trigger suggestions</string>
+    <string name="command_go_to_definition">Go to definition</string>
+    <string name="command_rename">Rename symbol</string>
+    <string name="command_show_hover">Show type and documentation</string>
+    <string name="command_format">Format document</string>
+    <string name="command_toggle_comment">Toggle line comment</string>
+    <string name="command_duplicate_line">Duplicate line</string>
+    <string name="command_move_line_up">Move line up</string>
+    <string name="command_move_line_down">Move line down</string>
+    <string name="command_delete_line">Delete line</string>
+    <string name="command_next_tab">Next editor tab</string>
+    <string name="command_previous_tab">Previous editor tab</string>
+    <string name="command_close_tab">Close editor tab</string>
+    <string name="command_new_file">New file…</string>
+    <string name="command_split_editor">Split editor</string>
+    <string name="command_focus_other_editor">Focus other editor</string>
+    <string name="command_toggle_explorer">Toggle explorer</string>
+    <string name="command_toggle_panel">Toggle output panel</string>
+    <string name="command_terminal">Open terminal</string>
+    <string name="command_zoom_in">Increase font size</string>
+    <string name="command_zoom_out">Decrease font size</string>
+    <string name="command_libraries">Libraries…</string>
+    <string name="command_build_settings">Build settings…</string>
+    <string name="command_program_log">Show program log</string>
+    <string name="command_export">Export: Android app or web page</string>
+    <string name="command_packages">Open packages</string>
+    <string name="command_settings">Open settings</string>
+</resources>

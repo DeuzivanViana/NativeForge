@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Remote access screen, its notification and the black screen. -->
+<resources>
+    <string name="remote_title">Remote access</string>
+    <string name="remote_subtitle">Use NativeForge from a computer\'s browser</string>
+    <string name="remote_section_server">Server</string>
+    <string name="remote_on">On</string>
+    <string name="remote_starting">Starting…</string>
+    <string name="remote_off">Off</string>
+    <plurals name="remote_browsers_connected">
+        <item quantity="one">%1$d browser connected</item>
+        <item quantity="other">%1$d browsers connected</item>
+    </plurals>
+    <string name="remote_server_hint">Compiling, files and terminals stay on this phone; the browser is only the screen.</string>
+    <string name="remote_stop">Stop</string>
+    <string name="remote_start">Start</string>
+    <string name="remote_start_failed">Could not start: %1$s</string>
+    <string name="remote_section_screen_off">Screen off</string>
+    <string name="remote_black_screen">Black screen while on</string>
+    <string name="remote_black_screen_summary">Starting remote access turns the screen black but keeps it on and unlocked (OLED pixels stay off). A tap shows the address for 10 seconds. Graphical programs can only start from the browser while the phone is unlocked.</string>
+    <string name="remote_show_black_screen">Show black screen</string>
+    <string name="remote_keep_awake_hint">While remote access is on, a notification keeps NativeForge running and the phone keeps the CPU and Wi-Fi awake, so you can lock the screen and keep working from the computer.</string>
+    <string name="remote_battery">Battery optimization</string>
+    <string name="remote_battery_exempt">Not restricted: Android will not pause NativeForge</string>
+    <string name="remote_battery_restricted">Restricted: some phones pause apps with the screen off</string>
+    <string name="remote_allow">Allow</string>
+    <string name="remote_stop_when_idle">Stop when idle</string>
+    <string name="remote_idle_never">Never</string>
+    <string name="remote_idle_minutes">%1$d min</string>
+    <string name="remote_idle_hours">%1$d h</string>
+    <string name="remote_idle_hint">Stops after this long without anything done from a browser (builds and typing count). Applies on the next start.</string>
+    <string name="remote_section_trusted">Trusted browsers</string>
+    <string name="remote_no_browsers">No browser is paired yet.</string>
+    <string name="remote_browser_dates">Paired %1$s · last used %2$s</string>
+    <string name="remote_revoke">Revoke</string>
+    <string name="remote_revoke_all">Revoke all</string>
+    <string name="remote_trusted_hint">A paired browser stays signed in for 30 days after its last use. Revoking signs it out at once.</string>
+    <string name="remote_section_security">Security</string>
+    <string name="remote_security_notes">• Only devices on your local network (or a VPN such as Tailscale) can connect; the phone is never exposed to the internet.\n• The connection is encrypted (HTTPS) with a certificate made on this phone. The browser warns once because no authority signed it: compare its SHA-256 fingerprint with the one shown above before continuing.\n• A browser needs a one-time pairing code; after 5 wrong codes the code is destroyed.\n• To work away from home, install a VPN such as Tailscale or WireGuard on both devices instead of forwarding ports.</string>
+    <string name="remote_new_certificate_button">Make a new certificate</string>
+    <string name="remote_revoke_all_title">Revoke all browsers</string>
+    <string name="remote_revoke_all_message">Every browser will need a new pairing code to connect again.</string>
+    <string name="remote_new_certificate_title">New certificate</string>
+    <string name="remote_new_certificate_message">The fingerprint changes; browsers will warn again and you should compare the new fingerprint.</string>
+    <string name="remote_make_new">Make new</string>
+    <string name="remote_section_connect">Connect a browser</string>
+    <string name="remote_no_network">No local network found. Connect the phone to Wi-Fi (or turn on its hotspot or a VPN), then come back.</string>
+    <string name="remote_step_open">1. On the computer, open:</string>
+    <string name="remote_copy_address">Copy address</string>
+    <string name="remote_step_certificate">2. The browser warns about the certificate. Check that its SHA-256 fingerprint starts with:</string>
+    <string name="remote_step_continue">then continue to the site.</string>
+    <string name="remote_step_code">3. Type this pairing code:</string>
+    <string name="remote_code_expires">Works once · expires in %1$d:%2$02d</string>
+    <string name="remote_new_code">New code</string>
+    <string name="remote_show_code">Show a pairing code</string>
+    <string name="remote_scan_hint">Or scan this with a tablet or a laptop camera (it opens the address and fills the code):</string>
+    <string name="remote_qr_description">QR code of the address and pairing code</string>
+    <string name="remote_channel_description">Shown while browsers can connect to NativeForge</string>
+    <string name="remote_connect_network">Connect the phone to Wi-Fi or a VPN</string>
+    <string name="remote_notification_title">Remote access is on</string>
+    <string name="remote_pairing_code">Pairing code</string>
+    <string name="remote_leave_black_screen">Leave black screen</string>
+    <string name="remote_stop_remote_access">Stop remote access</string>
+    <string name="remote_black_screen_hint">Goes black again after 10 seconds. Tap to show this.</string>
+</resources>

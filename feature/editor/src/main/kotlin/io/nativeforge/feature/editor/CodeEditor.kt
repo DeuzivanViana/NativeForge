@@ -1,5 +1,6 @@
 package io.nativeforge.feature.editor
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -148,34 +149,34 @@ fun EditorAccessoryBar(
                 Modifier.fillMaxWidth().height(40.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, "Undo", controller::undo, enabled = state.canUndo, tint = accent, highlighted = state.canUndo)
-                ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, "Redo", controller::redo, enabled = state.canRedo, tint = accent, highlighted = state.canRedo)
+                ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.editor_undo), controller::undo, enabled = state.canUndo, tint = accent, highlighted = state.canUndo)
+                ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.editor_redo), controller::redo, enabled = state.canRedo, tint = accent, highlighted = state.canRedo)
                 BarDivider()
-                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardTab, "Tab", controller::insertTab)
-                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Left", { controller.move(CaretMove.LEFT) })
-                ToolbarIconButton(Icons.Filled.KeyboardArrowDown, "Down", { controller.move(CaretMove.DOWN) })
-                ToolbarIconButton(Icons.Filled.KeyboardArrowUp, "Up", { controller.move(CaretMove.UP) })
-                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Right", { controller.move(CaretMove.RIGHT) })
-                ToolbarIconButton(Icons.Filled.FirstPage, "Line start", { controller.move(CaretMove.LINE_START) })
-                ToolbarIconButton(Icons.AutoMirrored.Filled.LastPage, "Line end", { controller.move(CaretMove.LINE_END) })
+                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardTab, stringResource(R.string.editor_tab), controller::insertTab)
+                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.editor_left), { controller.move(CaretMove.LEFT) })
+                ToolbarIconButton(Icons.Filled.KeyboardArrowDown, stringResource(R.string.editor_down), { controller.move(CaretMove.DOWN) })
+                ToolbarIconButton(Icons.Filled.KeyboardArrowUp, stringResource(R.string.editor_up), { controller.move(CaretMove.UP) })
+                ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.editor_right), { controller.move(CaretMove.RIGHT) })
+                ToolbarIconButton(Icons.Filled.FirstPage, stringResource(R.string.editor_line_start), { controller.move(CaretMove.LINE_START) })
+                ToolbarIconButton(Icons.AutoMirrored.Filled.LastPage, stringResource(R.string.editor_line_end), { controller.move(CaretMove.LINE_END) })
                 BarDivider()
-                TextAction("//", "Toggle comment", controller::toggleComment)
-                TextAction("⧉", "Duplicate line", controller::duplicateLine)
-                ToolbarIconButton(Icons.Filled.SelectAll, "Select all", controller::selectAll)
-                ToolbarIconButton(Icons.Filled.ContentCopy, "Copy", controller::copy)
-                ToolbarIconButton(Icons.Filled.ContentCut, "Cut", controller::cut)
-                ToolbarIconButton(Icons.Filled.ContentPaste, "Paste", controller::paste)
+                TextAction("//", stringResource(R.string.editor_toggle_comment), controller::toggleComment)
+                TextAction("⧉", stringResource(R.string.editor_duplicate_line), controller::duplicateLine)
+                ToolbarIconButton(Icons.Filled.SelectAll, stringResource(R.string.editor_select_all), controller::selectAll)
+                ToolbarIconButton(Icons.Filled.ContentCopy, stringResource(R.string.editor_copy), controller::copy)
+                ToolbarIconButton(Icons.Filled.ContentCut, stringResource(R.string.editor_cut), controller::cut)
+                ToolbarIconButton(Icons.Filled.ContentPaste, stringResource(R.string.editor_paste), controller::paste)
                 BarDivider()
-                ToolbarIconButton(Icons.Filled.Search, "Find and replace", onFind)
+                ToolbarIconButton(Icons.Filled.Search, stringResource(R.string.editor_find_replace), onFind)
                 if (codeActions != null) {
                     BarDivider()
-                    ToolbarIconButton(Icons.Filled.AutoAwesome, "Suggestions (Ctrl+Space)", controller::requestCompletion)
-                    ToolbarIconButton(Icons.Filled.MyLocation, "Go to definition (F12)", codeActions.onDefinition)
-                    ToolbarIconButton(Icons.Filled.DriveFileRenameOutline, "Rename symbol (F2)", codeActions.onRename)
-                    ToolbarIconButton(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Format document (Shift+Alt+F)", codeActions.onFormat)
+                    ToolbarIconButton(Icons.Filled.AutoAwesome, stringResource(R.string.editor_suggestions), controller::requestCompletion)
+                    ToolbarIconButton(Icons.Filled.MyLocation, stringResource(R.string.editor_go_to_definition), codeActions.onDefinition)
+                    ToolbarIconButton(Icons.Filled.DriveFileRenameOutline, stringResource(R.string.editor_rename_symbol), codeActions.onRename)
+                    ToolbarIconButton(Icons.AutoMirrored.Filled.FormatIndentIncrease, stringResource(R.string.editor_format_document), codeActions.onFormat)
                 }
-                ToolbarIconButton(Icons.Filled.LibraryAdd, "Snippets", { showSnippets = !showSnippets }, highlighted = showSnippets)
-                ToolbarIconButton(Icons.Filled.KeyboardHide, "Hide keyboard", controller::hideKeyboard)
+                ToolbarIconButton(Icons.Filled.LibraryAdd, stringResource(R.string.editor_snippets), { showSnippets = !showSnippets }, highlighted = showSnippets)
+                ToolbarIconButton(Icons.Filled.KeyboardHide, stringResource(R.string.editor_hide_keyboard), controller::hideKeyboard)
             }
             if (showSymbols) {
                 Row(
@@ -238,11 +239,11 @@ fun FindReplaceBar(
     Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction(if (showReplace) "▾" else "▸", "Toggle replace", { showReplace = !showReplace })
+                TextAction(if (showReplace) "▾" else "▸", stringResource(R.string.editor_toggle_replace), { showReplace = !showReplace })
                 InlineField(
                     value = query,
                     onValueChange = { query = it; controller.search(it) },
-                    placeholder = "Find",
+                    placeholder = stringResource(R.string.editor_find),
                     modifier = Modifier.weight(1f).focusRequester(focus),
                     onDone = controller::findNext,
                 )
@@ -252,16 +253,16 @@ fun FindReplaceBar(
                     else -> "${state.searchIndex + 1}/${state.searchMatches}"
                 }
                 Text(counter, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp))
-                ToolbarIconButton(Icons.Filled.KeyboardArrowUp, "Previous match", controller::findPrevious, enabled = state.searchMatches > 0)
-                ToolbarIconButton(Icons.Filled.KeyboardArrowDown, "Next match", controller::findNext, enabled = state.searchMatches > 0)
-                ToolbarIconButton(Icons.Filled.Close, "Close", { controller.stopSearch(); onClose() })
+                ToolbarIconButton(Icons.Filled.KeyboardArrowUp, stringResource(R.string.editor_previous_match), controller::findPrevious, enabled = state.searchMatches > 0)
+                ToolbarIconButton(Icons.Filled.KeyboardArrowDown, stringResource(R.string.editor_next_match), controller::findNext, enabled = state.searchMatches > 0)
+                ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.editor_close), { controller.stopSearch(); onClose() })
             }
             if (showReplace) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(36.dp))
-                    InlineField(replacement, { replacement = it }, "Replace", Modifier.weight(1f), onDone = { controller.replaceCurrent(replacement) })
-                    TextAction("1", "Replace", { controller.replaceCurrent(replacement) })
-                    TextAction("All", "Replace all", { controller.replaceAll(replacement) })
+                    InlineField(replacement, { replacement = it }, stringResource(R.string.editor_replace), Modifier.weight(1f), onDone = { controller.replaceCurrent(replacement) })
+                    TextAction("1", stringResource(R.string.editor_replace), { controller.replaceCurrent(replacement) })
+                    TextAction(stringResource(R.string.editor_replace_all_short), stringResource(R.string.editor_replace_all), { controller.replaceAll(replacement) })
                 }
             }
         }

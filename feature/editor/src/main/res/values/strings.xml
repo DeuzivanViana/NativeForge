@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_tab">Tab</string>
+    <string name="editor_left">Left</string>
+    <string name="editor_down">Down</string>
+    <string name="editor_up">Up</string>
+    <string name="editor_right">Right</string>
+    <string name="editor_line_start">Line start</string>
+    <string name="editor_line_end">Line end</string>
+    <string name="editor_toggle_comment">Toggle comment</string>
+    <string name="editor_duplicate_line">Duplicate line</string>
+    <string name="editor_select_all">Select all</string>
+    <string name="editor_copy">Copy</string>
+    <string name="editor_cut">Cut</string>
+    <string name="editor_paste">Paste</string>
+    <string name="editor_find_replace">Find and replace</string>
+    <string name="editor_suggestions">Suggestions (Ctrl+Space)</string>
+    <string name="editor_go_to_definition">Go to definition (F12)</string>
+    <string name="editor_rename_symbol">Rename symbol (F2)</string>
+    <string name="editor_format_document">Format document (Shift+Alt+F)</string>
+    <string name="editor_snippets">Snippets</string>
+    <string name="editor_hide_keyboard">Hide keyboard</string>
+    <string name="editor_toggle_replace">Toggle replace</string>
+    <string name="editor_find">Find</string>
+    <string name="editor_previous_match">Previous match</string>
+    <string name="editor_next_match">Next match</string>
+    <string name="editor_close">Close</string>
+    <string name="editor_replace">Replace</string>
+    <string name="editor_replace_all_short">All</string>
+    <string name="editor_replace_all">Replace all</string>
+</resources>

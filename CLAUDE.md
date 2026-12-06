@@ -77,6 +77,10 @@ Requirements: JDK 17, Android SDK 35, NDK `27.2.12479018` (CMake 3.22.1 for libs
 
 * Code, comments and docs in English. The owner writes in Portuguese; store
   text exists in `en-US` and `pt-BR`.
+* UI text lives in string resources, English only for now: `app/src/main/res/values/strings_<screen>.xml`
+  (shared `action_*`/`common_*` keys in `strings.xml`), and each Android module's own `res/values/strings.xml`.
+  Composables use `stringResource`/`pluralStringResource`; view models and services use
+  `container.strings` (`app/.../i18n/AppStrings.kt`). `core/*` messages and tool output stay English.
 * Errors across modules: `Outcome<T>` with typed `NfError`. Long work: cold
   `Flow`s of events. Blocking I/O on injected `DispatcherProvider`.
 * Module build files only declare namespace and dependencies; shared Gradle
