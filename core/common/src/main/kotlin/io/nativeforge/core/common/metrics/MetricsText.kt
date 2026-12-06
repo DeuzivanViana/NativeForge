@@ -19,13 +19,18 @@ data class DeviceReading(
 /** Turns readings into the overlay's short lines. */
 object MetricsText {
 
-    /** The graphical overlay: one line per subject, unknown values left out. */
+    /**
+     * The graphical overlay: short lines (about 45 characters at most, so they fit a phone in
+     * portrait without wrapping), unknown values left out.
+     */
     fun lines(process: ProcessSample, frames: FrameSummary?, gpu: GpuReading?, device: DeviceReading?, framesExpected: Boolean): List<String> = buildList {
         if (frames != null) add(frameLine(frames)) else if (framesExpected) add("FPS – (no frames presented)")
+        gpuLine(frames, gpu)?.let(::add)
         add(cpuLine(process))
         add(memoryLine(process, device))
+        extraMemoryLine(process, device)?.let(::add)
         add(threadLine(process))
-        gpu?.let(::gpuLine)?.let(::add)
+        topThreadLine(process)?.let(::add)
         device?.let(::deviceLine)?.let(::add)
     }
 
@@ -50,18 +55,26 @@ object MetricsText {
     fun consoleDetails(process: ProcessSample, device: DeviceReading?): List<String> = buildList {
         add(cpuLine(process))
         add(memoryLine(process, null))
+        extraMemoryLine(process, device)?.let(::add)
         add(threadLine(process))
+        topThreadLine(process)?.let(::add)
         device?.let(::deviceLine)?.let(::add)
     }
 
     fun frameLine(frames: FrameSummary): String = buildString {
         append("FPS ").append(fixed(frames.fps, 1))
         append(" · ").append(fixed(frames.averageMs, 1)).append(" ms")
-        append(" (worst ").append(fixed(frames.worstMs, 1))
-        if (frames.slowFrames > 0) append(", ${frames.slowFrames} slow")
-        append(")")
-        frames.presentMs?.let { append(" · present ").append(fixed(it, 1)).append(" ms") }
+        append(" · worst ").append(fixed(frames.worstMs, 1))
+        if (frames.slowFrames > 0) append(" · ${frames.slowFrames} slow")
     }
+
+    /** Time blocked in present calls (GPU or vsync wait) and the GPU's load and clock where readable. */
+    fun gpuLine(frames: FrameSummary?, gpu: GpuReading?): String? = listOfNotNull(
+        frames?.presentMs?.let { "Swap wait ${fixed(it, 1)} ms" },
+        gpu?.takeIf { it.loadPercent != null || it.clockMhz != null }?.let {
+            listOfNotNull("GPU", it.loadPercent?.let { load -> "$load%" }, it.clockMhz?.let { mhz -> "$mhz MHz" }).joinToString(" ")
+        },
+    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     fun cpuLine(process: ProcessSample): String = buildString {
         append("CPU ")
@@ -80,27 +93,30 @@ object MetricsText {
         status.peakRssBytes?.let { append(" (peak ").append(bytes(it)).append(")") }
         val heap = device?.nativeHeapBytes ?: status.anonBytes
         heap?.let { append(" · heap ").append(bytes(it)) }
-        device?.graphicsBytes?.takeIf { it > 0 }?.let { append(" · GPU mem ").append(bytes(it)) }
-        status.swapBytes?.takeIf { it > 0 }?.let { append(" · swap ").append(bytes(it)) }
     }
+
+    /** Graphics memory, swap and the system's free memory, when known. */
+    fun extraMemoryLine(process: ProcessSample, device: DeviceReading?): String? = listOfNotNull(
+        device?.graphicsBytes?.takeIf { it > 0 }?.let { "GPU mem ${bytes(it)}" },
+        process.status.swapBytes?.takeIf { it > 0 }?.let { "swap ${bytes(it)}" },
+        device?.systemAvailableBytes?.let { "free ${bytes(it)}" },
+    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     fun threadLine(process: ProcessSample): String = buildString {
         append("Threads ").append(process.status.threads ?: "–")
-        process.topThreads.forEach { append(" · ").append(it.name).append(' ').append(percent(it.cpuPercent)) }
         process.contextSwitchesPerSecond?.let { append(" · ").append(count(it)).append(" ctx/s") }
         process.majorFaultsPerSecond?.takeIf { it >= 1 }?.let { append(" · ").append(count(it)).append(" faults/s") }
     }
 
-    fun gpuLine(gpu: GpuReading): String? {
-        if (gpu.loadPercent == null && gpu.clockMhz == null) return null
-        return listOfNotNull("GPU", gpu.loadPercent?.let { "$it%" }, gpu.clockMhz?.let { "$it MHz" }).joinToString(" ")
-    }
+    /** The two busiest threads by name (names are at most 15 characters). */
+    fun topThreadLine(process: ProcessSample): String? = process.topThreads.take(2)
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" · ", prefix = "Top ") { "${it.name} ${percent(it.cpuPercent)}" }
 
     fun deviceLine(device: DeviceReading): String? = listOfNotNull(
         device.batteryCelsius?.let { "Battery ${fixed(it, 1)} °C" },
         device.batteryWatts?.takeIf { it > 0 }?.let { "${fixed(it, 1)} W" },
         device.thermal?.let { "thermal ${it.name.lowercase(Locale.ROOT)}" },
-        device.systemAvailableBytes?.let { "free ${bytes(it)}" },
     ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
     /** The collapsed overlay's single line: FPS when frames are counted, otherwise CPU and memory. */

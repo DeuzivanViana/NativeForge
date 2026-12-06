@@ -1,0 +1,5 @@
+• Overlay de desempenho (Configurações de build): FPS, tempo de frame, CPU, RAM, threads, GPU e bateria sobre programas gráficos; toque para recolher, arraste para mover. No console, uma barra acima do terminal
+• Novo projeto em tela cheia, com galeria de modelos, busca e filtros
+• Mudanças no nativeforge.json valem no próximo build e run, sem reabrir
+• Opcional: Enter aceita sugestões de código
+• Novo ícone; acesso remoto e projetos de fora mais seguros
