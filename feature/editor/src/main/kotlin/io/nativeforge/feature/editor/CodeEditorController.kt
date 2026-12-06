@@ -57,6 +57,11 @@ data class EditorPreferences(
     val lineNumbers: Boolean = true,
     val tabWidth: Int = 4,
     val highlightCurrentLine: Boolean = true,
+    /**
+     * Enter on a phone keyboard accepts the open suggestion, which is shown highlighted (the first
+     * one unless another was picked). Off: Enter always starts a new line (issues #51, #54).
+     */
+    val enterAcceptsCompletion: Boolean = false,
 )
 
 /** Observable editor state for toolbars and the status bar. */
@@ -122,9 +127,12 @@ class CodeEditorController {
         view.typefaceText = Typeface.MONOSPACE
         view.typefaceLineNumber = Typeface.MONOSPACE
         view.setPinLineNumber(true)
-        // Enter on a phone keyboard makes a new line; it accepts a suggestion only once one is
-        // highlighted (arrow keys). Tap a suggestion or press the toolbar's Tab to accept it.
-        view.props.selectCompletionItemOnEnterForSoftKbd = false
+        // Whether Enter on a phone keyboard accepts a suggestion is a setting (applyPreferences).
+        // When it does, the first suggestion is shown highlighted so Enter's choice is visible.
+        runCatching {
+            view.getComponent(EditorAutoCompletion::class.java)
+                .setAdapter(HighlightFirstCompletionAdapter { this.preferences.enterAcceptsCompletion })
+        }
         // Pinch zoom stays inside the sizes Settings offers (sora's own limits are 8 to 26 sp).
         view.setScaleTextSizes(spToPx(view, EditorFontSize.RANGE.first.toFloat()), spToPx(view, EditorFontSize.RANGE.last.toFloat()))
         applyPreferences(preferences)
@@ -142,8 +150,12 @@ class CodeEditorController {
             if (event.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                 document?.let { onContentChanged?.invoke(it) }
             }
-            if (event.action == ContentChangeEvent.ACTION_INSERT && isMemberAccessTrigger(event)) {
-                view.post { requestCompletion() }
+            if (event.action == ContentChangeEvent.ACTION_INSERT) {
+                if (isMemberAccessTrigger(event)) {
+                    view.post { requestCompletion() }
+                } else {
+                    hideStaleCompletion(event)
+                }
             }
             refreshUndoState()
         }
@@ -164,6 +176,21 @@ class CodeEditorController {
         if (event.changedText.length != 1 || intelligence == null) return false
         val end = event.changeEnd
         return CompletionTriggers.isMemberAccess(event.editor.text.getLine(end.line), end.column)
+    }
+
+    /**
+     * Closes the completion list at once when the typed text ends the word (`;`, `)`, a space).
+     * The new, empty answer would close it a moment later; until then Enter could still accept a
+     * suggestion of the old list (issue #54).
+     */
+    private fun hideStaleCompletion(event: ContentChangeEvent) {
+        val end = event.changeEnd
+        if (end.line != event.changeStart.line) return // a new line closes the list by itself
+        if (CompletionTriggers.shouldComplete(event.editor.text.getLine(end.line), end.column)) return
+        runCatching {
+            val completion = event.editor.getComponent(EditorAutoCompletion::class.java)
+            if (completion.isShowing) completion.hide()
+        }
     }
 
     internal fun detach() {
@@ -195,6 +222,8 @@ class CodeEditorController {
         view.isLineNumberEnabled = preferences.lineNumbers
         view.tabWidth = preferences.tabWidth
         view.isHighlightCurrentLine = preferences.highlightCurrentLine
+        // Hardware keyboards keep sora's behaviour: first suggestion highlighted, Enter/Tab accept.
+        view.props.selectCompletionItemOnEnterForSoftKbd = preferences.enterAcceptsCompletion
     }
 
     /**

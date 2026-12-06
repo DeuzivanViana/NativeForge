@@ -82,6 +82,7 @@ class SettingsRepository(context: Context) {
                 lineNumbers = prefs.getBoolean(KEY_LINE_NUMBERS, defaults.editor.lineNumbers),
                 tabWidth = prefs.getInt(KEY_TAB_WIDTH, defaults.editor.tabWidth),
                 highlightCurrentLine = prefs.getBoolean(KEY_HIGHLIGHT_LINE, defaults.editor.highlightCurrentLine),
+                enterAcceptsCompletion = prefs.getBoolean(KEY_ENTER_ACCEPTS_COMPLETION, defaults.editor.enterAcceptsCompletion),
             ),
             showEditorToolbar = prefs.getBoolean(KEY_EDITOR_TOOLBAR, defaults.showEditorToolbar),
             showSymbolRow = prefs.getBoolean(KEY_SYMBOL_ROW, defaults.showSymbolRow),
@@ -107,6 +108,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_LINE_NUMBERS, settings.editor.lineNumbers)
             .putInt(KEY_TAB_WIDTH, settings.editor.tabWidth)
             .putBoolean(KEY_HIGHLIGHT_LINE, settings.editor.highlightCurrentLine)
+            .putBoolean(KEY_ENTER_ACCEPTS_COMPLETION, settings.editor.enterAcceptsCompletion)
             .putBoolean(KEY_EDITOR_TOOLBAR, settings.showEditorToolbar)
             .putBoolean(KEY_SYMBOL_ROW, settings.showSymbolRow)
             .putInt(KEY_TERMINAL_FONT, settings.terminalFontSizeSp)
@@ -130,6 +132,7 @@ class SettingsRepository(context: Context) {
         const val KEY_LINE_NUMBERS = "editor_line_numbers"
         const val KEY_TAB_WIDTH = "editor_tab_width"
         const val KEY_HIGHLIGHT_LINE = "editor_highlight_line"
+        const val KEY_ENTER_ACCEPTS_COMPLETION = "editor_enter_accepts_completion"
         const val KEY_EDITOR_TOOLBAR = "editor_toolbar"
         const val KEY_SYMBOL_ROW = "editor_symbol_row"
         const val KEY_TERMINAL_FONT = "terminal_font_size"
