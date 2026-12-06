@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.home
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,23 +55,23 @@ fun CloneDialog(
     val effectiveName = (if (nameEdited) name else url.takeIf { it.isNotBlank() }?.let(GitUrls::projectName).orEmpty()).trim()
     val nameError = when {
         effectiveName.isEmpty() -> null
-        effectiveName in existingNames -> "A project with this name already exists"
+        effectiveName in existingNames -> stringResource(R.string.new_project_error_exists)
         else -> ProjectNameValidator.validate(effectiveName)
     }
     val canClone = !running && url.isNotBlank() && urlError == null && effectiveName.isNotEmpty() && nameError == null &&
         (!isPrivate || (user.isNotBlank() && token.isNotBlank()))
 
     NfDialog(
-        title = "Clone repository",
-        subtitle = "Download a project from GitHub, GitLab, Codeberg…",
+        title = stringResource(R.string.clone_title),
+        subtitle = stringResource(R.string.clone_subtitle),
         onDismiss = { if (running) onCancel() else onDismiss() },
         maxWidth = 560.dp,
         actions = {
             if (running) {
-                DialogSecondaryButton("Cancel", onCancel)
+                DialogSecondaryButton(stringResource(R.string.action_cancel), onCancel)
             } else {
-                DialogSecondaryButton("Close", onDismiss)
-                DialogPrimaryButton("Clone", {
+                DialogSecondaryButton(stringResource(R.string.action_close), onDismiss)
+                DialogPrimaryButton(stringResource(R.string.home_clone), {
                     onClone(url.trim(), effectiveName, branch.trim(), if (isPrivate) GitCredentials(user.trim(), token.trim()) else null)
                 }, enabled = canClone)
             }
@@ -79,7 +81,7 @@ fun CloneDialog(
             NfTextField(
                 value = url,
                 onValueChange = { url = it },
-                label = "Repository address",
+                label = stringResource(R.string.clone_repository_address),
                 placeholder = "https://github.com/user/game.git",
                 error = urlError,
                 monospace = true,
@@ -88,20 +90,19 @@ fun CloneDialog(
             NfTextField(
                 value = if (nameEdited) name else effectiveName,
                 onValueChange = { name = it; nameEdited = true },
-                label = "Project name",
+                label = stringResource(R.string.clone_project_name),
                 error = nameError,
             )
-            NfTextField(branch, { branch = it }, label = "Branch or tag", placeholder = "default branch", monospace = true)
-            FormSection("Private repository") {
-                SwitchRow("Sign in", checked = isPrivate, onCheckedChange = { isPrivate = it }, subtitle = "User name and access token, used only for this download")
+            NfTextField(branch, { branch = it }, label = stringResource(R.string.clone_branch), placeholder = stringResource(R.string.clone_branch_placeholder), monospace = true)
+            FormSection(stringResource(R.string.clone_section_private)) {
+                SwitchRow(stringResource(R.string.clone_sign_in), checked = isPrivate, onCheckedChange = { isPrivate = it }, subtitle = stringResource(R.string.clone_sign_in_summary))
                 if (isPrivate) {
-                    NfTextField(user, { user = it }, label = "User name")
-                    NfTextField(token, { token = it }, label = "Access token", password = true)
+                    NfTextField(user, { user = it }, label = stringResource(R.string.clone_user_name))
+                    NfTextField(token, { token = it }, label = stringResource(R.string.clone_access_token), password = true)
                 }
             }
             Text(
-                "The build system (CMake, Makefile or Ninja), language and libraries are detected and can be changed " +
-                    "in Build settings. Submodules are not downloaded and nothing in the repository runs until you build it.",
+                stringResource(R.string.clone_detection_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

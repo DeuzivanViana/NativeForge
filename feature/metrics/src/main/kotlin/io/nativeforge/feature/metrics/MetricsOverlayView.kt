@@ -62,8 +62,8 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
         return textPaint.fontMetrics.let { it.descent - it.ascent + 2 * density }
     }
 
-    private var lines: List<String> = listOf("Measuring…")
-    private var compactLine = "Measuring…"
+    private var lines: List<String> = listOf(context.getString(R.string.metrics_measuring))
+    private var compactLine = context.getString(R.string.metrics_measuring)
     private var firstLineColor = TEXT
     private var graph: IntArray? = null
 

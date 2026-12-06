@@ -1,5 +1,6 @@
 package io.nativeforge.app.ui.home
 
+import io.nativeforge.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.di.AppContainer
@@ -85,7 +86,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             container.packageManager.loadInstalled()
             val updated = container.updateBundledPackages()
-            if (updated.isNotEmpty()) _state.update { it.copy(message = "Updated libraries: ${updated.joinToString()}") }
+            if (updated.isNotEmpty()) _state.update { it.copy(message = container.strings.get(R.string.home_updated_libraries, updated.joinToString())) }
         }
     }
 
@@ -134,7 +135,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         if (cloneJob?.isActive == true) return
         cloneCancelled = false
         cloneJob = viewModelScope.launch {
-            _state.update { it.copy(clone = CloneState("Connecting…")) }
+            _state.update { it.copy(clone = CloneState(container.strings.get(R.string.clone_connecting))) }
             val target = when (val dir = container.projectRepository.directoryFor(name.trim())) {
                 is Outcome.Success -> dir.value
                 is Outcome.Failure -> {
@@ -154,7 +155,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     )
                     null
                 } catch (e: GitException) {
-                    if (cloneCancelled) "Clone cancelled" else e.message
+                    if (cloneCancelled) container.strings.get(R.string.clone_cancelled) else e.message
                 }
             }
             if (error != null) {
@@ -223,18 +224,18 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     return@launch
                 }
             }
-            _state.update { it.copy(message = "Copying $name…") }
+            _state.update { it.copy(message = container.strings.get(R.string.home_copying, name)) }
             val copied = withContext(Dispatchers.IO) {
                 runCatching { copyInto(target) }.onFailure { io.nativeforge.core.common.SafeFiles.deleteTree(target) }
             }
             copied.exceptionOrNull()?.let { error ->
-                _state.update { it.copy(message = "Could not copy the folder: ${error.message}") }
+                _state.update { it.copy(message = container.strings.get(R.string.home_copy_failed, error.message)) }
                 return@launch
             }
             when (val imported = container.projectRepository.importDirectory(target)) {
                 is Outcome.Success -> {
                     refresh()
-                    _state.update { it.copy(message = "Copied ${copied.getOrDefault(0)} files into NativeForge") }
+                    _state.update { it.copy(message = container.strings.plural(R.plurals.home_copied_files, copied.getOrDefault(0), copied.getOrDefault(0))) }
                     onOpened(imported.value.key)
                 }
                 is Outcome.Failure -> _state.update { it.copy(message = imported.error.message) }
@@ -257,7 +258,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         // A second tap while installing would start a parallel install into the same prefix.
         if (installJob?.isActive == true) return
         // Show at once that the tap did something: the plan can take a while (package lists, another install).
-        _state.update { it.copy(toolchain = ToolchainStatus.Installing("Starting…", null)) }
+        _state.update { it.copy(toolchain = ToolchainStatus.Installing(container.strings.get(R.string.toolchain_starting), null)) }
         installJob = viewModelScope.launch {
             try {
                 collectToolchainInstall()
@@ -265,7 +266,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 throw e
             } catch (e: Throwable) {
                 // Never leave the banner on "Starting…": show what went wrong and offer Retry.
-                _state.update { it.copy(toolchain = ToolchainStatus.Failed("Installation stopped: ${e.message ?: e.javaClass.simpleName}")) }
+                _state.update { it.copy(toolchain = ToolchainStatus.Failed(container.strings.get(R.string.toolchain_install_stopped, e.message ?: e.javaClass.simpleName))) }
             }
         }
     }
@@ -280,10 +281,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 is InstallEvent.Preparing -> ToolchainStatus.Installing(event.message, null)
                 is InstallEvent.Resolved -> {
                     total = event.packages.size
-                    ToolchainStatus.Installing("Installing $total packages…", 0f)
+                    ToolchainStatus.Installing(container.strings.plural(R.plurals.toolchain_installing_packages, total, total), 0f)
                 }
                 is InstallEvent.Downloading -> null
-                is InstallEvent.Extracting -> ToolchainStatus.Installing("Installing ${event.pkg.name} (${installed + 1} of $total)…", progress)
+                is InstallEvent.Extracting -> ToolchainStatus.Installing(container.strings.get(R.string.toolchain_installing_package, event.pkg.name, installed + 1, total), progress)
                 is InstallEvent.Installed -> {
                     installed++
                     null

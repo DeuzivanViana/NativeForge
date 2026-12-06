@@ -29,7 +29,7 @@ class ConsoleMetricsBar(context: Context, pid: () -> Int) {
             expanded = !expanded
             last?.let(::render)
         }
-        bar.contentDescription = "Performance of the running program; tap for details"
+        bar.contentDescription = context.getString(R.string.metrics_console_description)
     }
 
     fun onStart() = monitor.start()

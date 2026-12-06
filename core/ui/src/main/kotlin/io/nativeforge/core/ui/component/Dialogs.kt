@@ -1,5 +1,7 @@
 package io.nativeforge.core.ui.component
 
+import io.nativeforge.core.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,7 +70,7 @@ fun NfDialog(
                             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    ToolbarIconButton(Icons.Filled.Close, "Close", onDismiss)
+                    ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.action_close), onDismiss)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.weight(1f, fill = false)) { content() }
@@ -130,7 +132,7 @@ fun NfConfirmDialog(
         onDismiss = onDismiss,
         maxWidth = 420.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
             DialogPrimaryButton(confirmLabel, onConfirm, destructive = destructive)
         },
     ) {

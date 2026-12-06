@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="metrics_console_description">Performance of the running program; tap for details</string>
+    <string name="metrics_overlay_description">Performance overlay; tap to collapse or expand, drag to move</string>
+    <string name="metrics_measuring">Measuring…</string>
+</resources>

@@ -30,7 +30,7 @@ class PerformanceOverlay(private val activity: Activity, frameCounters: (() -> F
     private val view = MetricsOverlayView(activity).apply {
         screenMargin = margin
         collapsed = prefs.getBoolean(KEY_COLLAPSED, false)
-        contentDescription = "Performance overlay; tap to collapse or expand, drag to move"
+        contentDescription = activity.getString(R.string.metrics_overlay_description)
     }
     private val framesExpected = frameCounters != null
     private val monitor = PerformanceMonitor(activity, frameCounters = frameCounters) { update ->
