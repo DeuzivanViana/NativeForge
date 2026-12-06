@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,13 +39,7 @@ import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import io.nativeforge.core.ui.theme.LocalAppPalette
 import androidx.compose.runtime.mutableStateOf
@@ -83,7 +75,10 @@ import io.nativeforge.core.export.ExportValidator
 import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.RuntimeKind
+import io.nativeforge.core.ui.component.BottomActionBar
+import io.nativeforge.core.ui.component.ChoiceCard
 import io.nativeforge.core.ui.component.CompactButtonPadding
+import io.nativeforge.core.ui.component.PrimaryActionButton
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.FieldLabel
 import io.nativeforge.core.ui.component.FormSection
@@ -218,7 +213,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
             }
         }
         // The result and the main action stay on screen while the settings scroll.
-        ExportBar {
+        BottomActionBar {
             when (target) {
                 ExportTarget.ANDROID -> {
                     AndroidResult(
@@ -227,7 +222,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onSave = { file -> saveSource = file; saveCopy.launch(file.name) },
                         onShare = { shareApk(context, it) },
                     )
-                    PrimaryAction(
+                    PrimaryActionButton(
                         text = if (settings.format == ExportSettings.Format.AAB) "Build app bundle (.aab)" else "Build APK",
                         icon = Icons.Filled.Android,
                         enabled = state.status !is ExportStatus.Working,
@@ -240,7 +235,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onPreview = { previewingWeb = true },
                         onSave = { zip -> saveSource = zip; saveCopy.launch(zip.name) },
                     )
-                    PrimaryAction(
+                    PrimaryActionButton(
                         text = "Build web page",
                         icon = Icons.Filled.Public,
                         enabled = !graphical && state.webStatus !is ExportStatus.Working,
@@ -287,7 +282,7 @@ internal enum class ExportTarget { ANDROID, WEB }
 @Composable
 private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Unit, webAvailable: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        TargetCard(
+        ChoiceCard(
             icon = Icons.Filled.PhoneAndroid,
             title = "Android app",
             subtitle = "APK to install and share, or AAB for Google Play",
@@ -295,7 +290,7 @@ private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Uni
             onClick = { onSelect(ExportTarget.ANDROID) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-        TargetCard(
+        ChoiceCard(
             icon = Icons.Filled.Language,
             title = "Web page",
             subtitle = if (webAvailable) "WebAssembly that runs in any browser" else "Console programs only",
@@ -303,61 +298,6 @@ private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Uni
             onClick = { onSelect(ExportTarget.WEB) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-    }
-}
-
-@Composable
-private fun TargetCard(icon: ImageVector, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = if (selected) colors.primary.copy(alpha = 0.10f) else colors.surfaceContainerLow,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
-        modifier = modifier.semantics { this.selected = selected },
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = if (selected) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (selected) colors.primary else colors.outline,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) colors.primary else colors.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        }
-    }
-}
-
-/** The bottom panel: progress, the last result and the build button. */
-@Composable
-private fun ExportBar(content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) { content() }
-        }
-    }
-}
-
-@Composable
-private fun PrimaryAction(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall)
     }
 }
 

@@ -499,6 +499,26 @@ object ProjectTemplates {
 
     fun byId(id: String): ProjectTemplate? = all.firstOrNull { it.id == id }
 
+    /**
+     * Templates of [category] (all categories when null) whose name, description or libraries
+     * contain every word of [query], ignoring case. Keeps the order of [all].
+     */
+    fun search(query: String, category: TemplateCategory? = null, templates: List<ProjectTemplate> = all): List<ProjectTemplate> {
+        val words = query.lowercase().split(' ', '\t').filter(String::isNotEmpty)
+        return templates.filter { template ->
+            (category == null || template.category == category) &&
+                words.all { word -> searchText(template).contains(word) }
+        }
+    }
+
+    private fun searchText(template: ProjectTemplate): String = buildString {
+        append(template.displayName).append(' ')
+        append(template.description).append(' ')
+        append(template.id).append(' ')
+        template.requiredPackages.forEach { append(it).append(' ') }
+        template.languages.forEach { append(if (it == Language.C) "c " else "c++ cpp ") }
+    }.lowercase()
+
     /** CMakeLists.txt of a Slint template: find_package(Slint) and slint_target_sources(). */
     private fun slintCmake(sources: String, slintFile: String): String =
         TemplateResources.read("slint/CMakeLists.txt")
