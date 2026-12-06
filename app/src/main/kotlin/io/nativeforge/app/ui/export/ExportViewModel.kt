@@ -1,5 +1,6 @@
 package io.nativeforge.app.ui.export
 
+import io.nativeforge.app.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -128,7 +129,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    val source = open()?.use(BitmapFactory::decodeStream) ?: error("Not an image")
+                    val source = open()?.use(BitmapFactory::decodeStream) ?: error(container.strings.get(R.string.export_not_an_image))
                     val scale = minOf(1f, ICON_SOURCE_MAX / maxOf(source.width, source.height).toFloat())
                     val bitmap = if (scale < 1f) {
                         Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true)
@@ -142,7 +143,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 update { it.copy(iconPath = ICON_FILE) }
                 _state.update { it.copy(iconVersion = it.iconVersion + 1) }
             } else {
-                _state.update { it.copy(status = ExportStatus.Failed("Could not use that image: ${saved.exceptionOrNull()?.message}")) }
+                _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_icon_failed, saved.exceptionOrNull()?.message))) }
             }
         }
     }
@@ -187,7 +188,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 _state.update {
                     it.copy(
                         passwordPrompt = entry,
-                        status = ExportStatus.Failed(e.message ?: "Could not open the signing key"),
+                        status = ExportStatus.Failed(e.message ?: container.strings.get(R.string.export_key_open_failed)),
                     )
                 }
                 return@launch
@@ -201,7 +202,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             val current = save() ?: project
             val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
 
-            _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) "Building release…" else "Building debug…")) }
+            _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) container.strings.get(R.string.export_building_release) else container.strings.get(R.string.export_building_debug))) }
             val request = BuildRequest(
                 project = current,
                 toolchain = container.toolchain,
@@ -212,11 +213,11 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             container.buildService.build(request).collect { if (it is BuildEvent.Finished) finished = it }
             val artifact = finished?.result?.artifact
             if (artifact == null) {
-                _state.update { it.copy(status = ExportStatus.Failed("The build failed. Build the project in the editor to see the errors.")) }
+                _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_build_failed))) }
                 return@launch
             }
 
-            _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) "Packaging the app bundle and signing…" else "Packaging and signing…")) }
+            _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) container.strings.get(R.string.export_packaging_bundle) else container.strings.get(R.string.export_packaging))) }
             val result = withContext(Dispatchers.IO) {
                 val icon = iconFile()?.let { iconForeground(it, settings.iconFill) }
                 val assets = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory }
@@ -259,14 +260,14 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val settings = _state.value.settings ?: return
         if (webJob?.isActive == true) return
         if (project.config.runtime != RuntimeKind.CONSOLE) {
-            return _state.update { it.copy(webStatus = ExportStatus.Failed(WEB_CONSOLE_ONLY)) }
+            return _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.web_console_only))) }
         }
         if (!container.projectTrust.isTrusted(project.root)) {
             return _state.update { it.copy(webStatus = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
         }
         val wasi = container.wasiToolchain
         if (!container.toolchain.cCompiler.exists()) {
-            return _state.update { it.copy(webStatus = ExportStatus.Failed("Install the compiler toolchain first (Home screen).")) }
+            return _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_needs_toolchain))) }
         }
         val packages = buildList {
             if (!java.io.File(wasi.sysroot, "lib/${WasiToolchain.TARGET}/libc.a").isFile) add(WasiToolchain.PACKAGE)
@@ -290,7 +291,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                     linkerFlags = wasi.webLinkerFlags(current.config.linkerFlags),
                 ),
             )
-            _state.update { it.copy(webStatus = ExportStatus.Working("Compiling to WebAssembly…")) }
+            _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_compiling))) }
             val dependencies = withContext(Dispatchers.IO) {
                 val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
                 runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
@@ -300,7 +301,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 toolchain = wasi,
                 buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG,
                 dependencies = dependencies.getOrElse { error ->
-                    _state.update { it.copy(webStatus = ExportStatus.Failed("Could not prepare the web libraries: ${error.message}")) }
+                    _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_prepare_failed, error.message))) }
                     return@launch
                 },
             )
@@ -312,12 +313,12 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             }
             val artifact = finished?.result?.takeIf { it.success }?.artifact
             if (artifact == null) {
-                val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n$WEB_MISSING_LIBRARY" else ""
-                _state.update { it.copy(webStatus = ExportStatus.Failed("The WebAssembly build failed.\n${log.summary()}".trim() + hint)) }
+                val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n" + container.strings.get(R.string.web_missing_library) else ""
+                _state.update { it.copy(webStatus = ExportStatus.Failed((container.strings.get(R.string.export_web_build_failed) + "\n" + log.summary()).trim() + hint)) }
                 return@launch
             }
 
-            _state.update { it.copy(webStatus = ExportStatus.Working("Packaging the web page…")) }
+            _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_packaging))) }
             val name = WebExporter.fileName(current.name)
             val result = withContext(Dispatchers.IO) {
                 container.webExporter.export(
@@ -345,10 +346,10 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
 
     private suspend fun installWebPackages(names: List<String>): Boolean {
         var ok = false
-        _state.update { it.copy(webStatus = ExportStatus.Working("Downloading the WebAssembly libraries…")) }
+        _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_downloading))) }
         container.packageManager.install(names).collect { event ->
             when (event) {
-                is InstallEvent.Extracting -> _state.update { it.copy(webStatus = ExportStatus.Working("Installing ${event.pkg.name}…")) }
+                is InstallEvent.Extracting -> _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.build_log_installing, event.pkg.name))) }
                 is InstallEvent.Failed -> _state.update { it.copy(webStatus = ExportStatus.Failed(event.error.message)) }
                 InstallEvent.Completed -> ok = true
                 else -> Unit
@@ -374,13 +375,13 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     ): String? = keyAction {
         val entry = keys.create(name, alias, password, owner, validityYears, remember)
         selectKey(entry.id)
-        _state.update { it.copy(keyMessage = "Created '${entry.name}'. Back it up now: without this file you cannot publish updates.") }
+        _state.update { it.copy(keyMessage = container.strings.get(R.string.export_key_created, entry.name)) }
     }
 
     fun startImport(bytes: ByteArray, fileName: String) {
         val type = runCatching { Keystores.detectType(bytes) }
         if (type.getOrNull() == null) {
-            val message = type.exceptionOrNull()?.message ?: "That file is not a keystore (.jks, .keystore, .p12, .pfx or .bks)."
+            val message = type.exceptionOrNull()?.message ?: container.strings.get(R.string.export_not_a_keystore)
             _state.update { it.copy(keyMessage = message) }
             return
         }
@@ -394,7 +395,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val pending = _state.value.pendingImport ?: return null
         return keyAction {
             val aliases = keys.aliases(pending.bytes, storePassword)
-            if (aliases.isEmpty()) throw KeystoreException("This keystore has no private keys")
+            if (aliases.isEmpty()) throw KeystoreException(container.strings.get(R.string.export_keystore_no_keys))
             _state.update { it.copy(pendingImport = PendingImport(pending.bytes, pending.fileName, aliases)) }
         }
     }
@@ -405,14 +406,14 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         return keyAction {
             val entry = keys.import(name, pending.bytes, alias, passwords, remember)
             selectKey(entry.id)
-            _state.update { it.copy(pendingImport = null, keyMessage = "Imported '${entry.name}'.") }
+            _state.update { it.copy(pendingImport = null, keyMessage = container.strings.get(R.string.export_key_imported, entry.name)) }
         }
     }
 
     fun backUpKey(id: String, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val error = keyAction { open()?.use { keys.backUp(id, it) } ?: error("Could not write the file") }
-            _state.update { it.copy(keyMessage = error ?: "Key saved. Keep the file and its password somewhere safe.") }
+            val error = keyAction { open()?.use { keys.backUp(id, it) } ?: error(container.strings.get(R.string.common_write_failed)) }
+            _state.update { it.copy(keyMessage = error ?: container.strings.get(R.string.export_key_saved)) }
         }
     }
 
@@ -428,8 +429,8 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     /** Copies the exported file to a document the user picked (Downloads, Drive...). */
     fun saveCopy(file: File, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error("Could not write the file") } }
-            _state.update { it.copy(keyMessage = if (result.isSuccess) "Saved ${file.name}." else "Could not save: ${result.exceptionOrNull()?.message}") }
+            val result = withContext(Dispatchers.IO) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(container.strings.get(R.string.common_write_failed)) } }
+            _state.update { it.copy(keyMessage = if (result.isSuccess) container.strings.get(R.string.export_saved_file, file.name) else container.strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message)) }
         }
     }
 

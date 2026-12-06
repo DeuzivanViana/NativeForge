@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.export
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -53,27 +55,17 @@ import io.nativeforge.core.ui.component.ToolbarIconButton
 import java.io.ByteArrayInputStream
 import java.io.File
 
-internal const val WEB_CONSOLE_ONLY = "Only console programs can be exported for the web. Graphical programs (SDL, raylib, " +
-    "OpenGL ES) would need Emscripten, which does not run on Android."
-
-internal const val WEB_MISSING_LIBRARY = "These functions come from a compiled library, and the libraries NativeForge installs " +
-    "are built for Android only. A web build can use the C and C++ standard libraries, header-only libraries " +
-    "(glm, nlohmann-json, stb...) and ncurses, which NativeForge provides for the web page's terminal."
-
 /** What a web export holds, shown when "Web page" is the export target. */
 @Composable
 internal fun WebTargetInfo(consoleProgram: Boolean) {
-    FormSection("Web page (WebAssembly)") {
+    FormSection(stringResource(R.string.export_section_web)) {
         Text(
-            "Runs the program in any browser: a page with a terminal (index.html) and the .wasm module, in a zip. " +
-                "Every C/C++ file in the source folder is compiled with clang for WASI. Full-screen ncurses programs " +
-                "work: the page shows their screen and sends keys, taps and rotations. Open index.html from the zip, " +
-                "or put the folder on any static web host.",
+            stringResource(R.string.export_web_description),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!consoleProgram) {
-            Text(WEB_CONSOLE_ONLY, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.web_console_only), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -86,11 +78,11 @@ internal fun WebResult(state: ExportUiState, onPreview: () -> Unit, onSave: (Fil
         is ExportStatus.Working -> ExportProgress(status.step)
         is ExportStatus.Failed -> ExportError(status.message)
         is ExportStatus.Done -> {
-            ResultSummary("Web page ready", status.apk)
+            ResultSummary(stringResource(R.string.export_web_ready), status.apk)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (state.webPage != null) WebButton("Preview", filled = true, onClick = onPreview)
-                WebButton("Save zip to…") { onSave(status.apk) }
-                WebButton("Share") { shareZip(context, status.apk) }
+                if (state.webPage != null) WebButton(stringResource(R.string.export_web_preview), filled = true, onClick = onPreview)
+                WebButton(stringResource(R.string.export_web_save_zip)) { onSave(status.apk) }
+                WebButton(stringResource(R.string.export_share)) { shareZip(context, status.apk) }
             }
         }
         ExportStatus.Idle -> Unit
@@ -115,27 +107,24 @@ private fun shareZip(context: Context, zip: File) {
         .setType("application/zip")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(intent, "Share ${zip.name}"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_share_file, zip.name)))
 }
 
 /** Asks before downloading Termux's wasi-libc, like the toolchain's own consent dialog. */
 @Composable
 internal fun WebDownloadDialog(prompt: WebDownloadPrompt, onAccept: () -> Unit, onDecline: () -> Unit) {
-    val size = prompt.sizeBytes?.let { " (about %.0f MB)".format(it / 1_048_576.0) }.orEmpty()
+    val size = prompt.sizeBytes?.let { stringResource(R.string.export_web_download_size, it / 1_048_576.0) }.orEmpty()
     NfDialog(
-        title = "Download the WebAssembly libraries?",
+        title = stringResource(R.string.export_web_download_title),
         onDismiss = onDecline,
         maxWidth = 480.dp,
         actions = {
-            DialogSecondaryButton("Not now", onDecline)
-            DialogPrimaryButton("Download", onAccept)
+            DialogSecondaryButton(stringResource(R.string.action_not_now), onDecline)
+            DialogPrimaryButton(stringResource(R.string.action_download), onAccept)
         },
     ) {
         Text(
-            "Building for the web needs wasi-libc$size: the C and C++ standard libraries for WebAssembly (WASI). " +
-                "NativeForge downloads it once from the Termux package repository (packages-cf.termux.dev, or packages.termux.dev when it fails) and uses it " +
-                "with the clang you already have.\n\nLike the compiler, it is free software that is not built or checked " +
-                "by F-Droid or by the store you installed NativeForge from.",
+            stringResource(R.string.export_web_download_message, size),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(14.dp),
         )
@@ -160,15 +149,13 @@ internal fun WebPreviewDialog(page: File, title: String, onDismiss: () -> Unit) 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
             CompactTopBar(
-                title = "Web preview",
+                title = stringResource(R.string.export_web_preview_title),
                 subtitle = title,
-                navigation = { ToolbarIconButton(Icons.Filled.Close, "Close", onDismiss) },
+                navigation = { ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.action_close), onDismiss) },
             )
             if (webView != null && webView < JSPI_CHROME_VERSION) {
                 PreviewNote(
-                    "This WebView (Chrome $webView) has no JavaScript Promise Integration, so input is asked in a dialog " +
-                        "and full-screen programs can't read keys. Update \"Android System WebView\", or open the zip's " +
-                        "index.html in Chrome.",
+                    stringResource(R.string.export_web_no_jspi, webView),
                     MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -212,7 +199,7 @@ private fun previewWebView(context: Context, page: File, onError: (String) -> Un
         // The default client also shows the page's prompt() dialogs (input without JSPI).
         override fun onConsoleMessage(message: ConsoleMessage): Boolean {
             if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                onError("${message.message()} (line ${message.lineNumber()})")
+                onError(context.getString(R.string.export_web_console_error, message.message(), message.lineNumber()))
             }
             Log.d("NativeForge", "web preview: ${message.message()}")
             return true
@@ -224,14 +211,14 @@ private fun previewWebView(context: Context, page: File, onError: (String) -> Un
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
             if (request.url.toString() != PREVIEW_URL) return notFound()
             val stream = runCatching { page.inputStream() }.getOrElse {
-                onErrorOnMain(view, onError, "Can't read ${page.path}: ${it.message}")
+                onErrorOnMain(view, onError, view.context.getString(R.string.export_web_cannot_read, page.path, it.message))
                 return notFound()
             }
             return WebResourceResponse("text/html", "utf-8", 200, "OK", mapOf("Cache-Control" to "no-store"), stream)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) onError("The page did not load: ${error.description}")
+            if (request.isForMainFrame) onError(view.context.getString(R.string.export_web_load_failed, error.description))
         }
     }
     loadUrl(PREVIEW_URL)

@@ -1,5 +1,8 @@
 package io.nativeforge.app.ui.export
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -134,9 +137,9 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
-            title = "Export",
+            title = stringResource(R.string.export_title),
             subtitle = java.io.File(projectName).name,
-            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
         )
         val settings = state.settings ?: return@Column
         val graphical = state.project?.config?.runtime != RuntimeKind.CONSOLE
@@ -157,11 +160,11 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onChange = { value -> viewModel.update { it.copy(permissions = value) } },
                     )
                     PackageSection(settings, state, viewModel)
-                    FormSection("Signing key") {
+                    FormSection(stringResource(R.string.export_section_signing)) {
                         Column {
                             DenseRow(
-                                title = "NativeForge device key",
-                                subtitle = "Created on this device. Good for testing and sharing.",
+                                title = stringResource(R.string.export_device_key),
+                                subtitle = stringResource(R.string.export_device_key_summary),
                                 icon = Icons.Filled.PhoneAndroid,
                                 selected = settings.signingKeyId == null,
                                 onClick = { viewModel.selectKey(null) },
@@ -179,18 +182,18 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         }
                         val selectedKey = state.keystores.firstOrNull { it.id == settings.signingKeyId }
                         if (settings.signingKeyId != null && selectedKey == null) {
-                            Text("The key chosen for this project was deleted. Pick another one.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.export_key_deleted), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                         }
                         if (selectedKey != null && !selectedKey.backedUp) {
                             Text(
-                                "This key is only on this device. Back it up (⋮ › Back up) before publishing: updates must be signed with the same key.",
+                                stringResource(R.string.export_key_backup_warning),
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CompactButton("New key") { creatingKey = true }
-                            CompactButton("Import keystore", outlined = true) { pickKeystore.launch(arrayOf("*/*")) }
+                            CompactButton(stringResource(R.string.export_new_key)) { creatingKey = true }
+                            CompactButton(stringResource(R.string.export_import_keystore), outlined = true) { pickKeystore.launch(arrayOf("*/*")) }
                         }
                         state.keyMessage?.let { message ->
                             Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -200,12 +203,12 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                 }
                 ExportTarget.WEB -> {
                     WebTargetInfo(consoleProgram = !graphical)
-                    FormSection("Page") {
+                    FormSection(stringResource(R.string.export_section_page)) {
                         NfTextField(
                             value = settings.appName,
                             onValueChange = { value -> viewModel.update { it.copy(appName = value) } },
-                            label = "Title",
-                            supportingText = "Shown in the page header and the browser tab. Same as the Android app name.",
+                            label = stringResource(R.string.export_page_title),
+                            supportingText = stringResource(R.string.export_page_title_hint),
                         )
                     }
                     BuildSection(settings, state, viewModel)
@@ -223,7 +226,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onShare = { shareApk(context, it) },
                     )
                     PrimaryActionButton(
-                        text = if (settings.format == ExportSettings.Format.AAB) "Build app bundle (.aab)" else "Build APK",
+                        text = if (settings.format == ExportSettings.Format.AAB) stringResource(R.string.export_build_aab) else stringResource(R.string.export_build_apk),
                         icon = Icons.Filled.Android,
                         enabled = state.status !is ExportStatus.Working,
                         onClick = viewModel::export,
@@ -236,7 +239,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onSave = { zip -> saveSource = zip; saveCopy.launch(zip.name) },
                     )
                     PrimaryActionButton(
-                        text = "Build web page",
+                        text = stringResource(R.string.export_build_web),
                         icon = Icons.Filled.Public,
                         enabled = !graphical && state.webStatus !is ExportStatus.Working,
                         onClick = { viewModel.exportWeb() },
@@ -266,9 +269,9 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
     }
     deleteTarget?.let { key ->
         NfConfirmDialog(
-            title = "Delete '${key.name}'?",
-            message = "The keystore file is removed from NativeForge. Apps signed with it can only be updated with a backup of this key.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.export_delete_key_title, key.name),
+            message = stringResource(R.string.export_delete_key_message),
+            confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = { viewModel.deleteKey(key.id); deleteTarget = null },
             onDismiss = { deleteTarget = null },
@@ -284,16 +287,16 @@ private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Uni
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
         ChoiceCard(
             icon = Icons.Filled.PhoneAndroid,
-            title = "Android app",
-            subtitle = "APK to install and share, or AAB for Google Play",
+            title = stringResource(R.string.export_target_android),
+            subtitle = stringResource(R.string.export_target_android_summary),
             selected = selected == ExportTarget.ANDROID,
             onClick = { onSelect(ExportTarget.ANDROID) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         ChoiceCard(
             icon = Icons.Filled.Language,
-            title = "Web page",
-            subtitle = if (webAvailable) "WebAssembly that runs in any browser" else "Console programs only",
+            title = stringResource(R.string.export_target_web),
+            subtitle = if (webAvailable) stringResource(R.string.export_target_web_summary) else stringResource(R.string.export_target_web_console_only),
             selected = selected == ExportTarget.WEB,
             onClick = { onSelect(ExportTarget.WEB) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -308,11 +311,11 @@ private fun AndroidResult(status: ExportStatus, onInstall: (File) -> Unit, onSav
         is ExportStatus.Failed -> ExportError(status.message)
         is ExportStatus.Done -> {
             val isBundle = status.apk.extension == ExportSettings.Format.AAB.extension
-            ResultSummary(if (isBundle) "App bundle ready" else "APK ready", status.apk)
+            ResultSummary(if (isBundle) stringResource(R.string.export_bundle_ready) else stringResource(R.string.export_apk_ready), status.apk)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!isBundle) CompactButton("Install") { onInstall(status.apk) }
-                CompactButton("Save to…", outlined = !isBundle) { onSave(status.apk) }
-                CompactButton("Share", outlined = true) { onShare(status.apk) }
+                if (!isBundle) CompactButton(stringResource(R.string.action_install)) { onInstall(status.apk) }
+                CompactButton(stringResource(R.string.export_save_to), outlined = !isBundle) { onSave(status.apk) }
+                CompactButton(stringResource(R.string.export_share), outlined = true) { onShare(status.apk) }
             }
         }
         ExportStatus.Idle -> Unit
@@ -345,7 +348,7 @@ internal fun ResultSummary(title: String, file: File, hint: String? = null) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                "${file.name} · %.1f MB".format(file.length() / 1_048_576.0) + hint?.let { " · $it" }.orEmpty(),
+                stringResource(R.string.export_file_size, file.name, file.length() / 1_048_576.0) + hint?.let { " · $it" }.orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -355,34 +358,34 @@ internal fun ResultSummary(title: String, file: File, hint: String? = null) {
 
 @Composable
 private fun AppSection(settings: ExportSettings, viewModel: ExportViewModel) {
-    FormSection("App") {
+    FormSection(stringResource(R.string.export_section_app)) {
         NfTextField(
             value = settings.appName,
             onValueChange = { value -> viewModel.update { it.copy(appName = value) } },
-            label = "App name",
-            error = "Required".takeIf { settings.appName.isBlank() },
+            label = stringResource(R.string.export_app_name),
+            error = stringResource(R.string.export_required).takeIf { settings.appName.isBlank() },
         )
         NfTextField(
             value = settings.packageId,
             onValueChange = { value -> viewModel.update { it.copy(packageId = value.trim()) } },
-            label = "Package ID",
+            label = stringResource(R.string.export_package_id),
             monospace = true,
             error = ExportValidator.packageIdProblem(settings.packageId),
-            supportingText = "Unique id, e.g. com.yourname.game. Keep it the same for updates.",
+            supportingText = stringResource(R.string.export_package_id_hint),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NfTextField(
                 value = settings.versionName,
                 onValueChange = { value -> viewModel.update { it.copy(versionName = value) } },
-                label = "Version name",
+                label = stringResource(R.string.export_version_name),
                 modifier = Modifier.weight(1f),
             )
             NfTextField(
                 value = settings.versionCode.toString(),
                 onValueChange = { value -> value.toIntOrNull()?.let { code -> viewModel.update { it.copy(versionCode = code) } } },
-                label = "Version code",
+                label = stringResource(R.string.export_version_code),
                 keyboardType = KeyboardType.Number,
-                supportingText = "Raise it for every update",
+                supportingText = stringResource(R.string.export_version_code_hint),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -391,24 +394,24 @@ private fun AppSection(settings: ExportSettings, viewModel: ExportViewModel) {
 
 @Composable
 private fun IconSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel, onPick: () -> Unit) {
-    FormSection("Icon") {
+    FormSection(stringResource(R.string.export_section_icon)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconPreview(viewModel.iconFile(), state.iconVersion, settings.iconFill)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    if (settings.iconPath == null) "Default NativeForge icon" else "Custom: ${settings.iconPath}",
+                    if (settings.iconPath == null) stringResource(R.string.export_icon_default) else stringResource(R.string.export_icon_custom, settings.iconPath.orEmpty()),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CompactButton("Choose image", onClick = onPick)
-                    if (settings.iconPath != null) CompactButton("Use default", outlined = true, onClick = viewModel::clearIcon)
+                    CompactButton(stringResource(R.string.export_choose_image), onClick = onPick)
+                    if (settings.iconPath != null) CompactButton(stringResource(R.string.export_use_default), outlined = true, onClick = viewModel::clearIcon)
                 }
             }
         }
         if (settings.iconPath != null) {
             SwitchRow(
-                title = "Fill the whole icon",
-                subtitle = "Off: the image fits inside the shape on a black background",
+                title = stringResource(R.string.export_icon_fill),
+                subtitle = stringResource(R.string.export_icon_fill_summary),
                 checked = settings.iconFill,
                 onCheckedChange = { value -> viewModel.update { it.copy(iconFill = value) } },
             )
@@ -418,9 +421,9 @@ private fun IconSection(settings: ExportSettings, state: ExportUiState, viewMode
 
 @Composable
 private fun DisplaySection(settings: ExportSettings, graphical: Boolean, viewModel: ExportViewModel) {
-    FormSection("Display") {
+    FormSection(stringResource(R.string.new_project_section_display)) {
         Column {
-            FieldLabel("Orientation")
+            FieldLabel(stringResource(R.string.export_orientation))
             val rows = ExportSettings.Orientation.entries.let { all ->
                 listOf(
                     listOf(all[0], all[5]), // Auto, any rotation
@@ -439,21 +442,21 @@ private fun DisplaySection(settings: ExportSettings, graphical: Boolean, viewMod
             }
         }
         SwitchRow(
-            title = "Full screen",
-            subtitle = "Hide the status and navigation bars",
+            title = stringResource(R.string.export_full_screen),
+            subtitle = stringResource(R.string.export_full_screen_summary),
             checked = settings.immersive,
             enabled = graphical,
             onCheckedChange = { value -> viewModel.update { it.copy(immersive = value) } },
         )
         SwitchRow(
-            title = "Keep the screen on",
-            subtitle = "Useful for games and demos",
+            title = stringResource(R.string.export_keep_screen_on),
+            subtitle = stringResource(R.string.export_keep_screen_on_summary),
             checked = settings.keepScreenOn,
             enabled = graphical,
             onCheckedChange = { value -> viewModel.update { it.copy(keepScreenOn = value) } },
         )
         if (!graphical) {
-            Text("Console apps always run in the terminal.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.export_console_terminal_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -461,9 +464,9 @@ private fun DisplaySection(settings: ExportSettings, graphical: Boolean, viewMod
 /** Shared by both targets: optimization, arguments and the assets folder. */
 @Composable
 private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel) {
-    FormSection("Build") {
+    FormSection(stringResource(R.string.export_section_build)) {
         Column {
-            FieldLabel("Optimization")
+            FieldLabel(stringResource(R.string.export_optimization))
             SegmentedChoice(
                 options = listOf(true, false),
                 selected = settings.releaseBuild,
@@ -475,17 +478,17 @@ private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewMod
         NfTextField(
             value = state.arguments,
             onValueChange = viewModel::setArguments,
-            label = "Program arguments",
+            label = stringResource(R.string.export_program_arguments),
             placeholder = "--level 1",
             monospace = true,
-            supportingText = "Passed to main(argc, argv); also used when you run from the editor.",
+            supportingText = stringResource(R.string.export_program_arguments_hint),
         )
         SwitchRow(
-            title = "Include the assets/ folder",
+            title = stringResource(R.string.export_include_assets),
             subtitle = if (state.assetCount == 0) {
-                "No assets/ folder yet. Put images, sounds and fonts there."
+                stringResource(R.string.export_no_assets)
             } else {
-                "${state.assetCount} file(s). Open them as \"assets/<file>\" in your code."
+                pluralStringResource(R.plurals.export_asset_count, state.assetCount, state.assetCount)
             },
             checked = settings.bundleAssets,
             onCheckedChange = { value -> viewModel.update { it.copy(bundleAssets = value) } },
@@ -495,7 +498,7 @@ private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewMod
 
 @Composable
 private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel) {
-    FormSection("Package") {
+    FormSection(stringResource(R.string.export_section_package)) {
         SegmentedChoice(
             options = ExportSettings.Format.entries,
             selected = settings.format,
@@ -505,9 +508,8 @@ private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewM
         )
         Text(
             when (settings.format) {
-                ExportSettings.Format.APK -> "An APK installs directly on phones and can be shared or published on F-Droid and other stores. Built for ${appAbi(state)}."
-                ExportSettings.Format.AAB -> "An app bundle is what Google Play asks for; Play builds the APKs for each device. " +
-                    "It cannot be installed directly. Sign it with your upload key, and use the same key for every update."
+                ExportSettings.Format.APK -> stringResource(R.string.export_apk_hint, appAbi(state))
+                ExportSettings.Format.AAB -> stringResource(R.string.export_aab_hint)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -528,18 +530,18 @@ private fun KeyRow(
     val year = java.util.Calendar.getInstance().apply { timeInMillis = key.validUntil }.get(java.util.Calendar.YEAR)
     DenseRow(
         title = key.name,
-        subtitle = "${key.alias} · ${key.type.displayName} · valid until $year\nSHA-256 ${shortFingerprint(key.fingerprint)}" +
-            if (key.passwordsSaved) " · password saved" else "",
+        subtitle = stringResource(R.string.export_key_summary, key.alias, key.type.displayName, year, shortFingerprint(key.fingerprint)) +
+            if (key.passwordsSaved) " · " + stringResource(R.string.export_password_saved) else "",
         icon = Icons.Filled.Key,
         selected = selected,
         onClick = onSelect,
     ) {
         Box {
-            ToolbarIconButton(Icons.Filled.MoreVert, "Key actions", onClick = { menu = true })
+            ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.export_key_actions), onClick = { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Back up…") }, onClick = { menu = false; onBackUp() })
-                if (key.passwordsSaved) DropdownMenuItem(text = { Text("Forget password") }, onClick = { menu = false; onForgetPassword() })
-                DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.export_back_up)) }, onClick = { menu = false; onBackUp() })
+                if (key.passwordsSaved) DropdownMenuItem(text = { Text(stringResource(R.string.export_forget_password)) }, onClick = { menu = false; onForgetPassword() })
+                DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menu = false; onDelete() })
             }
         }
     }
@@ -584,12 +586,12 @@ private fun IconPreview(file: File?, version: Int, fill: Boolean) {
         if (bitmap != null) {
             Image(
                 bitmap,
-                contentDescription = "App icon",
+                contentDescription = stringResource(R.string.export_app_icon),
                 contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
                 modifier = if (fill) Modifier.fillMaxSize() else Modifier.size(38.dp),
             )
         } else {
-            Icon(Icons.Filled.Code, contentDescription = "Default icon", tint = Color(0xFF61AFEF), modifier = Modifier.size(28.dp))
+            Icon(Icons.Filled.Code, contentDescription = stringResource(R.string.export_default_icon), tint = Color(0xFF61AFEF), modifier = Modifier.size(28.dp))
         }
     }
 }
@@ -610,7 +612,7 @@ private fun shareApk(context: Context, apk: File) {
         .setType(type)
         .putExtra(Intent.EXTRA_STREAM, apkUri(context, apk))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(intent, "Share ${apk.name}"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_share_file, apk.name)))
 }
 
 /** Checkboxes for the common permissions plus free-form ones (full names, e.g. android.permission.NFC). */
@@ -622,11 +624,11 @@ private fun PermissionsSection(permissions: List<String>, onChange: (List<String
         if (name.isNotEmpty()) onChange((permissions + name).distinct())
         custom = ""
     }
-    FormSection("Permissions") {
+    FormSection(stringResource(R.string.export_section_permissions)) {
         AppPermission.entries.forEach { permission ->
             SwitchRow(
                 title = permission.displayName,
-                subtitle = if (permission.runtime) "${permission.description}. Asked when the app starts." else permission.description,
+                subtitle = if (permission.runtime) stringResource(R.string.export_permission_runtime, permission.description) else permission.description,
                 checked = permission.isIn(permissions),
                 onCheckedChange = { enabled -> onChange(AppPermission.toggle(permissions, permission, enabled)) },
             )
@@ -634,7 +636,7 @@ private fun PermissionsSection(permissions: List<String>, onChange: (List<String
         AppPermission.custom(permissions).forEach { name ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                ToolbarIconButton(Icons.Filled.Close, "Remove $name", onClick = { onChange(permissions - name) })
+                ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.settings_repo_remove, name), onClick = { onChange(permissions - name) })
             }
         }
         // The field has its label above it: align the button with the 36 dp input box, not the whole column.
@@ -642,7 +644,7 @@ private fun PermissionsSection(permissions: List<String>, onChange: (List<String
             NfTextField(
                 value = custom,
                 onValueChange = { custom = it },
-                label = "Other permission",
+                label = stringResource(R.string.export_other_permission),
                 placeholder = "android.permission.NFC",
                 monospace = true,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
@@ -650,11 +652,11 @@ private fun PermissionsSection(permissions: List<String>, onChange: (List<String
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
-                CompactButton("Add", onClick = ::addCustom)
+                CompactButton(stringResource(R.string.action_add), onClick = ::addCustom)
             }
         }
         Text(
-            "None are declared by default. Camera, microphone and location are asked from the user when the app opens.",
+            stringResource(R.string.export_permissions_hint),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
