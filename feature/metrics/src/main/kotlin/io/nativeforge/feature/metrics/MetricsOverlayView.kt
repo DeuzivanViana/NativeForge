@@ -15,8 +15,10 @@ import kotlin.math.min
 
 /**
  * Draws the performance overlay's text lines and, for graphical programs, a frame time graph.
- * It only redraws when given new values (about once a second). Lines wider than the screen
- * wrap at their " · " separators, so nothing is cut off in portrait or with large fonts.
+ * It only redraws when given new values (about once a second). The expanded panel is at
+ * least [MIN_WIDTH_DP] wide, which fits every line on a phone in portrait. On a narrower
+ * screen (or with a large system font) the text shrinks to fit, down to [MIN_TEXT_SP];
+ * only past that do lines wrap at their " · " separators, so nothing is ever cut off.
  *
  * @param strip a full-width bar (the console) instead of a small floating panel.
  */
@@ -39,9 +41,11 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
     private val graphHeight = 30 * density
     private val graphGap = 4 * density
 
+    private val baseTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, resources.displayMetrics)
+    private val minTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, MIN_TEXT_SP, resources.displayMetrics)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.MONOSPACE
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10.5f, resources.displayMetrics)
+        textSize = baseTextSize
         color = TEXT
     }
     private val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (strip) STRIP_BACKGROUND else PANEL_BACKGROUND }
@@ -51,7 +55,12 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
         strokeWidth = max(1f, density)
     }
     private val rect = RectF()
-    private val lineHeight = textPaint.fontMetrics.let { it.descent - it.ascent + 2 * density }
+    private var lineHeight = lineHeightFor(baseTextSize)
+
+    private fun lineHeightFor(size: Float): Float {
+        textPaint.textSize = size
+        return textPaint.fontMetrics.let { it.descent - it.ascent + 2 * density }
+    }
 
     private var lines: List<String> = listOf("Measuring…")
     private var compactLine = "Measuring…"
@@ -87,10 +96,16 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
         val specLimit = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthMeasureSpec)
         val maxWidth = min(specLimit, screenLimit).coerceAtLeast((60 * density).toInt())
         val shown = if (collapsed) listOf(compactLine) else lines
-        drawn = MetricsText.wrap(shown, maxWidth - 2 * padding, textPaint::measureText)
+        val room = maxWidth - 2 * padding
+        // Shrink the text until the widest line fits (monospace: width scales with size), then wrap what still does not.
+        textPaint.textSize = baseTextSize
+        val widest = shown.maxOfOrNull { textPaint.measureText(it) } ?: 0f
+        val size = if (widest <= room) baseTextSize else max(minTextSize, baseTextSize * room / widest * 0.98f) // text width is not exactly linear in size (hinting)
+        lineHeight = lineHeightFor(size)
+        drawn = MetricsText.wrap(shown, room, textPaint::measureText)
         val textWidth = drawn.maxOfOrNull { textPaint.measureText(it.first) } ?: 0f
-        val graphWidth = if (showsGraph) GRAPH_MIN_WIDTH_DP * density else 0f
-        val contentWidth = min(ceil(max(textWidth, graphWidth) + 2 * padding).toInt(), maxWidth)
+        val floor = if (collapsed) 0f else MIN_WIDTH_DP * density
+        val contentWidth = min(ceil(max(textWidth + 2 * padding, floor)).toInt(), maxWidth)
         val width = if (strip) MeasureSpec.getSize(widthMeasureSpec) else contentWidth
         val height = ceil(2 * padding + drawn.size * lineHeight + (if (showsGraph) graphHeight + graphGap else 0f)).toInt()
         setMeasuredDimension(width, resolveSize(height, heightMeasureSpec))
@@ -135,7 +150,10 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
     private companion object {
         const val FRAME_60_MICROS = 16_667
         const val GRAPH_BARS = 120
-        const val GRAPH_MIN_WIDTH_DP = 180
+        /** Fits the longest overlay line (about 48 characters) at [TEXT_SP]. */
+        const val MIN_WIDTH_DP = 320
+        const val TEXT_SP = 10.5f
+        const val MIN_TEXT_SP = 8f
         val TEXT = Color.rgb(0xEE, 0xEE, 0xEE)
         val GOOD = Color.rgb(0x6C, 0xE0, 0x7A)
         val FAIR = Color.rgb(0xF2, 0xC9, 0x4C)

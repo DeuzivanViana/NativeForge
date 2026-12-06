@@ -184,20 +184,34 @@ class MetricsTest {
             coreClocksMhz = listOf(600, 2400),
         )
         val frames = FrameSummary(59.8, 16.7, 16.6, 33.1, 2, 11.9)
-        val lines = MetricsText.lines(process, frames, gpu = null, device = DeviceReading(batteryCelsius = 34.1, thermal = ThermalLevel.LIGHT), framesExpected = true)
+        val device = DeviceReading(batteryCelsius = 34.1, thermal = ThermalLevel.LIGHT, systemAvailableBytes = 2_300L shl 20, graphicsBytes = 37L shl 20)
+        val lines = MetricsText.lines(process, frames, gpu = null, device = device, framesExpected = true)
         assertEquals(
             listOf(
-                "FPS 59.8 · 16.7 ms (worst 33.1, 2 slow) · present 11.9 ms",
+                "FPS 59.8 · 16.7 ms · worst 33.1 · 2 slow",
+                "Swap wait 11.9 ms",
                 "CPU 250% (2.5 of 8 cores) · 0.6–2.4 GHz",
                 "RAM 150 MB (peak 160 MB) · heap 90.0 MB",
-                "Threads 23 · SDLThread 74% · 1.2k ctx/s",
+                "GPU mem 37.0 MB · free 2.25 GB",
+                "Threads 23 · 1.2k ctx/s",
+                "Top SDLThread 74%",
                 "Battery 34.1 °C · thermal light",
             ),
             lines,
         )
+        // Long enough for every value, short enough for a phone in portrait.
+        val worst = process.copy(
+            topThreads = listOf(ThreadLoad("VeryLongThread1", 100.0), ThreadLoad("VeryLongThread2", 100.0)),
+            status = process.status.copy(rssBytes = 1023L shl 20, peakRssBytes = 1023L shl 20, swapBytes = 999L shl 20),
+            majorFaultsPerSecond = 1500.0,
+        )
+        val all = MetricsText.lines(worst, FrameSummary(120.0, 100.0, 100.0, 999.9, 99, 99.9), GpuReading(100, 1000), device.copy(batteryWatts = 12.3, nativeHeapBytes = 999L shl 20), true)
+        assertTrue(all.all { it.length <= 48 }, all.filter { it.length > 48 }.toString())
+
         assertEquals("FPS – (no frames presented)", MetricsText.lines(process, null, null, null, framesExpected = true).first())
-        assertEquals("GPU 43% 585 MHz", MetricsText.gpuLine(GpuReading(43, 585)))
-        assertNull(MetricsText.gpuLine(GpuReading(null, null)))
+        assertEquals("Swap wait 11.9 ms · GPU 43% 585 MHz", MetricsText.gpuLine(frames, GpuReading(43, 585)))
+        assertEquals("GPU 43%", MetricsText.gpuLine(null, GpuReading(43, null)))
+        assertNull(MetricsText.gpuLine(null, GpuReading(null, null)))
 
         assertEquals("CPU 250% · RAM 150 MB (peak 160 MB) · 23 threads · 01:05", MetricsText.consoleSummary(process, 65_000))
         assertEquals("Exited · CPU time 1.24 s · peak RAM 160 MB · 1:00:00", MetricsText.consoleSummary(process.copy(alive = false), 3_600_000))

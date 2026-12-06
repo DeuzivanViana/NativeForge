@@ -1,0 +1,5 @@
+• Performance overlay (Build settings): FPS, frame times, CPU, RAM, threads, GPU and battery over graphical programs; tap to collapse, drag to move. Console programs get a bar above the terminal
+• New project is a full screen with a template gallery, search and filters
+• Edits to nativeforge.json apply at the next build and run, no reopening
+• Optional: Enter accepts code suggestions (Settings)
+• New app icon; safer remote access and outside projects

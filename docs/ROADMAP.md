@@ -1,5 +1,35 @@
 # Roadmap
 
+## 0.15.0 — performance overlay, new project screen
+
+* Performance overlay, per project (Build settings › Run as › Performance overlay, saved as
+  `performanceOverlay` in `nativeforge.json`), for runs from the IDE only. Over graphical
+  programs (NativeActivity, SDL3, SDL2): FPS, average and worst frame time, slow frames, a
+  graph of the last 120 frames, time blocked in the swap (GPU or vsync wait), CPU (share of
+  a core, core clocks), RAM and its peak, malloc heap, graphics memory, threads and the
+  busiest ones, and battery temperature, power and thermal status. GPU load and clock show
+  where the kernel lets apps read them (often not on recent phones). A tap collapses the
+  panel to one line, a drag moves it; both are kept for the next run. Console programs get a
+  bar above the terminal (CPU, RAM, threads, time; tap for details) that keeps the final CPU
+  time and peak RAM when the program exits. Frames are counted by PLT-hooking the program's
+  own present calls (`eglSwapBuffers`, `SDL_GL_SwapWindow`, `SDL_RenderPresent`,
+  `vkQueuePresentKHR`); nothing is hooked or sampled while the overlay is off, and sampling
+  stops while the program is in the background.
+* New project is a full screen in the Export style: name and location, a template gallery
+  with category filter and search, template details, language, build and display options,
+  and a summary bar with Create. Two panes on wide screens. The name defaults to a free one
+  from the template.
+* `nativeforge.json` is read again before every build and run, when it is saved from the
+  editor, and around the Libraries, Build settings and Export screens, so hand edits apply
+  without reopening the project and are no longer overwritten.
+* Code completion asks clangd only while a word is typed, after `.`, `->` or `::`, or in an
+  `#include`; Enter makes a new line unless a suggestion is highlighted. Settings › Code
+  intelligence › "Enter accepts suggestion" restores accepting with Enter.
+* Security: remote access refuses mobile data interfaces and limits request sizes,
+  connections and slow requests; projects that were cloned, copied or opened from outside
+  ask before their first build.
+* New app icon (braces around a hammer) and a symmetric README screenshot layout.
+
 ## 0.14.0 — Slint
 
 * New bundled library `slint`: [Slint](https://slint.dev) 1.19.1, a declarative UI toolkit
