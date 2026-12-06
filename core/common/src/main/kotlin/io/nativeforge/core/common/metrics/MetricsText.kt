@@ -103,6 +103,51 @@ object MetricsText {
         device.systemAvailableBytes?.let { "free ${bytes(it)}" },
     ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
+    /** The collapsed overlay's single line: FPS when frames are counted, otherwise CPU and memory. */
+    fun compact(process: ProcessSample, frames: FrameSummary?): String = when {
+        frames != null -> "FPS ${fixed(frames.fps, 0)} · ${fixed(frames.averageMs, 1)} ms"
+        else -> "CPU ${process.cpuPercent?.let(::percent) ?: "–"} · ${process.status.rssBytes?.let(::bytes) ?: "–"}"
+    }
+
+    /**
+     * Fits [lines] into [maxWidth] (as [measure] counts it): a line that is too wide breaks at
+     * its " · " separators, continuing indented; a part that is still too wide breaks
+     * anywhere. Returns the lines to draw and, for each, the index of the line it came from.
+     */
+    fun wrap(lines: List<String>, maxWidth: Float, measure: (String) -> Float): List<Pair<String, Int>> = buildList {
+        lines.forEachIndexed { index, line ->
+            if (measure(line) <= maxWidth) {
+                add(line to index)
+                return@forEachIndexed
+            }
+            var current = ""
+            fun flush() {
+                if (current.isNotEmpty()) add(current to index)
+                current = ""
+            }
+            line.split(SEPARATOR).forEach { part ->
+                val candidate = if (current.isEmpty()) (if (isEmpty() || last().second != index) part else INDENT + part) else current + SEPARATOR + part
+                if (measure(candidate) <= maxWidth) {
+                    current = candidate
+                    return@forEach
+                }
+                flush()
+                var rest = if (isEmpty() || last().second != index) part else INDENT + part
+                while (measure(rest) > maxWidth && rest.length > INDENT.length + 1) {
+                    var cut = rest.length - 1
+                    while (cut > INDENT.length + 1 && measure(rest.substring(0, cut)) > maxWidth) cut--
+                    add(rest.substring(0, cut) to index)
+                    rest = INDENT + rest.substring(cut).trimStart()
+                }
+                current = rest
+            }
+            flush()
+        }
+    }
+
+    private const val SEPARATOR = " · "
+    private const val INDENT = "  "
+
     fun bytes(value: Long): String = when {
         value >= 1L shl 30 -> "${fixed(value / (1024.0 * 1024 * 1024), 2)} GB"
         value >= 100L shl 20 -> "${value shr 20} MB"

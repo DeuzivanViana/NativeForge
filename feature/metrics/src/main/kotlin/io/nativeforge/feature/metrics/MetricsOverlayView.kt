@@ -8,17 +8,31 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
+import io.nativeforge.core.common.metrics.MetricsText
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * Draws the performance overlay's text lines and, for graphical programs, a frame time graph.
- * It only redraws when given new values (about once a second).
+ * It only redraws when given new values (about once a second). Lines wider than the screen
+ * wrap at their " · " separators, so nothing is cut off in portrait or with large fonts.
  *
  * @param strip a full-width bar (the console) instead of a small floating panel.
  */
 class MetricsOverlayView(context: Context, private val strip: Boolean = false) : View(context) {
+
+    /** Collapsed: only the compact line (FPS, or CPU and RAM), no graph. */
+    var collapsed = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+            invalidate()
+        }
+
+    /** Space kept free on each side of the screen (the panel's window offset). */
+    var screenMargin = 0
 
     private val density = resources.displayMetrics.density
     private val padding = 6 * density
@@ -40,14 +54,20 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
     private val lineHeight = textPaint.fontMetrics.let { it.descent - it.ascent + 2 * density }
 
     private var lines: List<String> = listOf("Measuring…")
+    private var compactLine = "Measuring…"
     private var firstLineColor = TEXT
     private var graph: IntArray? = null
 
-    /** Shows new values; [frameMicros] adds the frame time graph (null hides it). */
-    fun show(lines: List<String>, frameMicros: IntArray? = null, fps: Double? = null) {
-        val relayout = lines.size != this.lines.size || (frameMicros == null) != (graph == null) ||
-            lines.zip(this.lines).any { (a, b) -> a.length != b.length }
+    /** What onDraw draws: the wrapped lines, each with the index of the line it came from. */
+    private var drawn: List<Pair<String, Int>> = emptyList()
+
+    /**
+     * Shows new values; [frameMicros] adds the frame time graph (null hides it) and [compact]
+     * is the line shown while [collapsed].
+     */
+    fun show(lines: List<String>, frameMicros: IntArray? = null, fps: Double? = null, compact: String = lines.firstOrNull().orEmpty()) {
         this.lines = lines
+        compactLine = compact
         graph = frameMicros?.takeIf { it.isNotEmpty() }
         firstLineColor = when {
             fps == null -> TEXT
@@ -55,15 +75,24 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
             fps >= 28 -> FAIR
             else -> POOR
         }
-        if (relayout) requestLayout()
+        // Text widths change with the values; a layout pass of this one small view is cheap.
+        requestLayout()
         invalidate()
     }
 
+    private val showsGraph get() = graph != null && !collapsed
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val textWidth = lines.maxOfOrNull { textPaint.measureText(it) } ?: 0f
-        val contentWidth = ceil(max(textWidth, if (graph != null) GRAPH_MIN_WIDTH_DP * density else 0f) + 2 * padding).toInt()
-        val width = if (strip) MeasureSpec.getSize(widthMeasureSpec) else resolveSize(contentWidth, widthMeasureSpec)
-        val height = ceil(2 * padding + lines.size * lineHeight + (if (graph != null) graphHeight + graphGap else 0f)).toInt()
+        val screenLimit = resources.displayMetrics.widthPixels - 2 * screenMargin
+        val specLimit = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthMeasureSpec)
+        val maxWidth = min(specLimit, screenLimit).coerceAtLeast((60 * density).toInt())
+        val shown = if (collapsed) listOf(compactLine) else lines
+        drawn = MetricsText.wrap(shown, maxWidth - 2 * padding, textPaint::measureText)
+        val textWidth = drawn.maxOfOrNull { textPaint.measureText(it.first) } ?: 0f
+        val graphWidth = if (showsGraph) GRAPH_MIN_WIDTH_DP * density else 0f
+        val contentWidth = min(ceil(max(textWidth, graphWidth) + 2 * padding).toInt(), maxWidth)
+        val width = if (strip) MeasureSpec.getSize(widthMeasureSpec) else contentWidth
+        val height = ceil(2 * padding + drawn.size * lineHeight + (if (showsGraph) graphHeight + graphGap else 0f)).toInt()
         setMeasuredDimension(width, resolveSize(height, heightMeasureSpec))
     }
 
@@ -71,12 +100,12 @@ class MetricsOverlayView(context: Context, private val strip: Boolean = false) :
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
         if (strip) canvas.drawRect(rect, background) else canvas.drawRoundRect(rect, 6 * density, 6 * density, background)
         var baseline = padding - textPaint.fontMetrics.ascent
-        lines.forEachIndexed { index, line ->
-            textPaint.color = if (index == 0) firstLineColor else TEXT
+        drawn.forEach { (line, source) ->
+            textPaint.color = if (source == 0) firstLineColor else TEXT
             canvas.drawText(line, padding, baseline, textPaint)
             baseline += lineHeight
         }
-        graph?.let { drawGraph(canvas, it, top = padding + lines.size * lineHeight + graphGap) }
+        if (showsGraph) graph?.let { drawGraph(canvas, it, top = padding + drawn.size * lineHeight + graphGap) }
     }
 
     /** One bar per frame, newest on the right; the line marks 16.7 ms (60 FPS). */
