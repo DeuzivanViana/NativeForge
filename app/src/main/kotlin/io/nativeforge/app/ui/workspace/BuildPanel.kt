@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -83,6 +85,8 @@ fun BuildPanel(
     val resizeEnd by rememberUpdatedState(onResizeEnd)
     val header = remember { HeaderPosition() }
     val clipboard = LocalClipboardManager.current
+    val nothingToCopy = stringResource(R.string.build_panel_nothing_to_copy)
+    val copied = stringResource(R.string.common_copied)
     val copyTab = {
         val text = if (tab == 0) {
             log.value.joinToString("\n") { it.text }
@@ -93,7 +97,7 @@ fun BuildPanel(
             }
         }
         clipboard.setText(AnnotatedString(text))
-        onMessage(if (text.isEmpty()) "Nothing to copy" else "Copied")
+        onMessage(if (text.isEmpty()) nothingToCopy else copied)
     }
 
     val panelColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -133,11 +137,11 @@ fun BuildPanel(
                     )
                 }
                 Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PanelTab("OUTPUT", selected = tab == 0) { tab = 0 }
-                    PanelTab("PROBLEMS ${problems.size}", selected = tab == 1) { tab = 1 }
+                    PanelTab(stringResource(R.string.build_panel_output), selected = tab == 0) { tab = 0 }
+                    PanelTab(stringResource(R.string.build_panel_problems, problems.size), selected = tab == 1) { tab = 1 }
                     Spacer(Modifier.weight(1f))
-                    ToolbarIconButton(Icons.Filled.ContentCopy, if (tab == 0) "Copy output" else "Copy problems", copyTab)
-                    ToolbarIconButton(Icons.Filled.Close, "Close panel", onClose)
+                    ToolbarIconButton(Icons.Filled.ContentCopy, if (tab == 0) stringResource(R.string.build_panel_copy_output) else stringResource(R.string.build_panel_copy_problems), copyTab)
+                    ToolbarIconButton(Icons.Filled.Close, stringResource(R.string.build_panel_close), onClose)
                 }
             }
             when (tab) {

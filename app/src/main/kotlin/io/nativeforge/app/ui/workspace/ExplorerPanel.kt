@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,15 +84,15 @@ fun ExplorerPanel(
     Column(modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ExplorerTitle(projectName, git?.branch ?: git?.let { "main" }, git?.changes?.size ?: 0, Modifier.weight(1f))
-            ToolbarIconButton(Icons.AutoMirrored.Filled.NoteAdd, "New file", { prompt = NamePrompt.NewFile("") })
-            ToolbarIconButton(Icons.Filled.CreateNewFolder, "New folder", { prompt = NamePrompt.NewFolder("") })
-            ToolbarIconButton(Icons.Filled.UnfoldLess, "Collapse all", viewModel::collapseAll)
-            ToolbarIconButton(Icons.Filled.Refresh, "Refresh", viewModel::refreshFiles)
+            ToolbarIconButton(Icons.AutoMirrored.Filled.NoteAdd, stringResource(R.string.workspace_new_file), { prompt = NamePrompt.NewFile("") })
+            ToolbarIconButton(Icons.Filled.CreateNewFolder, stringResource(R.string.explorer_new_folder), { prompt = NamePrompt.NewFolder("") })
+            ToolbarIconButton(Icons.Filled.UnfoldLess, stringResource(R.string.explorer_collapse_all), viewModel::collapseAll)
+            ToolbarIconButton(Icons.Filled.Refresh, stringResource(R.string.explorer_refresh), viewModel::refreshFiles)
         }
         Row(Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 8.dp)) {
-            TabLabel("Files", tab == ExplorerTab.FILES) { tab = ExplorerTab.FILES }
+            TabLabel(stringResource(R.string.explorer_tab_files), tab == ExplorerTab.FILES) { tab = ExplorerTab.FILES }
             val count = git?.changes?.size ?: 0
-            TabLabel(if (count > 0) "Changes ($count)" else "Changes", tab == ExplorerTab.CHANGES) { tab = ExplorerTab.CHANGES }
+            TabLabel(if (count > 0) stringResource(R.string.explorer_tab_changes_count, count) else stringResource(R.string.explorer_tab_changes), tab == ExplorerTab.CHANGES) { tab = ExplorerTab.CHANGES }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SearchEntry(onSearch)
@@ -118,9 +120,9 @@ fun ExplorerPanel(
 
     prompt?.let { current ->
         val (title, initial, confirm) = when (current) {
-            is NamePrompt.NewFile -> Triple("New file", current.parent.withSlash(), "Create")
-            is NamePrompt.NewFolder -> Triple("New folder", current.parent.withSlash(), "Create")
-            is NamePrompt.Rename -> Triple("Rename ${current.node.file.name}", current.node.file.name, "Rename")
+            is NamePrompt.NewFile -> Triple(stringResource(R.string.workspace_new_file), current.parent.withSlash(), stringResource(R.string.action_create))
+            is NamePrompt.NewFolder -> Triple(stringResource(R.string.explorer_new_folder), current.parent.withSlash(), stringResource(R.string.action_create))
+            is NamePrompt.Rename -> Triple(stringResource(R.string.explorer_rename_title, current.node.file.name), current.node.file.name, stringResource(R.string.explorer_rename))
         }
         var value by remember(current) { mutableStateOf(initial) }
         NfDialog(
@@ -128,7 +130,7 @@ fun ExplorerPanel(
             onDismiss = { prompt = null },
             maxWidth = 440.dp,
             actions = {
-                DialogSecondaryButton("Cancel") { prompt = null }
+                DialogSecondaryButton(stringResource(R.string.action_cancel)) { prompt = null }
                 DialogPrimaryButton(confirm, onClick = {
                     prompt = null
                     when (current) {
@@ -143,11 +145,11 @@ fun ExplorerPanel(
             NfTextField(
                 value = value,
                 onValueChange = { value = it },
-                label = if (current is NamePrompt.Rename) "New name" else "Path in project",
+                label = if (current is NamePrompt.Rename) stringResource(R.string.explorer_new_name) else stringResource(R.string.workspace_new_file_path),
                 placeholder = if (current is NamePrompt.NewFolder) "assets/sprites" else "src/player.cpp",
                 supportingText = when (current) {
                     is NamePrompt.Rename -> null
-                    else -> "Folders are created as needed. Sources go in src/, images and sounds in assets/."
+                    else -> stringResource(R.string.workspace_new_file_hint)
                 },
                 monospace = true,
                 modifier = Modifier.padding(14.dp),
@@ -157,9 +159,9 @@ fun ExplorerPanel(
 
     pendingDelete?.let { node ->
         NfConfirmDialog(
-            title = "Delete ${node.file.name}?",
-            message = if (node.isDirectory) "The folder and everything in it is deleted." else "The file is deleted from the project.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.explorer_delete_title, node.file.name),
+            message = if (node.isDirectory) stringResource(R.string.explorer_delete_folder_message) else stringResource(R.string.explorer_delete_file_message),
+            confirmLabel = stringResource(R.string.action_delete),
             destructive = true,
             onConfirm = { viewModel.delete(node.file); pendingDelete = null },
             onDismiss = { pendingDelete = null },
@@ -206,34 +208,34 @@ private fun ChangesPanel(state: WorkspaceUiState, viewModel: WorkspaceViewModel,
         if (git == null) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "This project is not a git repository. Create one to see what changed since your last commit.",
+                    stringResource(R.string.git_not_a_repository),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                DialogPrimaryButton("Initialize repository", viewModel::initGit, enabled = state.gitBusy == null)
+                DialogPrimaryButton(stringResource(R.string.git_initialize), viewModel::initGit, enabled = state.gitBusy == null)
             }
             return@Column
         }
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            NfTextField(value = message, onValueChange = { message = it }, placeholder = "Commit message")
+            NfTextField(value = message, onValueChange = { message = it }, placeholder = stringResource(R.string.git_commit_message))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DialogPrimaryButton(
-                    "Commit",
+                    stringResource(R.string.git_commit),
                     onClick = { viewModel.commit(message); message = "" },
                     enabled = git.hasChanges && message.isNotBlank() && state.gitBusy == null,
                 )
-                DialogSecondaryButton("Pull") { viewModel.pull(credentials) }
-                DialogSecondaryButton("Push") {
+                DialogSecondaryButton(stringResource(R.string.git_pull)) { viewModel.pull(credentials) }
+                DialogSecondaryButton(stringResource(R.string.git_push)) {
                     val creds = credentials
                     if (creds != null) viewModel.push(creds) else signIn = { viewModel.push(it) }
                 }
-                DialogSecondaryButton(if (credentials == null) "Sign in" else "Signed in") { signIn = { } }
+                DialogSecondaryButton(if (credentials == null) stringResource(R.string.clone_sign_in) else stringResource(R.string.git_signed_in)) { signIn = { } }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (!git.hasChanges) {
             Text(
-                if (git.isEmpty) "No commits yet. Write a message and commit to save a first version." else "No changes since the last commit.",
+                if (git.isEmpty) stringResource(R.string.git_no_commits) else stringResource(R.string.git_no_changes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(12.dp),
@@ -277,22 +279,22 @@ private fun GitSignInDialog(initial: GitCredentials?, onDismiss: () -> Unit, onS
     var user by remember { mutableStateOf(initial?.username.orEmpty()) }
     var token by remember { mutableStateOf(initial?.password.orEmpty()) }
     NfDialog(
-        title = "Sign in to the remote",
-        subtitle = "Used for push and private repositories",
+        title = stringResource(R.string.git_sign_in_title),
+        subtitle = stringResource(R.string.git_sign_in_subtitle),
         onDismiss = onDismiss,
         maxWidth = 440.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Continue", { onSignIn(GitCredentials(user.trim(), token.trim())) }, enabled = user.isNotBlank() && token.isNotBlank())
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.action_continue), { onSignIn(GitCredentials(user.trim(), token.trim())) }, enabled = user.isNotBlank() && token.isNotBlank())
         },
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            NfTextField(user, { user = it }, label = "User name")
+            NfTextField(user, { user = it }, label = stringResource(R.string.clone_user_name))
             NfTextField(
                 token,
                 { token = it },
-                label = "Access token",
-                supportingText = "A personal access token from GitHub, GitLab... It is never saved to disk.",
+                label = stringResource(R.string.clone_access_token),
+                supportingText = stringResource(R.string.git_token_hint),
                 password = true,
             )
         }
@@ -310,13 +312,13 @@ fun DiffDialog(diff: DiffView, onOpen: () -> Unit, onDiscard: () -> Unit, onDism
         subtitle = diff.path,
         onDismiss = onDismiss,
         actions = {
-            if (diff.change != null) DialogSecondaryButton("Discard changes") { confirmDiscard = true }
-            DialogSecondaryButton("Close", onDismiss)
-            DialogPrimaryButton("Open file", onOpen)
+            if (diff.change != null) DialogSecondaryButton(stringResource(R.string.git_discard_changes)) { confirmDiscard = true }
+            DialogSecondaryButton(stringResource(R.string.action_close), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.git_open_file), onOpen)
         },
     ) {
         if (lines.all { it.isBlank() }) {
-            Text("No differences to show.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
+            Text(stringResource(R.string.git_no_differences), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
         }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
             items(lines) { line ->
@@ -339,9 +341,9 @@ fun DiffDialog(diff: DiffView, onOpen: () -> Unit, onDiscard: () -> Unit, onDism
     }
     if (confirmDiscard) {
         NfConfirmDialog(
-            title = "Discard changes?",
-            message = "${diff.path} goes back to its last committed version. New files are deleted.",
-            confirmLabel = "Discard",
+            title = stringResource(R.string.git_discard_title),
+            message = stringResource(R.string.git_discard_message, diff.path),
+            confirmLabel = stringResource(R.string.git_discard),
             destructive = true,
             onConfirm = { confirmDiscard = false; onDiscard() },
             onDismiss = { confirmDiscard = false },
@@ -365,7 +367,7 @@ private fun SearchEntry(onClick: () -> Unit) {
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                "Search in project",
+                stringResource(R.string.search_title),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 6.dp),

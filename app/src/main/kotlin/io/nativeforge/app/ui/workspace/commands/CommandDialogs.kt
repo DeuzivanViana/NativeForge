@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace.commands
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -135,18 +137,18 @@ fun GoToLineDialog(lineCount: Int, onGo: (Int, Int) -> Unit, onDismiss: () -> Un
     val line = parts.getOrNull(0)
     val go = { if (line != null) onGo(line.coerceIn(1, lineCount.coerceAtLeast(1)), parts.getOrNull(1) ?: 1) }
     NfDialog(
-        title = "Go to line",
+        title = stringResource(R.string.go_to_line_title),
         onDismiss = onDismiss,
         maxWidth = 380.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Go", onClick = go, enabled = line != null)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.go_to_line_go), onClick = go, enabled = line != null)
         },
     ) {
         NfTextField(
             value = text,
             onValueChange = { text = it },
-            label = "Line (1–$lineCount), or line:column",
+            label = stringResource(R.string.go_to_line_label, lineCount),
             placeholder = "42",
             monospace = true,
             keyboardType = KeyboardType.Number,
@@ -166,19 +168,19 @@ fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> U
     LaunchedEffect(Unit) { focus.requestFocus() }
     val valid = Regex("[A-Za-z_][A-Za-z0-9_]*").matches(name) && name != current
     NfDialog(
-        title = "Rename symbol",
-        subtitle = current.takeIf { it.isNotEmpty() }?.let { "Every use of '$it' in the project" },
+        title = stringResource(R.string.workspace_menu_rename_symbol),
+        subtitle = current.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.rename_symbol_subtitle, it) },
         onDismiss = onDismiss,
         maxWidth = 420.dp,
         actions = {
-            DialogSecondaryButton("Cancel", onDismiss)
-            DialogPrimaryButton("Rename", onClick = { onRename(name) }, enabled = valid)
+            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
+            DialogPrimaryButton(stringResource(R.string.explorer_rename), onClick = { onRename(name) }, enabled = valid)
         },
     ) {
         NfTextField(
             value = name,
             onValueChange = { name = it },
-            label = "New name",
+            label = stringResource(R.string.explorer_new_name),
             monospace = true,
             imeAction = ImeAction.Done,
             keyboardActions = KeyboardActions(onDone = { if (valid) onRename(name) }),
@@ -191,7 +193,7 @@ fun RenameDialog(current: String, onRename: (String) -> Unit, onDismiss: () -> U
 /** Type and documentation of a symbol (clangd hover). */
 @Composable
 fun HoverDialog(text: String, onDismiss: () -> Unit) {
-    NfDialog(title = "Symbol information", onDismiss = onDismiss, maxWidth = 640.dp) {
+    NfDialog(title = stringResource(R.string.symbol_info_title), onDismiss = onDismiss, maxWidth = 640.dp) {
         SelectionContainer {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(14.dp)) {
                 Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)

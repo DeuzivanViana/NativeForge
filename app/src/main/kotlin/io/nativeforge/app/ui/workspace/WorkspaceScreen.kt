@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -299,43 +301,43 @@ fun WorkspaceScreen(
                     title = displayName,
                     subtitle = state.activeFile?.let { File(it).name + if (it in state.dirtyFiles) " •" else "" },
                     navigation = {
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", leave)
-                        ToolbarIconButton(Icons.Filled.FolderOpen, "Explorer", toggleExplorer, highlighted = wide && dockedExplorer)
+                        ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), leave)
+                        ToolbarIconButton(Icons.Filled.FolderOpen, stringResource(R.string.workspace_explorer), toggleExplorer, highlighted = wide && dockedExplorer)
                     },
                     actions = {
                         val accent = MaterialTheme.colorScheme.primary
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, "Undo", focusedEditor::undo, enabled = focusedState.canUndo, tint = accent)
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, "Redo", focusedEditor::redo, enabled = focusedState.canRedo, tint = accent)
-                        ToolbarIconButton(Icons.Filled.Save, "Save all", viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
+                        ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.editor_undo), focusedEditor::undo, enabled = focusedState.canUndo, tint = accent)
+                        ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.editor_redo), focusedEditor::redo, enabled = focusedState.canRedo, tint = accent)
+                        ToolbarIconButton(Icons.Filled.Save, stringResource(R.string.workspace_save_all), viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
                         if (state.buildStatus == BuildStatus.RUNNING) {
-                            ToolbarIconButton(Icons.Filled.Stop, "Cancel build", viewModel::cancelBuild, tint = LocalDiagnosticColors.current.error)
+                            ToolbarIconButton(Icons.Filled.Stop, stringResource(R.string.workspace_cancel_build), viewModel::cancelBuild, tint = LocalDiagnosticColors.current.error)
                         } else {
-                            ToolbarIconButton(Icons.Filled.Build, "Build", { build(false) })
-                            ToolbarIconButton(Icons.Filled.PlayArrow, "Build and run", { build(true) }, tint = LocalDiagnosticColors.current.success)
+                            ToolbarIconButton(Icons.Filled.Build, stringResource(R.string.workspace_build), { build(false) })
+                            ToolbarIconButton(Icons.Filled.PlayArrow, stringResource(R.string.workspace_build_and_run), { build(true) }, tint = LocalDiagnosticColors.current.success)
                         }
                         Box {
-                            ToolbarIconButton(Icons.Filled.MoreVert, "More", { menuOpen = true })
+                            ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.action_more), { menuOpen = true })
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 val item: @Composable (String, () -> Unit) -> Unit = { text, action ->
                                     MenuItem(text) { menuOpen = false; action() }
                                 }
-                                item("Command palette (Ctrl+Shift+P)") { paletteOpen = true }
-                                item("Go to file (Ctrl+P)") { quickOpen = true }
-                                item("Find and replace") { replaceMode = true; findOpen = true }
-                                item("Search in project (Ctrl+Shift+F)") { projectSearchOpen = true }
-                                item("Format document") { viewModel.formatDocument() }
-                                item("Go to definition") { viewModel.goToDefinition() }
-                                item("Rename symbol") { renameFrom = viewModel.focusedEditor.wordAtCaret() }
-                                item(if (state.splitOpen) "Close split editor" else "Split editor") { viewModel.toggleSplit() }
-                                item("Libraries…") { viewModel.refreshConfig { librariesOpen = true } }
-                                item("Build settings…") { viewModel.refreshConfig { buildSettingsOpen = true } }
-                                item("New file") { newFileDialog = true }
-                                item(if (state.panelVisible) "Hide output panel" else "Show output panel") { viewModel.togglePanel() }
-                                item("Program log") { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }
-                                item("Terminal") { ProgramRunner.openShell(context, container) }
-                                item("Packages") { onOpenPackages() }
-                                item("Export (Android, Web)") { viewModel.saveAll(); onExport() }
-                                item("Settings") { onOpenSettings() }
+                                item(stringResource(R.string.workspace_menu_command_palette)) { paletteOpen = true }
+                                item(stringResource(R.string.workspace_menu_go_to_file)) { quickOpen = true }
+                                item(stringResource(R.string.workspace_menu_find_replace)) { replaceMode = true; findOpen = true }
+                                item(stringResource(R.string.workspace_menu_search_project)) { projectSearchOpen = true }
+                                item(stringResource(R.string.workspace_menu_format)) { viewModel.formatDocument() }
+                                item(stringResource(R.string.workspace_menu_go_to_definition)) { viewModel.goToDefinition() }
+                                item(stringResource(R.string.workspace_menu_rename_symbol)) { renameFrom = viewModel.focusedEditor.wordAtCaret() }
+                                item(if (state.splitOpen) stringResource(R.string.workspace_close_split) else stringResource(R.string.workspace_menu_split)) { viewModel.toggleSplit() }
+                                item(stringResource(R.string.workspace_menu_libraries)) { viewModel.refreshConfig { librariesOpen = true } }
+                                item(stringResource(R.string.workspace_menu_build_settings)) { viewModel.refreshConfig { buildSettingsOpen = true } }
+                                item(stringResource(R.string.workspace_new_file)) { newFileDialog = true }
+                                item(if (state.panelVisible) stringResource(R.string.workspace_menu_hide_output) else stringResource(R.string.workspace_menu_show_output)) { viewModel.togglePanel() }
+                                item(stringResource(R.string.workspace_menu_program_log)) { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }
+                                item(stringResource(R.string.common_terminal)) { ProgramRunner.openShell(context, container) }
+                                item(stringResource(R.string.common_packages)) { onOpenPackages() }
+                                item(stringResource(R.string.workspace_menu_export)) { viewModel.saveAll(); onExport() }
+                                item(stringResource(R.string.settings_title)) { onOpenSettings() }
                             }
                         }
                     },
@@ -471,10 +473,10 @@ fun WorkspaceScreen(
     }
 
     if (paletteOpen) {
-        val items = remember { WorkspaceCommand.entries.filter { it != WorkspaceCommand.COMMAND_PALETTE }.map { PickerItem(it, it.title, it.shortcutLabel) } }
+        val items = remember { WorkspaceCommand.entries.filter { it != WorkspaceCommand.COMMAND_PALETTE }.map { PickerItem(it, context.getString(it.titleRes), it.shortcutLabel) } }
         PickerDialog(
-            title = "Commands",
-            placeholder = "Type a command",
+            title = stringResource(R.string.workspace_commands_title),
+            placeholder = stringResource(R.string.workspace_commands_placeholder),
             items = items,
             onPick = { command -> paletteOpen = false; runCommand(command) },
             onDismiss = { paletteOpen = false },
@@ -487,8 +489,8 @@ fun WorkspaceScreen(
             value = viewModel.allFiles().map { PickerItem(it.file, it.relativePath, "") }
         }
         PickerDialog(
-            title = "Go to file",
-            placeholder = "File name",
+            title = stringResource(R.string.workspace_go_to_file_title),
+            placeholder = stringResource(R.string.workspace_go_to_file_placeholder),
             items = items,
             onPick = { file -> quickOpen = false; viewModel.openFile(file) },
             onDismiss = { quickOpen = false },
@@ -522,20 +524,20 @@ fun WorkspaceScreen(
     if (newFileDialog) {
         var name by rememberSaveable { mutableStateOf("src/") }
         NfDialog(
-            title = "New file",
+            title = stringResource(R.string.workspace_new_file),
             onDismiss = { newFileDialog = false },
             maxWidth = 440.dp,
             actions = {
-                DialogSecondaryButton("Cancel") { newFileDialog = false }
-                DialogPrimaryButton("Create", onClick = { newFileDialog = false; viewModel.createFile(name) }, enabled = name.isNotBlank())
+                DialogSecondaryButton(stringResource(R.string.action_cancel)) { newFileDialog = false }
+                DialogPrimaryButton(stringResource(R.string.action_create), onClick = { newFileDialog = false; viewModel.createFile(name) }, enabled = name.isNotBlank())
             },
         ) {
             NfTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = "Path in project",
+                label = stringResource(R.string.workspace_new_file_path),
                 placeholder = "src/player.cpp",
-                supportingText = "Folders are created as needed. Sources go in src/, images and sounds in assets/.",
+                supportingText = stringResource(R.string.workspace_new_file_hint),
                 monospace = true,
                 modifier = Modifier.padding(14.dp),
             )
@@ -549,7 +551,7 @@ private fun SplitHeader(file: String?, dirty: Boolean, focused: Boolean, onClose
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth().height(28.dp).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (file?.let { File(it).name } ?: "Open a file here (tap this side, then pick a file)") + if (dirty) " ●" else "",
+                (file?.let { File(it).name } ?: stringResource(R.string.workspace_split_empty)) + if (dirty) " ●" else "",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -557,7 +559,7 @@ private fun SplitHeader(file: String?, dirty: Boolean, focused: Boolean, onClose
                 modifier = Modifier.weight(1f),
             )
             Box(Modifier.size(28.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, contentDescription = "Close split editor", modifier = Modifier.size(14.dp))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.workspace_close_split), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -604,7 +606,7 @@ private fun EditorTabs(
                             Text(" ●", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Box(Modifier.size(26.dp).clickable { onClose(path) }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close ${File(path).name}", modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.workspace_close_tab, File(path).name), modifier = Modifier.size(14.dp))
                         }
                     }
                     Box(
@@ -642,16 +644,16 @@ private fun StatusBar(state: WorkspaceUiState, line: Int, column: Int, tabWidth:
             when (state.buildStatus) {
                 BuildStatus.RUNNING -> {
                     CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp)
-                    StatusText(" Building…")
+                    StatusText(" " + stringResource(R.string.workspace_status_building))
                 }
-                BuildStatus.SUCCEEDED -> StatusText("✓ Build succeeded")
-                BuildStatus.FAILED -> StatusText("✗ Build failed")
-                BuildStatus.IDLE -> StatusText("Ready")
+                BuildStatus.SUCCEEDED -> StatusText("✓ " + stringResource(R.string.workspace_status_succeeded))
+                BuildStatus.FAILED -> StatusText("✗ " + stringResource(R.string.build_log_failed))
+                BuildStatus.IDLE -> StatusText(stringResource(R.string.workspace_status_ready))
             }
             Spacer(Modifier.width(12.dp))
-            Icon(Icons.Filled.Error, contentDescription = "Errors", modifier = Modifier.size(12.dp))
+            Icon(Icons.Filled.Error, contentDescription = stringResource(R.string.workspace_errors), modifier = Modifier.size(12.dp))
             StatusText(" $errors  ")
-            Icon(Icons.Filled.Warning, contentDescription = "Warnings", modifier = Modifier.size(12.dp))
+            Icon(Icons.Filled.Warning, contentDescription = stringResource(R.string.workspace_warnings), modifier = Modifier.size(12.dp))
             StatusText(" $warnings")
             Spacer(Modifier.width(12.dp))
             StatusText(
@@ -663,9 +665,9 @@ private fun StatusBar(state: WorkspaceUiState, line: Int, column: Int, tabWidth:
                 },
             )
             Spacer(Modifier.weight(1f))
-            StatusText("Ln $line, Col $column")
+            StatusText(stringResource(R.string.workspace_status_position, line, column))
             Spacer(Modifier.width(12.dp))
-            StatusText("Spaces: $tabWidth")
+            StatusText(stringResource(R.string.workspace_status_spaces, tabWidth))
             Spacer(Modifier.width(12.dp))
             StatusText(languageOf(state.activeFile))
         }
@@ -677,18 +679,19 @@ private fun StatusText(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1)
 }
 
+@Composable
 private fun languageOf(path: String?): String {
     val name = path?.substringAfterLast('/') ?: return ""
     if (name == "CMakeLists.txt") return "CMake"
     return when (name.substringAfterLast('.', "").lowercase()) {
         "c" -> "C"
-        "h" -> "C/C++ Header"
+        "h" -> stringResource(R.string.workspace_language_c_header)
         "cpp", "cc", "cxx", "c++" -> "C++"
-        "hpp", "hh", "hxx", "inl" -> "C++ Header"
+        "hpp", "hh", "hxx", "inl" -> stringResource(R.string.workspace_language_cpp_header)
         "cmake" -> "CMake"
         "json" -> "JSON"
         "md" -> "Markdown"
-        else -> "Plain Text"
+        else -> stringResource(R.string.workspace_language_plain)
     }
 }
 

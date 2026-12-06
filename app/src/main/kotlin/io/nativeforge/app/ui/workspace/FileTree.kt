@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -136,7 +138,7 @@ private fun FileRow(
             if (node.isDirectory) {
                 Icon(
                     if (isExpanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight,
-                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                    contentDescription = if (isExpanded) stringResource(R.string.explorer_collapse) else stringResource(R.string.explorer_expand),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -178,11 +180,11 @@ private fun FileRow(
                     modifier = Modifier.height(36.dp),
                 )
             }
-            item("New file here") { actions.onNewFile(parent) }
-            item("New folder here") { actions.onNewFolder(parent) }
-            item("Rename") { actions.onRename(node) }
-            if (change != null) item("Show changes") { actions.onShowChanges(node.relativePath) }
-            item("Delete") { actions.onDelete(node) }
+            item(stringResource(R.string.explorer_new_file_here)) { actions.onNewFile(parent) }
+            item(stringResource(R.string.explorer_new_folder_here)) { actions.onNewFolder(parent) }
+            item(stringResource(R.string.explorer_rename)) { actions.onRename(node) }
+            if (change != null) item(stringResource(R.string.explorer_show_changes)) { actions.onShowChanges(node.relativePath) }
+            item(stringResource(R.string.action_delete)) { actions.onDelete(node) }
         }
     }
 }
@@ -233,7 +235,7 @@ fun ExplorerTitle(projectName: String, branch: String?, changeCount: Int, modifi
         Text(projectName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (branch != null) {
             Text(
-                "⎇ $branch  ·  " + if (changeCount > 0) "$changeCount changed" else "no changes",
+                "⎇ $branch  ·  " + if (changeCount > 0) stringResource(R.string.explorer_changed_count, changeCount) else stringResource(R.string.explorer_no_changes),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
