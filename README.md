@@ -10,7 +10,7 @@ touch screen or with a physical keyboard and mouse, using VS Code shortcuts.
 > Status: **0.14.0**. See [docs/ROADMAP.md](docs/ROADMAP.md) for what works today
 > and what comes next, and [docs/FDROID.md](docs/FDROID.md) for the F-Droid status.
 
-<p align="center"><img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="NativeForge icon"></p>
+<p align="center"><img src="docs/icon.png" width="96" alt="NativeForge icon"></p>
 
 ## Screenshots
 
