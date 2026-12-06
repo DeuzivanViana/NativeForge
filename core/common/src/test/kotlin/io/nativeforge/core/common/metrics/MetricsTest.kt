@@ -204,4 +204,32 @@ class MetricsTest {
         assertEquals("820 KB", MetricsText.bytes(820L shl 10))
         assertEquals("1.50 GB", MetricsText.bytes(3L shl 29))
     }
+
+    @Test
+    fun `wrap breaks wide lines at separators and keeps narrow ones`() {
+        val measure = { text: String -> text.length.toFloat() }
+        val lines = listOf("FPS 60", "Threads 23 · SDLThread 74% · RenderThread 6% · 1.8k ctx/s", "x".repeat(25))
+        val wrapped = MetricsText.wrap(lines, maxWidth = 30f, measure = measure)
+        assertEquals(
+            listOf(
+                "FPS 60" to 0,
+                "Threads 23 · SDLThread 74%" to 1,
+                "  RenderThread 6% · 1.8k ctx/s" to 1,
+                "x".repeat(25) to 2,
+            ),
+            wrapped,
+        )
+        assertTrue(wrapped.all { measure(it.first) <= 30f })
+
+        val long = MetricsText.wrap(listOf("a".repeat(25)), maxWidth = 10f, measure = measure)
+        assertTrue(long.all { measure(it.first) <= 10f }, long.toString())
+        assertEquals("a".repeat(25), long.joinToString("") { it.first.trim() })
+    }
+
+    @Test
+    fun `compact line prefers frames`() {
+        val process = ProcessSample(true, 87.0, 8, 0, ProcStatus(rssBytes = 146L shl 20), emptyList(), null, null, emptyList())
+        assertEquals("FPS 59 · 16.9 ms", MetricsText.compact(process, FrameSummary(59.2, 16.9, 16.7, 20.0, 0, null)))
+        assertEquals("CPU 87% · 146 MB", MetricsText.compact(process, null))
+    }
 }

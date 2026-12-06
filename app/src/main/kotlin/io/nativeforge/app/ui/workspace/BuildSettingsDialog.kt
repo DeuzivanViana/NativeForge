@@ -187,7 +187,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     subtitle = if (runtime == RuntimeKind.CONSOLE) {
                         "Shows the program's CPU, memory and threads above the terminal while it runs. Tap the bar for details."
                     } else {
-                        "Shows FPS, frame times, CPU, memory, threads, and GPU and battery data where the phone allows, over the program. Exported apps never show it."
+                        "Shows FPS, frame times, CPU, memory, threads, and GPU and battery data where the phone allows, over the program. Tap it to collapse or expand, drag to move. Exported apps never show it."
                     },
                 )
             }
