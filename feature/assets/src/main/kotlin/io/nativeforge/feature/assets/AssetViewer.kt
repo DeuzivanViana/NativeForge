@@ -1,5 +1,8 @@
 package io.nativeforge.feature.assets
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
@@ -80,7 +83,7 @@ fun AssetViewerDialog(file: File, onDismiss: () -> Unit) {
                         Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                         Text(humanSize(file.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.assets_close)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (AssetKinds.of(file)) {
@@ -88,7 +91,7 @@ fun AssetViewerDialog(file: File, onDismiss: () -> Unit) {
                         AssetKind.AUDIO -> AudioPlayer(file)
                         AssetKind.MODEL -> ModelViewer(file)
                         AssetKind.FONT -> FontViewer(file)
-                        null -> Message("This file type has no viewer")
+                        null -> Message(stringResource(R.string.assets_no_viewer))
                     }
                 }
             }
@@ -105,6 +108,7 @@ private sealed interface Loaded<out T> {
 @Composable
 private fun ImageViewer(file: File) {
     val cached = remember(file) { PreviewCache.get(file) }
+    val context = LocalContext.current
     val image by produceState<Loaded<Bitmap>>(cached?.let { Loaded.Ready(it) } ?: Loaded.Loading, file) {
         PreviewCache.get(file)?.let { value = Loaded.Ready(it); return@produceState }
         value = withContext(Dispatchers.IO) {
@@ -119,16 +123,16 @@ private fun ImageViewer(file: File) {
                     var sample = 1
                     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 4096) sample *= 2
                     BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-                        ?: error("Android cannot decode this image")
+                        ?: error(context.getString(R.string.assets_image_decode_failed))
                 }.also { PreviewCache.put(file, it) }
-            }.fold({ Loaded.Ready(it) }, { Loaded.Failed(it.message ?: "Could not open the image") })
+            }.fold({ Loaded.Ready(it) }, { Loaded.Failed(it.message ?: context.getString(R.string.assets_image_open_failed)) })
         }
     }
     var pixelated by remember { mutableStateOf(false) }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     when (val state = image) {
-        Loaded.Loading -> Message("Loading…")
+        Loaded.Loading -> Message(stringResource(R.string.assets_loading))
         is Loaded.Failed -> Message(state.message)
         is Loaded.Ready -> Column(Modifier.fillMaxSize()) {
             Box(
@@ -154,8 +158,8 @@ private fun ImageViewer(file: File) {
             }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${state.value.width} × ${state.value.height}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                FilterChip(selected = pixelated, onClick = { pixelated = !pixelated }, label = { Text("Pixel art") })
-                IconButton(onClick = { scale = 1f; offset = Offset.Zero }) { Icon(Icons.Filled.Refresh, contentDescription = "Reset zoom") }
+                FilterChip(selected = pixelated, onClick = { pixelated = !pixelated }, label = { Text(stringResource(R.string.assets_pixel_art)) })
+                IconButton(onClick = { scale = 1f; offset = Offset.Zero }) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.assets_reset_zoom)) }
             }
         }
     }
@@ -176,10 +180,11 @@ private fun Checkerboard() {
 @Composable
 private fun AudioPlayer(file: File) {
     var error by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val player = remember(file) {
         val created = MediaPlayer()
         runCatching { created.apply { setDataSource(file.path); prepare() } }
-            .onFailure { created.release(); error = "Android cannot play this file (${it.message ?: it.javaClass.simpleName})" }
+            .onFailure { created.release(); error = context.getString(R.string.assets_audio_play_failed, it.message ?: it.javaClass.simpleName) }
             .getOrNull()
     }
     DisposableEffect(player) { onDispose { player?.release() } }
@@ -208,7 +213,7 @@ private fun AudioPlayer(file: File) {
             delay(100)
         }
     }
-    if (player == null) return Message(error ?: "Could not open the sound")
+    if (player == null) return Message(error ?: stringResource(R.string.assets_audio_open_failed))
     val duration = player.duration.coerceAtLeast(1).toFloat()
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(time(position.toInt()) + " / " + time(duration.toInt()), style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
@@ -224,23 +229,24 @@ private fun AudioPlayer(file: File) {
                 if (playing) player.pause() else player.start()
                 playing = !playing
             }) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (playing) "Pause" else "Play")
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (playing) stringResource(R.string.assets_pause) else stringResource(R.string.assets_play))
             }
-            FilterChip(selected = looping, onClick = { looping = !looping; player.isLooping = looping }, label = { Text("Loop") })
+            FilterChip(selected = looping, onClick = { looping = !looping; player.isLooping = looping }, label = { Text(stringResource(R.string.assets_loop)) })
         }
     }
 }
 
 @Composable
 private fun ModelViewer(file: File) {
+    val context = LocalContext.current
     val mesh by produceState<Loaded<Mesh>>(Loaded.Loading, file) {
         value = withContext(Dispatchers.IO) {
-            runCatching { ModelLoader.load(file) }.fold({ Loaded.Ready(it) }, { Loaded.Failed(it.message ?: "Could not read the model") })
+            runCatching { ModelLoader.load(file) }.fold({ Loaded.Ready(it) }, { Loaded.Failed(it.message ?: context.getString(R.string.assets_model_read_failed)) })
         }
     }
     var wireframe by remember { mutableStateOf(false) }
     when (val state = mesh) {
-        Loaded.Loading -> Message("Loading model…")
+        Loaded.Loading -> Message(stringResource(R.string.assets_loading_model))
         is Loaded.Failed -> Message(state.message)
         is Loaded.Ready -> Column(Modifier.fillMaxSize()) {
             val view = remember { mutableStateOf<ModelSurfaceView?>(null) }
@@ -251,12 +257,14 @@ private fun ModelViewer(file: File) {
             )
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "${state.value.vertexCount} vertices · ${state.value.triangleCount} triangles\nDrag to rotate, pinch to zoom",
+                    pluralStringResource(R.plurals.assets_vertex_count, state.value.vertexCount, state.value.vertexCount) + " · " +
+                        pluralStringResource(R.plurals.assets_triangle_count, state.value.triangleCount, state.value.triangleCount) + "\n" +
+                        stringResource(R.string.assets_model_hint),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.weight(1f),
                 )
-                FilterChip(selected = wireframe, onClick = { wireframe = !wireframe }, label = { Text("Wireframe") })
-                IconButton(onClick = { view.value?.resetCamera() }) { Icon(Icons.Filled.Refresh, contentDescription = "Reset view") }
+                FilterChip(selected = wireframe, onClick = { wireframe = !wireframe }, label = { Text(stringResource(R.string.assets_wireframe)) })
+                IconButton(onClick = { view.value?.resetCamera() }) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.assets_reset_view)) }
             }
         }
     }
@@ -265,11 +273,11 @@ private fun ModelViewer(file: File) {
 @Composable
 private fun FontViewer(file: File) {
     val typeface = remember(file) { runCatching { Typeface.createFromFile(file) }.getOrNull() }
-    if (typeface == null) return Message("Android cannot load this font")
+    if (typeface == null) return Message(stringResource(R.string.assets_font_load_failed))
     val family = remember(typeface) { FontFamily(typeface) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(12, 16, 24, 36, 56).forEach { size ->
-            Text("The quick brown fox jumps over the lazy dog", fontFamily = family, fontSize = size.sp)
+            Text(stringResource(R.string.assets_font_sample), fontFamily = family, fontSize = size.sp)
         }
         Text("ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789 !?&@#%()[]{}<>+-*/=", fontFamily = family, fontSize = 20.sp)
         Text("Ação, coração, pão — ÁÉÍÓÚ ÂÊÔ ÃÕ Ç", fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.Normal)

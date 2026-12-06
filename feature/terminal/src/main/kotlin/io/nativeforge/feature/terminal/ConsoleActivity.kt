@@ -158,7 +158,7 @@ class ConsoleActivity : Activity() {
         }
 
         override fun onSessionFinished(finishedSession: TerminalSession) {
-            val message = "\r\n\u001b[2m[Process exited with code ${finishedSession.exitStatus}. Press Enter or back to close.]\u001b[0m\r\n"
+            val message = "\r\n\u001b[2m[" + getString(R.string.terminal_process_exited, finishedSession.exitStatus) + "]\u001b[0m\r\n"
             val bytes = message.toByteArray()
             finishedSession.emulator?.append(bytes, bytes.size)
             terminalView.onScreenUpdated()

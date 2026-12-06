@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_process_exited">Process exited with code %1$d. Press Enter or back to close.</string>
+</resources>

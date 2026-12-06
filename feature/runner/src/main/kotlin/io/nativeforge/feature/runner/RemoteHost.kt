@@ -90,7 +90,7 @@ internal class RemoteHost private constructor(private val activity: Activity, pr
      */
     fun placeholder(): View {
         val note = TextView(activity).apply {
-            text = "Running in the browser"
+            text = activity.getString(R.string.runner_running_in_browser)
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
