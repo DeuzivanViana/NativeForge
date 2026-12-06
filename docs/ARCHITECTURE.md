@@ -286,8 +286,8 @@ turns frame counters into FPS, frame times and stutters; `MetricsText` writes th
 `feature/metrics` samples on a background thread about once a second, only while the host
 is visible (`PerformanceMonitor`), adds what only Android knows (battery, thermal status,
 malloc heap, graphics memory from `Debug.MemoryInfo` every few samples) and draws it:
-`PerformanceOverlay` is a panel window over the graphical hosts that takes no touches or
-focus; `ConsoleMetricsBar` is a bar above the terminal that samples the program's pid.
+`PerformanceOverlay` is a panel window over the graphical hosts that never takes focus
+(a tap on it collapses it to one line, a drag moves it; other touches reach the program); `ConsoleMetricsBar` is a bar above the terminal that samples the program's pid.
 FPS comes from the shim's `frame_stats.c`, which PLT-hooks the program's own libraries
 (never system ones) for `eglSwapBuffers`, `SDL_GL_SwapWindow`, `SDL_RenderPresent` and
 `vkQueuePresentKHR`; nothing is hooked while the overlay is off.
