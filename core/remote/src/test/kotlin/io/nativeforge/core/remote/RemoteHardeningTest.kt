@@ -1,0 +1,147 @@
+package io.nativeforge.core.remote
+
+import io.nativeforge.core.remote.security.AccessControl
+import io.nativeforge.core.remote.security.TlsIdentity
+import java.io.BufferedInputStream
+import java.io.DataInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.InetAddress
+import java.nio.file.Files
+import java.security.KeyStore
+import java.util.Base64
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManagerFactory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Limits that keep strangers on the network from exhausting the server, and the trust prompt for builds. */
+class RemoteHardeningTest {
+    private val dir = Files.createTempDirectory("nf-hardening").toFile()
+    private val identity = TlsIdentity.loadOrCreate(File(dir, "tls.p12"))
+    private val access = AccessControl(File(dir, "browsers.json"))
+    private val backend = FakeBackend(dir)
+    private val server = RemoteServer(backend, access, SilentLogger)
+    private val port: Int
+    private val host get() = "127.0.0.1:$port"
+    private val origin get() = "https://$host"
+
+    init {
+        val socket = identity.serverSocket(0, InetAddress.getLoopbackAddress())
+        port = socket.localPort
+        server.start(socket)
+    }
+
+    @AfterTest
+    fun stop() = server.stop()
+
+    private fun connect(): SSLSocket {
+        val trust = KeyStore.getInstance("PKCS12").apply { load(null, null); setCertificateEntry("s", identity.certificate) }
+        val context = SSLContext.getInstance("TLS").apply {
+            init(null, TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trust) }.trustManagers, null)
+        }
+        return (context.socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply { soTimeout = 10_000 }
+    }
+
+    private fun status(method: String, path: String, headers: Map<String, String>, body: ByteArray): Int = connect().use { socket ->
+        val all = linkedMapOf("Host" to host, "Connection" to "close", "Content-Length" to body.size.toString()) + headers
+        val head = buildString {
+            append("$method $path HTTP/1.1\r\n")
+            all.forEach { (k, v) -> append("$k: $v\r\n") }
+            append("\r\n")
+        }
+        socket.outputStream.write(head.toByteArray())
+        // The server answers 413 from the head alone and may close before the body is sent.
+        runCatching { socket.outputStream.write(body); socket.outputStream.flush() }
+        val line = readLine(BufferedInputStream(socket.inputStream))
+        line.split(' ')[1].toInt()
+    }
+
+    private fun readLine(input: InputStream): String = buildString {
+        while (true) {
+            val b = input.read()
+            if (b < 0 || b == '\n'.code) break
+            if (b != '\r'.code) append(b.toChar())
+        }
+    }
+
+    private fun pairedCookie(): String {
+        val code = access.newPairingCode().code
+        connect().use { socket ->
+            val body = """{"code":"$code"}"""
+            socket.outputStream.write(
+                ("POST /api/pair HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\nConnection: close\r\n" +
+                    "Content-Length: ${body.length}\r\n\r\n$body").toByteArray(),
+            )
+            val text = String(socket.inputStream.readBytes(), Charsets.ISO_8859_1)
+            return Regex("Set-Cookie: ([^;]+);", RegexOption.IGNORE_CASE).find(text)!!.groupValues[1]
+        }
+    }
+
+    @Test
+    fun `strangers cannot send big bodies, paired browsers can`() {
+        val big = ByteArray(200 * 1024) { 'a'.code.toByte() }
+        assertEquals(413, status("POST", "/api/pair", mapOf("Origin" to origin), big))
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"big","template":"console","language":"C"}""".toByteArray()))
+        assertEquals(200, status("PUT", "/api/file?project=big&path=src/big.c", auth, big))
+    }
+
+    @Test
+    fun `a project from outside asks before building, then builds once trusted`() {
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"cloned","template":"console","language":"C"}""".toByteArray()))
+        backend.untrusted += "cloned"
+
+        connect().use { socket ->
+            val key = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+            socket.outputStream.write(
+                ("GET /ws HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\nCookie: $cookie\r\nUpgrade: websocket\r\n" +
+                    "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $key\r\n\r\n").toByteArray(),
+            )
+            val input = DataInputStream(BufferedInputStream(socket.inputStream))
+            assertTrue(readLine(input).contains("101"))
+            while (readLine(input).isNotEmpty()) Unit
+
+            sendText(socket, """{"t":"build","project":"cloned"}""")
+            val refused = readUntil(input) { "build.untrusted" in it || "build.start" in it }
+            assertTrue("build.untrusted" in refused && "\"risks\"" in refused, refused)
+            assertTrue("cloned" in backend.untrusted)
+
+            sendText(socket, """{"t":"build","project":"cloned","trust":true}""")
+            val started = readUntil(input) { "build.start" in it || "build.untrusted" in it }
+            assertTrue("build.start" in started, started)
+            assertTrue("cloned" !in backend.untrusted)
+        }
+    }
+
+    private fun sendText(socket: SSLSocket, text: String) {
+        val payload = text.toByteArray()
+        require(payload.size < 126)
+        val mask = byteArrayOf(1, 2, 3, 4)
+        val frame = byteArrayOf(0x81.toByte(), (0x80 or payload.size).toByte()) + mask +
+            ByteArray(payload.size) { (payload[it].toInt() xor mask[it and 3].toInt()).toByte() }
+        socket.outputStream.write(frame)
+        socket.outputStream.flush()
+    }
+
+    /** Reads server text frames until one matches. */
+    private fun readUntil(input: DataInputStream, match: (String) -> Boolean): String {
+        repeat(50) {
+            val b0 = input.readUnsignedByte()
+            var length = (input.readUnsignedByte() and 0x7F).toLong()
+            if (length == 126L) length = input.readUnsignedShort().toLong() else if (length == 127L) length = input.readLong()
+            val payload = ByteArray(length.toInt()).also(input::readFully)
+            if (b0 and 0x0F == 1) {
+                val text = String(payload)
+                if (match(text)) return text
+            }
+        }
+        error("No matching message")
+    }
+}

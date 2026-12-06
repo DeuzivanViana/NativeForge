@@ -27,6 +27,8 @@ class FileSystemProjectRepository(
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
     private val linkedProjectsFile: File = File(workspaceRoot, ".linked-projects.json"),
     private val externalBuildRoot: File = File(workspaceRoot, ".external-builds"),
+    /** Records projects that came from outside (clones, copies, opened folders); null keeps no record. */
+    private val trust: ProjectTrust? = null,
 ) : ProjectRepository {
 
     private val linkedMutex = Mutex()
@@ -82,6 +84,8 @@ class FileSystemProjectRepository(
                     }
                 }
                 writeConfig(dir, generated.config)
+                // Made by the IDE from a template: nothing to confirm (also clears a deleted namesake).
+                trust?.trust(dir)
                 Project(dir, generated.config)
             }
             if (parent == null || created !is Outcome.Success) return@withContext created
@@ -120,6 +124,8 @@ class FileSystemProjectRepository(
             return@withContext Outcome.Failure(NfError.Validation("${directory.name} is not a folder of the workspace"))
         }
         outcomeOf(errorFactory = { NfError.Io("Could not import ${directory.name}: ${it.message}", it) }) {
+            // A cloned or copied folder: its build scripts are someone else's until the user says otherwise.
+            trust?.markUntrusted(directory)
             val config = configFor(directory)
             writeConfig(directory, config)
             Project(directory, config)
@@ -138,6 +144,8 @@ class FileSystemProjectRepository(
             if (!File(dir, ProjectConfig.FILE_NAME).isFile) writeConfig(dir, ProjectDetector.detect(dir, dir.name))
         }
         if (opened is Outcome.Failure) return@withContext opened
+        // A folder opened for the first time holds files the IDE did not write.
+        if (dir.path !in linkedPaths()) trust?.markUntrusted(dir)
         remember(dir)
         readProject(dir, ProjectLocation.EXTERNAL)
     }

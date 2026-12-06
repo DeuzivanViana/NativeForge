@@ -10,7 +10,9 @@ import java.net.InetAddress
  * Peers: by default only loopback, private LAN ranges (10/8, 172.16/12, 192.168/16),
  * link-local, IPv6 unique-local, and 100.64/10 (Tailscale and other VPN overlays). A phone
  * on mobile data with a public address is therefore never reachable from the internet, even
- * if a carrier forwarded the port.
+ * if a carrier forwarded the port. Carriers also use 10/8 and 100.64/10 for their own
+ * customers, so the app additionally refuses connections that arrive on a mobile data
+ * interface ([isCellularInterface]).
  *
  * Host header: only IP literals, `localhost`, mDNS `.local` names and Tailscale `.ts.net`
  * names. This defeats DNS rebinding, where a web page on another domain resolves its own
@@ -33,6 +35,20 @@ object NetworkPolicy {
             else -> false
         }
     }
+
+    /**
+     * True when the network interface [name] carries mobile data. [knownCellular] holds the
+     * names Android reports for cellular networks; the name patterns catch the usual modem
+     * drivers (Qualcomm rmnet, MediaTek ccmni, Samsung/Exynos rmnet and seth, Apple-style
+     * pdp_ip, generic wwan) and their 464XLAT companions (`v4-rmnet_data0`, `clat4`).
+     */
+    fun isCellularInterface(name: String, knownCellular: Set<String> = emptySet()): Boolean {
+        val base = name.removePrefix("v4-")
+        if (name in knownCellular || base in knownCellular) return true
+        return CELLULAR_NAMES.any { base.startsWith(it) }
+    }
+
+    private val CELLULAR_NAMES = listOf("rmnet", "rev_rmnet", "ccmni", "ccemni", "pdp_ip", "wwan", "seth_lte", "clat", "usb_rmnet", "qmimux")
 
     private fun isCgnat(b: ByteArray) = (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64
 

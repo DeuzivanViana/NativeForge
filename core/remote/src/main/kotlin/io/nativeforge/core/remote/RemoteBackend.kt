@@ -40,6 +40,15 @@ interface RemoteBackend {
     /** Installs the project's missing packages, then builds; output arrives as build events. */
     fun build(project: Project): Flow<BuildEvent>
 
+    /**
+     * False for a project that came from outside the IDE and whose build the user has not
+     * confirmed yet ([io.nativeforge.core.project.ProjectTrust]).
+     */
+    fun isTrusted(project: Project): Boolean = true
+
+    /** The user confirmed, in the browser, that they trust [project]'s build scripts. */
+    fun trust(project: Project) {}
+
     /** The request clangd's compilation database is written from. */
     fun buildRequest(project: Project): BuildRequest
 

@@ -96,10 +96,13 @@ class WebSocket internal constructor(
         } catch (e: IOException) {
             // Closed by the peer, a timeout or a protocol error: the connection ends either way.
             if (isOpen) close(if (e is EOFException) 1001 else 1002)
+        } catch (e: RuntimeException) {
+            // A listener bug or a malformed message must end this connection only, never the app.
+            if (isOpen) runCatching { close(1011, "Internal error") }
         } finally {
             isOpen = false
             runCatching { socket.close() }
-            listener.onClose(this)
+            runCatching { listener.onClose(this) }
         }
     }
 
@@ -128,6 +131,8 @@ class WebSocket internal constructor(
         }
         val isControl = opcode >= 0x8
         if (isControl && (length > 125 || !fin)) throw IOException("Bad control frame")
+        // RFC 6455: the most significant bit of a 64-bit length must be 0 (a negative Long here).
+        if (length < 0) throw IOException("Bad frame length")
         if (length > maxMessageBytes) {
             close(1009, "Message too big")
             throw IOException("Frame too big")

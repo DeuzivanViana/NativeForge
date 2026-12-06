@@ -22,11 +22,7 @@ class HttpRequest(
     fun bodyText(): String = String(body, StandardCharsets.UTF_8)
 
     /** Value of the cookie [name], if the request carries it. */
-    fun cookie(name: String): String? = header("cookie")
-        ?.split(';')
-        ?.map { it.trim() }
-        ?.firstOrNull { it.startsWith("$name=") }
-        ?.substringAfter('=')
+    fun cookie(name: String): String? = cookieFrom(header("cookie"), name)
 
     val keepAlive: Boolean get() = header("connection")?.lowercase()?.contains("close") != true
 
@@ -34,6 +30,15 @@ class HttpRequest(
         get() = method == "GET" &&
             header("upgrade")?.lowercase() == "websocket" &&
             header("connection")?.lowercase()?.contains("upgrade") == true
+
+    companion object {
+        /** Value of the cookie [name] in a `Cookie` header value. */
+        fun cookieFrom(cookieHeader: String?, name: String): String? = cookieHeader
+            ?.split(';')
+            ?.map { it.trim() }
+            ?.firstOrNull { it.startsWith("$name=") }
+            ?.substringAfter('=')
+    }
 }
 
 /** A response; [body] is sent as is unless [HttpServer] compresses it. */
@@ -69,8 +74,26 @@ class HttpProtocolException(val status: Int, message: String) : IOException(mess
  * body. Only `Content-Length` bodies are accepted; chunked request bodies are refused.
  */
 object HttpParser {
-    fun read(input: InputStream, remote: InetAddress, maxHeaderBytes: Int, maxBodyBytes: Int): HttpRequest? {
-        val head = readHead(input, maxHeaderBytes) ?: return null
+    /** Reads one request with the same body limit for everyone. */
+    fun read(input: InputStream, remote: InetAddress, maxHeaderBytes: Int, maxBodyBytes: Int): HttpRequest? =
+        read(input, remote, maxHeaderBytes, { maxBodyBytes })
+
+    /**
+     * @param maxBodyBytes the body limit for a request with these (lower-case) headers: the
+     *   server allows big bodies only to signed-in browsers, so strangers cannot make it
+     *   allocate memory.
+     * @param headDeadlineMillis time allowed for the whole head (and for small bodies) once its
+     *   first byte arrived, so a client trickling one byte at a time cannot hold a connection.
+     */
+    fun read(
+        input: InputStream,
+        remote: InetAddress,
+        maxHeaderBytes: Int,
+        maxBodyBytes: (Map<String, String>) -> Int,
+        headDeadlineMillis: Long = Long.MAX_VALUE,
+        clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    ): HttpRequest? {
+        val head = readHead(input, maxHeaderBytes, headDeadlineMillis, clock) ?: return null
         val lines = head.split("\r\n")
         val requestLine = lines.first().split(' ')
         if (requestLine.size != 3 || !requestLine[2].startsWith("HTTP/1.")) {
@@ -91,7 +114,7 @@ object HttpParser {
         if (headers["transfer-encoding"] != null) throw HttpProtocolException(411, "Chunked request bodies are not supported")
         val length = headers["content-length"]?.let { it.toLongOrNull() ?: throw HttpProtocolException(400, "Bad Content-Length") } ?: 0L
         if (length < 0) throw HttpProtocolException(400, "Bad Content-Length")
-        if (length > maxBodyBytes) throw HttpProtocolException(413, "Request body too large")
+        if (length > maxBodyBytes(headers)) throw HttpProtocolException(413, "Request body too large")
         val body = ByteArray(length.toInt())
         var read = 0
         while (read < body.size) {
@@ -125,15 +148,19 @@ object HttpParser {
     }
 
     /** Bytes up to and excluding the blank line, as ISO-8859-1 text. */
-    private fun readHead(input: InputStream, limit: Int): String? {
+    private fun readHead(input: InputStream, limit: Int, deadlineMillis: Long, clock: () -> Long): String? {
         val buffer = ByteArrayOutputStream(512)
         var state = 0 // count of "\r\n\r\n" bytes matched so far
+        var startedAt = -1L
         while (true) {
             val b = input.read()
             if (b < 0) {
                 if (buffer.size() == 0) return null
                 throw IOException("Connection closed inside the request head")
             }
+            val now = clock()
+            if (startedAt < 0) startedAt = now
+            else if (now - startedAt > deadlineMillis) throw java.net.SocketTimeoutException("Request head too slow")
             // Tolerate blank lines before the request line (RFC 9112 section 2.2).
             if (buffer.size() == 0 && (b == '\r'.code || b == '\n'.code)) continue
             buffer.write(b)

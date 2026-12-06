@@ -49,11 +49,15 @@ class AppContainer(context: Context) {
     /** Builds console programs as WebAssembly for the web export (same clang, WASI sysroot). */
     val wasiToolchain by lazy { WasiToolchain(toolchain, layout) }
 
+    /** Cloned, copied and opened projects wait for the user's confirmation before their first build. */
+    val projectTrust = io.nativeforge.core.project.ProjectTrust(File(appContext.filesDir, "untrusted-projects.json"))
+
     val projectRepository: ProjectRepository = FileSystemProjectRepository(
         workspaceRoot = File(appContext.filesDir, "projects").also { it.mkdirs() },
         // Folders opened from shared storage or an SD card, and where they build.
         linkedProjectsFile = File(appContext.filesDir, "linked-projects.json"),
         externalBuildRoot = File(appContext.filesDir, "external-builds"),
+        trust = projectTrust,
     )
 
     private val http = AssetAwareHttpClient(
@@ -93,6 +97,7 @@ class AppContainer(context: Context) {
     val buildService = BuildService(
         BuildSystemRegistry.default(),
         BuildExecutor(JvmProcessRunner(priority = { thermal.level.value.buildThreadPriority })),
+        isTrusted = { projectTrust.isTrusted(it.root) },
     )
 
     // Only the Export screen needs these: created on first use, which keeps the app's start short.

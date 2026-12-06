@@ -52,6 +52,10 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
     override suspend fun removeProject(project: Project): Outcome<Unit> =
         if (project.isExternal) container.projectRepository.forget(project) else container.projectRepository.delete(project)
 
+    override fun isTrusted(project: Project): Boolean = container.projectTrust.isTrusted(project.root)
+
+    override fun trust(project: Project) = container.projectTrust.trust(project.root)
+
     /** Same steps as the workspace's Build button: update bundled libraries, install missing packages, build. */
     override fun build(project: Project): Flow<BuildEvent> = flow {
         container.updateBundledPackages().takeIf { it.isNotEmpty() }?.let {

@@ -26,6 +26,7 @@ import io.nativeforge.core.build.diagnostics.BuildFailureLog
 import io.nativeforge.core.export.web.WebExportRequest
 import io.nativeforge.core.export.web.WebExporter
 import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.project.ProjectTrust
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.RuntimeKind
@@ -192,6 +193,10 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 return@launch
             }
             _state.update { it.copy(passwordPrompt = null) }
+            if (!container.projectTrust.isTrusted(project.root)) {
+                _state.update { it.copy(status = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
+                return@launch
+            }
             saveJob?.cancel()
             val current = save() ?: project
             val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
@@ -255,6 +260,9 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         if (webJob?.isActive == true) return
         if (project.config.runtime != RuntimeKind.CONSOLE) {
             return _state.update { it.copy(webStatus = ExportStatus.Failed(WEB_CONSOLE_ONLY)) }
+        }
+        if (!container.projectTrust.isTrusted(project.root)) {
+            return _state.update { it.copy(webStatus = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
         }
         val wasi = container.wasiToolchain
         if (!container.toolchain.cCompiler.exists()) {
