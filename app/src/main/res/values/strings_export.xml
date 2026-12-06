@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Export screen: Android app, web page and signing keys. -->
 <resources>
-    <string name="action_add">Add</string>
     <string name="export_title">Export</string>
     <string name="export_section_signing">Signing key</string>
     <string name="export_device_key">NativeForge device key</string>
@@ -92,7 +92,6 @@
     <string name="export_not_a_keystore">That file is not a keystore (.jks, .keystore, .p12, .pfx or .bks).</string>
     <string name="export_keystore_no_keys">This keystore has no private keys</string>
     <string name="export_key_imported">Imported \'%1$s\'.</string>
-    <string name="common_write_failed">Could not write the file</string>
     <string name="export_key_saved">Key saved. Keep the file and its password somewhere safe.</string>
     <string name="export_saved_file">Saved %1$s.</string>
     <string name="export_save_failed">Could not save: %1$s</string>
@@ -143,4 +142,6 @@
     <string name="export_web_load_failed">The page did not load: %1$s</string>
     <string name="export_web_download_message">Building for the web needs wasi-libc%1$s: the C and C++ standard libraries for WebAssembly (WASI). NativeForge downloads it once from the Termux package repository (packages-cf.termux.dev, or packages.termux.dev when it fails) and uses it with the clang you already have.\n\nLike the compiler, it is free software that is not built or checked by F-Droid or by the store you installed NativeForge from.</string>
     <string name="export_web_no_jspi">This WebView (Chrome %1$d) has no JavaScript Promise Integration, so input is asked in a dialog and full-screen programs can\'t read keys. Update \"Android System WebView\", or open the zip\'s index.html in Chrome.</string>
+    <string name="export_optimization_release">Release (-O2)</string>
+    <string name="export_optimization_debug">Debug (-O0 -g)</string>
 </resources>

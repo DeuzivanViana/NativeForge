@@ -1,8 +1,5 @@
 package io.nativeforge.app.crash
 
-import androidx.compose.ui.res.pluralStringResource
-import io.nativeforge.app.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.nativeforge.app.R
 import io.nativeforge.core.common.crash.CrashReportStore
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton

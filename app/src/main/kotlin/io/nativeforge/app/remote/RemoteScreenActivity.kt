@@ -1,8 +1,5 @@
 package io.nativeforge.app.remote
 
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import io.nativeforge.app.R
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -35,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.nativeforge.app.NativeForgeApplication
+import io.nativeforge.app.R
 import io.nativeforge.core.remote.security.AccessControl
 import io.nativeforge.core.ui.theme.NativeForgeTheme
 import kotlinx.coroutines.delay

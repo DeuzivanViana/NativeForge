@@ -1,7 +1,5 @@
 package io.nativeforge.core.ui.component
 
-import io.nativeforge.core.ui.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,10 +26,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.nativeforge.core.ui.R
 
 /** Padding for compact buttons in dialog footers and forms. */
 val CompactButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)

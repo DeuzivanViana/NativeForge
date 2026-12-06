@@ -282,7 +282,7 @@ private fun FontViewer(file: File) {
         Text("ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789 !?&@#%()[]{}<>+-*/=", fontFamily = family, fontSize = 20.sp)
         Text("Ação, coração, pão — ÁÉÍÓÚ ÂÊÔ ÃÕ Ç", fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.Normal)
         Row(Modifier.horizontalScroll(rememberScrollState())) {
-            Text("Glyphs: ${(0x20..0x7E).joinToString("") { it.toChar().toString() }}", fontFamily = family, fontSize = 18.sp)
+            Text(stringResource(R.string.assets_glyphs, (0x20..0x7E).joinToString("") { it.toChar().toString() }), fontFamily = family, fontSize = 18.sp)
         }
     }
 }

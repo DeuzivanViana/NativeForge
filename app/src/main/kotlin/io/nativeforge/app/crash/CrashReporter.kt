@@ -1,6 +1,5 @@
 package io.nativeforge.app.crash
 
-import io.nativeforge.app.R
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
@@ -11,6 +10,7 @@ import android.os.Process
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import io.nativeforge.app.BuildConfig
+import io.nativeforge.app.R
 import io.nativeforge.core.common.crash.CrashKind
 import io.nativeforge.core.common.crash.CrashReportStore
 import io.nativeforge.core.common.crash.TombstoneDecoder

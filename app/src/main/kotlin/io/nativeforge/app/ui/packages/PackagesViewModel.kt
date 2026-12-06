@@ -1,9 +1,9 @@
 package io.nativeforge.app.ui.packages
 
-import io.nativeforge.app.R
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.packages.model.InstallEvent

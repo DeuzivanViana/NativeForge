@@ -1,7 +1,5 @@
 package io.nativeforge.app.ui.workspace
 
-import io.nativeforge.app.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,11 +37,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.nativeforge.app.R
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
 import io.nativeforge.core.ui.component.NfConfirmDialog

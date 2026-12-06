@@ -1,7 +1,5 @@
 package io.nativeforge.app.ui.workspace
 
-import io.nativeforge.app.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.ProjectTrust
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.ui.component.DialogPrimaryButton

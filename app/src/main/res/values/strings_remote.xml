@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remote access screen, its notification and the black screen. -->
 <resources>
     <string name="remote_title">Remote access</string>
     <string name="remote_subtitle">Use NativeForge from a computer\'s browser</string>

@@ -1,8 +1,5 @@
 package io.nativeforge.app.ui.home
 
-import io.nativeforge.app.R
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.CMakeGenerator
 import io.nativeforge.core.project.model.Language

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Workspace: editor, explorer, git, build panel, search and build settings. -->
 <resources>
     <string name="editor_file_is_link">%1$s is a link to a file outside the project and was not opened</string>
     <string name="editor_file_too_large">%1$s is too large to edit (over 16 MB)</string>
@@ -14,10 +15,6 @@
     <string name="editor_invalid_identifier">\'%1$s\' is not a valid C/C++ name</string>
     <string name="editor_cannot_rename_symbol">This symbol cannot be renamed</string>
     <string name="editor_renamed_symbol">Renamed to \'%1$s\' in %2$s</string>
-    <plurals name="common_file_count">
-        <item quantity="one">%1$d file</item>
-        <item quantity="other">%1$d files</item>
-    </plurals>
     <string name="editor_format_c_only">Format document works in C and C++ files</string>
     <string name="editor_already_formatted">Already formatted</string>
     <string name="editor_formatted">Formatted</string>
@@ -62,11 +59,9 @@
         <item quantity="other">%1$d occurrences</item>
     </plurals>
     <string name="search_replaced_with_failures">%1$s (%2$d could not be written)</string>
-    <string name="action_create">Create</string>
-    <string name="action_more">More</string>
     <string name="workspace_explorer">Explorer</string>
-    <string name="editor_undo">Undo</string>
-    <string name="editor_redo">Redo</string>
+    <string name="workspace_undo">Undo</string>
+    <string name="workspace_redo">Redo</string>
     <string name="workspace_save_all">Save all</string>
     <string name="workspace_cancel_build">Cancel build</string>
     <string name="workspace_build">Build</string>
@@ -105,7 +100,6 @@
     <string name="workspace_language_c_header">C/C++ Header</string>
     <string name="workspace_language_cpp_header">C++ Header</string>
     <string name="workspace_language_plain">Plain Text</string>
-    <string name="action_continue">Continue</string>
     <string name="explorer_new_folder">New folder</string>
     <string name="explorer_collapse_all">Collapse all</string>
     <string name="explorer_refresh">Refresh</string>
@@ -165,7 +159,6 @@
     </plurals>
     <string name="search_replace_all_message">Replace %1$s in %2$s with \"%3$s\"? Files open in the editor can be undone there; other files are saved right away.</string>
     <string name="build_panel_nothing_to_copy">Nothing to copy</string>
-    <string name="common_copied">Copied</string>
     <string name="build_panel_output">OUTPUT</string>
     <string name="build_panel_problems">PROBLEMS %1$d</string>
     <string name="build_panel_copy_output">Copy output</string>
@@ -175,7 +168,6 @@
     <string name="trust_confirm">I trust it, build</string>
     <string name="trust_message">This project was cloned, copied or opened from a folder. Building and running it executes its code with NativeForge\'s permissions: it can read and change your other projects and the app\'s private files. Continue only if you trust where it came from, or read its build files first.</string>
     <string name="trust_build_runs">What the build runs:</string>
-    <string name="action_save">Save</string>
     <string name="build_settings_title">Build settings</string>
     <string name="build_settings_section_build_with">Build with</string>
     <string name="build_settings_single_hint">NativeForge compiles every C/C++ file in the source folder. No build script needed.</string>

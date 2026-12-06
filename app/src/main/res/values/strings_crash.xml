@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Crash report dialogs. -->
 <resources>
     <string name="crash_title">NativeForge closed unexpectedly</string>
     <string name="crash_more_in_settings">%1$d more in Settings › Crash reports</string>

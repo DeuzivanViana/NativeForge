@@ -27,4 +27,5 @@
         <item quantity="other">%1$d triangles</item>
     </plurals>
     <string name="assets_model_hint">Drag to rotate, pinch to zoom</string>
+    <string name="assets_glyphs">Glyphs: %1$s</string>
 </resources>

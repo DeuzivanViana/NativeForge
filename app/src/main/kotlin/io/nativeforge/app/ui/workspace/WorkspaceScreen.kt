@@ -306,8 +306,8 @@ fun WorkspaceScreen(
                     },
                     actions = {
                         val accent = MaterialTheme.colorScheme.primary
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.editor_undo), focusedEditor::undo, enabled = focusedState.canUndo, tint = accent)
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.editor_redo), focusedEditor::redo, enabled = focusedState.canRedo, tint = accent)
+                        ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.workspace_undo), focusedEditor::undo, enabled = focusedState.canUndo, tint = accent)
+                        ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.workspace_redo), focusedEditor::redo, enabled = focusedState.canRedo, tint = accent)
                         ToolbarIconButton(Icons.Filled.Save, stringResource(R.string.workspace_save_all), viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
                         if (state.buildStatus == BuildStatus.RUNNING) {
                             ToolbarIconButton(Icons.Filled.Stop, stringResource(R.string.workspace_cancel_build), viewModel::cancelBuild, tint = LocalDiagnosticColors.current.error)

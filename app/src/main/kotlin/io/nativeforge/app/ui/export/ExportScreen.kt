@@ -471,7 +471,7 @@ private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewMod
                 options = listOf(true, false),
                 selected = settings.releaseBuild,
                 onSelect = { value -> viewModel.update { it.copy(releaseBuild = value) } },
-                label = { if (it) "Release (-O2)" else "Debug (-O0 -g)" },
+                label = { if (it) stringResource(R.string.export_optimization_release) else stringResource(R.string.export_optimization_debug) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

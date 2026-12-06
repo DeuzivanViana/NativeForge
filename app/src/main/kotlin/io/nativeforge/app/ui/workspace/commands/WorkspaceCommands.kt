@@ -1,8 +1,8 @@
 package io.nativeforge.app.ui.workspace.commands
 
+import android.view.KeyEvent
 import androidx.annotation.StringRes
 import io.nativeforge.app.R
-import android.view.KeyEvent
 
 /** A key combination, VS Code style. */
 data class KeyChord(val keyCode: Int, val ctrl: Boolean = false, val shift: Boolean = false, val alt: Boolean = false) {

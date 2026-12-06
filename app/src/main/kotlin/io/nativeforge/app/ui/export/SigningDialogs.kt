@@ -1,7 +1,5 @@
 package io.nativeforge.app.ui.export
 
-import io.nativeforge.app.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,8 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.nativeforge.app.R
 import io.nativeforge.app.signing.KeystorePasswords
 import io.nativeforge.app.signing.SavedKeystore
 import io.nativeforge.app.signing.SigningKeyRepository

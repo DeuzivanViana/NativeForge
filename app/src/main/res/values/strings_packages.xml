@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Packages screen. -->
 <resources>
     <string name="packages_filter_all">All</string>
     <string name="packages_filter_android">Android graphics</string>

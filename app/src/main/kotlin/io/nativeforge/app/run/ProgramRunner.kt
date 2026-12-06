@@ -1,8 +1,8 @@
 package io.nativeforge.app.run
 
-import io.nativeforge.app.R
 import android.content.Context
 import android.content.Intent
+import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.export.ElfDynamicInfo
