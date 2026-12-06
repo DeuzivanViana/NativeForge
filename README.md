@@ -17,25 +17,28 @@ touch screen or with a physical keyboard and mouse, using VS Code shortcuts.
 ### Editor and projects
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_editor.jpg" width="200" alt="Editor with clangd, shortcut and symbol bars">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_projects.jpg" width="200" alt="Recent projects with language, build system and libraries">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_new_project.jpg" width="200" alt="New project: console and graphics templates">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_new_project_options.jpg" width="200" alt="New project: examples, language, standard and build system">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_editor.jpg" width="24%" alt="Editor with syntax colours, shortcut and symbol bars">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02_explorer.jpg" width="24%" alt="Explorer: the files of a multi-file project">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03_projects.jpg" width="24%" alt="Projects with language, build system and libraries">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_new_project.jpg" width="24%" alt="New project: name, location and console templates">
 </p>
 
-### Libraries and assets
+### Templates, libraries and packages
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_project_libraries.jpg" width="200" alt="Project libraries: link any number of libraries">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_packages.jpg" width="200" alt="Packages: Android and Termux libraries">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_model_viewer.jpg" width="200" alt="Asset viewer: glTF 3D model preview">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05_new_project_examples.jpg" width="24%" alt="New project: example projects that combine several libraries">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06_new_project_options.jpg" width="24%" alt="New project: language, standard and build system">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07_project_libraries.jpg" width="24%" alt="Project libraries: link any number of libraries">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_packages.jpg" width="24%" alt="Packages: Android and Termux libraries">
 </p>
 
-### Export
+### Assets, export and settings
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_export.jpg" width="200" alt="Export: app name, package id, version, icon and display">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/9_export_signing.jpg" width="200" alt="Export: permissions, APK or App Bundle, signing key and WebAssembly">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09_model_viewer.jpg" width="24%" alt="Asset viewer: glTF 3D model preview">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10_export.jpg" width="24%" alt="Export: app name, package id, version, icon and display">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_export_signing.jpg" width="24%" alt="Export: permissions, APK or App Bundle and signing key">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/12_settings.jpg" width="24%" alt="Settings: app and editor themes, font size and editor options">
 </p>
 
 ### Remote access from a computer's browser
@@ -44,10 +47,8 @@ The same IDE on a computer, connected to the phone over Wi-Fi: editor, explorer
 and build output, with the graphical program streamed from the phone.
 
 <p align="center">
-  <img src="docs/screenshots/remote-particles.png" width="100%" alt="Particles example (raylib + EnTT) running from the browser">
-</p>
-<p align="center">
-  <img src="docs/screenshots/remote-box3d.png" width="100%" alt="3D physics example (raylib + Box3D) running from the browser">
+  <img src="docs/screenshots/remote-particles.png" width="49%" alt="Particles example (raylib + EnTT) running from the browser">
+  <img src="docs/screenshots/remote-box3d.png" width="49%" alt="3D physics example (raylib + Box3D) running from the browser">
 </p>
 
 ### Example: voxel sandbox (raylib + Box3D)
@@ -59,7 +60,8 @@ craters) from a creative inventory. Box3D makes them roll, float and topple. One
 example projects in New project, split into a few files.
 
 <p align="center">
-  <img src="docs/screenshots/voxel-sandbox.png" width="100%" alt="Voxel sandbox example: a beach with barrels, crates and a beach ball floating in the water, a tyre on the sand and the hotbar below">
+  <img src="docs/screenshots/voxel-sandbox.png" width="49%" alt="Voxel sandbox example: a beach with barrels, crates and a beach ball floating in the water, a tyre on the sand and the hotbar below">
+  <img src="docs/screenshots/voxel-sandbox-peak.png" width="49%" alt="Voxel sandbox example: flying over a forest towards a snowy peak">
 </p>
 
 ## Features
