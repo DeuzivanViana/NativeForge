@@ -415,6 +415,13 @@ and never create symlinks; clones are HTTPS-only without submodules. See
 ## Conventions
 
 * All code, comments and docs in English.
+* User-visible text of the Android modules is in string resources (English only for now).
+  The app keeps one file per screen (`res/values/strings_<screen>.xml`) and shared button
+  labels and words in `strings.xml`; `core/ui`, `feature/*` have their own `strings.xml`.
+  Composables read them with `stringResource`, view models and services through
+  `AppContainer.strings` (`AppStrings`). A translation adds `res/values-<language>/` folders
+  with the same file names and keys. Messages produced in `core/*` (errors, template names,
+  build step descriptions) and output of the compiler, Git and other tools are not resources yet.
 * Errors crossing module boundaries use `Outcome<T>` with a typed `NfError`.
 * Long-running work exposes cold `Flow`s of events (`BuildEvent`, `InstallEvent`).
 * Blocking I/O runs on injected dispatchers (`DispatcherProvider`).
