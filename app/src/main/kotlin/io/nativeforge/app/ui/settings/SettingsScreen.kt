@@ -136,6 +136,9 @@ fun SettingsScreen(onBack: () -> Unit) {
             FormSection("Code intelligence") {
                 SwitchRow("Completion and live errors", settings.codeIntelligence, { on -> update { it.copy(codeIntelligence = on) } },
                     subtitle = "clangd: suggestions while typing, red/yellow underlines, go to definition (F12) and rename (F2)")
+                SwitchRow("Enter accepts suggestion", settings.editor.enterAcceptsCompletion,
+                    { on -> update { it.copy(editor = it.editor.copy(enterAcceptsCompletion = on)) } },
+                    subtitle = "Enter inserts the highlighted suggestion (the first one). Off: Enter always starts a new line; tap a suggestion or use Tab")
                 SwitchRow("clang-tidy checks", settings.clangTidy, { on -> update { it.copy(clangTidy = on) } },
                     subtitle = "Extra warnings about likely bugs and slow code (uses more CPU)")
                 FieldLabel("Format style (when the project has no .clang-format)")
