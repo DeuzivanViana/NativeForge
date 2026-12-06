@@ -221,7 +221,18 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
         val s = liveSession() ?: return null
         texts[path] = text
         pendingSync.remove(path)?.cancel()
-        return runCatching { s.completion(file, text, position).get(COMPLETION_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+        val request = runCatching { s.completion(file, text, position) }.getOrNull() ?: return null
+        return try {
+            request.get(COMPLETION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            // The editor dropped this request (the user kept typing): stop clangd working on it.
+            request.cancel(true)
+            Thread.currentThread().interrupt()
+            null
+        } catch (e: Exception) {
+            request.cancel(true)
+            null
+        }
     }
 
     suspend fun definition(path: String, text: String, position: Position): List<Location> = call { s ->
