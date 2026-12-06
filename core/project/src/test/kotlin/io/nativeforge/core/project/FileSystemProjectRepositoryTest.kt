@@ -1,6 +1,7 @@
 package io.nativeforge.core.project
 
 import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.model.BuildSystemKind
@@ -170,6 +171,36 @@ class FileSystemProjectRepositoryTest {
         assertEquals("io.nativeforge.user.my_game", ProjectConfig.defaultPackageId("My Game"))
         assertEquals("io.nativeforge.user.app_3d", ProjectConfig.defaultPackageId("3D"))
         assertEquals("io.nativeforge.user.app", ProjectConfig.defaultPackageId("!!!"))
+    }
+
+    @Test
+    fun `reload picks up edits made to nativeforge json while the project is open`() = runBlocking<Unit> {
+        val opened = repository.create("Live", ProjectTemplates.all.first()).getOrNull()!!
+        val file = File(opened.root, ProjectConfig.FILE_NAME)
+        val edited = opened.config.copy(
+            export = opened.config.export.copy(orientation = ExportSettings.Orientation.SENSOR_LANDSCAPE, immersive = true),
+            runArguments = listOf("--fast"),
+            compilerFlags = listOf("-DLIVE=1"),
+        )
+        // Written by hand, as the editor or a terminal would, not through saveConfig.
+        file.writeText(ProjectJson.encodeToString(ProjectConfig.serializer(), edited))
+
+        val reloaded = repository.reload(opened).getOrNull()!!
+        assertEquals(edited, reloaded.config)
+        assertEquals(opened.root, reloaded.root)
+        assertEquals(opened.location, reloaded.location)
+        assertEquals(opened.buildDirectory, reloaded.buildDirectory)
+    }
+
+    @Test
+    fun `reload reports an invalid nativeforge json instead of keeping old settings silently`() = runBlocking<Unit> {
+        val opened = repository.create("Broken", ProjectTemplates.all.first()).getOrNull()!!
+        File(opened.root, ProjectConfig.FILE_NAME).writeText("{ \"name\": \"Broken\", ")
+        val failure = assertIs<Outcome.Failure>(repository.reload(opened))
+        assertTrue(ProjectConfig.FILE_NAME in failure.error.message, failure.error.message)
+
+        File(opened.root, ProjectConfig.FILE_NAME).delete()
+        assertIs<Outcome.Failure>(repository.reload(opened))
     }
 
     private fun File.readTextOrEmpty() = if (isFile) readText() else ""

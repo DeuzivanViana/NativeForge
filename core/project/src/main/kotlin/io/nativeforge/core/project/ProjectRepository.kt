@@ -32,6 +32,14 @@ interface ProjectRepository {
     suspend fun saveConfig(project: Project, config: ProjectConfig): Outcome<Project>
 
     /**
+     * Reads `nativeforge.json` of an open [project] again, so edits made to the file (in the
+     * editor, the terminal, git) take effect without reopening it. Keeps the folder, location
+     * and build folder; fails with the parse error when the file is invalid. Called on demand
+     * (before a build or run), never from a background watcher.
+     */
+    suspend fun reload(project: Project): Outcome<Project>
+
+    /**
      * Deletes a workspace project's folder. External projects are never deleted by the IDE;
      * use [forget] for them.
      */

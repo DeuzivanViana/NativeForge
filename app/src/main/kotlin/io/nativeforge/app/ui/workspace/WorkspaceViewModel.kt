@@ -604,6 +604,11 @@ class WorkspaceViewModel(
         _state.value.activeFile?.let { openFile(File(it)) }
     }
 
+    private fun isProjectConfig(path: String): Boolean {
+        val root = _state.value.project?.root ?: return false
+        return File(path).absoluteFile == File(root, ProjectConfig.FILE_NAME).absoluteFile
+    }
+
     /** True for a path inside the project that really points elsewhere (through a link). */
     private fun escapesProject(file: File): Boolean {
         val root = _state.value.project?.root ?: return false
@@ -710,8 +715,10 @@ class WorkspaceViewModel(
 
     /** Applies changes made in the Build settings dialog. */
     fun updateConfig(transform: (ProjectConfig) -> ProjectConfig) {
-        val project = _state.value.project ?: return
+        if (_state.value.project == null) return
         viewModelScope.launch {
+            // On top of the file as it is now, so hand edits to other fields are kept.
+            val project = freshProject() ?: return@launch
             when (val saved = container.projectRepository.saveConfig(project, transform(project.config))) {
                 is Outcome.Success -> {
                     _state.update { it.copy(project = saved.value) }
@@ -724,6 +731,41 @@ class WorkspaceViewModel(
 
     fun saveAll() {
         viewModelScope.launch { documents.keys.toList().forEach { save(it) } }
+    }
+
+    /**
+     * Reads nativeforge.json again and publishes it as the open project. Only called on
+     * demand (build, run, dialogs, saving the file), so nothing watches it in the background.
+     */
+    private suspend fun reloadConfig(): Outcome<Project> {
+        val project = _state.value.project ?: return Outcome.Failure(io.nativeforge.core.common.NfError.NotFound("No project is open"))
+        val fresh = container.projectRepository.reload(project)
+        if (fresh is Outcome.Success && fresh.value != project) {
+            _state.update { it.copy(project = fresh.value) }
+            // Restarts clangd only when flags or libraries really changed.
+            refreshCodeIntelligence()
+        }
+        return fresh
+    }
+
+    /**
+     * Re-reads nativeforge.json, then runs [then] (opening a dialog), so a dialog shows the file
+     * as it is now, also after a terminal or git changed it. An invalid file keeps the last values.
+     */
+    fun refreshConfig(then: () -> Unit) {
+        viewModelScope.launch {
+            reloadConfig()
+            then()
+        }
+    }
+
+    /** The project with nativeforge.json as it is on disk, or null (with a message) when the file is invalid. */
+    private suspend fun freshProject(): Project? = when (val fresh = reloadConfig()) {
+        is Outcome.Success -> fresh.value
+        is Outcome.Failure -> {
+            showMessage(fresh.error.message)
+            null
+        }
     }
 
     private suspend fun save(path: String, format: Boolean = true) {
@@ -742,6 +784,9 @@ class WorkspaceViewModel(
         intel.saved(path)
         // Typed again while the file was being written: it stays unsaved.
         if (document.text() == text) _state.update { it.copy(dirtyFiles = it.dirtyFiles - path) }
+        // Edited in the editor: the dialogs and code intelligence follow it at once. A half-typed
+        // (invalid) file is ignored here; a build reports it.
+        if (isProjectConfig(path)) reloadConfig()
         // Auto saves happen at every pause in typing; the Changes list follows explicit saves.
         if (format && _state.value.git != null) refreshGit()
     }
@@ -760,14 +805,29 @@ class WorkspaceViewModel(
         }
     }
 
-    /** Saves, installs missing packages, builds, and optionally runs the program. */
+    /**
+     * Saves, re-reads nativeforge.json, installs missing packages, builds, and optionally runs
+     * the program. Every field of the file (orientation, arguments, flags, libraries…) applies
+     * to this build and run, even when it was edited while the project was open.
+     */
     fun build(runAfterBuild: Boolean, onRun: (Project, BuildArtifact) -> Unit) {
-        val project = _state.value.project ?: return
+        if (_state.value.project == null) return
         if (buildJob?.isActive == true) return
         buildJob = viewModelScope.launch {
             documents.keys.toList().forEach { save(it) }
             clearLog()
             _state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
+
+            val project = when (val fresh = reloadConfig()) {
+                is Outcome.Success -> fresh.value
+                is Outcome.Failure -> {
+                    appendLog(fresh.error.message, true)
+                    appendLog("Fix ${ProjectConfig.FILE_NAME} and build again.", false)
+                    flushLog()
+                    _state.update { it.copy(buildStatus = BuildStatus.FAILED) }
+                    return@launch
+                }
+            }
 
             if (!installMissingPackages(project)) {
                 _state.update { it.copy(buildStatus = BuildStatus.FAILED) }
@@ -877,8 +937,9 @@ class WorkspaceViewModel(
 
     /** Replaces the project's libraries and extra flags; missing packages are installed on the next build. */
     fun updateLibraries(packages: List<String>, compilerFlags: List<String>, linkerFlags: List<String>) {
-        val project = _state.value.project ?: return
+        if (_state.value.project == null) return
         viewModelScope.launch {
+            val project = freshProject() ?: return@launch
             val config = project.config.copy(packages = packages.distinct(), compilerFlags = compilerFlags, linkerFlags = linkerFlags)
             when (val saved = container.projectRepository.saveConfig(project, config)) {
                 is Outcome.Success -> {

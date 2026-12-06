@@ -225,8 +225,8 @@ fun WorkspaceScreen(
                 val delta = if (command == WorkspaceCommand.ZOOM_IN) 1 else -1
                 it.withEditorFontSize(EditorFontSize.step(it.editor.fontSizeSp, delta).toFloat())
             }
-            WorkspaceCommand.LIBRARIES -> librariesOpen = true
-            WorkspaceCommand.BUILD_SETTINGS -> buildSettingsOpen = true
+            WorkspaceCommand.LIBRARIES -> viewModel.refreshConfig { librariesOpen = true }
+            WorkspaceCommand.BUILD_SETTINGS -> viewModel.refreshConfig { buildSettingsOpen = true }
             WorkspaceCommand.PROGRAM_LOG -> viewModel.showProgramLog { ProgramRunner.readProgramLog() }
             WorkspaceCommand.EXPORT -> { viewModel.saveAll(); onExport() }
             WorkspaceCommand.PACKAGES -> onOpenPackages()
@@ -327,8 +327,8 @@ fun WorkspaceScreen(
                                 item("Go to definition") { viewModel.goToDefinition() }
                                 item("Rename symbol") { renameFrom = viewModel.focusedEditor.wordAtCaret() }
                                 item(if (state.splitOpen) "Close split editor" else "Split editor") { viewModel.toggleSplit() }
-                                item("Libraries…") { librariesOpen = true }
-                                item("Build settings…") { buildSettingsOpen = true }
+                                item("Libraries…") { viewModel.refreshConfig { librariesOpen = true } }
+                                item("Build settings…") { viewModel.refreshConfig { buildSettingsOpen = true } }
                                 item("New file") { newFileDialog = true }
                                 item(if (state.panelVisible) "Hide output panel" else "Show output panel") { viewModel.togglePanel() }
                                 item("Program log") { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }

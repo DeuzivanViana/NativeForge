@@ -458,7 +458,9 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val project = state.project ?: return null
         val settings = state.settings ?: return null
         val arguments = state.arguments.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val saved = container.projectRepository.saveConfig(project, project.config.copy(export = settings, runArguments = arguments))
+        // On top of nativeforge.json as it is now: fields edited by hand meanwhile are kept.
+        val base = container.projectRepository.reload(project).getOrNull() ?: project
+        val saved = container.projectRepository.saveConfig(base, base.config.copy(export = settings, runArguments = arguments))
         return saved.getOrNull()?.also { updated -> _state.update { it.copy(project = updated) } }
     }
 

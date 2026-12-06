@@ -66,6 +66,20 @@ class ExternalProjectsTest {
     }
 
     @Test
+    fun `reloading an external project keeps its private build folder`() = runBlocking<Unit> {
+        val project = repository.openFolder(folderWithMakefile("reloaded")).getOrNull()!!
+        val file = File(project.root, ProjectConfig.FILE_NAME)
+        val edited = project.config.copy(runArguments = listOf("-v"))
+        file.writeText(ProjectJson.encodeToString(ProjectConfig.serializer(), edited))
+
+        val reloaded = repository.reload(project).getOrNull()!!
+        assertEquals(listOf("-v"), reloaded.config.runArguments)
+        assertEquals(ProjectLocation.EXTERNAL, reloaded.location)
+        assertEquals(project.buildDirectory, reloaded.buildDirectory)
+        assertEquals(project.key, reloaded.key)
+    }
+
+    @Test
     fun `an existing configuration is kept`() = runBlocking<Unit> {
         val folder = folderWithMakefile("configured")
         File(folder, ProjectConfig.FILE_NAME).writeText("""{"name":"Configured","buildSystem":"single","packages":["raylib"]}""")

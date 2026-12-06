@@ -101,6 +101,16 @@ class FileSystemProjectRepository(
             }
         }
 
+    override suspend fun reload(project: Project): Outcome<Project> = withContext(dispatchers.io) {
+        val file = File(project.root, ProjectConfig.FILE_NAME)
+        if (!file.isFile) {
+            return@withContext Outcome.Failure(NfError.NotFound("${ProjectConfig.FILE_NAME} of ${project.name} is missing"))
+        }
+        outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME}: ${it.message}", it) }) {
+            project.copy(config = ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText()))
+        }
+    }
+
     override suspend fun delete(project: Project): Outcome<Unit> = withContext(dispatchers.io) {
         if (project.isExternal) {
             return@withContext Outcome.Failure(NfError.Validation("${project.name} is a folder on the device; remove it from the list instead"))
