@@ -80,8 +80,26 @@ verify() { # path relative to $SRC
   echo "$expected  $SRC/$1" | sha256sum -c --quiet - || { echo "SHA-256 mismatch: $1" >&2; exit 1; }
 }
 
+# The Ubuntu pool drops a version once no release publishes it any more (a newer upload
+# supersedes it), so a pinned pool URL can start to answer 404. Launchpad keeps every file
+# ever published in the archive at a permanent URL by file name; the SHA-256 check below
+# still applies to whatever comes from there.
+LAUNCHPAD_FILES=https://launchpad.net/ubuntu/+archive/primary/+files
+
 download() { # url path-relative-to-$SRC
-  [ -f "$SRC/$2" ] || { mkdir -p "$(dirname "$SRC/$2")"; curl -sSfL -o "$SRC/$2.part" "$1"; mv "$SRC/$2.part" "$SRC/$2"; }
+  if [ ! -f "$SRC/$2" ]; then
+    mkdir -p "$(dirname "$SRC/$2")"
+    if ! curl -sSfL --retry 3 -o "$SRC/$2.part" "$1"; then
+      case $1 in
+        "$UBUNTU"/*)
+          echo "Not in the Ubuntu pool any more, trying Launchpad: $(basename "$1")" >&2
+          curl -sSfL --retry 3 -o "$SRC/$2.part" "$LAUNCHPAD_FILES/$(basename "$1")" ||
+            { echo "Download failed: $1 (and $LAUNCHPAD_FILES/$(basename "$1"))" >&2; exit 1; } ;;
+        *) echo "Download failed: $1" >&2; exit 1 ;;
+      esac
+    fi
+    mv "$SRC/$2.part" "$SRC/$2"
+  fi
   verify "$2"
 }
 
