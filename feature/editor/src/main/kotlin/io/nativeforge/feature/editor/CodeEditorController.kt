@@ -61,7 +61,7 @@ data class EditorPreferences(
      * Enter on a phone keyboard accepts the open suggestion, which is shown highlighted (the first
      * one unless another was picked). Off: Enter always starts a new line (issues #51, #54).
      */
-    val enterAcceptsCompletion: Boolean = false,
+    val enterAcceptsCompletion: Boolean = true,
 )
 
 /** Observable editor state for toolbars and the status bar. */
