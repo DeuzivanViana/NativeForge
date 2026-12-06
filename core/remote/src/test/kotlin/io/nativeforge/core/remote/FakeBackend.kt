@@ -50,6 +50,11 @@ class FakeBackend(root: File) : RemoteBackend {
         emit(BuildEvent.Finished(BuildResult(true, BuildArtifact(program, ArtifactKind.EXECUTABLE, emptyList()), emptyList(), 42)))
     }
 
+    /** Projects whose build waits for the browser's confirmation (see ProjectTrust). */
+    val untrusted = mutableSetOf<String>()
+    override fun isTrusted(project: Project) = project.key !in untrusted
+    override fun trust(project: Project) { untrusted -= project.key }
+
     override fun buildRequest(project: Project) = BuildRequest(project, NoToolchain)
     override fun codeIntelOptions() = CodeIntelOptions()
     override fun codeIntelEnabled() = false

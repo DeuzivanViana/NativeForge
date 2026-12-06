@@ -1,0 +1,90 @@
+package io.nativeforge.core.project
+
+import io.nativeforge.core.project.model.BuildSystemKind
+import io.nativeforge.core.project.model.Project
+import kotlinx.serialization.Serializable
+import java.io.File
+
+/**
+ * Projects whose files came from outside the IDE: a cloned repository, a copied folder or a
+ * folder of the device opened in place. Building one runs its build scripts (CMakeLists.txt,
+ * Makefile, build.ninja) and the compiler flags of its `nativeforge.json` with the IDE's own
+ * permissions, so the first build waits until the user says they trust it.
+ *
+ * Only *untrusted* roots are recorded, so projects made from templates and projects that
+ * existed before this check need no confirmation. The list lives in the app's private
+ * storage, never in the project, so a repository cannot mark itself trusted.
+ */
+class ProjectTrust(private val file: File) {
+    private val lock = Any()
+
+    /** False only for a project marked by [markUntrusted] and not confirmed with [trust] since. */
+    fun isTrusted(root: File): Boolean = synchronized(lock) { key(root) !in read() }
+
+    /** Records [root] as a project from outside; its next build asks first. */
+    fun markUntrusted(root: File) = synchronized(lock) {
+        val paths = read()
+        val key = key(root)
+        if (key !in paths) write(paths + key)
+    }
+
+    /** The user confirmed they trust [root] (or the IDE made it): builds run without asking. */
+    fun trust(root: File) = synchronized(lock) {
+        val paths = read()
+        val key = key(root)
+        if (key in paths) write(paths - key)
+    }
+
+    private fun key(root: File): String = runCatching { root.canonicalPath }.getOrElse { root.absolutePath }
+
+    private fun read(): Set<String> = runCatching {
+        ProjectJson.decodeFromString(UntrustedProjects.serializer(), file.readText()).paths.toSet()
+    }.getOrDefault(emptySet())
+
+    private fun write(paths: Set<String>) {
+        file.parentFile?.mkdirs()
+        val temp = File(file.path + ".tmp")
+        temp.writeText(ProjectJson.encodeToString(UntrustedProjects.serializer(), UntrustedProjects(paths.sorted())))
+        if (!temp.renameTo(file)) {
+            file.writeText(temp.readText())
+            temp.delete()
+        }
+    }
+
+    companion object {
+        /** Shown when a build of an untrusted project is refused without the user's confirmation. */
+        const val UNTRUSTED_MESSAGE =
+            "This project came from outside NativeForge (cloned, copied or opened from a folder). " +
+                "Building it runs its build scripts and compiler flags with NativeForge's permissions: " +
+                "open it in the editor and confirm that you trust it before building."
+
+        /**
+         * What a build of [project] will run or change besides compiling its sources, for the
+         * confirmation dialog: build scripts, custom flags and packages to install.
+         */
+        fun risks(project: Project): List<String> = buildList {
+            val config = project.config
+            config.buildSystem.scriptFile?.let { script ->
+                val what = when (config.buildSystem) {
+                    BuildSystemKind.CMAKE -> "CMake runs $script and every script it includes (it can run any command)"
+                    else -> "${config.buildSystem.displayName} runs the commands written in $script"
+                }
+                add(what)
+            }
+            if (config.compilerFlags.isNotEmpty()) add("Compiler flags: " + shorten(config.compilerFlags))
+            if (config.linkerFlags.isNotEmpty()) add("Linker flags: " + shorten(config.linkerFlags))
+            if (config.buildArguments.isNotEmpty()) add("Build arguments: " + shorten(config.buildArguments))
+            if (config.cmakeOptions.isNotEmpty()) add("CMake options: " + shorten(config.cmakeOptions.map { (k, v) -> "-D$k=$v" }))
+            if (config.packages.isNotEmpty()) add("Installs packages: " + shorten(config.packages))
+            add("The program itself runs with NativeForge's permissions")
+        }
+
+        private fun shorten(items: List<String>, max: Int = 160): String {
+            val text = items.joinToString(" ")
+            return if (text.length > max) text.take(max) + "…" else text
+        }
+    }
+}
+
+@Serializable
+internal data class UntrustedProjects(val paths: List<String> = emptyList())

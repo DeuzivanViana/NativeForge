@@ -2,6 +2,8 @@ package io.nativeforge.app.remote
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PowerManager
 import io.nativeforge.app.di.AppContainer
@@ -135,7 +137,11 @@ class RemoteAccessManager(private val context: Context, private val container: A
                 backend = AndroidRemoteBackend(context, container),
                 access = access,
                 logger = container.logger,
-                config = RemoteServerConfig(idleTimeoutMillis = TimeUnit.MINUTES.toMillis(config.idleMinutes.toLong())),
+                config = RemoteServerConfig(
+                    idleTimeoutMillis = TimeUnit.MINUTES.toMillis(config.idleMinutes.toLong()),
+                    // Mobile data addresses (10.x, 100.64.x) are shared with the carrier's other customers.
+                    acceptLocalAddress = { local -> !arrivedOnCellular(local) },
+                ),
             )
             created.onIdle = onIdle
             created.onStatusChanged = { refresh(); onStatus() }
@@ -185,7 +191,7 @@ class RemoteAccessManager(private val context: Context, private val container: A
     fun refresh() {
         _state.update {
             it.copy(
-                addresses = if (it.running) localAddresses() else emptyList(),
+                addresses = if (it.running) localAddresses(cellularInterfaces()) else emptyList(),
                 pairingCode = access.currentPairingCode(),
                 browsers = access.trustedBrowsers(),
                 connectedBrowsers = server?.status?.connectedBrowsers ?: 0,
@@ -193,13 +199,32 @@ class RemoteAccessManager(private val context: Context, private val container: A
         }
     }
 
+    /** Names of the interfaces Android reports for mobile data networks right now. */
+    @Suppress("DEPRECATION") // allNetworks: the callback API needs more ceremony for a one-off read.
+    private fun cellularInterfaces(): Set<String> = runCatching {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        connectivity.allNetworks
+            .filter { connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true }
+            .flatMap { network ->
+                val link = connectivity.getLinkProperties(network)
+                listOfNotNull(link?.interfaceName)
+            }
+            .toSet()
+    }.getOrDefault(emptySet())
+
+    /** True when a connection reached the phone through its mobile data interface. */
+    private fun arrivedOnCellular(local: InetAddress): Boolean {
+        val name = runCatching { NetworkInterface.getByInetAddress(local)?.name }.getOrNull() ?: return false
+        return NetworkPolicy.isCellularInterface(name, cellularInterfaces())
+    }
+
     companion object {
         private const val TAG = "RemoteAccess"
 
         /** Addresses of this device a browser on the same network (or VPN) can reach. */
-        fun localAddresses(): List<String> = runCatching {
+        fun localAddresses(cellular: Set<String> = emptySet()): List<String> = runCatching {
             NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback }
+                .filter { it.isUp && !it.isLoopback && !NetworkPolicy.isCellularInterface(it.name, cellular) }
                 .sortedBy { iface ->
                     when {
                         iface.name.startsWith("wlan") -> 0

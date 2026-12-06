@@ -46,6 +46,13 @@ data class HttpServerOptions(
     val maxConnections: Int = 48,
     val maxHeaderBytes: Int = 16 * 1024,
     val maxBodyBytes: Int = 32 * 1024 * 1024,
+    /**
+     * Body limit for requests that are not from a signed-in browser (pairing): small, so that
+     * strangers on the network cannot make the phone allocate [maxBodyBytes] per connection.
+     */
+    val maxUntrustedBodyBytes: Int = 64 * 1024,
+    /** Connections one address may hold at once, so one peer cannot take every slot. */
+    val maxConnectionsPerPeer: Int = 32,
     val maxWebSocketMessageBytes: Int = 8 * 1024 * 1024,
     /** Time allowed for the TLS handshake and for each request to arrive. */
     val requestTimeoutMillis: Int = 20_000,
@@ -59,8 +66,11 @@ data class HttpServerOptions(
  * A small HTTP/1.1 server with keep-alive, gzip and WebSocket upgrades, on blocking sockets
  * (one worker thread per connection, at most [HttpServerOptions.maxConnections]).
  *
- * [serverSocket] decides the transport: an `SSLServerSocket` gives HTTPS. [acceptPeer] runs
- * before anything is read from a connection, so refused peers never reach the parser.
+ * [serverSocket] decides the transport: an `SSLServerSocket` gives HTTPS. [acceptPeer] (the
+ * remote address) and [acceptLocal] (the address of this device the connection arrived on)
+ * run before anything is read from a connection, so refused peers never reach the parser.
+ * [isTrusted] tells, from a request's headers, whether it comes from a signed-in client: only
+ * those may send bodies over [HttpServerOptions.maxUntrustedBodyBytes].
  * [decorate] adds headers every response carries (security headers).
  */
 class HttpServer(
@@ -69,6 +79,8 @@ class HttpServer(
     private val logger: Logger,
     private val options: HttpServerOptions = HttpServerOptions(),
     private val acceptPeer: (InetAddress) -> Boolean = { true },
+    private val acceptLocal: (InetAddress) -> Boolean = { true },
+    private val isTrusted: (Map<String, String>) -> Boolean = { true },
     private val decorate: (HttpRequest?, MutableMap<String, String>) -> Unit = { _, _ -> },
 ) {
     private val slots = Semaphore(options.maxConnections)
@@ -77,6 +89,7 @@ class HttpServer(
         Thread(runnable, "nf-http-${threadIds.incrementAndGet()}").apply { isDaemon = true }
     }
     private val openSockets = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Socket, Boolean>())
+    private val perPeer = java.util.concurrent.ConcurrentHashMap<InetAddress, AtomicInteger>()
     @Volatile private var running = false
 
     val port: Int get() = serverSocket.localPort
@@ -102,24 +115,41 @@ class HttpServer(
                 break
             }
             val peer = socket.inetAddress
-            if (!acceptPeer(peer)) {
-                logger.warn(TAG, "Refused connection from ${peer.hostAddress} (not on a local network)", null)
+            val accepted = runCatching { acceptPeer(peer) && acceptLocal(socket.localAddress) }.getOrDefault(false)
+            if (!accepted) {
+                logger.warn(TAG, "Refused connection from ${peer.hostAddress} to ${socket.localAddress?.hostAddress} (not a local network)", null)
+                runCatching { socket.close() }
+                continue
+            }
+            val count = perPeer.computeIfAbsent(peer) { AtomicInteger() }
+            if (count.incrementAndGet() > options.maxConnectionsPerPeer) {
+                count.decrementAndGet()
                 runCatching { socket.close() }
                 continue
             }
             if (!slots.tryAcquire()) {
+                count.decrementAndGet()
                 runCatching { socket.close() }
                 continue
             }
             openSockets += socket
-            workers.execute {
-                try {
-                    serve(socket)
-                } finally {
-                    openSockets -= socket
-                    runCatching { socket.close() }
-                    slots.release()
+            try {
+                workers.execute {
+                    try {
+                        serve(socket)
+                    } finally {
+                        openSockets -= socket
+                        runCatching { socket.close() }
+                        count.decrementAndGet()
+                        slots.release()
+                    }
                 }
+            } catch (e: java.util.concurrent.RejectedExecutionException) {
+                // Stopping.
+                openSockets -= socket
+                runCatching { socket.close() }
+                count.decrementAndGet()
+                slots.release()
             }
         }
     }
@@ -136,7 +166,13 @@ class HttpServer(
                 if (!first) socket.soTimeout = options.keepAliveMillis
                 first = false
                 val request = try {
-                    HttpParser.read(input, socket.inetAddress, options.maxHeaderBytes, options.maxBodyBytes) ?: return
+                    HttpParser.read(
+                        input = input,
+                        remote = socket.inetAddress,
+                        maxHeaderBytes = options.maxHeaderBytes,
+                        maxBodyBytes = { headers -> if (isTrusted(headers)) options.maxBodyBytes else options.maxUntrustedBodyBytes },
+                        headDeadlineMillis = options.requestTimeoutMillis.toLong(),
+                    ) ?: return
                 } catch (e: HttpProtocolException) {
                     writeResponse(output, null, HttpResponse.error(e.status, e.message ?: "Bad request"), keepAlive = false)
                     return
@@ -164,6 +200,10 @@ class HttpServer(
             // Peer went away.
         } catch (e: IOException) {
             // Timeout, TLS failure (for example plain HTTP on the HTTPS port) or EOF.
+        } catch (e: Exception) {
+            // Never let one connection's bug escape the worker: on Android an uncaught
+            // exception on any thread ends the whole app.
+            logger.error(TAG, "Connection failed", e)
         }
     }
 

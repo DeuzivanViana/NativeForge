@@ -394,6 +394,7 @@ class Workspace {
 
     this.offs.push(
       ch.on('build.start', (m) => this.onBuildStart(m)),
+      ch.on('build.untrusted', (m) => this.onBuildUntrusted(m)),
       ch.on('build.log', (m) => this.appendLog(m.line, m.err)),
       ch.on('build.diag', (m) => this.addProblem(m.d)),
       ch.on('build.done', (m) => this.onBuildDone(m)),
@@ -968,14 +969,34 @@ class Workspace {
   }
 
   // ---- build and run
-  async build(run) {
+  async build(run, trust = false) {
     if (!await this.saveAll()) return;
     this.clearLog();
     this.showPanel('output');
+    this.lastBuildRun = run;
     // The program's off-screen display takes the editor area's shape, in device pixels.
     const rect = this.editorArea.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    app.channel.send({ t: 'build', project: this.key, run, on: this.runOn, w: Math.round(rect.width * dpr), h: Math.round(rect.height * dpr) });
+    const msg = { t: 'build', project: this.key, run, on: this.runOn, w: Math.round(rect.width * dpr), h: Math.round(rect.height * dpr) };
+    if (trust) msg.trust = true;
+    app.channel.send(msg);
+  }
+
+  /** A project from outside (cloned, copied, opened folder): ask before its build scripts run. */
+  async onBuildUntrusted(m) {
+    if (m.project !== this.key) return;
+    const body = h('div', null,
+      h('p', null, 'This project was cloned, copied or opened from a folder. Building and running it executes its code ' +
+        'with NativeForge\'s permissions on the phone. Continue only if you trust where it came from, or read its build files first.'),
+      h('p', null, h('strong', null, 'What the build runs:')),
+      h('ul', null, ...(m.risks || []).map((r) => h('li', null, r))));
+    const ok = await dialog({
+      title: `Build ${m.name || 'this project'}?`,
+      body,
+      actions: [{ label: 'Cancel', value: false }, { label: 'I trust it, build', primary: true, value: true }],
+    });
+    if (ok) this.build(!!this.lastBuildRun, true);
+    else this.appendLog(m.message || 'Build cancelled: the project is not trusted yet.', true);
   }
 
   chooseRunTarget(e) {

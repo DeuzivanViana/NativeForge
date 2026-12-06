@@ -7,6 +7,7 @@ import io.nativeforge.core.common.Logger
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.ThermalLevel
 import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.project.ProjectTrust
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.Project
@@ -53,6 +54,12 @@ data class RemoteServerConfig(
     val idleTimeoutMillis: Long = TimeUnit.MINUTES.toMillis(30),
     /** Refuse peers outside local networks (see [NetworkPolicy.isLocalPeer]). */
     val localNetworksOnly: Boolean = true,
+    /**
+     * Whether a connection that arrived on this local address of the phone is served. The app
+     * refuses its mobile data interfaces: carriers hand out 10.x and 100.64.x addresses that
+     * look private but are shared with the carrier's other customers.
+     */
+    val acceptLocalAddress: (java.net.InetAddress) -> Boolean = { true },
 )
 
 /** What the app shows about a running server. */
@@ -121,6 +128,9 @@ class RemoteServer(
             logger = logger,
             options = options,
             acceptPeer = { !config.localNetworksOnly || NetworkPolicy.isLocalPeer(it) },
+            acceptLocal = { it.isLoopbackAddress || config.acceptLocalAddress(it) },
+            // Only a paired browser may send big bodies (uploads); pairing requests are tiny.
+            isTrusted = { headers -> access.authenticate(HttpRequest.cookieFrom(headers["cookie"], COOKIE)) != null },
             decorate = ::securityHeaders,
         )
         http = server
@@ -574,7 +584,28 @@ class RemoteServer(
     private fun handle(socket: WebSocket, type: String, message: JsonObject) {
         val id = message.int("id")
         when (type) {
-            "build" -> startBuild(project(message.string("project")), run = if (message.bool("run") == true) runTarget(message) else null)
+            "build" -> {
+                val project = project(message.string("project"))
+                // A cloned, copied or opened project: the browser asks the user first, then sends trust=true.
+                if (!backend.isTrusted(project)) {
+                    if (message.bool("trust") != true) {
+                        runCatching {
+                            socket.sendText(
+                                Json.obj(
+                                    "t" to "build.untrusted",
+                                    "project" to project.key,
+                                    "name" to project.name,
+                                    "risks" to ProjectTrust.risks(project),
+                                    "message" to ProjectTrust.UNTRUSTED_MESSAGE,
+                                ).toString(),
+                            )
+                        }
+                        return
+                    }
+                    backend.trust(project)
+                }
+                startBuild(project, run = if (message.bool("run") == true) runTarget(message) else null)
+            }
             "cancel" -> buildJob?.cancel()
             "run" -> runLast(project(message.string("project")), runTarget(message))
             "screen.stop" -> screen.stop()

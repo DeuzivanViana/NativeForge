@@ -301,7 +301,9 @@ class PackageManager(
 
     /** Downloads [pkg]'s archive and checks its SHA-256. */
     private suspend fun download(pkg: PackageInfo, emit: suspend (InstallEvent) -> Unit): File {
-        val archive = File(downloadDir, "${pkg.name}_${pkg.version}.${pkg.format.name.lowercase()}")
+        // Names and versions come from an index: keep them from naming a path ("../", "/").
+        val safeName = "${pkg.name}_${pkg.version}".replace(Regex("[^A-Za-z0-9._+~-]"), "_").trimStart('.')
+        val archive = File(downloadDir, "$safeName.${pkg.format.name.lowercase()}")
         emit(InstallEvent.Downloading(pkg, 0, pkg.sizeBytes))
         http.download(pkg.downloadUrl, archive)
         emit(InstallEvent.Downloading(pkg, archive.length(), archive.length()))

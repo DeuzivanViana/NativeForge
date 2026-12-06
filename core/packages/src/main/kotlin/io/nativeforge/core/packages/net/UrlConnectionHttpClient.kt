@@ -8,7 +8,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
-/** [HttpClient] built on [HttpURLConnection], available on the JVM and Android. */
+/**
+ * [HttpClient] built on [HttpURLConnection], available on the JVM and Android.
+ *
+ * HTTPS only: indexes and archives are trusted through checksums that themselves come over
+ * this client, so plain `http:` (or `file:`, `ftp:`, `jar:`) URLs and redirects to them are refused.
+ */
 class UrlConnectionHttpClient(
     private val userAgent: String = "NativeForge-IDE",
     private val timeoutMillis: Int = 30_000,
@@ -53,6 +58,7 @@ class UrlConnectionHttpClient(
         }
 
     private fun open(url: String): HttpURLConnection {
+        requireHttps(url)
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = timeoutMillis
         connection.readTimeout = timeoutMillis
@@ -63,6 +69,21 @@ class UrlConnectionHttpClient(
             connection.disconnect()
             throw HttpException(code, url)
         }
+        // HttpURLConnection never follows a redirect to another protocol, but check where it ended.
+        if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+            connection.disconnect()
+            throw java.io.IOException("Refused a redirect away from HTTPS: ${connection.url}")
+        }
         return connection
+    }
+
+    companion object {
+        /** Throws unless [url] is an absolute `https://` URL with a host. */
+        fun requireHttps(url: String) {
+            val uri = runCatching { java.net.URI(url) }.getOrNull()
+            require(uri != null && uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+                "Only HTTPS downloads are allowed: $url"
+            }
+        }
     }
 }

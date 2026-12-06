@@ -166,10 +166,16 @@ fun WorkspaceScreen(
         viewModel.reportStartError(ProgramRunner.consumeStartError(context))
     }
 
-    val build: (Boolean) -> Unit = { run ->
+    val startBuild: (Boolean) -> Unit = { run ->
         viewModel.build(runAfterBuild = run) { project, artifact ->
             ProgramRunner.run(context, container, project, artifact)?.let(viewModel::showMessage)
         }
+    }
+    // A cloned, copied or opened project asks once before its build scripts run (ProjectTrust).
+    var trustRequest by remember { mutableStateOf<Boolean?>(null) }
+    val build: (Boolean) -> Unit = { run ->
+        val project = state.project
+        if (project != null && !container.projectTrust.isTrusted(project.root)) trustRequest = run else startBuild(run)
     }
     // A pinch zoom in either editor is saved, so Settings and both editors show the same size.
     val saveEditorFontSize: (Float) -> Unit = { size -> container.settings.update { it.withEditorFontSize(size) } }
@@ -421,6 +427,23 @@ fun WorkspaceScreen(
     state.assetFile?.let { file -> AssetViewerDialog(file, onDismiss = viewModel::closeAssetViewer) }
 
     state.hoverText?.let { text -> HoverDialog(text, onDismiss = viewModel::dismissHover) }
+
+    trustRequest?.let { run ->
+        val project = state.project
+        if (project == null) {
+            trustRequest = null
+        } else {
+            TrustProjectDialog(
+                project = project,
+                onTrust = {
+                    trustRequest = null
+                    container.projectTrust.trust(project.root)
+                    startBuild(run)
+                },
+                onDismiss = { trustRequest = null },
+            )
+        }
+    }
 
     renameFrom?.let { current ->
         RenameDialog(current, onRename = { name -> renameFrom = null; viewModel.rename(name) }, onDismiss = { renameFrom = null })
