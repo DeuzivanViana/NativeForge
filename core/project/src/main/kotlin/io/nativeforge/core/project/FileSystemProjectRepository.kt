@@ -250,4 +250,15 @@ object ProjectNameValidator {
         !VALID.matches(name) -> "Use letters, digits, spaces, '.', '_' or '-' (max 64 characters)"
         else -> null
     }
+
+    /**
+     * A valid name for a new project made from the template [templateId] ("my_raylib",
+     * "my_raylib_2", ...) that [isTaken] does not reject.
+     */
+    fun suggest(templateId: String, isTaken: (String) -> Boolean): String {
+        val cleaned = templateId.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(40).ifEmpty { "project" }
+        val base = "my_$cleaned"
+        if (!isTaken(base)) return base
+        return (2..999).asSequence().map { "${base}_$it" }.firstOrNull { !isTaken(it) } ?: "${base}_${System.currentTimeMillis()}"
+    }
 }

@@ -20,9 +20,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,7 +99,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             FormSection("Appearance") {
                 FieldLabel("App theme")
-                AppThemeGrid(selected = settings.appTheme, onSelect = repository::setAppTheme)
+                AppThemeList(selected = settings.appTheme, onSelect = repository::setAppTheme)
                 Hint("Choosing an app theme also picks the matching editor theme.")
                 FieldLabel("Editor theme")
                 EditorThemeList(selected = settings.editor.theme) { theme ->
@@ -203,50 +203,63 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 }
 
-/** App themes as a wrapping grid, dark ones first, so every theme is visible without sideways scrolling. */
+/**
+ * App themes as a compact list collapsed to the current theme, like [EditorThemeList]: the full list
+ * (dark ones first) opens on demand so it doesn't push the rest of Settings down.
+ */
 @Composable
-private fun AppThemeGrid(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
-    val (dark, light) = remember { AppTheme.entries.partition { it.palette.isDark } }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("Dark" to dark, "Light" to light).forEach { (group, themes) ->
-            Hint(group)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                themes.forEach { theme -> AppThemeCard(theme, selected = theme == selected, onClick = { onSelect(theme) }) }
+private fun AppThemeList(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column {
+        if (expanded) {
+            val (dark, light) = remember { AppTheme.entries.partition { it.palette.isDark } }
+            listOf("Dark" to dark, "Light" to light).forEach { (group, themes) ->
+                Hint(group)
+                themes.forEach { theme -> AppThemeRow(theme, theme == selected, onClick = { onSelect(theme) }) }
             }
+        } else {
+            AppThemeRow(selected, selected = true, onClick = { expanded = true })
+        }
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(if (expanded) "Show fewer" else "Show all ${AppTheme.entries.size} app themes")
         }
     }
 }
 
 @Composable
-private fun AppThemeCard(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
+private fun AppThemeRow(theme: AppTheme, selected: Boolean, onClick: () -> Unit) {
     val palette = theme.palette
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    Column(
+    Row(
         Modifier
-            .width(96.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Miniature window: title bar, side bar and editor area.
-        Column(Modifier.fillMaxWidth().height(56.dp).background(palette.background)) {
-            Box(Modifier.fillMaxWidth().height(10.dp).background(palette.panel))
-            Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(18.dp).fillMaxSize().background(palette.panel))
-                Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.width(40.dp).height(4.dp).background(palette.accent, CircleShape))
-                    Box(Modifier.width(28.dp).height(4.dp).background(palette.secondary, CircleShape))
-                    Box(Modifier.width(48.dp).height(4.dp).background(palette.textMuted, CircleShape))
-                }
-            }
-        }
+        // Miniature window in the theme's own colors: side bar, then accent, secondary and muted text.
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 6.dp, vertical = 4.dp),
+            Modifier
+                .width(132.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .border(1.dp, palette.border, RoundedCornerShape(4.dp))
+                .background(palette.background),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(theme.displayName, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+            Box(Modifier.width(16.dp).fillMaxHeight().background(palette.panel))
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.width(30.dp).height(5.dp).background(palette.accent, CircleShape))
+            Spacer(Modifier.width(5.dp))
+            Box(Modifier.width(22.dp).height(5.dp).background(palette.secondary, CircleShape))
+            Spacer(Modifier.width(5.dp))
+            Box(Modifier.width(26.dp).height(5.dp).background(palette.textMuted, CircleShape))
         }
+        Spacer(Modifier.width(12.dp))
+        Text(theme.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Filled.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

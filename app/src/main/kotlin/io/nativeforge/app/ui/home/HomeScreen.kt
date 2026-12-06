@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
@@ -102,6 +105,7 @@ fun HomeScreen(
     var showClone by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Project?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    val workspaceNames = remember(state.projects) { state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet() }
     val listState = rememberLazyListState()
 
     // Folders of the device: the system picker, the "Files and media" permission and the
@@ -138,7 +142,8 @@ fun HomeScreen(
     }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxSize()) {
+        // Hidden from TalkBack while "New project" covers it.
+        Column(Modifier.fillMaxSize().then(if (showNewProject) Modifier.clearAndSetSemantics {} else Modifier)) {
             CompactTopBar(
                 title = "NativeForge",
                 subtitle = "C/C++ on Android",
@@ -214,7 +219,7 @@ fun HomeScreen(
         // Once the big "New project" button scrolls away, the same action stays at hand.
         val startVisible by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
         AnimatedVisibility(
-            visible = state.projects.isNotEmpty() && !startVisible,
+            visible = state.projects.isNotEmpty() && !startVisible && !showNewProject,
             enter = fadeIn() + scaleIn(),
             exit = fadeOut() + scaleOut(),
             modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
@@ -229,22 +234,25 @@ fun HomeScreen(
                 modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
             )
         }
+        // "New project" is a full screen over the list; the folder picker and storage dialogs stay here.
+        AnimatedVisibility(
+            visible = showNewProject,
+            enter = fadeIn() + slideInHorizontally { it / 4 },
+            exit = fadeOut() + slideOutHorizontally { it / 4 },
+        ) {
+            NewProjectScreen(
+                existingNames = workspaceNames,
+                location = newProjectParent?.let(::File),
+                onChooseLocation = { pickFolder(FolderPurpose.NEW_PROJECT_LOCATION) },
+                onResetLocation = { newProjectParent = null },
+                onBack = { showNewProject = false },
+                onCreate = { name, template, options, parent ->
+                    showNewProject = false
+                    viewModel.createProject(name, template, options, parent, onOpenProject)
+                },
+            )
+        }
         NfSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-    }
-
-    val workspaceNames = state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet()
-    if (showNewProject) {
-        NewProjectDialog(
-            existingNames = workspaceNames,
-            location = newProjectParent?.let(::File),
-            onChooseLocation = { pickFolder(FolderPurpose.NEW_PROJECT_LOCATION) },
-            onResetLocation = { newProjectParent = null },
-            onDismiss = { showNewProject = false },
-            onCreate = { name, template, options, parent ->
-                showNewProject = false
-                viewModel.createProject(name, template, options, parent, onOpenProject)
-            },
-        )
     }
 
     accessPurpose?.let { purpose ->
