@@ -1,0 +1,5 @@
+• Allegro 5 incluído, com o novo modelo "Allegro game" em C e C++
+• Novo exemplo "NFC tag reader" (SDL3 + JNI): ID da tag, tecnologias e registros NDEF
+• Terminal: várias sessões de shell em abas, que continuam rodando ao sair
+• Um APK por arquitetura: arm64-v8a para a maioria dos celulares, armeabi-v7a para os 32 bits mais antigos (download menor)
+• Código interno mais limpo: workspace dividido por recurso, modelos em arquivos
