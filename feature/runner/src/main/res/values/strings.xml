@@ -2,5 +2,6 @@
 <resources>
     <string name="runner_prepare_failed">Could not prepare %1$s: %2$s</string>
     <string name="runner_load_failed_toast">Could not load program: %1$s</string>
+    <string name="runner_program_crashed">The program crashed. Signal and backtrace (the first frame is where it stopped):</string>
     <string name="runner_running_in_browser">Running in the browser</string>
 </resources>

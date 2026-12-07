@@ -18,6 +18,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <pthread.h>
+#include <string.h>
 
 #include "plt_hook.h"
 
@@ -137,4 +139,84 @@ JNIEXPORT jint JNICALL Java_io_nativeforge_feature_runner_Posix_chdir(JNIEnv* en
     int result = chdir(chars);
     (*env)->ReleaseStringUTFChars(env, path, chars);
     return result;
+}
+
+// Programs started by a runner host have no terminal: Android points their stdout and stderr
+// at /dev/null. forwardStdioToLog sends both to the log instead (stdout as info, stderr as
+// warnings), one log line per text line, so printf and fprintf(stderr) output shows up in the
+// IDE's "Program log".
+
+typedef struct {
+    int fd;
+    int priority;
+} Forward;
+
+static char forward_tag[64];
+
+static void* forward_lines(void* arg) {
+    Forward* forward = (Forward*)arg;
+    char buffer[1024];
+    size_t length = 0;
+    for (;;) {
+        ssize_t n = read(forward->fd, buffer + length, sizeof(buffer) - 1 - length);
+        if (n <= 0) break;
+        length += (size_t)n;
+        size_t start = 0;
+        for (size_t i = 0; i < length; i++) {
+            if (buffer[i] != '\n') continue;
+            buffer[i] = '\0';
+            __android_log_write(forward->priority, forward_tag, buffer + start);
+            start = i + 1;
+        }
+        if (start == 0 && length == sizeof(buffer) - 1) {
+            // A line longer than the buffer: log what there is.
+            buffer[length] = '\0';
+            __android_log_write(forward->priority, forward_tag, buffer);
+            length = 0;
+        } else if (start > 0) {
+            memmove(buffer, buffer + start, length - start);
+            length -= start;
+        }
+    }
+    if (length > 0) {
+        buffer[length] = '\0';
+        __android_log_write(forward->priority, forward_tag, buffer);
+    }
+    close(forward->fd);
+    return NULL;
+}
+
+static int forward_fd(int target, int priority) {
+    static Forward forwards[2];
+    static int used = 0;
+    int fds[2];
+    if (used >= 2 || pipe(fds) != 0) return 0;
+    if (dup2(fds[1], target) < 0) {
+        close(fds[0]);
+        close(fds[1]);
+        return 0;
+    }
+    close(fds[1]);
+    Forward* forward = &forwards[used++];
+    forward->fd = fds[0];
+    forward->priority = priority;
+    pthread_t thread;
+    if (pthread_create(&thread, NULL, forward_lines, forward) != 0) return 0;
+    pthread_detach(thread);
+    return 1;
+}
+
+JNIEXPORT jboolean JNICALL Java_io_nativeforge_feature_runner_Posix_forwardStdioToLog(JNIEnv* env, jclass clazz, jstring tag) {
+    (void)clazz;
+    static int done = 0;
+    if (done) return JNI_TRUE;
+    const char* chars = (*env)->GetStringUTFChars(env, tag, NULL);
+    if (chars == NULL) return JNI_FALSE;
+    snprintf(forward_tag, sizeof(forward_tag), "%s", chars);
+    (*env)->ReleaseStringUTFChars(env, tag, chars);
+    // A pipe would make stdout fully buffered: keep printf output line by line.
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    int ok = forward_fd(STDOUT_FILENO, ANDROID_LOG_INFO) & forward_fd(STDERR_FILENO, ANDROID_LOG_WARN);
+    done = 1;
+    return ok ? JNI_TRUE : JNI_FALSE;
 }

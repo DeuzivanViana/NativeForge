@@ -35,6 +35,7 @@ class NativeProgramActivity : NativeActivity() {
         try {
             spec.environment.forEach { (key, value) -> Os.setenv(key, value, true) }
             spec.workingDirectory?.let { Os.setenv("PWD", it, true) }
+            RunErrors.watchProgram(this)
             spec.preloadLibraries.forEach(System::load)
             Os.setenv(PROGRAM_ENV, spec.program, true)
             // The shim then reports raylib's InitWindow size through onProgramWindow.

@@ -7,19 +7,23 @@ import java.io.File
  * and a backtrace go to a file, then the signal goes on to Android's own handler, so the app
  * still ends and the system tombstone is still written. See `src/main/cpp/nf_crash_handler.c`.
  *
- * Lives in this module because its native build is here; the IDE process installs it
- * (`io.nativeforge.app.crash.CrashReporter`). Program hosts in the `:runner` process do not:
- * a crash of the user's program is not a crash of the IDE.
+ * The IDE process installs it for its crash reports (`io.nativeforge.app.crash.CrashReporter`).
+ * Program hosts in the `:runner` process install it with the run's error file instead
+ * ([io.nativeforge.feature.runner.RunErrors]): a crash of the user's program is not a crash
+ * of the IDE, but the IDE shows its signal and backtrace in the build output.
  */
 object NativeCrashHandler {
 
-    /** Installs the handler once; false when the library could not be loaded. */
-    fun install(reportFile: File): Boolean = runCatching {
+    /**
+     * Installs the handler once per process; false when the library could not be loaded.
+     * [header], when not empty, is written as the record's first line.
+     */
+    fun install(reportFile: File, header: String = ""): Boolean = runCatching {
         System.loadLibrary("nativeforge_crash")
         reportFile.parentFile?.mkdirs()
-        nativeInstall(reportFile.absolutePath)
+        nativeInstall(reportFile.absolutePath, header)
     }.getOrDefault(false)
 
     @JvmStatic
-    private external fun nativeInstall(path: String): Boolean
+    private external fun nativeInstall(path: String, header: String): Boolean
 }

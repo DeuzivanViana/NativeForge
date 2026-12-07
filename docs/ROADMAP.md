@@ -1,5 +1,19 @@
 # Roadmap
 
+## Unreleased
+
+* Allegro programs no longer show a black window that closes at once on phones. SDL2 on
+  Android reports the accelerometer as a joystick, and Allegro's SDL backend handed its events
+  to the joystick event source even when the program never called `al_install_joystick()`:
+  it locked a NULL source and crashed (SIGSEGV) in the first `al_wait_for_event()`.
+  `fetch_allegro` now patches `src/sdl/sdl_joystick.c` to drop joystick events while the
+  joystick is not installed and to find joysticks by SDL instance id instead of using it as an
+  array index. Installed projects pick up the rebuilt `allegro` package at their next build.
+* When a graphical program crashes, the build output now says so with the signal and a
+  backtrace (the `:runner` hosts install the native crash recorder with the run's error file).
+  Programs' stdout and stderr go to the log under the tag `Program`, so `printf` output shows
+  up in More › Program log instead of being lost.
+
 ## 0.15.2 — export fixes for package libraries
 
 * Exported programs that use bundled libraries no longer stop with `library "….so" not found`

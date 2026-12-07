@@ -180,7 +180,7 @@ PY2
 
 # Allegro 5 and the image and audio libraries its add-ons link statically. Allegro's own
 # Android port needs its Java activity; NativeForge builds Allegro's SDL2 backend instead, so
-# programs run in the SDL2 host. Two patches: the CMake files keep Android's Java port out
+# programs run in the SDL2 host. Patches: the CMake files keep Android's Java port out
 # when ALLEGRO_SDL is on, and allegro5/allegro.h renames main() to SDL_main as SDL.h does.
 fetch_allegro() {
   local A=$SRC/allegro5-$ALLEGRO_VERSION
@@ -199,7 +199,7 @@ fetch_allegro() {
     https://github.com/pnggroup/libpng "$P"
   [ "$(git -C "$P" rev-parse HEAD)" = "$LIBPNG_COMMIT" ] ||
     { echo "libpng tag v$LIBPNG_VERSION is not commit $LIBPNG_COMMIT" >&2; exit 1; }
-  grep -q "NativeForge" "$A/include/allegro5/platform/allegro_sdl_config.h" && return
+  grep -q "NativeForge" "$A/src/sdl/sdl_joystick.c" && return
   python3 - "$A" <<'PY2'
 import pathlib, sys
 root = pathlib.Path(sys.argv[1])
@@ -222,6 +222,31 @@ patch("include/allegro5/platform/allegro_sdl_config.h", '#define ALLEGRO_PLATFOR
       '/* NativeForge: programs run in the SDL2 host, which calls SDL_main. SDL_main.h renames\n'
       ' * main(int argc, char **argv) to SDL_main, as #include <SDL.h> does in SDL2 programs. */\n'
       '#if defined(__ANDROID__) && !defined(ALLEGRO_LIB_BUILD)\n#include "SDL_main.h"\n#endif\n')
+# SDL2 on Android reports the accelerometer as a joystick, so joystick events arrive even when
+# the program never called al_install_joystick(): Allegro then locked a NULL event source and
+# the program died with SIGSEGV on its first al_wait_for_event(). SDL also numbers joysticks
+# by instance id, not by the device index Allegro used to look them up.
+J = "src/sdl/sdl_joystick.c"
+patch(J, "void _al_sdl_joystick_event(SDL_Event *e)\n{\n",
+      "/* NativeForge: find a joystick by SDL instance id; NULL if Allegro did not open it. */\n"
+      "static ALLEGRO_JOYSTICK *joystick_for(SDL_JoystickID which)\n{\n"
+      "   int i;\n   for (i = 0; i < count; i++) {\n"
+      "      if (SDL_JoystickInstanceID(joysticks[i].sdl) == which)\n"
+      "         return &joysticks[i].allegro;\n   }\n   return NULL;\n}\n\n"
+      "void _al_sdl_joystick_event(SDL_Event *e)\n{\n"
+      "   /* NativeForge: ignore joystick events unless al_install_joystick() was called. */\n"
+      "   ALLEGRO_EVENT_SOURCE *es = al_get_joystick_event_source();\n"
+      "   if (!es)\n      return;\n\n")
+for kind in ("jaxis", "jbutton"):
+    f = root / J
+    text = f.read_text()
+    old = "      event.joystick.id = &joysticks[e->%s.which].allegro;\n" % kind
+    assert text.count(old) >= 1, J + " changed upstream"
+    f.write_text(text.replace(old,
+        "      event.joystick.id = joystick_for(e->%s.which);\n"
+        "      if (!event.joystick.id)\n         return;\n" % kind))
+patch(J, "   ALLEGRO_EVENT_SOURCE *es = al_get_joystick_event_source();\n   _al_event_source_lock(es);\n",
+      "   _al_event_source_lock(es);\n")
 PY2
 }
 

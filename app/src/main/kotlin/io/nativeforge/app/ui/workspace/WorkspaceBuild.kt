@@ -141,7 +141,7 @@ internal class WorkspaceBuild(
         host.scope.launch { host.editor.goTo(diagnostic.line ?: 1, diagnostic.column ?: 1) }
     }
 
-    /** Shows why a graphical program closed right after starting, when the runner reported it. */
+    /** Shows why a graphical program closed (start-up error or native crash), when the runner reported it. */
     fun reportStartError(error: String?) {
         if (error == null) return
         output.append(strings.get(R.string.build_log_program_stopped), true)
