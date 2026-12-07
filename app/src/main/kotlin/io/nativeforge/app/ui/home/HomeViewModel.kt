@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.template.ProjectOptions
@@ -249,6 +251,47 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             val result = if (project.isExternal) container.projectRepository.forget(project) else container.projectRepository.delete(project)
             (result as? Outcome.Failure)?.let { failure -> _state.update { it.copy(message = failure.error.message) } }
             refresh()
+        }
+    }
+
+    /**
+     * Writes [project]'s source (no build output, caches or Git data) as a .zip to the stream
+     * [open] gives, a file the user picked with the system's save dialog.
+     */
+    fun saveSourceZip(project: Project, open: () -> java.io.OutputStream?) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = open() ?: error(container.strings.get(R.string.common_write_failed))
+                    SourceArchive.write(project, out)
+                }
+            }
+            val message = result.fold(
+                onSuccess = { container.strings.plural(R.plurals.home_zip_saved, it.files, project.name, it.files) },
+                onFailure = { container.strings.get(R.string.home_zip_failed, project.name, it.message ?: it.javaClass.simpleName) },
+            )
+            _state.update { it.copy(message = message) }
+        }
+    }
+
+    /**
+     * Packs [project]'s source into the app's exports folder (which the share sheet can read
+     * through the FileProvider) and hands the file to [onReady]. Older archives are replaced.
+     */
+    fun shareSourceZip(project: Project, onReady: (File) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(container.exportsDirectory, "source")
+                    SafeFiles.deleteTree(dir)
+                    dir.mkdirs()
+                    File(dir, SourceArchive.fileName(project)).also { zip -> zip.outputStream().use { SourceArchive.write(project, it) } }
+                }
+            }
+            result.fold(
+                onSuccess = onReady,
+                onFailure = { error -> _state.update { it.copy(message = container.strings.get(R.string.home_zip_failed, project.name, error.message ?: error.javaClass.simpleName)) } },
+            )
         }
     }
 
