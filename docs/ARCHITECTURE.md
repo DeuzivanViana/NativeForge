@@ -99,6 +99,14 @@ with the command logic in `core/packages`' `PackageCli`. Termux's compiled-in
 paths are redirected through the environment (`TERMINFO`, `INPUTRC`,
 `SSL_CERT_FILE`, `GIT_EXEC_PATH`, in `ClangToolchain.environment()`).
 
+The shell opens in `TerminalSessionsActivity`: several sessions as tabs (new,
+switch, rename, close, a list with each session's state and folder). Sessions
+live in the process-wide `ShellSessions` (ordering, selection and names in the
+unit-tested `TerminalSessionList`), so leaving the screen keeps them running.
+Programs run from the IDE or an exported app use `ConsoleActivity`, one session
+that ends with the screen; both share `TerminalPane` (view, extra keys, pinch
+zoom). Exported apps drop `TerminalSessionsActivity` from their manifest.
+
 ### Runtime hosts
 
 | Runtime | Program artifact | Host |

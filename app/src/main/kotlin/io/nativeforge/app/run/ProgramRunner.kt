@@ -115,31 +115,32 @@ object ProgramRunner {
     }
 
     /**
-     * Opens an interactive shell with the toolchain on PATH: Termux's bash when installed
-     * (with its relocated profile and the `pkg` command), otherwise Android's sh.
+     * Opens the terminal's shell sessions, starting one when none is open. Shells have the
+     * toolchain on PATH: Termux's bash when installed (with its relocated profile and the `pkg`
+     * command), otherwise Android's sh.
      */
     fun openShell(context: Context, container: AppContainer) {
         val setup = ShellSetup(container.layout)
         runCatching { setup.prepare() }
         val shell = setup.shell()
-        startConsole(
-            context,
-            container,
-            ConsoleRequest(
-                title = context.getString(R.string.common_terminal),
-                workingDirectory = container.layout.homeDir.path,
-                shell = shell.executable,
-                arguments = shell.arguments,
-                environment = container.toolchain.environment() + shell.environment +
-                    (ShellSetup.APK_ENV to context.applicationInfo.sourceDir),
-                fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
-            ),
+        val request = ConsoleRequest(
+            title = context.getString(R.string.common_terminal),
+            workingDirectory = container.layout.homeDir.path,
+            shell = shell.executable,
+            arguments = shell.arguments,
+            environment = container.toolchain.environment() + shell.environment +
+                (ShellSetup.APK_ENV to context.applicationInfo.sourceDir),
+            fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
         )
+        start(context, container, ConsoleContract.shellSessionsIntent(context, request))
     }
 
-    private fun startConsole(context: Context, container: AppContainer, request: ConsoleRequest) {
+    private fun startConsole(context: Context, container: AppContainer, request: ConsoleRequest) =
+        start(context, container, ConsoleContract.intent(context, request))
+
+    private fun start(context: Context, container: AppContainer, intent: Intent) {
         // Pinch zoom in the terminal is saved, so Settings shows the size it draws at.
         ConsoleContract.onFontSizeChanged = { size -> container.settings.update { it.withTerminalFontSize(size) } }
-        context.startActivity(ConsoleContract.intent(context, request).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
