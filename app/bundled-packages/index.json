@@ -1915,8 +1915,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/aarch64/allegro-5.2.10.1.tar.xz",
-      "sha256": "37a1efcabd38c41ef8dc8d459aa7e10de7c871534440d1be4ab7170565370546",
-      "sizeBytes": 1095652,
+      "sha256": "88b9fe31739d77cf561c2b74311649de2fb568f92e8e586b793f738ede3bcaa6",
+      "sizeBytes": 1096760,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1961,8 +1961,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/arm/allegro-5.2.10.1.tar.xz",
-      "sha256": "04cf2ee2a6d399e621ecfc55567783733cb1e4b0864e6dcff7a9528e40c2331e",
-      "sizeBytes": 1057828,
+      "sha256": "db2c4ca085d784030dc840bf1828efb0f31eed4472161d9895b129906e337832",
+      "sizeBytes": 1058512,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -2007,8 +2007,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/x86_64/allegro-5.2.10.1.tar.xz",
-      "sha256": "4e062c14778344eb711e1dddab1b7e9b4f28bcf1f9009285e341d585e1e5496a",
-      "sizeBytes": 1193076,
+      "sha256": "ce937ecbdc29ebf5d2cf8c0fc92103a1d3dbf77fcc796950bb9240d770d5e837",
+      "sizeBytes": 1191492,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
