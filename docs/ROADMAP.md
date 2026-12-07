@@ -13,6 +13,17 @@
   for taps, clicks and keys, shapes from the primitives add-on and text from the TTF add-on
   (Android's Roboto). Its CMakeLists.txt and Makefile find Allegro with pkg-config on desktop
   systems.
+* New "NFC tag reader" example in C and C++ (SDL3 + JNI): hold a tag, card or sticker to the
+  phone to see its ID, technologies, NfcA ATQA/SAK, MIFARE Classic size, ISO-DEP historical
+  bytes and NDEF records (text, links, MIME and external records), read with `android.nfc`
+  classes through JNI. Shows when the phone has no NFC, NFC is off (with a button to the NFC
+  settings) or an exported app lacks the permission. Android hands tags to a Java callback, so
+  `feature/runner` adds `io.nativeforge.feature.runner.NfcReader` (`start`, `status`, `poll`,
+  `stop`, `openSettings`), usable from any host (NativeActivity, SDL3, SDL2) by name through
+  the activity's class loader.
+* The IDE declares `android.permission.NFC` (normal permission; NFC stays optional) so
+  programs run from it can read tags. The export screen has an "NFC" permission switch, and
+  templates can preset export permissions (the NFC example turns it on).
 
 ## 0.15.0 — performance overlay, new project screen
 

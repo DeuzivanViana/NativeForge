@@ -15,6 +15,11 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Programs run in the IDE's :runner process read NFC tags through
+         feature/runner's NfcReader (the "NFC tag reader" example). A normal permission,
+         granted at install; phones without NFC can still install the IDE. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
     <application
         android:name="io.nativeforge.app.NativeForgeApplication"

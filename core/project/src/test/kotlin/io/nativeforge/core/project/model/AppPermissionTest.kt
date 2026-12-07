@@ -22,8 +22,8 @@ class AppPermissionTest {
 
     @Test
     fun `custom lists names no group covers`() {
-        val current = listOf("android.permission.CAMERA", "android.permission.NFC")
-        assertEquals(listOf("android.permission.NFC"), AppPermission.custom(current))
+        val current = listOf("android.permission.CAMERA", "android.permission.BLUETOOTH_CONNECT", "android.permission.NFC")
+        assertEquals(listOf("android.permission.BLUETOOTH_CONNECT"), AppPermission.custom(current))
     }
 
     @Test
