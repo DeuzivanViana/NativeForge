@@ -1,0 +1,83 @@
+package io.nativeforge.app.ui.workspace
+
+import io.nativeforge.app.R
+import io.nativeforge.core.common.NfError
+import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.project.ProjectRepository
+import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectConfig
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+
+/**
+ * The open project's `nativeforge.json`. It is read again on demand (build, run, dialogs, saving
+ * the file), never watched in the background, so edits from a terminal or git apply at the next
+ * use. A change of flags or libraries restarts clangd through [intel].
+ */
+internal class WorkspaceConfig(
+    private val host: WorkspaceHost,
+    private val repository: ProjectRepository,
+    private val intel: WorkspaceIntel,
+) {
+    private val state get() = host.state
+
+    /** Reads nativeforge.json again and publishes it as the open project. */
+    suspend fun reload(): Outcome<Project> {
+        val project = host.project ?: return Outcome.Failure(NfError.NotFound(host.strings.get(R.string.workspace_no_project_open)))
+        val fresh = repository.reload(project)
+        if (fresh is Outcome.Success && fresh.value != project) {
+            state.update { it.copy(project = fresh.value) }
+            // Restarts clangd only when flags or libraries really changed.
+            intel.refresh()
+        }
+        return fresh
+    }
+
+    /** The project with nativeforge.json as it is on disk, or null (with a message) when the file is invalid. */
+    suspend fun fresh(): Project? = when (val fresh = reload()) {
+        is Outcome.Success -> fresh.value
+        is Outcome.Failure -> {
+            host.showMessage(fresh.error.message)
+            null
+        }
+    }
+
+    /**
+     * Re-reads nativeforge.json, then runs [then] (opening a dialog), so a dialog shows the file
+     * as it is now, also after a terminal or git changed it. An invalid file keeps the last values.
+     */
+    fun refreshThen(then: () -> Unit) {
+        host.scope.launch {
+            reload()
+            then()
+        }
+    }
+
+    /** Applies changes made in the Build settings dialog. */
+    fun update(transform: (ProjectConfig) -> ProjectConfig) {
+        if (host.project == null) return
+        host.scope.launch {
+            // On top of the file as it is now, so hand edits to other fields are kept.
+            val project = fresh() ?: return@launch
+            save(project, transform(project.config)) ?: return@launch
+            host.showMessage(host.strings.get(R.string.build_settings_saved))
+        }
+    }
+
+    /** Writes [config] for [project] and publishes the result; null (with a message) when writing failed. */
+    suspend fun save(project: Project, config: ProjectConfig): Project? =
+        when (val saved = repository.saveConfig(project, config)) {
+            is Outcome.Success -> saved.value.also { value -> state.update { it.copy(project = value) } }
+            is Outcome.Failure -> {
+                host.showMessage(saved.error.message)
+                null
+            }
+        }
+
+    /** True when [path] is the open project's nativeforge.json. */
+    fun isConfigFile(path: String): Boolean {
+        val root = host.project?.root ?: return false
+        return File(path).absoluteFile == File(root, ProjectConfig.FILE_NAME).absoluteFile
+    }
+}

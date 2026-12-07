@@ -56,9 +56,15 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
 * Navigation: `app/.../ui/navigation/NativeForgeNavHost.kt` (`Routes`).
 * Runtime host per `RuntimeKind`: `feature/runner/.../ProgramLauncher.hostFor()`.
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
+* Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and
+  delegates to one part per feature in `app/.../ui/workspace/`: `WorkspaceFiles`
+  (explorer), `WorkspaceGit`, `WorkspaceSearch`, `WorkspaceIntel` (clangd, format),
+  `WorkspaceConfig` (`nativeforge.json`), `WorkspaceBuild` (build, output, libraries).
+  Parts share state through `WorkspaceHost`; tests use `FakeWorkspaceHost`. New
+  workspace features get their own part instead of growing the view model.
 
-Large files, read by range or grep: `TemplateSources.kt` (~1000 lines),
-`WorkspaceViewModel.kt` (~970), `WorkspaceScreen.kt`, `packages/build-android-libs.sh` (~620).
+Large files, read by range or grep: `RemoteServer.kt` (~820 lines),
+`WorkspaceScreen.kt` (~700), `packages/build-android-libs.sh` (~620).
 
 ## Build and test
 
