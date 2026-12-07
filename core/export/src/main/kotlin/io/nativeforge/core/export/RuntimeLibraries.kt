@@ -35,6 +35,35 @@ object RuntimeLibraries {
         }
         return candidates.filter { it in kept }
     }
+
+    /**
+     * The `DT_NEEDED` entries of [program] and [bundled] that nothing in the app provides: not
+     * a bundled library (by file name or soname), not one of the runtime's own libraries
+     * ([provided]) and not a library of Android itself. Such a program builds and runs in the
+     * IDE, where the toolchain's folder is on the rpath, but an exported app stops at once with
+     * `CANNOT LINK EXECUTABLE ... library "libformw.so.6" not found`. Empty when the program is
+     * not an ELF file this can read.
+     */
+    fun missing(program: File, bundled: List<File>, provided: Set<String> = emptySet()): List<String> {
+        val programInfo = ElfDynamicInfo.read(program) ?: return emptyList()
+        val infos = bundled.map { it to ElfDynamicInfo.read(it) }
+        val available = provided + ANDROID_LIBRARIES + infos.flatMap { (file, info) -> listOfNotNull(file.name, info?.soname) }
+        return (programInfo.needed + infos.flatMap { it.second?.needed.orEmpty() })
+            .distinct()
+            .filterNot { it in available }
+    }
+
+    /**
+     * Libraries every Android device has at the NDK's minimum API level and above (the NDK's
+     * stable system libraries), which an exported app does not need to ship.
+     */
+    internal val ANDROID_LIBRARIES = setOf(
+        "libc.so", "libm.so", "libdl.so", "liblog.so", "libz.so", "libstdc++.so",
+        "libandroid.so", "libjnigraphics.so", "libnativewindow.so", "libsync.so",
+        "libEGL.so", "libGLESv1_CM.so", "libGLESv2.so", "libGLESv3.so", "libvulkan.so",
+        "libOpenSLES.so", "libOpenMAXAL.so", "libaaudio.so", "libamidi.so",
+        "libmediandk.so", "libcamera2ndk.so", "libneuralnetworks.so", "libbinder_ndk.so", "libicu.so",
+    )
 }
 
 /** The parts of an ELF file's dynamic section that matter for bundling. */

@@ -96,6 +96,20 @@ class BuildSystemsTest {
     }
 
     @Test
+    fun `package library folders are searched before the toolchain's`() {
+        // The toolchain folder has Termux's libformw.so.6; the package ships libformw.a.
+        val prefixLib = File(root, "toolchain/usr/lib")
+        val tools = FakeToolchain(File(root, "toolchain"), extraLinkFlags = listOf("-L${prefixLib.path}"))
+        val ncurses = File(root, "ncursesw/lib")
+        val project = project(ProjectConfig(name = "tui2", language = Language.C), "src/main.c" to "int main(){}")
+        val dep = NativeDependency("ncursesw", libraryDirectories = listOf(ncurses), linkLibraries = listOf("formw", "ncursesw"))
+        val link = SingleSourceBuildSystem().plan(BuildRequest(project, tools, dependencies = listOf(dep))).steps.last().process.command
+
+        val packageDir = link.indexOf("-L${ncurses.path}")
+        assertTrue(packageDir >= 0 && packageDir < link.indexOf("-L${prefixLib.path}"), link.joinToString(" "))
+    }
+
+    @Test
     fun `console programs are not linked with the shared library guards`() {
         val project = project(ProjectConfig(name = "cli", language = Language.C), "src/main.c" to "int main(){}")
         val link = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain)).steps.last().process.command
