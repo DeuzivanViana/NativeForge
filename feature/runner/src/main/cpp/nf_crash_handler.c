@@ -1,11 +1,13 @@
 /*
- * Native crash recorder for the IDE process (libnativeforge_crash.so).
+ * Native crash recorder (libnativeforge_crash.so) for the IDE process and for program hosts.
  *
  * On SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL or SIGTRAP it writes the signal, the fault
  * address and a backtrace (library + offset, and the symbol when there is one) to a file
  * given at install time, then hands the signal to the handler that was there before
  * (Android's debuggerd), so the system still writes its tombstone and the app still ends.
- * The app turns that file into a crash report on its next start (CrashReportStore).
+ * The app turns that file into a crash report on its next start (CrashReportStore). In the
+ * :runner process the file is the run's error file, which the IDE shows when the user comes
+ * back; there the record starts with a header line given at install time.
  *
  * Signal handler rules: no malloc, no stdio, no locks of our own. Text is formatted by hand
  * into a stack buffer and written with write(2). dladdr() is not formally async-signal-safe
@@ -28,6 +30,7 @@
 #include <unwind.h>
 
 #define PATH_CAPACITY 1024
+#define HEADER_CAPACITY 512
 #define MAX_FRAMES 64
 #define ALT_STACK_SIZE (64 * 1024)
 
@@ -35,6 +38,7 @@ static const int SIGNALS[] = {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTRAP}
 #define SIGNAL_COUNT ((int)(sizeof(SIGNALS) / sizeof(SIGNALS[0])))
 
 static char g_path[PATH_CAPACITY];
+static char g_header[HEADER_CAPACITY];
 static struct sigaction g_previous[SIGNAL_COUNT];
 static volatile sig_atomic_t g_handling = 0;
 static int g_installed = 0;
@@ -180,6 +184,10 @@ static void record(int sig, siginfo_t *info, void *context) {
         close(comm);
     }
 
+    if (g_header[0]) {
+        out_str(&out, g_header);
+        out_str(&out, "\n");
+    }
     out_str(&out, "pid: ");
     out_dec(&out, (long)getpid());
     out_str(&out, ", tid: ");
@@ -246,7 +254,8 @@ static void handler(int sig, siginfo_t *info, void *context) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_nativeforge_feature_runner_crash_NativeCrashHandler_nativeInstall(JNIEnv *env, jclass clazz, jstring path) {
+Java_io_nativeforge_feature_runner_crash_NativeCrashHandler_nativeInstall(JNIEnv *env, jclass clazz, jstring path,
+                                                                          jstring header) {
     (void)clazz;
     if (g_installed) return JNI_TRUE;
     const char *chars = (*env)->GetStringUTFChars(env, path, NULL);
@@ -258,6 +267,17 @@ Java_io_nativeforge_feature_runner_crash_NativeCrashHandler_nativeInstall(JNIEnv
     }
     memcpy(g_path, chars, length + 1);
     (*env)->ReleaseStringUTFChars(env, path, chars);
+    g_header[0] = '\0';
+    if (header != NULL) {
+        const char *text = (*env)->GetStringUTFChars(env, header, NULL);
+        if (text != NULL) {
+            size_t n = strlen(text);
+            if (n >= HEADER_CAPACITY) n = HEADER_CAPACITY - 1;
+            memcpy(g_header, text, n);
+            g_header[n] = '\0';
+            (*env)->ReleaseStringUTFChars(env, header, text);
+        }
+    }
 
     /* Room to run on when the crash is a stack overflow of this (the main) thread. */
     stack_t stack;

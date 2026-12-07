@@ -101,6 +101,7 @@ internal object SdlHosts {
                     Posix.chdir(it)
                 }
             }.onFailure { Log.w(TAG, "Could not prepare the environment", it) }
+            RunErrors.watchProgram(activity)
         }
         return spec
     }
@@ -149,4 +150,7 @@ internal object Posix {
     }
 
     @JvmStatic external fun chdir(path: String): Int
+
+    /** Sends stdout and stderr to the log under [tag]; false if that could not be set up. */
+    @JvmStatic external fun forwardStdioToLog(tag: String): Boolean
 }
