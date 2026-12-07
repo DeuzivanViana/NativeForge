@@ -1,0 +1,3 @@
+• Export fix: exported apps no longer fail to start with "library not found" (e.g. ncurses). Libraries from bundled packages are linked by their exact file, so Termux's copies are never picked, and zlib comes from Android
+• Export installs the project's missing packages first, as a build does
+• Export refuses a program that needs a library the APK can't provide, with a clear message
