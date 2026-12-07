@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Terminal sessions: the terminal button opens shells in tabs. Add one with +, tap a tab to
+  switch, long-press it to rename or close it, and the ⋮ menu lists every session with its
+  state and folder. Leaving the terminal keeps the shells running; opening it again brings them
+  back. Running a project still opens its own console, as before.
 * New bundled library `allegro`: [Allegro](https://liballeg.org) 5.2.10 with the primitives,
   image (BMP, PCX, TGA, DDS, PNG, JPEG), font, TTF, audio, acodec (WAV, Ogg Vorbis, FLAC, MP3),
   color, memfile and main add-ons, as one shared library each. Allegro's own Android port needs

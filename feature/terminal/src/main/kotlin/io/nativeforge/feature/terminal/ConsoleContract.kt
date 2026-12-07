@@ -41,7 +41,7 @@ object TerminalFontSize {
     }.coerceIn(ConsoleRequest.FONT_SIZES)
 }
 
-/** Intent (de)serialization for [ConsoleActivity]. */
+/** Intent (de)serialization for [ConsoleActivity] and [TerminalSessionsActivity]. */
 object ConsoleContract {
     private const val EXTRA_TITLE = "io.nativeforge.console.TITLE"
     private const val EXTRA_CWD = "io.nativeforge.console.CWD"
@@ -58,9 +58,21 @@ object ConsoleContract {
      */
     @Volatile var onFontSizeChanged: ((Int) -> Unit)? = null
 
+    /** Runs [request] (normally a program) in a new [ConsoleActivity]; it ends with that screen. */
     fun intent(context: Context, request: ConsoleRequest): Intent =
-        Intent(context, ConsoleActivity::class.java)
-            .putExtra(EXTRA_TITLE, request.title)
+        Intent(context, ConsoleActivity::class.java).putRequest(request)
+
+    /**
+     * Opens the shell sessions screen ([TerminalSessionsActivity]): it shows the shells already
+     * open, or starts one from [request] when there are none. New tabs use [request] too.
+     */
+    fun shellSessionsIntent(context: Context, request: ConsoleRequest): Intent =
+        Intent(context, TerminalSessionsActivity::class.java)
+            .putRequest(request)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    private fun Intent.putRequest(request: ConsoleRequest): Intent =
+        putExtra(EXTRA_TITLE, request.title)
             .putExtra(EXTRA_CWD, request.workingDirectory)
             .putExtra(EXTRA_EXECUTABLE, request.executable)
             .putExtra(EXTRA_ARGS, request.arguments.toTypedArray())

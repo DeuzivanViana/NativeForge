@@ -3,7 +3,6 @@ package io.nativeforge.feature.terminal
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -67,38 +66,21 @@ internal class ExtraKeysBar(
     fun setModifiers(ctrlActive: Boolean, altActive: Boolean) {
         ctrl.isSelected = ctrlActive
         alt.isSelected = altActive
-        listOf(ctrl, alt).forEach { it.background = if (it.isSelected) selectedBackground() else ripple() }
+        listOf(ctrl, alt).forEach { it.background = if (it.isSelected) roundedBackground(TerminalColors.SELECTED) else rippleBackground() }
     }
 
     private fun key(label: String, onClick: () -> Unit) = TextView(context).apply {
         text = label
         typeface = Typeface.MONOSPACE
-        setTextColor(TEXT_COLOR)
+        setTextColor(TerminalColors.TEXT)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         gravity = Gravity.CENTER
         minWidth = dp(44)
         minHeight = dp(40)
         setPadding(dp(10), 0, dp(10), 0)
-        background = ripple()
+        background = rippleBackground()
         isClickable = true
         isFocusable = false
         setOnClickListener { onClick() }
-    }
-
-    private fun ripple() = TypedValue().let { value ->
-        context.theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
-        context.getDrawable(value.resourceId)
-    }
-
-    private fun selectedBackground() = GradientDrawable().apply {
-        cornerRadius = dp(8).toFloat()
-        setColor(SELECTED_COLOR)
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    private companion object {
-        val TEXT_COLOR = Color.rgb(0xE6, 0xE6, 0xE6)
-        val SELECTED_COLOR = Color.rgb(0x3A, 0x3F, 0x4A)
     }
 }

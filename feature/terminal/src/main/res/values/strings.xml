@@ -1,4 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="terminal_process_exited">Process exited with code %1$d. Press Enter or back to close.</string>
+
+    <!-- Shell sessions (TerminalSessionsActivity) -->
+    <string name="terminal_session_default_name">Shell %1$d</string>
+    <string name="terminal_session_exited">Shell exited with code %1$d. Press Enter to close this session.</string>
+    <string name="terminal_new_session">New session</string>
+    <string name="terminal_session_menu">Session menu</string>
+    <string name="terminal_sessions">Sessions</string>
+    <string name="terminal_rename_session">Rename session</string>
+    <string name="terminal_rename_hint">Leave empty to use the default name.</string>
+    <string name="terminal_close_session">Close session</string>
+    <string name="terminal_close_all_sessions">Close all sessions</string>
+    <string name="terminal_close_all">Close all</string>
+    <string name="terminal_session_running">running</string>
+    <string name="terminal_session_ended">exited (%1$d)</string>
+    <plurals name="terminal_close_all_message">
+        <item quantity="one">Close %1$d session? Programs running in it are stopped.</item>
+        <item quantity="other">Close all %1$d sessions? Programs running in them are stopped.</item>
+    </plurals>
+    <plurals name="terminal_sessions_keep_running">
+        <item quantity="one">%1$d terminal session keeps running. Open the terminal again to return to it.</item>
+        <item quantity="other">%1$d terminal sessions keep running. Open the terminal again to return to them.</item>
+    </plurals>
 </resources>
