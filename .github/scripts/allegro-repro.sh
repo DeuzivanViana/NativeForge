@@ -33,5 +33,29 @@ python3 - "$RUNNER_TEMP" <<'PY'
 import sys, glob, zlib, struct
 for f in sorted(glob.glob(sys.argv[1] + "/spec-*.png")):
     data = open(f, "rb").read()
-    print(f, len(data), "bytes")
+    pos, idat, w = 8, b"", 0
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8]); body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR": w, h, depth, ctype = struct.unpack(">IIBB", body[:10])
+        if kind == b"IDAT": idat += body
+        pos += 12 + n
+    raw = zlib.decompress(idat); bpp = 4 if ctype == 6 else 3; stride = w * bpp
+    rows, prev = [], bytearray(stride)
+    for y in range(h):
+        f_, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            a = line[x - bpp] if x >= bpp else 0; b = prev[x]; c = prev[x - bpp] if x >= bpp else 0
+            if f_ == 1: line[x] = (line[x] + a) & 255
+            elif f_ == 2: line[x] = (line[x] + b) & 255
+            elif f_ == 3: line[x] = (line[x] + (a + b) // 2) & 255
+            elif f_ == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(bytes(line)); prev = line
+    colors = {}
+    for y in range(0, h, 4):
+        for x in range(0, w, 4):
+            px = rows[y][x * bpp:x * bpp + 3]; colors[px] = colors.get(px, 0) + 1
+    top = sorted(colors.items(), key=lambda kv: -kv[1])[:6]
+    print(f, len(data), "bytes", w, "x", h, "distinct colors:", len(colors), "top:", [(k.hex(), v) for k, v in top])
 PY
