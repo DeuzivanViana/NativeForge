@@ -615,7 +615,7 @@ private fun shareApk(context: Context, apk: File) {
     context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_share_file, apk.name)))
 }
 
-/** Checkboxes for the common permissions plus free-form ones (full names, e.g. android.permission.NFC). */
+/** Checkboxes for the common permissions plus free-form ones (full names, e.g. android.permission.BLUETOOTH_CONNECT). */
 @Composable
 private fun PermissionsSection(permissions: List<String>, onChange: (List<String>) -> Unit) {
     var custom by remember { mutableStateOf("") }
@@ -645,7 +645,7 @@ private fun PermissionsSection(permissions: List<String>, onChange: (List<String
                 value = custom,
                 onValueChange = { custom = it },
                 label = stringResource(R.string.export_other_permission),
-                placeholder = "android.permission.NFC",
+                placeholder = "android.permission.BLUETOOTH_CONNECT",
                 monospace = true,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { addCustom() }),

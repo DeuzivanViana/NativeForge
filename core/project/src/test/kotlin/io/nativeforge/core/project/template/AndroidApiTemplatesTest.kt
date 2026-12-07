@@ -1,5 +1,6 @@
 package io.nativeforge.core.project.template
 
+import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.RuntimeKind
@@ -33,6 +34,36 @@ class AndroidApiTemplatesTest {
         assertEquals(listOf("-landroid", "-llog"), project.config.linkerFlags)
         val source = project.files.getValue("src/main.cpp")
         assertTrue("#include <jni.h>" in source && "GetAndroidApp()" in source && "ASensorManager_createEventQueue" in source)
+    }
+
+    @Test
+    fun `NFC example runs on SDL3, declares the NFC permission and calls the host's NfcReader`() {
+        val c = generate("sdl3-nfc", Language.C)
+        val cpp = generate("sdl3-nfc", Language.CPP)
+        listOf(c, cpp).forEach { project ->
+            assertEquals(RuntimeKind.SDL3, project.config.runtime)
+            assertEquals(listOf("sdl3"), project.config.packages)
+            assertEquals(listOf("android.permission.NFC"), project.config.export.permissions)
+            assertTrue(AppPermission.NFC.isIn(project.config.export.permissions))
+        }
+        for (source in listOf(c.files.getValue("src/main.c"), cpp.files.getValue("src/main.cpp"))) {
+            assertTrue("#include <jni.h>" in source && "SDL_GetAndroidActivity()" in source)
+            // Names and signatures of feature/runner's NfcReader, which programs find by name through JNI.
+            assertTrue("\"io.nativeforge.feature.runner.NfcReader\"" in source)
+            listOf(
+                "\"start\", \"(Landroid/app/Activity;)I\"",
+                "\"stop\", \"(Landroid/app/Activity;)V\"",
+                "\"status\", \"(Landroid/content/Context;)I\"",
+                "\"poll\", \"()Landroid/nfc/Tag;\"",
+                "\"openSettings\", \"(Landroid/app/Activity;)Z\"",
+            ).forEach { method -> assertTrue(method in source, "missing $method") }
+            assertTrue("getCachedNdefMessage" in source && "getTechList" in source)
+        }
+    }
+
+    @Test
+    fun `templates without permissions export none`() {
+        assertEquals(emptyList(), generate("sdl3-snake", Language.C).config.export.permissions)
     }
 
     @Test

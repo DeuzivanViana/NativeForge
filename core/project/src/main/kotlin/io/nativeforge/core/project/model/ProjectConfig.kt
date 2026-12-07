@@ -131,6 +131,7 @@ enum class AppPermission(
     VIBRATE("Vibration", "Vibrate the phone or rumble (SDL haptics)", listOf("android.permission.VIBRATE")),
     SENSORS("Fast motion sensors", "Accelerometer and gyroscope above 200 Hz (Android 12+)", listOf("android.permission.HIGH_SAMPLING_RATE_SENSORS")),
     WAKE_LOCK("Wake lock", "Keep the CPU running while the screen is off", listOf("android.permission.WAKE_LOCK")),
+    NFC("NFC", "Read NFC tags and contactless cards", listOf("android.permission.NFC")),
     ;
 
     fun isIn(permissions: Collection<String>): Boolean = permissions.containsAll(androidNames)

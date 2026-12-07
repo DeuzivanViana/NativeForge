@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Piano
@@ -634,6 +635,7 @@ private fun templateIcon(template: ProjectTemplate): ImageVector = when (templat
     "ecs-particles" -> Icons.Filled.AutoAwesome
     "android-console" -> Icons.Filled.Android
     "android-raylib" -> Icons.Filled.PhoneAndroid
+    "sdl3-nfc" -> Icons.Filled.Nfc
     "lua-console" -> Icons.Filled.Code
     "sqlite-todo" -> Icons.Filled.Storage
     "json-contacts" -> Icons.Filled.Contacts

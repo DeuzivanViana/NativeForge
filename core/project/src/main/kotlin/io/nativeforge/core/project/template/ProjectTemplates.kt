@@ -1,5 +1,6 @@
 package io.nativeforge.core.project.template
 
+import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.ProjectConfig
@@ -444,6 +445,22 @@ object ProjectTemplates {
             sources = { mapOf("src/main.cpp" to TemplateResources.read("android-raylib/main.cpp")) },
         ),
         SimpleTemplate(
+            id = "sdl3-nfc",
+            displayName = "NFC tag reader",
+            description = "SDL3 + JNI: read NFC tags and cards.",
+            details = "Hold an NFC tag, card or sticker to the back of the phone to see its ID, the technologies " +
+                "it speaks (NfcA, IsoDep, MifareClassic...), the NfcA ATQA and SAK bytes, and its NDEF records: " +
+                "text, web links and other data. The screen is drawn with SDL3; the tag is read through JNI with " +
+                "Android's android.nfc classes. Says so when the phone has no NFC or it is turned off, with a " +
+                "button to open the NFC settings. Exported apps get the NFC permission.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.NFC.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-nfc") },
+        ),
+        SimpleTemplate(
             id = "slint-dashboard",
             displayName = "Phone dashboard (Slint)",
             description = "Live battery, CPU, RAM, storage and temperatures; black theme.",
@@ -563,6 +580,8 @@ class SimpleTemplate(
     private val minimumStandard: String? = null,
     /** The template's own CMakeLists.txt, instead of the generated one. */
     private val cmakeLists: (() -> String)? = null,
+    /** Android permissions the exported app declares, e.g. NFC for an example that reads tags. */
+    private val exportPermissions: List<String> = emptyList(),
 ) : ProjectTemplate {
 
     override val requiredPackages: List<String> get() = packages
@@ -581,7 +600,7 @@ class SimpleTemplate(
             runtime = runtime,
             packages = packages,
             linkerFlags = linkerFlags,
-        ).let { it.copy(export = it.export.copy(orientation = options.orientation)) }
+        ).let { it.copy(export = it.export.copy(orientation = options.orientation, permissions = exportPermissions)) }
         val files = sources(language).toMutableMap()
         var generatedConfig = config
         when (buildSystem) {

@@ -114,6 +114,15 @@ variable) and forwards `ANativeActivity_onCreate`. Programs run in the `:runner`
 process, which is killed between runs so native globals start fresh and a crash
 never takes the IDE down.
 
+Some Android APIs deliver results only to a Java callback, which native code
+cannot implement. The hosts' module provides small static helpers for those,
+found by name through the activity's class loader (`FindClass` on a native
+thread only sees system classes) and kept whole by R8:
+`io.nativeforge.feature.runner.NfcReader` turns on NFC reader mode and queues
+each `android.nfc.Tag` for the program to `poll()` (see the "NFC tag reader"
+example). Their names and JNI signatures are an API that user programs and
+exported apps rely on, so change them only compatibly.
+
 ### Exporting APKs on the device
 
 There is no aapt2 or Gradle on the phone, so export works on binary files:
