@@ -82,8 +82,14 @@ class ApkExporter(
             return Outcome.Failure(NfError.NotFound("This NativeForge build has no app bundle template"))
         }
 
+        val trimmed = try {
+            trimLibraries(request)
+        } catch (e: java.io.IOException) {
+            return Outcome.Failure(NfError.Io("Export failed: ${e.message}", e))
+        }
+        missingLibrariesProblem(trimmed)?.let { return Outcome.Failure(NfError.Validation(it)) }
+
         return outcomeOf(errorFactory = { NfError.Io("Export failed: ${it.message}", it) }) {
-            val trimmed = trimLibraries(request)
             request.outputApk.parentFile?.mkdirs()
             val unsigned = File(request.outputApk.path + ".unsigned")
             try {
@@ -103,6 +109,27 @@ class ApkExporter(
     private fun trimLibraries(request: ExportRequest): ExportRequest = request.copy(
         binaries = request.binaries.map { it.copy(runtimeLibraries = RuntimeLibraries.required(it.program, it.runtimeLibraries)) },
     )
+
+    /**
+     * Refuses a program that needs a shared library the app would not contain (see
+     * [RuntimeLibraries.missing]), instead of producing an APK that cannot start.
+     */
+    private fun missingLibrariesProblem(request: ExportRequest): String? {
+        val runtimeLibraries = runCatching {
+            ZipFile(request.templateApk).use { zip -> zip.entries().asSequence().map { it.name }.filter { it.startsWith("lib/") }.toList() }
+        }.getOrDefault(emptyList())
+        val missing = request.binaries.flatMap { binaries ->
+            val provided = runtimeLibraries
+                .filter { it.startsWith("lib/${binaries.abi.androidName}/") }
+                .map { it.substringAfterLast('/') }
+                .toSet()
+            RuntimeLibraries.missing(binaries.program, binaries.runtimeLibraries, provided)
+        }.distinct()
+        if (missing.isEmpty()) return null
+        return "The program needs ${missing.joinToString()}, which the exported app would not contain, " +
+            "so it could not start. These come from the toolchain's own folder rather than from a package " +
+            "in nativeforge.json. Add the package that provides them, or link them statically, then export again."
+    }
 
     internal fun assemble(request: ExportRequest, destination: File) {
         val abiDirs = request.binaries.map { "lib/${it.abi.androidName}/" }

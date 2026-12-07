@@ -43,6 +43,31 @@ class ApkExporterTest {
     }
 
     @Test
+    fun `refuses a program that needs a library the app would not contain`() {
+        // Linked against Termux's ncurses (libformw.so.6) instead of the bundled static one.
+        val program = File(temp, "tui").apply {
+            writeBytes(TestElf.build(needed = listOf("libformw.so.6", "libnativeforge_shim.so", "libc.so")))
+        }
+        val copySigner = ApkSigningEngine { unsigned, output, _, _, _ -> unsigned.copyTo(output, overwrite = true) }
+        val key = SigningKeyStore(File(temp, "keystore.p12"), "secret".toCharArray()).loadOrCreate()
+        val output = File(temp, "out/tui.apk")
+
+        val result = ApkExporter(copySigner).export(
+            ExportRequest(
+                templateApk = templateApk(),
+                outputApk = output,
+                settings = ExportSettings(appName = "TUI", packageId = "com.example.tui"),
+                binaries = listOf(AbiBinaries(Abi.ARM64_V8A, program, emptyList())),
+                runtime = RuntimeKind.CONSOLE,
+                signingKey = key,
+            ),
+        )
+        val message = assertIs<Outcome.Failure>(result).error.message
+        assertTrue("libformw.so.6" in message && "libnativeforge_shim.so" !in message, message)
+        assertTrue(!output.exists())
+    }
+
+    @Test
     fun `assembles an apk with the program, its libraries and a launch spec`() {
         val program = File(temp, "libmain.so").apply { writeText("program") }
         val sdl = File(temp, "libSDL2.so").apply { writeText("sdl") }

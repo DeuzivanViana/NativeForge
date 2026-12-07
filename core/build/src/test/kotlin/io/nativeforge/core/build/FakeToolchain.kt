@@ -9,6 +9,7 @@ class FakeToolchain(
     override val compilerCache: File? = null,
     override val supportsSplitDwarf: Boolean = false,
     override val supportsThinLto: Boolean = false,
+    private val extraLinkFlags: List<String> = emptyList(),
 ) : Toolchain {
     override val abi = Abi.ARM64_V8A
     override val apiLevel = 24
@@ -21,7 +22,7 @@ class FakeToolchain(
     override val parallelJobs = 4
     override fun environment() = mapOf("PATH" to "${root.path}/bin")
     override fun baseCompileFlags() = listOf("--target=aarch64-linux-android24")
-    override fun baseLinkFlags() = listOf("--target=aarch64-linux-android24")
+    override fun baseLinkFlags() = listOf("--target=aarch64-linux-android24") + extraLinkFlags
     override fun runtimeLibraries() = emptyList<File>()
     override fun missingComponents() = emptyList<String>()
 }

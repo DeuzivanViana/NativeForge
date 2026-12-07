@@ -64,8 +64,23 @@ internal object CompilerFlags {
 
     fun link(request: BuildRequest): List<String> = linkOptions(request) + linkLibraries(request)
 
-    /** Linker options that may appear anywhere on the command line (before the objects). */
+    /**
+     * Linker options that may appear anywhere on the command line (before the objects).
+     *
+     * The packages' library folders come before the toolchain's own (`-L` order is the search
+     * order, and the linker takes the first folder with `libX.so` or `libX.a`). The toolchain
+     * folder holds Termux's shared copies of some libraries, such as ncurses (`libformw.so.6`
+     * for bash and nano), so `-lformw` used to pick those over the bundled static `libformw.a`.
+     * That ran in the IDE, through the rpath, but an exported APK does not ship Termux's files
+     * and stopped with `library "libformw.so.6" not found`.
+     */
     fun linkOptions(request: BuildRequest): List<String> = buildList {
+        request.dependencies.asReversed().forEach { dep ->
+            dep.libraryDirectories.forEach {
+                add("-L${it.path}")
+                add("-Wl,-rpath,${it.path}")
+            }
+        }
         addAll(request.toolchain.baseLinkFlags())
         if (request.buildType == BuildType.RELEASE) addAll(RELEASE_LINK_FLAGS)
         if (artifactKind(request) == ArtifactKind.SHARED_LIBRARY) {
@@ -75,12 +90,6 @@ internal object CompilerFlags {
         if (request.project.config.runtime == RuntimeKind.NATIVE_ACTIVITY) {
             // Keep the entry point exported even when it comes from a static library.
             add("-Wl,-u,ANativeActivity_onCreate")
-        }
-        request.dependencies.asReversed().forEach { dep ->
-            dep.libraryDirectories.forEach {
-                add("-L${it.path}")
-                add("-Wl,-rpath,${it.path}")
-            }
         }
     }
 
