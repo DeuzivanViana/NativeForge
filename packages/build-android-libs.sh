@@ -361,7 +361,8 @@ build_freetype() { # abi
   cmake --install "$B/freetype" >/dev/null
 }
 
-# Ogg, Vorbis and FLAC (static).
+# Ogg, Vorbis and FLAC (static). FLAC 1.5's fseeko check fails on 32-bit ARM, although API 24
+# has fseeko (with a 64-bit off_t), so the result is given.
 build_xiph() { # abi
   local abi=$1 B=$WORK/build/$1 D=$WORK/build/$1/deps
   [ -f "$D/lib/libFLAC.a" ] && return
@@ -374,7 +375,7 @@ build_xiph() { # abi
   cmake --install "$B/vorbis" >/dev/null
   cmk "$SRC/flac-$FLAC_VERSION" "$B/flac" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DBUILD_CXXLIBS=OFF \
     -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF \
-    -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF \
+    -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF -DHAVE_FSEEKO=1 \
     -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
   cmake --install "$B/flac" >/dev/null
 }

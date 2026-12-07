@@ -3,13 +3,13 @@
   "packages": [
     {
       "name": "sdl3",
-      "version": "3.4.20",
+      "version": "3.4.22",
       "description": "Simple DirectMedia Layer 3 (Android backend, runs in the SDL host)",
       "architecture": "aarch64",
       "depends": [],
-      "downloadUrl": "asset:packages/aarch64/sdl3-3.4.20.tar.xz",
-      "sha256": "750a8500e9010c8fcdac6823742dc68bdf1e19f387be174d52f5bf2833d7976b",
-      "sizeBytes": 1077612,
+      "downloadUrl": "asset:packages/aarch64/sdl3-3.4.22.tar.xz",
+      "sha256": "c375b3bb1186900f741bf7cd023a5c9c9a9a88a8af4df31bac51455cb7cfb808",
+      "sizeBytes": 1081252,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -34,8 +34,8 @@
       "architecture": "aarch64",
       "depends": [],
       "downloadUrl": "asset:packages/aarch64/raylib-6.2.tar.xz",
-      "sha256": "54e0ec500b037615bc8a4dd0561dbcdf227b840d75bae005189f720f70112332",
-      "sizeBytes": 691088,
+      "sha256": "c87c7bbe88ee812163868101f3bebc0b02a99d19034a7bdee777482f8df3cac5",
+      "sizeBytes": 690784,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -61,13 +61,13 @@
     },
     {
       "name": "sfml",
-      "version": "3.0.2",
+      "version": "3.1.0",
       "description": "SFML 3: graphics, window, audio, network and system (NativeActivity)",
       "architecture": "aarch64",
       "depends": [],
-      "downloadUrl": "asset:packages/aarch64/sfml-3.0.2.tar.xz",
-      "sha256": "16f66cbe6014814200a348de576aa5a94e58633228f6d0f0acee80b76f6b0206",
-      "sizeBytes": 1030708,
+      "downloadUrl": "asset:packages/aarch64/sfml-3.1.0.tar.xz",
+      "sha256": "a2dcbe4bc463f035a4fe9a1018575e203bb22f198a1f6adcf67351967eb078a0",
+      "sizeBytes": 1906920,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -152,15 +152,15 @@
     },
     {
       "name": "sdl3-image",
-      "version": "3.4.8",
+      "version": "3.4.10",
       "description": "SDL3_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL textures",
       "architecture": "aarch64",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/aarch64/sdl3-image-3.4.8.tar.xz",
-      "sha256": "d11d7a3f41e4fb01bafddafea46de5164b2ed74db886d83dcfc9e43337ad8d82",
-      "sizeBytes": 114036,
+      "downloadUrl": "asset:packages/aarch64/sdl3-image-3.4.10.tar.xz",
+      "sha256": "a74ea729c493ed6bc4d44371387f7451d0ec3b47ec70f3ac5a4571ef8efb516b",
+      "sizeBytes": 114352,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -187,8 +187,8 @@
         "sdl3"
       ],
       "downloadUrl": "asset:packages/aarch64/sdl3-ttf-3.2.2.tar.xz",
-      "sha256": "0e107a3b1f1345f1c769a5dd352d93d7a1a8a4385ff2cbfe42c221edcc28bb26",
-      "sizeBytes": 351756,
+      "sha256": "248c2a83ba25c0f6b786b18922253a013f2e2a76ad4f6f5a0166ed96bb5044ab",
+      "sizeBytes": 363344,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -208,15 +208,15 @@
     },
     {
       "name": "sdl3-mixer",
-      "version": "3.2.4",
+      "version": "3.2.6",
       "description": "SDL3_mixer: play WAV, OGG, MP3, FLAC and MIDI music and sounds",
       "architecture": "aarch64",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/aarch64/sdl3-mixer-3.2.4.tar.xz",
-      "sha256": "23c92fe0930de5640bc85f51e351895b3fd755848d55eab55bd3135f6446af01",
-      "sizeBytes": 156304,
+      "downloadUrl": "asset:packages/aarch64/sdl3-mixer-3.2.6.tar.xz",
+      "sha256": "b2754067b89d373abb699c6fe25684618b836b8c2af9610dfa82e86f42fe986d",
+      "sizeBytes": 160068,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -236,13 +236,13 @@
     },
     {
       "name": "box2d",
-      "version": "2.4.1",
-      "description": "Box2D 2.4: 2D rigid body physics (C++)",
+      "version": "3.2.0",
+      "description": "Box2D 3: 2D rigid body physics (C API, works from C and C++)",
       "architecture": "aarch64",
       "depends": [],
-      "downloadUrl": "asset:packages/aarch64/box2d-2.4.1.tar.xz",
-      "sha256": "c1a7d4b0f380d2a8fbca5277ae6e6eac3f9d0af2c330681f31961378960742d3",
-      "sizeBytes": 122868,
+      "downloadUrl": "asset:packages/aarch64/box2d-3.2.0.tar.xz",
+      "sha256": "3be4c5076b9c47c8237841a88b5f9373bdfd797f5f41203f853f8c3baee14826",
+      "sizeBytes": 252016,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -253,7 +253,8 @@
           "lib"
         ],
         "linkLibraries": [
-          "box2d"
+          "box2d",
+          "m"
         ]
       }
     },
@@ -283,13 +284,13 @@
     },
     {
       "name": "lua",
-      "version": "5.4.9",
-      "description": "Lua 5.4 scripting language, embeddable from C and C++",
+      "version": "5.5.1",
+      "description": "Lua 5.5 scripting language, embeddable from C and C++",
       "architecture": "aarch64",
       "depends": [],
-      "downloadUrl": "asset:packages/aarch64/lua-5.4.9.tar.xz",
-      "sha256": "9982bdff1128935893f53b0eb5dafe38ceff0f9a50848ec5588b72bcf66ba586",
-      "sizeBytes": 124752,
+      "downloadUrl": "asset:packages/aarch64/lua-5.5.1.tar.xz",
+      "sha256": "e5d4ff8f68c318fa0ced7dcf51158930f35bb8576bbe8832d36e5ec760632bd3",
+      "sizeBytes": 131784,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -306,14 +307,349 @@
       }
     },
     {
+      "name": "sdl2",
+      "version": "2.32.10",
+      "description": "Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/sdl2-2.32.10.tar.xz",
+      "sha256": "f515f050f8661e3811d651d52edda65279bc4351756b313d54461110d6059c5c",
+      "sizeBytes": 675676,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-image",
+      "version": "2.8.12",
+      "description": "SDL2_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL2 surfaces and textures",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/sdl2-image-2.8.12.tar.xz",
+      "sha256": "c57b1c2e888c595a0a9a54fe56214f167d3cfb9005e4767190e83b9ee8664e50",
+      "sizeBytes": 94952,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_image"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_image.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-ttf",
+      "version": "2.24.0",
+      "description": "SDL2_ttf: TrueType text rendering for SDL2 (FreeType inside)",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/sdl2-ttf-2.24.0.tar.xz",
+      "sha256": "f11e0e4ac3911a31114253a5da0c5e4c90be40c0c532b3f150d1d6604e90677d",
+      "sizeBytes": 347716,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_ttf"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_ttf.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-mixer",
+      "version": "2.8.2",
+      "description": "SDL2_mixer: play WAV, OGG, MP3, FLAC and MIDI with SDL2",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/sdl2-mixer-2.8.2.tar.xz",
+      "sha256": "f1bc40f03728c66072995ee65c03afd0ded08f500be102d46ae0f406b4348dd2",
+      "sizeBytes": 150480,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_mixer"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_mixer.so"
+        ]
+      }
+    },
+    {
+      "name": "imgui",
+      "version": "1.93.1",
+      "description": "Dear ImGui: immediate-mode GUI with SDL2, SDL3, OpenGL ES 3 and Vulkan backends (C++)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/imgui-1.93.1.tar.xz",
+      "sha256": "da33d019397dcd7b9b6cfd79d3afb90001353029072b7d85abc851671e24fe44",
+      "sizeBytes": 756684,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "imgui"
+        ],
+        "compileFlags": [
+          "-DIMGUI_IMPL_OPENGL_ES3"
+        ]
+      }
+    },
+    {
+      "name": "vulkan",
+      "version": "ndk-r27c",
+      "description": "Vulkan 1.3 headers and loader stub (the driver comes with Android)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/vulkan-ndk-r27c.tar.xz",
+      "sha256": "7f4ee33d3c2db70496bfbdf2d9397d8254bda8ac39487876fd08a1c0f0002bfe",
+      "sizeBytes": 138636,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "vulkan",
+          "android",
+          "log",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "lvgl",
+      "version": "9.6.0",
+      "description": "LVGL 9: widgets for touch apps (buttons, lists, tabs, charts, keyboard...) on SDL2 (C)",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/lvgl-9.6.0.tar.xz",
+      "sha256": "04dede5592dd01dd405afa8377466c63308e244aae9af8626dec8dfd646ac31d",
+      "sizeBytes": 1145024,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "lvgl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "ncursesw",
+      "version": "6.6",
+      "description": "ncurses 6: text user interfaces in the terminal (windows, colors, keys, mouse, menus, forms)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/ncursesw-6.6.tar.xz",
+      "sha256": "4d2c0dc7e8308d31d58e819e8eb98ec50d19bb10e9b0d1d8ebf8afda103cd328",
+      "sizeBytes": 228532,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "formw",
+          "menuw",
+          "panelw",
+          "ncursesw"
+        ]
+      }
+    },
+    {
+      "name": "slint",
+      "version": "1.19.1",
+      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl3"
+      ],
+      "downloadUrl": "asset:packages/aarch64/slint-1.19.1.tar.xz",
+      "sha256": "6e513d336de925b9e3a969c6fdfbef67c8a3956554ff481906132d1af9f4f6a3",
+      "sizeBytes": 5659632,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/slint"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "slint_cpp"
+        ],
+        "runtimeLibraries": [
+          "lib/libslint_cpp.so"
+        ],
+        "generators": [
+          {
+            "inputExtension": "slint",
+            "program": "bin/slint-compiler",
+            "output": "{name}.h",
+            "arguments": [
+              "{input}",
+              "-o",
+              "{output}",
+              "--depfile",
+              "{depfile}",
+              "--embed-resources=embed-files",
+              "--style",
+              "material",
+              "--edition=1.19"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "allegro",
+      "version": "5.2.11.3",
+      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/allegro-5.2.11.3.tar.xz",
+      "sha256": "66f39d4c3753c45ac339776c7e74838605a3469b9163584e7a87ffc26dbe4cb1",
+      "sizeBytes": 1114796,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "allegro_acodec",
+          "allegro_audio",
+          "allegro_ttf",
+          "allegro_font",
+          "allegro_image",
+          "allegro_primitives",
+          "allegro_memfile",
+          "allegro_color",
+          "allegro_main",
+          "allegro"
+        ],
+        "runtimeLibraries": [
+          "lib/liballegro.so",
+          "lib/liballegro_main.so",
+          "lib/liballegro_color.so",
+          "lib/liballegro_memfile.so",
+          "lib/liballegro_primitives.so",
+          "lib/liballegro_image.so",
+          "lib/liballegro_font.so",
+          "lib/liballegro_ttf.so",
+          "lib/liballegro_audio.so",
+          "lib/liballegro_acodec.so"
+        ]
+      }
+    },
+    {
+      "name": "sqlite3",
+      "version": "3.55.0",
+      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/sqlite3-3.55.0.tar.xz",
+      "sha256": "f3f4ebb2e6d12dd5b8fece5d7d4418f637e53a02ca2698bfdb7a17df233be248",
+      "sizeBytes": 766172,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "sqlite3",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
       "name": "sdl3",
-      "version": "3.4.20",
+      "version": "3.4.22",
       "description": "Simple DirectMedia Layer 3 (Android backend, runs in the SDL host)",
       "architecture": "arm",
       "depends": [],
-      "downloadUrl": "asset:packages/arm/sdl3-3.4.20.tar.xz",
-      "sha256": "e5be86f2dbc9b0f9ed1c371d23ee5dc35b1f14d360f4bb124fc6d60285077be3",
-      "sizeBytes": 1075436,
+      "downloadUrl": "asset:packages/arm/sdl3-3.4.22.tar.xz",
+      "sha256": "4e0356b5e8a628c3822a82ffbcff5dd9cff39d7252e5eae39207fd3f408db04c",
+      "sizeBytes": 1078956,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -338,8 +674,8 @@
       "architecture": "arm",
       "depends": [],
       "downloadUrl": "asset:packages/arm/raylib-6.2.tar.xz",
-      "sha256": "05fb6ed9e2a8c8e03691be2e950b3cc175f7637a42f9b6375f7d897b4c78a64c",
-      "sizeBytes": 735280,
+      "sha256": "c2aa398c537b573f2cc7a1a71d1b172935f17322e5df520ed57db7b380894429",
+      "sizeBytes": 734656,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -365,13 +701,13 @@
     },
     {
       "name": "sfml",
-      "version": "3.0.2",
+      "version": "3.1.0",
       "description": "SFML 3: graphics, window, audio, network and system (NativeActivity)",
       "architecture": "arm",
       "depends": [],
-      "downloadUrl": "asset:packages/arm/sfml-3.0.2.tar.xz",
-      "sha256": "ef7d91fbb412bb7dbbd57c3780808ba9bcf2e3f6313a6c845c5bc78e4802bade",
-      "sizeBytes": 965928,
+      "downloadUrl": "asset:packages/arm/sfml-3.1.0.tar.xz",
+      "sha256": "5b2b62e60017b8c37ca4a017efb12ba45af3ca0370733bd492e894b58afc3c30",
+      "sizeBytes": 1861032,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -456,15 +792,15 @@
     },
     {
       "name": "sdl3-image",
-      "version": "3.4.8",
+      "version": "3.4.10",
       "description": "SDL3_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL textures",
       "architecture": "arm",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/arm/sdl3-image-3.4.8.tar.xz",
-      "sha256": "cd24b18f3ee395fb1ac6edba91e6115884a2159990e4a56982b86b8148330785",
-      "sizeBytes": 107700,
+      "downloadUrl": "asset:packages/arm/sdl3-image-3.4.10.tar.xz",
+      "sha256": "2a3d209fd821225853515810a2b2de2e6597b9c6e65300a0f83ca27d3305aaea",
+      "sizeBytes": 108172,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -491,8 +827,8 @@
         "sdl3"
       ],
       "downloadUrl": "asset:packages/arm/sdl3-ttf-3.2.2.tar.xz",
-      "sha256": "8bb449f16c9a7b9a11a11c497408601ff0fa08f1ac90da92cd59139337290e46",
-      "sizeBytes": 336868,
+      "sha256": "195fbb4911b91889d76604a79597daff396e0c953b9d923ef456ebffc415ebba",
+      "sizeBytes": 348292,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -512,15 +848,15 @@
     },
     {
       "name": "sdl3-mixer",
-      "version": "3.2.4",
+      "version": "3.2.6",
       "description": "SDL3_mixer: play WAV, OGG, MP3, FLAC and MIDI music and sounds",
       "architecture": "arm",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/arm/sdl3-mixer-3.2.4.tar.xz",
-      "sha256": "792db8d3134fa572177fb52dfcc444502445fd70b135c1011233061dc7d015a2",
-      "sizeBytes": 158032,
+      "downloadUrl": "asset:packages/arm/sdl3-mixer-3.2.6.tar.xz",
+      "sha256": "2caf8f850fb1eb07cddefe137f138a9caf94136edab5f57e60b2f471ddd99fb0",
+      "sizeBytes": 162808,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -540,13 +876,13 @@
     },
     {
       "name": "box2d",
-      "version": "2.4.1",
-      "description": "Box2D 2.4: 2D rigid body physics (C++)",
+      "version": "3.2.0",
+      "description": "Box2D 3: 2D rigid body physics (C API, works from C and C++)",
       "architecture": "arm",
       "depends": [],
-      "downloadUrl": "asset:packages/arm/box2d-2.4.1.tar.xz",
-      "sha256": "0e8e16c0518685a0ccf09cc433bf585a7db39c5f4fa8ff2f4e718d32677ba578",
-      "sizeBytes": 129084,
+      "downloadUrl": "asset:packages/arm/box2d-3.2.0.tar.xz",
+      "sha256": "2d3e17b57585610d6cd02852b3c4a61700cb818e3ce06ac697be1ec122bf8cb5",
+      "sizeBytes": 291944,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -557,7 +893,8 @@
           "lib"
         ],
         "linkLibraries": [
-          "box2d"
+          "box2d",
+          "m"
         ]
       }
     },
@@ -587,13 +924,13 @@
     },
     {
       "name": "lua",
-      "version": "5.4.9",
-      "description": "Lua 5.4 scripting language, embeddable from C and C++",
+      "version": "5.5.1",
+      "description": "Lua 5.5 scripting language, embeddable from C and C++",
       "architecture": "arm",
       "depends": [],
-      "downloadUrl": "asset:packages/arm/lua-5.4.9.tar.xz",
-      "sha256": "459db755956c7309393170f78a8df619fcd8cc9f081f99b6c11142415a214219",
-      "sizeBytes": 125204,
+      "downloadUrl": "asset:packages/arm/lua-5.5.1.tar.xz",
+      "sha256": "8256de05353d03b1165822035b9e2e2cebfbccdb0bd298cc3738a749c4e6349a",
+      "sizeBytes": 132424,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -610,14 +947,349 @@
       }
     },
     {
+      "name": "sdl2",
+      "version": "2.32.10",
+      "description": "Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/sdl2-2.32.10.tar.xz",
+      "sha256": "8b78ccfdf015b51765c863d57e5956444906c05bdee9522fb2ae5aac50f9fece",
+      "sizeBytes": 668900,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-image",
+      "version": "2.8.12",
+      "description": "SDL2_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL2 surfaces and textures",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/sdl2-image-2.8.12.tar.xz",
+      "sha256": "46aff200e049a1f274f6ea6e2842b04c1d9581020047ee81bbbc1666f5d42db1",
+      "sizeBytes": 88132,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_image"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_image.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-ttf",
+      "version": "2.24.0",
+      "description": "SDL2_ttf: TrueType text rendering for SDL2 (FreeType inside)",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/sdl2-ttf-2.24.0.tar.xz",
+      "sha256": "0a353d2da288c2e51df39c9ee5abdf0e48ac2892ef1c4a5ad98ae66a26bf87d7",
+      "sizeBytes": 332232,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_ttf"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_ttf.so"
+        ]
+      }
+    },
+    {
+      "name": "sdl2-mixer",
+      "version": "2.8.2",
+      "description": "SDL2_mixer: play WAV, OGG, MP3, FLAC and MIDI with SDL2",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/sdl2-mixer-2.8.2.tar.xz",
+      "sha256": "48451ca36c0c58c8d71279a5432353de18d9367a7160e51b0a49da2f9dce5b7c",
+      "sizeBytes": 150672,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include",
+          "include/SDL2"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "SDL2_mixer"
+        ],
+        "runtimeLibraries": [
+          "lib/libSDL2_mixer.so"
+        ]
+      }
+    },
+    {
+      "name": "imgui",
+      "version": "1.93.1",
+      "description": "Dear ImGui: immediate-mode GUI with SDL2, SDL3, OpenGL ES 3 and Vulkan backends (C++)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/imgui-1.93.1.tar.xz",
+      "sha256": "e193b24659f1f767684c80843191e52a6223ffa81f1d2cf14ec63eb5f16a78f5",
+      "sizeBytes": 814988,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "imgui"
+        ],
+        "compileFlags": [
+          "-DIMGUI_IMPL_OPENGL_ES3"
+        ]
+      }
+    },
+    {
+      "name": "vulkan",
+      "version": "ndk-r27c",
+      "description": "Vulkan 1.3 headers and loader stub (the driver comes with Android)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/vulkan-ndk-r27c.tar.xz",
+      "sha256": "43685f6b77936d46de7778cd3043a8231fdbda3ec669e4a8d58345a7bb80dff9",
+      "sizeBytes": 138180,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "vulkan",
+          "android",
+          "log",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "lvgl",
+      "version": "9.6.0",
+      "description": "LVGL 9: widgets for touch apps (buttons, lists, tabs, charts, keyboard...) on SDL2 (C)",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/lvgl-9.6.0.tar.xz",
+      "sha256": "0034c1ab7f7a38327f8b76b995b4a58c8de78572d176df1b8f073bbac46a4d63",
+      "sizeBytes": 1157504,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "lvgl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "ncursesw",
+      "version": "6.6",
+      "description": "ncurses 6: text user interfaces in the terminal (windows, colors, keys, mouse, menus, forms)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/ncursesw-6.6.tar.xz",
+      "sha256": "3d8ec8b7162e2370d4a8f2f55389b8ed3b1e18aed305bf70738f254999c343c2",
+      "sizeBytes": 226648,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "formw",
+          "menuw",
+          "panelw",
+          "ncursesw"
+        ]
+      }
+    },
+    {
+      "name": "slint",
+      "version": "1.19.1",
+      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
+      "architecture": "arm",
+      "depends": [
+        "sdl3"
+      ],
+      "downloadUrl": "asset:packages/arm/slint-1.19.1.tar.xz",
+      "sha256": "607c8d6a22df41f68b0a58e7160f9e6208a42b5e972e4bc021a3decdd7e3d6e2",
+      "sizeBytes": 5695184,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/slint"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "slint_cpp"
+        ],
+        "runtimeLibraries": [
+          "lib/libslint_cpp.so"
+        ],
+        "generators": [
+          {
+            "inputExtension": "slint",
+            "program": "bin/slint-compiler",
+            "output": "{name}.h",
+            "arguments": [
+              "{input}",
+              "-o",
+              "{output}",
+              "--depfile",
+              "{depfile}",
+              "--embed-resources=embed-files",
+              "--style",
+              "material",
+              "--edition=1.19"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "allegro",
+      "version": "5.2.11.3",
+      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/allegro-5.2.11.3.tar.xz",
+      "sha256": "db7d1008fa1116059c76d8d5aba3ff7922ce5dbadc8918f35c60cda7ef2dd542",
+      "sizeBytes": 1077472,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "allegro_acodec",
+          "allegro_audio",
+          "allegro_ttf",
+          "allegro_font",
+          "allegro_image",
+          "allegro_primitives",
+          "allegro_memfile",
+          "allegro_color",
+          "allegro_main",
+          "allegro"
+        ],
+        "runtimeLibraries": [
+          "lib/liballegro.so",
+          "lib/liballegro_main.so",
+          "lib/liballegro_color.so",
+          "lib/liballegro_memfile.so",
+          "lib/liballegro_primitives.so",
+          "lib/liballegro_image.so",
+          "lib/liballegro_font.so",
+          "lib/liballegro_ttf.so",
+          "lib/liballegro_audio.so",
+          "lib/liballegro_acodec.so"
+        ]
+      }
+    },
+    {
+      "name": "sqlite3",
+      "version": "3.55.0",
+      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/sqlite3-3.55.0.tar.xz",
+      "sha256": "de238f28c2535320cfa263f36610773f2819c327335300b9a03649b8934e8487",
+      "sizeBytes": 798720,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "sqlite3",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
       "name": "sdl3",
-      "version": "3.4.20",
+      "version": "3.4.22",
       "description": "Simple DirectMedia Layer 3 (Android backend, runs in the SDL host)",
       "architecture": "x86_64",
       "depends": [],
-      "downloadUrl": "asset:packages/x86_64/sdl3-3.4.20.tar.xz",
-      "sha256": "163771edec9a947b3d98658bd31eb9fff739b5b84310f5a85b0c240dfcc11d1e",
-      "sizeBytes": 1200632,
+      "downloadUrl": "asset:packages/x86_64/sdl3-3.4.22.tar.xz",
+      "sha256": "1ce7a579e452dc80eeee50839e84ba1b3b25ed2919d7643bfa9b52b5a17a1e27",
+      "sizeBytes": 1202592,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -642,8 +1314,8 @@
       "architecture": "x86_64",
       "depends": [],
       "downloadUrl": "asset:packages/x86_64/raylib-6.2.tar.xz",
-      "sha256": "000fc79aa22a488533c4bab083da70d36dfbd72288a87e688deb322f090ce340",
-      "sizeBytes": 775712,
+      "sha256": "8fba402df597f74c123db64e56e3667e26108982f337b4234fc69a46e12c97dd",
+      "sizeBytes": 775128,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -669,13 +1341,13 @@
     },
     {
       "name": "sfml",
-      "version": "3.0.2",
+      "version": "3.1.0",
       "description": "SFML 3: graphics, window, audio, network and system (NativeActivity)",
       "architecture": "x86_64",
       "depends": [],
-      "downloadUrl": "asset:packages/x86_64/sfml-3.0.2.tar.xz",
-      "sha256": "fcc5d09038d23bdff637387d50a29db7d43076ec37eadb5d9676d52cca31029f",
-      "sizeBytes": 1139720,
+      "downloadUrl": "asset:packages/x86_64/sfml-3.1.0.tar.xz",
+      "sha256": "e59993741fa85463575c5a410e7d52f19a9d9c0dcc3a98d0cedbacef1e980c40",
+      "sizeBytes": 2126744,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -760,15 +1432,15 @@
     },
     {
       "name": "sdl3-image",
-      "version": "3.4.8",
+      "version": "3.4.10",
       "description": "SDL3_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL textures",
       "architecture": "x86_64",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/x86_64/sdl3-image-3.4.8.tar.xz",
-      "sha256": "e77b298c9ac1098082b09ac722b73df73d60b6843c08a6e77299bccbdc53a9ff",
-      "sizeBytes": 125292,
+      "downloadUrl": "asset:packages/x86_64/sdl3-image-3.4.10.tar.xz",
+      "sha256": "be0e3f88481b7a2defc947e015bf4826a82f3ff66de5a76a792c7f459854786f",
+      "sizeBytes": 125512,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -795,8 +1467,8 @@
         "sdl3"
       ],
       "downloadUrl": "asset:packages/x86_64/sdl3-ttf-3.2.2.tar.xz",
-      "sha256": "c76e22196fee2116c1f8b4d45c38c63882d3394d1452f624711bd1ce89e2f184",
-      "sizeBytes": 388664,
+      "sha256": "c23fdb2a4fd70e92abbdb82b42f26b102d76ca53d4bf3915103df4fb9f4689b1",
+      "sizeBytes": 403656,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -816,15 +1488,15 @@
     },
     {
       "name": "sdl3-mixer",
-      "version": "3.2.4",
+      "version": "3.2.6",
       "description": "SDL3_mixer: play WAV, OGG, MP3, FLAC and MIDI music and sounds",
       "architecture": "x86_64",
       "depends": [
         "sdl3"
       ],
-      "downloadUrl": "asset:packages/x86_64/sdl3-mixer-3.2.4.tar.xz",
-      "sha256": "347d21c15f3c14d1e5902c426d40ace034469d28407d7c1a62e2b79b5458cbb8",
-      "sizeBytes": 173096,
+      "downloadUrl": "asset:packages/x86_64/sdl3-mixer-3.2.6.tar.xz",
+      "sha256": "5abed9f279a35513e3c726340a74815bf80a35c9d1104a3c3c89dfbfa3ff003c",
+      "sizeBytes": 178344,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -844,13 +1516,13 @@
     },
     {
       "name": "box2d",
-      "version": "2.4.1",
-      "description": "Box2D 2.4: 2D rigid body physics (C++)",
+      "version": "3.2.0",
+      "description": "Box2D 3: 2D rigid body physics (C API, works from C and C++)",
       "architecture": "x86_64",
       "depends": [],
-      "downloadUrl": "asset:packages/x86_64/box2d-2.4.1.tar.xz",
-      "sha256": "2db337d640a2c33a28ab0d444f1c506955bed76de1c4ae0b98bb18409f992c5f",
-      "sizeBytes": 132328,
+      "downloadUrl": "asset:packages/x86_64/box2d-3.2.0.tar.xz",
+      "sha256": "828ad34c4a35ed5f257f85cf7278daaa07090deea75f08c5c77b0aa2de1f1984",
+      "sizeBytes": 275524,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -861,7 +1533,8 @@
           "lib"
         ],
         "linkLibraries": [
-          "box2d"
+          "box2d",
+          "m"
         ]
       }
     },
@@ -891,13 +1564,13 @@
     },
     {
       "name": "lua",
-      "version": "5.4.9",
-      "description": "Lua 5.4 scripting language, embeddable from C and C++",
+      "version": "5.5.1",
+      "description": "Lua 5.5 scripting language, embeddable from C and C++",
       "architecture": "x86_64",
       "depends": [],
-      "downloadUrl": "asset:packages/x86_64/lua-5.4.9.tar.xz",
-      "sha256": "7b2e9fd4c4b6aacc8b8b12db74da88465d17b89ae795a6fd1e19a76222b4e0f0",
-      "sizeBytes": 136872,
+      "downloadUrl": "asset:packages/x86_64/lua-5.5.1.tar.xz",
+      "sha256": "68fb14c950214f643086640cb50ddaf28ef84bce16313cf6eda0df051cd49760",
+      "sizeBytes": 144996,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -914,472 +1587,14 @@
       }
     },
     {
-      "name": "glm",
-      "version": "1.0.1",
-      "description": "GLM: vector and matrix math for graphics (C++, header-only)",
-      "architecture": "all",
-      "depends": [],
-      "downloadUrl": "asset:packages/all/glm-1.0.1.tar.xz",
-      "sha256": "7c1ffe2fa8e2417af60074491e0f45d86887a49410b40c2c7c4aa0b74635a10a",
-      "sizeBytes": 165776,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ]
-      }
-    },
-    {
-      "name": "nlohmann-json",
-      "version": "3.11.3",
-      "description": "JSON for Modern C++: read and write JSON (header-only)",
-      "architecture": "all",
-      "depends": [],
-      "downloadUrl": "asset:packages/all/nlohmann-json-3.11.3.tar.xz",
-      "sha256": "e3d237de225ec70d5d42fb5386fc98826a7178cbbb78ef156345a726c36a282c",
-      "sizeBytes": 106784,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ]
-      }
-    },
-    {
-      "name": "raygui",
-      "version": "4.0",
-      "description": "raygui: immediate-mode buttons, sliders and windows for raylib (header-only)",
-      "architecture": "all",
-      "depends": [
-        "raylib"
-      ],
-      "downloadUrl": "asset:packages/all/raygui-4.0.tar.xz",
-      "sha256": "9a872b936a930dd06f40e9dabdabd2e3fd9c7188f530365ff5ca84f4e9e98510",
-      "sizeBytes": 41744,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ]
-      }
-    },
-    {
-      "name": "entt",
-      "version": "3.15.0",
-      "description": "EnTT: fast entity-component-system for games (C++17, header-only)",
-      "architecture": "all",
-      "depends": [],
-      "downloadUrl": "asset:packages/all/entt-3.15.0.tar.xz",
-      "sha256": "b9330b68babb47a9364df310af5f5be0d5e704c8038f8cfa2c895ec4ac387a7e",
-      "sizeBytes": 96912,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ]
-      }
-    },
-    {
-      "name": "miniaudio",
-      "version": "0.11.22",
-      "description": "miniaudio: sound playback and capture in one header (C)",
-      "architecture": "all",
-      "depends": [],
-      "downloadUrl": "asset:packages/all/miniaudio-0.11.22.tar.xz",
-      "sha256": "6fa9af89c263835af6eeb785aa8ce5d66f452c655f41bab9422bf87c98edfee0",
-      "sizeBytes": 448440,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "OpenSLES",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "stb",
-      "version": "2025",
-      "description": "stb: image, font, Ogg Vorbis and noise single-file libraries (C)",
-      "architecture": "all",
-      "depends": [],
-      "downloadUrl": "asset:packages/all/stb-2025.tar.xz",
-      "sha256": "95ff139307e98b256de3a88704fffdf97340e6cf947c4cb19c788d973269da16",
-      "sizeBytes": 183720,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ]
-      }
-    },
-    {
-      "name": "sdl2",
-      "version": "2.32.10",
-      "description": "Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/sdl2-2.32.10.tar.xz",
-      "sha256": "f20723608229f3afb6bd49a1120ba511a2083e79dc51f3ee975bc0c94b7da2c8",
-      "sizeBytes": 673288,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-image",
-      "version": "2.8.12",
-      "description": "SDL2_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL2 surfaces and textures",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/aarch64/sdl2-image-2.8.12.tar.xz",
-      "sha256": "6af290f6fc9da31d4d1dc87c11a877b2e5ebaefd2dd8101c7f5a41c9a819a378",
-      "sizeBytes": 94912,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_image"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_image.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-ttf",
-      "version": "2.24.0",
-      "description": "SDL2_ttf: TrueType text rendering for SDL2 (FreeType inside)",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/aarch64/sdl2-ttf-2.24.0.tar.xz",
-      "sha256": "66b679b05f3b61d1aa0fa26d870be3fad51a9d4f9b21540144100f4840ba6621",
-      "sizeBytes": 336496,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_ttf"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_ttf.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-mixer",
-      "version": "2.8.2",
-      "description": "SDL2_mixer: play WAV, OGG, MP3, FLAC and MIDI with SDL2",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/aarch64/sdl2-mixer-2.8.2.tar.xz",
-      "sha256": "a1cb42534a4d7064db2ce18102aee180713f44246666b4d4a19c41e69ed1202a",
-      "sizeBytes": 150612,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_mixer"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_mixer.so"
-        ]
-      }
-    },
-    {
-      "name": "imgui",
-      "version": "1.92.2b",
-      "description": "Dear ImGui: immediate-mode GUI with SDL2, SDL3, OpenGL ES 3 and Vulkan backends (C++)",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/imgui-1.92.2b.tar.xz",
-      "sha256": "34f2c7adbb201b8c89b446e91b320b123d2d771ba4531af7643ff5941d58e323",
-      "sizeBytes": 689340,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "imgui"
-        ],
-        "compileFlags": [
-          "-DIMGUI_IMPL_OPENGL_ES3"
-        ]
-      }
-    },
-    {
-      "name": "vulkan",
-      "version": "ndk-r27c",
-      "description": "Vulkan 1.3 headers and loader stub (the driver comes with Android)",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/vulkan-ndk-r27c.tar.xz",
-      "sha256": "7f4ee33d3c2db70496bfbdf2d9397d8254bda8ac39487876fd08a1c0f0002bfe",
-      "sizeBytes": 138636,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "vulkan",
-          "android",
-          "log",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "sdl2",
-      "version": "2.32.10",
-      "description": "Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/sdl2-2.32.10.tar.xz",
-      "sha256": "6e83c104d76304d5e769e7367af1670bb174358561aa6da338f8b0d0ff0b5bba",
-      "sizeBytes": 668240,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-image",
-      "version": "2.8.12",
-      "description": "SDL2_image: load PNG, JPEG, GIF, BMP, QOI, SVG... into SDL2 surfaces and textures",
-      "architecture": "arm",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/arm/sdl2-image-2.8.12.tar.xz",
-      "sha256": "88c525506d8291e115e80e0beb25d45785d18360c72e400bb8e4859012922370",
-      "sizeBytes": 88084,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_image"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_image.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-ttf",
-      "version": "2.24.0",
-      "description": "SDL2_ttf: TrueType text rendering for SDL2 (FreeType inside)",
-      "architecture": "arm",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/arm/sdl2-ttf-2.24.0.tar.xz",
-      "sha256": "90069d106f68feb4199c4acb47dc1ec0729cd99d746eca88ad3943699aacb81b",
-      "sizeBytes": 321056,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_ttf"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_ttf.so"
-        ]
-      }
-    },
-    {
-      "name": "sdl2-mixer",
-      "version": "2.8.2",
-      "description": "SDL2_mixer: play WAV, OGG, MP3, FLAC and MIDI with SDL2",
-      "architecture": "arm",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/arm/sdl2-mixer-2.8.2.tar.xz",
-      "sha256": "ada7fd134471d2438d286b0eff66aa3d0251907ff0616122e5c48bdfdcd3df46",
-      "sizeBytes": 150684,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include",
-          "include/SDL2"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "SDL2_mixer"
-        ],
-        "runtimeLibraries": [
-          "lib/libSDL2_mixer.so"
-        ]
-      }
-    },
-    {
-      "name": "imgui",
-      "version": "1.92.2b",
-      "description": "Dear ImGui: immediate-mode GUI with SDL2, SDL3, OpenGL ES 3 and Vulkan backends (C++)",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/imgui-1.92.2b.tar.xz",
-      "sha256": "bb1fec6bb6e773e183a1571126b1fb2381d47067ff1dd7f5d35a897184c6f576",
-      "sizeBytes": 748144,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "imgui"
-        ],
-        "compileFlags": [
-          "-DIMGUI_IMPL_OPENGL_ES3"
-        ]
-      }
-    },
-    {
-      "name": "vulkan",
-      "version": "ndk-r27c",
-      "description": "Vulkan 1.3 headers and loader stub (the driver comes with Android)",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/vulkan-ndk-r27c.tar.xz",
-      "sha256": "43685f6b77936d46de7778cd3043a8231fdbda3ec669e4a8d58345a7bb80dff9",
-      "sizeBytes": 138180,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "vulkan",
-          "android",
-          "log",
-          "m"
-        ]
-      }
-    },
-    {
       "name": "sdl2",
       "version": "2.32.10",
       "description": "Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
       "architecture": "x86_64",
       "depends": [],
       "downloadUrl": "asset:packages/x86_64/sdl2-2.32.10.tar.xz",
-      "sha256": "825b3a8af8f16311c54a30851e25632b4600d98e78e6c0dd8b0994fb54ce88d6",
-      "sizeBytes": 746524,
+      "sha256": "871b0548c368d3bb377b30f77a7aee1dc21e681aab6ce9d2be499c6bccd10764",
+      "sizeBytes": 746764,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1407,8 +1622,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/x86_64/sdl2-image-2.8.12.tar.xz",
-      "sha256": "47014ae03c3d0b2457c1aec626dca09705b57724e7e8dd52c5049727a36ef614",
-      "sizeBytes": 105332,
+      "sha256": "71cf390b2ac96b2d71258a6e495c0729a9ed7214ac2eb6c2153d9a8e96bb8885",
+      "sizeBytes": 105496,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1436,8 +1651,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/x86_64/sdl2-ttf-2.24.0.tar.xz",
-      "sha256": "64df05dda923c79d6c2b8c6da7a654aea97b591dde01fa43823e9c5d5f750741",
-      "sizeBytes": 375588,
+      "sha256": "0afbc89f6423d76b794691b7b4ee7f681ad945e30b59778e2d108c37a01425ee",
+      "sizeBytes": 390260,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1465,8 +1680,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/x86_64/sdl2-mixer-2.8.2.tar.xz",
-      "sha256": "596f1f01e37d02275036c7fbeb20e6ceb2821a29d8c20639299de79fc4918310",
-      "sizeBytes": 164884,
+      "sha256": "3c362841c501c2e9d8f306f778cf4075bd0f8108491c64801aab408892242bd2",
+      "sizeBytes": 164976,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1487,13 +1702,13 @@
     },
     {
       "name": "imgui",
-      "version": "1.92.2b",
+      "version": "1.93.1",
       "description": "Dear ImGui: immediate-mode GUI with SDL2, SDL3, OpenGL ES 3 and Vulkan backends (C++)",
       "architecture": "x86_64",
       "depends": [],
-      "downloadUrl": "asset:packages/x86_64/imgui-1.92.2b.tar.xz",
-      "sha256": "a338ebb98f4ce86028f2aeae47b37553cf3e9d7510e302d030b4b20c9a573cfc",
-      "sizeBytes": 747508,
+      "downloadUrl": "asset:packages/x86_64/imgui-1.93.1.tar.xz",
+      "sha256": "91aa87afecd776bf9166a6cf1a0c655db32a39fd4130b6b8620c1a9e911d209c",
+      "sizeBytes": 818980,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1538,133 +1753,6 @@
       }
     },
     {
-      "name": "sqlite3",
-      "version": "3.54.1",
-      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/sqlite3-3.54.1.tar.xz",
-      "sha256": "984a16c7c0506aa69e07ccea81870438ccb10204c4d8582d4955eccdf393a14e",
-      "sizeBytes": 752060,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "sqlite3",
-          "dl",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "sqlite3",
-      "version": "3.54.1",
-      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/sqlite3-3.54.1.tar.xz",
-      "sha256": "e4f569a7f740e8e2c0e40c6ff03c41e8a366482e98070b987fc38cf2e572a642",
-      "sizeBytes": 782576,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "sqlite3",
-          "dl",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "sqlite3",
-      "version": "3.54.1",
-      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
-      "architecture": "x86_64",
-      "depends": [],
-      "downloadUrl": "asset:packages/x86_64/sqlite3-3.54.1.tar.xz",
-      "sha256": "427a8812fecc9b9139eae27483939aeb2094af6a229712b0fad365852c670c2c",
-      "sizeBytes": 833324,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "sqlite3",
-          "dl",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "lvgl",
-      "version": "9.6.0",
-      "description": "LVGL 9: widgets for touch apps (buttons, lists, tabs, charts, keyboard...) on SDL2 (C)",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/aarch64/lvgl-9.6.0.tar.xz",
-      "sha256": "cd49ba7f609e97be36d5bd5e6eae0ea3554255b724264d595184fe441c1599b3",
-      "sizeBytes": 1144852,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "lvgl",
-          "m"
-        ]
-      }
-    },
-    {
-      "name": "lvgl",
-      "version": "9.6.0",
-      "description": "LVGL 9: widgets for touch apps (buttons, lists, tabs, charts, keyboard...) on SDL2 (C)",
-      "architecture": "arm",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/arm/lvgl-9.6.0.tar.xz",
-      "sha256": "5516f72a1f353bed89a2ff52559615a0cba05d712a7aefcc4daf976254776393",
-      "sizeBytes": 1157596,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "lvgl",
-          "m"
-        ]
-      }
-    },
-    {
       "name": "lvgl",
       "version": "9.6.0",
       "description": "LVGL 9: widgets for touch apps (buttons, lists, tabs, charts, keyboard...) on SDL2 (C)",
@@ -1673,8 +1761,8 @@
         "sdl2"
       ],
       "downloadUrl": "asset:packages/x86_64/lvgl-9.6.0.tar.xz",
-      "sha256": "e87b73975812152f777df2eacaa2fa99977415081a34e05269da5a7c36c0ba4c",
-      "sizeBytes": 1182160,
+      "sha256": "82e8d6251e919ff3d251ca803a0dad69053e8070f84265c00a080d76ac068a54",
+      "sizeBytes": 1182336,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1687,58 +1775,6 @@
         "linkLibraries": [
           "lvgl",
           "m"
-        ]
-      }
-    },
-    {
-      "name": "ncursesw",
-      "version": "6.6",
-      "description": "ncurses 6: text user interfaces in the terminal (windows, colors, keys, mouse, menus, forms)",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/ncursesw-6.6.tar.xz",
-      "sha256": "07be572b6ce429bbb09061f12c02bc995a717536e667a394a595e9909e6ad168",
-      "sizeBytes": 227304,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "formw",
-          "menuw",
-          "panelw",
-          "ncursesw"
-        ]
-      }
-    },
-    {
-      "name": "ncursesw",
-      "version": "6.6",
-      "description": "ncurses 6: text user interfaces in the terminal (windows, colors, keys, mouse, menus, forms)",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/ncursesw-6.6.tar.xz",
-      "sha256": "fd30fe24f5951908e96eb50b5971914e3b30a3c43b8feeb3010049156339b9ee",
-      "sizeBytes": 225976,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "formw",
-          "menuw",
-          "panelw",
-          "ncursesw"
         ]
       }
     },
@@ -1749,8 +1785,8 @@
       "architecture": "x86_64",
       "depends": [],
       "downloadUrl": "asset:packages/x86_64/ncursesw-6.6.tar.xz",
-      "sha256": "9680ad1b8be525fe7127a93c18ba685b147893d8bd9d5df1af88cf00414b7a79",
-      "sizeBytes": 229916,
+      "sha256": "3c65bf4396e00cd8cc062392789dc96e2194b21948a787ee6821cd15c8b5cac7",
+      "sizeBytes": 231104,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -1765,98 +1801,6 @@
           "menuw",
           "panelw",
           "ncursesw"
-        ]
-      }
-    },
-    {
-      "name": "slint",
-      "version": "1.19.1",
-      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl3"
-      ],
-      "downloadUrl": "asset:packages/aarch64/slint-1.19.1.tar.xz",
-      "sha256": "6e513d336de925b9e3a969c6fdfbef67c8a3956554ff481906132d1af9f4f6a3",
-      "sizeBytes": 5659632,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include/slint"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "slint_cpp"
-        ],
-        "runtimeLibraries": [
-          "lib/libslint_cpp.so"
-        ],
-        "generators": [
-          {
-            "inputExtension": "slint",
-            "program": "bin/slint-compiler",
-            "output": "{name}.h",
-            "arguments": [
-              "{input}",
-              "-o",
-              "{output}",
-              "--depfile",
-              "{depfile}",
-              "--embed-resources=embed-files",
-              "--style",
-              "material",
-              "--edition=1.19"
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "name": "slint",
-      "version": "1.19.1",
-      "description": "Slint: declarative UI in .slint files with a C++ API (software renderer on SDL3, slint_nativeforge.h)",
-      "architecture": "arm",
-      "depends": [
-        "sdl3"
-      ],
-      "downloadUrl": "asset:packages/arm/slint-1.19.1.tar.xz",
-      "sha256": "607c8d6a22df41f68b0a58e7160f9e6208a42b5e972e4bc021a3decdd7e3d6e2",
-      "sizeBytes": 5695184,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include/slint"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "slint_cpp"
-        ],
-        "runtimeLibraries": [
-          "lib/libslint_cpp.so"
-        ],
-        "generators": [
-          {
-            "inputExtension": "slint",
-            "program": "bin/slint-compiler",
-            "output": "{name}.h",
-            "arguments": [
-              "{input}",
-              "-o",
-              "{output}",
-              "--depfile",
-              "{depfile}",
-              "--embed-resources=embed-files",
-              "--style",
-              "material",
-              "--edition=1.19"
-            ]
-          }
         ]
       }
     },
@@ -1908,107 +1852,15 @@
     },
     {
       "name": "allegro",
-      "version": "5.2.10.1",
-      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
-      "architecture": "aarch64",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/aarch64/allegro-5.2.10.1.tar.xz",
-      "sha256": "88b9fe31739d77cf561c2b74311649de2fb568f92e8e586b793f738ede3bcaa6",
-      "sizeBytes": 1096760,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "allegro_acodec",
-          "allegro_audio",
-          "allegro_ttf",
-          "allegro_font",
-          "allegro_image",
-          "allegro_primitives",
-          "allegro_memfile",
-          "allegro_color",
-          "allegro_main",
-          "allegro"
-        ],
-        "runtimeLibraries": [
-          "lib/liballegro.so",
-          "lib/liballegro_main.so",
-          "lib/liballegro_color.so",
-          "lib/liballegro_memfile.so",
-          "lib/liballegro_primitives.so",
-          "lib/liballegro_image.so",
-          "lib/liballegro_font.so",
-          "lib/liballegro_ttf.so",
-          "lib/liballegro_audio.so",
-          "lib/liballegro_acodec.so"
-        ]
-      }
-    },
-    {
-      "name": "allegro",
-      "version": "5.2.10.1",
-      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
-      "architecture": "arm",
-      "depends": [
-        "sdl2"
-      ],
-      "downloadUrl": "asset:packages/arm/allegro-5.2.10.1.tar.xz",
-      "sha256": "db2c4ca085d784030dc840bf1828efb0f31eed4472161d9895b129906e337832",
-      "sizeBytes": 1058512,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "allegro_acodec",
-          "allegro_audio",
-          "allegro_ttf",
-          "allegro_font",
-          "allegro_image",
-          "allegro_primitives",
-          "allegro_memfile",
-          "allegro_color",
-          "allegro_main",
-          "allegro"
-        ],
-        "runtimeLibraries": [
-          "lib/liballegro.so",
-          "lib/liballegro_main.so",
-          "lib/liballegro_color.so",
-          "lib/liballegro_memfile.so",
-          "lib/liballegro_primitives.so",
-          "lib/liballegro_image.so",
-          "lib/liballegro_font.so",
-          "lib/liballegro_ttf.so",
-          "lib/liballegro_audio.so",
-          "lib/liballegro_acodec.so"
-        ]
-      }
-    },
-    {
-      "name": "allegro",
-      "version": "5.2.10.1",
+      "version": "5.2.11.3",
       "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
       "architecture": "x86_64",
       "depends": [
         "sdl2"
       ],
-      "downloadUrl": "asset:packages/x86_64/allegro-5.2.10.1.tar.xz",
-      "sha256": "ce937ecbdc29ebf5d2cf8c0fc92103a1d3dbf77fcc796950bb9240d770d5e837",
-      "sizeBytes": 1191492,
+      "downloadUrl": "asset:packages/x86_64/allegro-5.2.11.3.tar.xz",
+      "sha256": "f2325ccf14b366fc291a578f178820155b098771b800d65218292b68e90be766",
+      "sizeBytes": 1222672,
       "format": "tar.xz",
       "target": "isolated",
       "build": {
@@ -2041,6 +1893,157 @@
           "lib/liballegro_ttf.so",
           "lib/liballegro_audio.so",
           "lib/liballegro_acodec.so"
+        ]
+      }
+    },
+    {
+      "name": "sqlite3",
+      "version": "3.55.0",
+      "description": "SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
+      "architecture": "x86_64",
+      "depends": [],
+      "downloadUrl": "asset:packages/x86_64/sqlite3-3.55.0.tar.xz",
+      "sha256": "563900a9ae8df69d3947de2caa91feec2ffc3360529bacce2ce02baa18ce92e6",
+      "sizeBytes": 850312,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "sqlite3",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "glm",
+      "version": "1.0.3",
+      "description": "GLM: vector and matrix math for graphics (C++, header-only)",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/glm-1.0.3.tar.xz",
+      "sha256": "eb540cbb86d41eec6eb8255d7f3f6cbf5263e66960839b62b7da24408db6775c",
+      "sizeBytes": 170968,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ]
+      }
+    },
+    {
+      "name": "nlohmann-json",
+      "version": "3.12.0",
+      "description": "JSON for Modern C++: read and write JSON (header-only)",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/nlohmann-json-3.12.0.tar.xz",
+      "sha256": "0c4fa90e52118e3b7c83977de80891d8db9a0df9fe9e8af6a4a7458c77b688f4",
+      "sizeBytes": 110204,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ]
+      }
+    },
+    {
+      "name": "raygui",
+      "version": "5.0",
+      "description": "raygui: immediate-mode buttons, sliders and windows for raylib (header-only)",
+      "architecture": "all",
+      "depends": [
+        "raylib"
+      ],
+      "downloadUrl": "asset:packages/all/raygui-5.0.tar.xz",
+      "sha256": "84390c674bb4c8278884bdd0d756ea49e0b762e035123a622ee4b77185c430dd",
+      "sizeBytes": 48616,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ]
+      }
+    },
+    {
+      "name": "entt",
+      "version": "4.0.0",
+      "description": "EnTT: fast entity-component-system for games (C++20, header-only)",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/entt-4.0.0.tar.xz",
+      "sha256": "51cfb044c5bf3e08adb0034205d00c52b20313c957b314269f10ef91583a2d11",
+      "sizeBytes": 97168,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ]
+      }
+    },
+    {
+      "name": "miniaudio",
+      "version": "0.11.26",
+      "description": "miniaudio: sound playback and capture in one header (C)",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/miniaudio-0.11.26.tar.xz",
+      "sha256": "291d3f8c8f74514acc1e0c4b4330e2a4bf55690926fc00c1a6dae88424712c23",
+      "sizeBytes": 461316,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "OpenSLES",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "stb",
+      "version": "2025",
+      "description": "stb: image, font, Ogg Vorbis and noise single-file libraries (C)",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/stb-2025.tar.xz",
+      "sha256": "e575c62172f6f6775dfca0ca2927b99409e8dd160650a153ca4d70b7a9b0a6c1",
+      "sizeBytes": 189880,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
         ]
       }
     }
