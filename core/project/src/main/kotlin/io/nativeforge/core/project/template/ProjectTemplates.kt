@@ -208,6 +208,20 @@ object ProjectTemplates {
             sources = { mapOf("src/main.cpp" to TemplateSources.SFML) },
         ),
         SimpleTemplate(
+            id = "allegro",
+            displayName = "Allegro game",
+            description = "Bouncing balls with Allegro 5: timer, events, shapes and text.",
+            details = "Allegro 5.2 with its classic game loop: a 60 Hz timer, an event queue for taps, clicks and " +
+                "keys, the primitives add-on for shapes and the TTF add-on for text. Tap to add a ball. The image, " +
+                "audio, acodec and color add-ons are included too. Runs in the SDL2 host; main(int argc, char **argv) " +
+                "works as on the desktop.",
+            category = TemplateCategory.GRAPHICS,
+            runtime = RuntimeKind.SDL2,
+            languages = C_AND_CPP,
+            packages = listOf("sdl2", "allegro"),
+            sources = { language -> resourceSources(language, "allegro") },
+        ),
+        SimpleTemplate(
             id = "opengles",
             displayName = "OpenGL ES 3",
             description = "Raw EGL and OpenGL ES with native_app_glue.",

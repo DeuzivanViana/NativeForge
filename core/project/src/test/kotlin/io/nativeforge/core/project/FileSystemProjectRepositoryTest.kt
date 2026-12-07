@@ -94,6 +94,24 @@ class FileSystemProjectRepositoryTest {
     }
 
     @Test
+    fun `allegro template runs in the SDL2 host in C and C++`() {
+        val template = ProjectTemplates.byId("allegro")!!
+        assertEquals(RuntimeKind.SDL2, template.runtime)
+        assertEquals(listOf("sdl2", "allegro"), template.requiredPackages)
+        listOf(Language.C to "src/main.c", Language.CPP to "src/main.cpp").forEach { (language, path) ->
+            val generated = template.generate("Bouncy", ProjectOptions(language = language, buildSystem = BuildSystemKind.SINGLE))
+            val source = generated.files.getValue(path)
+            assertTrue("#include <allegro5/allegro.h>" in source, path)
+            assertTrue("#include <allegro5/allegro_primitives.h>" in source, path)
+            // The packaged allegro.h turns this main() into SDL_main, which the SDL2 host calls.
+            assertTrue(Regex("""int main\(int argc, char ?\*\*? ?\*?argv\)""").containsMatchIn(source), path)
+            assertTrue("Hello from Bouncy!" in source, path)
+            assertEquals(listOf("sdl2", "allegro"), generated.config.packages)
+            assertEquals(RuntimeKind.SDL2, generated.config.runtime)
+        }
+    }
+
+    @Test
     fun `console templates cover ncurses, modules and unit tests in C and C++`() {
         val console = ProjectTemplates.all.filter { it.category == TemplateCategory.CONSOLE }.map { it.id }
         assertEquals(listOf("console", "ncurses-tui", "multi-file", "unit-tests"), console)

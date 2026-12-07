@@ -1,5 +1,19 @@
 # Roadmap
 
+## Unreleased
+
+* New bundled library `allegro`: [Allegro](https://liballeg.org) 5.2.10 with the primitives,
+  image (BMP, PCX, TGA, DDS, PNG, JPEG), font, TTF, audio, acodec (WAV, Ogg Vorbis, FLAC, MP3),
+  color, memfile and main add-ons, as one shared library each. Allegro's own Android port needs
+  its Java activity, so NativeForge builds Allegro's SDL2 backend and programs run in the SDL2
+  host; `allegro5/allegro.h` renames `main(int argc, char **argv)` to `SDL_main` there, so
+  desktop Allegro code builds unchanged. `find_package(Allegro)` and the `allegro*-5`
+  pkg-config files also work.
+* New "Allegro game" template in C and C++: bouncing balls with a 60 Hz timer, an event queue
+  for taps, clicks and keys, shapes from the primitives add-on and text from the TTF add-on
+  (Android's Roboto). Its CMakeLists.txt and Makefile find Allegro with pkg-config on desktop
+  systems.
+
 ## 0.15.0 — performance overlay, new project screen
 
 * Performance overlay, per project (Build settings › Run as › Performance overlay, saved as

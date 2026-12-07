@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Piano
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsBasketball
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
@@ -615,6 +616,7 @@ private fun templateIcon(template: ProjectTemplate): ImageVector = when (templat
     "imgui" -> Icons.Filled.Dashboard
     "vulkan" -> Icons.Filled.Bolt
     "sfml" -> Icons.Filled.Brush
+    "allegro" -> Icons.Filled.SportsBasketball
     "opengles" -> Icons.Filled.Gradient
     "slint" -> Icons.Filled.Palette
     "slint-dashboard" -> Icons.Filled.Speed
