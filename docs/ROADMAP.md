@@ -1,5 +1,25 @@
 # Roadmap
 
+## 0.15.2 — export fixes for package libraries
+
+* Exported programs that use bundled libraries no longer stop with `library "….so" not found`
+  (the ncurses example needed `libformw.so.6`). `clang.cfg` puts the toolchain's `-L` before
+  every command line flag, so `-l<name>` found Termux's shared copy, which runs in the IDE
+  through the rpath but is not in the APK. `core/build` `PackageLibraries` now links each
+  package library by the path of its file in the package (`lib<name>.so` with a soname, else
+  `lib<name>.a`) in the built-in build, CMake (`CMAKE_*_STANDARD_LIBRARIES`,
+  `NATIVEFORGE_LIBRARIES`), Make (`LDLIBS`) and the `cc` wrapper, which also swaps a
+  Makefile's own `-l<name>`. `-lz` links Android's `libz.so` instead of Termux's `libz.so.1`.
+* Export installs the project's missing packages before building, as the editor's build does,
+  instead of silently using Termux's headers and libraries.
+* The exporter refuses a program whose `DT_NEEDED` entries nothing in the app or Android
+  provides, with a message naming the library, instead of an APK that cannot start.
+  `ElfDynamicInfo` and the Android system library list move to `core/toolchain`.
+* Tests: `BundledLibrariesTest` checks every bundled archive for every ABI (link names exist
+  or are system libraries, shared libraries have their file name as soname, and their
+  `DT_NEEDED` entries are bundled or part of Android); the emulator smoke test links an
+  ncurses + zlib program with the real Termux clang and fails if it needs anything else.
+
 ## 0.15.1 — Allegro, NFC example, terminal tabs, one APK per architecture
 
 * Terminal sessions: the terminal button opens shells in tabs. Add one with +, tap a tab to

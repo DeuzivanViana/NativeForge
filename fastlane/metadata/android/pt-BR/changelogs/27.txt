@@ -1,0 +1,3 @@
+• Correção na exportação: apps exportados não fecham mais com "library not found" (ex.: ncurses). Bibliotecas dos pacotes são ligadas pelo arquivo exato, nunca pelas cópias do Termux, e a zlib vem do Android
+• A exportação instala antes os pacotes que faltam no projeto, como o build
+• A exportação recusa um programa que precisa de uma biblioteca que o APK não tem, com uma mensagem clara
