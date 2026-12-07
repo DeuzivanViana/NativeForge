@@ -3,7 +3,7 @@ name: Allegro repro (temporary)
 on:
   push:
     branches: [claude/project-thread-npzzrs]
-    paths: [".github/allegro-repro/**", ".github/workflows/allegro-repro.yml", ".github/scripts/allegro-repro.sh"]
+    paths: [".github/allegro-repro/**", ".github/workflows/allegro-repro.yml", ".github/scripts/allegro-repro.sh", "feature/runner/**", "app/bundled-packages/**"]
 
 permissions:
   contents: read

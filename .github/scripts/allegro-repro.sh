@@ -24,7 +24,8 @@ for spec in "$dir"/spec-*.json; do
     echo "t=${s}s runner pid: $(adb shell pidof $pkg:runner | tr -d '\r')"
     [ $s = 4 ] && adb exec-out screencap -p > "$RUNNER_TEMP/$name.png"
   done
-  adb logcat -d -v time | grep -v -E "^\S+ \S+ [VD]/" | grep -i -E "NFDIAG|SDL|allegro|nativeforge|runner|DEBUG|crash|fatal|signal|linker|AndroidRuntime|libc|Abort|backtrace|#[0-9]+ pc" | tail -150
+  echo "error file:"; adb shell cat $dest/err-${name#spec-}.txt 2>&1
+  adb logcat -d -v time | grep -v -E "^\S+ \S+ [VD]/" | grep -i -E "NFDIAG|Program|SDL|allegro|nativeforge|runner|DEBUG|crash|fatal|signal|linker|AndroidRuntime|libc|Abort|backtrace|#[0-9]+ pc" | tail -150
   adb shell am force-stop $pkg
   echo "::endgroup::"
 done

@@ -28,6 +28,7 @@ progs = {
     "example-c": (cc, tpl / "allegro/main.c", "c17"),
     "example-cpp": (cxx, tpl / "allegro/main.cpp", "c++20"),
     "sdl2-control": (cc, tpl / "sdl2/main.c", "c17"),
+    "crash": (cc, repo / ".github/allegro-repro/crash.c", "c17"),
 }
 link = [f"-L{ald}/lib", f"-L{sdld}/lib"] + [f"-l{l}" for l in al["build"]["linkLibraries"]] + ["-lSDL2", "-llog", "-lm"]
 dest = "/data/data/io.github.deuzivanviana.nativeforge/files/allegro-repro"
@@ -41,6 +42,6 @@ for name, (comp, src, std) in progs.items():
     print(" ".join(cmd)); subprocess.run(cmd, check=True)
     spec = dict(runtime="sdl2", program=f"{dest}/lib{name}.so",
                 preloadLibraries=[f"{dest}/{l}" for l in libs], workingDirectory=dest,
-                environment={"HOME": dest, "TMPDIR": dest})
+                environment={"HOME": dest, "TMPDIR": dest, "NATIVEFORGE_ERROR_FILE": f"{dest}/err-{name}.txt"})
     (out / f"spec-{name}.json").write_text(json.dumps(spec))
 print(sorted(os.listdir(out)))
