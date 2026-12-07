@@ -1,0 +1,207 @@
+package io.nativeforge.app.ui.workspace
+
+import io.nativeforge.app.R
+import io.nativeforge.app.di.AppContainer
+import io.nativeforge.core.build.BuildService
+import io.nativeforge.core.build.diagnostics.Diagnostic
+import io.nativeforge.core.build.model.BuildArtifact
+import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.model.BuildRequest
+import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.packages.PackageManager
+import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectConfig
+import io.nativeforge.core.toolchain.Toolchain
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Build and run: installs missing libraries, builds, fills the output panel ([log]) and the
+ * diagnostics list, and reports why a program stopped. Also the Libraries dialog, which edits
+ * the project's packages and installs them.
+ *
+ * @param updateBundledPackages updates outdated bundled libraries; returns their names.
+ */
+internal class WorkspaceBuild(
+    private val host: WorkspaceHost,
+    private val config: WorkspaceConfig,
+    private val intel: WorkspaceIntel,
+    private val buildService: BuildService,
+    private val packageManager: PackageManager,
+    private val toolchain: Toolchain,
+    private val updateBundledPackages: suspend () -> List<String>,
+) {
+    private val state get() = host.state
+    private val strings get() = host.strings
+    private val output = BuildLog(host.scope)
+
+    /** Build output, apart from the screen state so that a fast build only recomposes the output panel. */
+    val log: StateFlow<List<LogLine>> get() = output.lines
+    private var job: Job? = null
+    private var lastArtifact: BuildArtifact? = null
+
+    /**
+     * Saves, re-reads nativeforge.json, installs missing packages, builds, and optionally runs
+     * the program. Every field of the file (orientation, arguments, flags, libraries…) applies
+     * to this build and run, even when it was edited while the project was open.
+     */
+    fun build(runAfterBuild: Boolean, onRun: (Project, BuildArtifact) -> Unit) {
+        if (host.project == null) return
+        if (job?.isActive == true) return
+        job = host.scope.launch {
+            host.saveAll()
+            output.clear()
+            state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
+
+            val project = when (val fresh = config.reload()) {
+                is Outcome.Success -> fresh.value
+                is Outcome.Failure -> {
+                    output.append(fresh.error.message, true)
+                    output.append(strings.get(R.string.build_log_fix_config, ProjectConfig.FILE_NAME), false)
+                    output.flush()
+                    state.update { it.copy(buildStatus = BuildStatus.FAILED) }
+                    return@launch
+                }
+            }
+
+            if (!installMissingPackages(project)) {
+                state.update { it.copy(buildStatus = BuildStatus.FAILED) }
+                return@launch
+            }
+
+            val request = BuildRequest(
+                project = project,
+                toolchain = toolchain,
+                dependencies = packageManager.nativeDependencies(project.config.packages),
+            )
+            buildService.build(request).collect(::onBuildEvent)
+
+            val artifact = lastArtifact
+            if (runAfterBuild && artifact != null && state.value.buildStatus == BuildStatus.SUCCEEDED) {
+                onRun(project, artifact)
+            }
+        }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        state.update { it.copy(buildStatus = BuildStatus.IDLE) }
+        output.append(strings.get(R.string.build_log_cancelled), true)
+    }
+
+    private suspend fun installMissingPackages(project: Project): Boolean {
+        updateBundledPackages().takeIf { it.isNotEmpty() }?.let { output.append(strings.get(R.string.home_updated_libraries, it.joinToString()), false) }
+        val missing = project.config.packages.filterNot(packageManager::isInstalled)
+        if (missing.isEmpty()) return true
+        output.append(strings.get(R.string.build_log_installing_packages, missing.joinToString()), isError = false)
+        var success = true
+        packageManager.install(missing).collect { event ->
+            when (event) {
+                is InstallEvent.Preparing -> output.append("  ${event.message}", false)
+                is InstallEvent.Downloading -> if (event.bytesRead == 0L) output.append(strings.get(R.string.build_log_downloading, event.pkg.name, event.pkg.version), false)
+                is InstallEvent.Failed -> { output.append(event.error.message, true); success = false }
+                else -> Unit
+            }
+        }
+        return success
+    }
+
+    private fun onBuildEvent(event: BuildEvent) {
+        when (event) {
+            is BuildEvent.StepStarted -> output.append("[${event.index + 1}/${event.total}] ${event.step.description}", false)
+            is BuildEvent.Output -> output.append(event.line, event.stream == OutputStream.STDERR)
+            is BuildEvent.DiagnosticReported -> state.update {
+                if (it.diagnostics.size >= MAX_DIAGNOSTICS) it else it.copy(diagnostics = it.diagnostics + event.diagnostic)
+            }
+            is BuildEvent.StepFinished -> if (event.exitCode != 0) output.append(strings.get(R.string.build_log_step_failed, event.exitCode), true)
+            is BuildEvent.Finished -> {
+                lastArtifact = event.result.artifact
+                val seconds = event.result.durationMillis / 1000.0
+                output.append(if (event.result.success) strings.get(R.string.build_log_succeeded, seconds) else strings.get(R.string.build_log_failed), !event.result.success)
+                output.flush()
+                state.update { it.copy(buildStatus = if (event.result.success) BuildStatus.SUCCEEDED else BuildStatus.FAILED) }
+                // CMake writes a more exact compilation database while configuring.
+                host.intel.refreshDatabase()
+            }
+        }
+    }
+
+    fun openDiagnostic(diagnostic: Diagnostic) {
+        val project = host.project ?: return
+        val path = diagnostic.file ?: return
+        val file = File(path).let { if (it.isAbsolute) it else File(project.root, path) }
+        if (!file.isFile) return
+        host.openFile(file)
+        host.scope.launch { host.editor.goTo(diagnostic.line ?: 1, diagnostic.column ?: 1) }
+    }
+
+    /** Shows why a graphical program closed right after starting, when the runner reported it. */
+    fun reportStartError(error: String?) {
+        if (error == null) return
+        output.append(strings.get(R.string.build_log_program_stopped), true)
+        error.lines().forEach { output.append("  $it", true) }
+        output.append(strings.get(R.string.build_log_see_program_log), false)
+        state.update { it.copy(panelVisible = true) }
+    }
+
+    /** Appends the app's recent log (including the program's process) to the output panel. */
+    fun showProgramLog(read: () -> List<String>) {
+        host.scope.launch {
+            val lines = withContext(host.io) { read() }
+            output.append(strings.get(R.string.build_log_program_log_header, lines.size), false)
+            lines.forEach { line ->
+                // logcat "time" format: "MM-DD hh:mm:ss.mmm L/Tag(pid): message"
+                val level = line.substringAfter(' ').substringAfter(' ').firstOrNull()
+                output.append(line, level == 'E' || level == 'F')
+            }
+            state.update { it.copy(panelVisible = true) }
+        }
+    }
+
+    fun togglePanel() = state.update { it.copy(panelVisible = !it.panelVisible) }
+
+    fun hidePanel() = state.update { it.copy(panelVisible = false) }
+
+    // ---- Libraries dialog ----
+
+    val catalog get() = packageManager.catalog
+
+    /** Every package the project could use: bundled Android libraries first, then Termux. */
+    fun loadCatalog() {
+        host.scope.launch {
+            packageManager.refreshSource(AppContainer.BUNDLED_SOURCE_ID)
+            if (packageManager.catalog.value.none { !it.sourceId.startsWith("nativeforge") }) {
+                packageManager.refresh()
+            }
+        }
+    }
+
+    /** Replaces the project's libraries and extra flags; missing packages are installed on the next build. */
+    fun updateLibraries(packages: List<String>, compilerFlags: List<String>, linkerFlags: List<String>) {
+        if (host.project == null) return
+        host.scope.launch {
+            val project = config.fresh() ?: return@launch
+            val updated = project.config.copy(packages = packages.distinct(), compilerFlags = compilerFlags, linkerFlags = linkerFlags)
+            val saved = config.save(project, updated) ?: return@launch
+            val missing = packages.filterNot(packageManager::isInstalled)
+            if (missing.isNotEmpty()) {
+                output.append(strings.get(R.string.build_log_installing, missing.joinToString()), false)
+                state.update { it.copy(panelVisible = true) }
+                installMissingPackages(saved)
+                output.append(strings.get(R.string.build_log_libraries_ready), false)
+            }
+            // Once, with the libraries that are installed now (not again for the install).
+            intel.refresh()
+        }
+    }
+
+    private companion object {
+        const val MAX_DIAGNOSTICS = 1000
+    }
+}

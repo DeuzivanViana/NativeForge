@@ -1,0 +1,103 @@
+package io.nativeforge.app.ui.workspace
+
+import androidx.test.core.app.ApplicationProvider
+import io.nativeforge.app.NativeForgeApplication
+import io.nativeforge.app.intel.IntelStatus
+import io.nativeforge.app.settings.AppSettings
+import io.nativeforge.app.testing.UncaughtErrors
+import io.nativeforge.feature.editor.EditorDocument
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** No clangd or clang-format is installed here: these cover the paths that need neither. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WorkspaceIntelTest {
+
+    @Before fun keepTestJvmAlive() = UncaughtErrors.printInsteadOfExit()
+
+    private val settings = MutableStateFlow(AppSettings())
+
+    private fun TestScope.setUp(): Pair<FakeWorkspaceHost, WorkspaceIntel> {
+        val host = FakeWorkspaceHost.inTest(this)
+        val container = ApplicationProvider.getApplicationContext<NativeForgeApplication>().container
+        return host to WorkspaceIntel(host, settings, container.toolchain, container.packageManager)
+    }
+
+    @Test
+    fun `formatting a file that is not C or C++ explains why`() = runTest {
+        val (host, intel) = setUp()
+        val file = host.write("notes.txt", "hello", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.formatDocument()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+
+        assertFalse(intel.formatInPlace(host.editor, EditorDocument(file.path, "hello"), quiet = true))
+        assertEquals(1, host.messages.size)
+    }
+
+    @Test
+    fun `with code intelligence off clangd is not started`() = runTest {
+        val (host, intel) = setUp()
+        settings.value = AppSettings(codeIntelligence = false)
+        intel.start()
+        advanceUntilIdle()
+        assertEquals(IntelStatus.Off, host.intel.status.value)
+    }
+
+    @Test
+    fun `with code intelligence on, a missing clangd is reported`() = runTest {
+        val (host, intel) = setUp()
+        intel.start()
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+    }
+
+    @Test
+    fun `the first settings seen are only remembered`() = runTest {
+        val (host, intel) = setUp()
+        intel.applySettings(enabled = true, clangTidy = false)
+        assertEquals(IntelStatus.Off, host.intel.status.value)
+
+        intel.applySettings(enabled = true, clangTidy = false)
+        assertEquals(IntelStatus.Off, host.intel.status.value)
+
+        // A real change restarts clangd (here: finds it missing).
+        intel.applySettings(enabled = true, clangTidy = true)
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+    }
+
+    @Test
+    fun `hover text is dismissed`() = runTest {
+        val (host, intel) = setUp()
+        host.state.value = host.state.value.copy(hoverText = "int x")
+        intel.dismissHover()
+        assertNull(host.state.value.hoverText)
+    }
+
+    @Test
+    fun `live counts are zero without diagnostics`() = runTest {
+        val (host, intel) = setUp()
+        host.state.value = host.state.value.copy(liveErrors = 3, liveWarnings = 2)
+        intel.refreshLiveCounts()
+        assertEquals(0, host.state.value.liveErrors)
+        assertTrue(host.state.value.liveWarnings == 0)
+    }
+}

@@ -1,0 +1,74 @@
+package io.nativeforge.app.ui.workspace
+
+import io.nativeforge.app.i18n.AppStrings
+import io.nativeforge.app.intel.CodeIntelService
+import io.nativeforge.core.project.model.Project
+import io.nativeforge.feature.editor.CodeEditorController
+import io.nativeforge.feature.editor.EditorDocument
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+
+/**
+ * What the parts of the workspace ([WorkspaceFiles], [WorkspaceGit], [WorkspaceSearch],
+ * [WorkspaceIntel], [WorkspaceConfig], [WorkspaceBuild]) share with [WorkspaceViewModel].
+ *
+ * The view model owns the screen state, the open documents and the editors, and implements
+ * this once. Each part only sees this interface and the services it needs, so a part can be
+ * read, changed and tested on its own (tests pass a fake host).
+ *
+ * Everything here is called on the main thread (the view model's scope); blocking work goes
+ * to [io].
+ */
+internal interface WorkspaceHost {
+    val scope: CoroutineScope
+
+    /** Dispatcher for file and git I/O. */
+    val io: CoroutineDispatcher
+    val strings: AppStrings
+    val state: MutableStateFlow<WorkspaceUiState>
+
+    /** Open documents by absolute path, including ones not shown in an editor right now. */
+    val documents: MutableMap<String, EditorDocument>
+    val editor: CodeEditorController
+    val splitEditor: CodeEditorController
+
+    /** The editor that has the focus: commands such as format or rename act on it. */
+    val focusedEditor: CodeEditorController
+    val intel: CodeIntelService
+
+    fun showMessage(message: String)
+
+    /** Opens [file] in an editor; by default in the one that has the focus. */
+    fun openFile(file: File, inSplit: Boolean = state.value.splitOpen && state.value.splitFocused)
+
+    /** Re-reads the explorer tree (and then the git status). */
+    fun refreshFiles()
+
+    fun refreshGit()
+
+    /** Writes [path] when it has unsaved changes. */
+    suspend fun save(path: String)
+
+    /** Writes every open document with unsaved changes. */
+    suspend fun saveAll()
+
+    /** Re-reads the open files from disk after something else (git) changed them. */
+    fun reloadOpenDocuments()
+
+    /** A file or folder moved from [from] to [to]: open tabs follow it. */
+    fun onMoved(from: String, to: String)
+
+    /** A file or folder was deleted: its tabs close. */
+    fun onDeleted(path: String)
+}
+
+internal val WorkspaceHost.project: Project? get() = state.value.project
+
+/** The editor showing [path], or null when it is only open in the background (or not at all). */
+internal fun WorkspaceHost.editorShowing(path: String): CodeEditorController? = when (path) {
+    editor.document?.path -> editor
+    splitEditor.document?.path -> splitEditor
+    else -> null
+}

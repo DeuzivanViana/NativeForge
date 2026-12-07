@@ -1,0 +1,228 @@
+package io.nativeforge.app.ui.workspace
+
+import io.nativeforge.app.R
+import io.nativeforge.app.intel.IntelStatus
+import io.nativeforge.app.settings.AppSettings
+import io.nativeforge.core.build.model.BuildRequest
+import io.nativeforge.core.codeintel.ClangFormatter
+import io.nativeforge.core.codeintel.ClangdSession
+import io.nativeforge.core.codeintel.CodeIntelOptions
+import io.nativeforge.core.codeintel.TextEdits
+import io.nativeforge.core.lsp.DiagnosticSeverity
+import io.nativeforge.core.lsp.DocumentUri
+import io.nativeforge.core.packages.PackageManager
+import io.nativeforge.core.project.model.ProjectConfig
+import io.nativeforge.core.project.tree.ProjectFiles
+import io.nativeforge.core.toolchain.NativeDependency
+import io.nativeforge.core.toolchain.Toolchain
+import io.nativeforge.feature.editor.CodeEditorController
+import io.nativeforge.feature.editor.EditorDocument
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Code intelligence for the workspace: keeps clangd ([WorkspaceHost.intel]) running with the
+ * project's flags and libraries, and the editor commands built on it (go to definition, hover,
+ * rename symbol) plus clang-format.
+ */
+internal class WorkspaceIntel(
+    private val host: WorkspaceHost,
+    private val settings: StateFlow<AppSettings>,
+    private val toolchain: Toolchain,
+    private val packageManager: PackageManager,
+) {
+    private val state get() = host.state
+    private val strings get() = host.strings
+    private val intel get() = host.intel
+    private val formatter get() = ClangFormatter(toolchain.clangFormat, toolchain.environment())
+
+    /**
+     * What clangd was last started with: the project's settings and the installed libraries it
+     * uses (their include folders end up in the compilation database). Null when clangd is off.
+     */
+    private var inputs: Pair<ProjectConfig, List<NativeDependency>>? = null
+
+    /** Last code intelligence and clang-tidy switches seen in Settings. */
+    private var switches: Pair<Boolean, Boolean>? = null
+
+    // ---- clangd lifecycle ----
+
+    /** Starts clangd for the project when enabled in Settings and installed. */
+    fun start() {
+        val project = host.project ?: return
+        val current = settings.value
+        inputs = null
+        if (!current.codeIntelligence) {
+            intel.stop()
+            return
+        }
+        val dependencies = packageManager.nativeDependencies(project.config.packages)
+        inputs = project.config to dependencies
+        val request = BuildRequest(project, toolchain, dependencies = dependencies)
+        // Threads and the background index follow the cores and the free memory. In the
+        // background (Settings or Packages on top) clangd starts when the workspace is back.
+        intel.restart(request, CodeIntelOptions.forDevice(clangTidy = current.clangTidy))
+    }
+
+    /**
+     * Restarts clangd when the project's libraries or flags differ from the ones it runs with,
+     * e.g. a missing library was installed (by a build, the Libraries dialog or the Packages
+     * screen): its headers are then found without reopening the project. Cheap otherwise.
+     */
+    fun refresh() {
+        val started = inputs ?: return
+        val project = host.project ?: return
+        val current = project.config to packageManager.nativeDependencies(project.config.packages)
+        // clangd itself comes with the clang package: retry once it was installed.
+        val clangdArrived = intel.status.value is IntelStatus.Unavailable && toolchain.clangd.isFile
+        if (current != started || clangdArrived) start()
+    }
+
+    /**
+     * Follows installs and uninstalls. The package manager publishes its installed list once at
+     * the end of each one, so this neither polls nor restarts clangd for every package.
+     */
+    fun watchInstalledPackages() {
+        host.scope.launch {
+            packageManager.installed.collect { refresh() }
+        }
+    }
+
+    /** Settings changed (code intelligence or clang-tidy toggled): restart clangd if needed. */
+    fun applySettings(enabled: Boolean, clangTidy: Boolean) {
+        val key = enabled to clangTidy
+        if (switches == null) { switches = key; return }
+        if (switches == key) return
+        switches = key
+        start()
+    }
+
+    /** Publishes clangd's error and warning counts for the focused file. */
+    fun refreshLiveCounts() {
+        val path = host.focusedEditor.document?.path
+        val list = path?.let { intel.diagnostics.value[it] }.orEmpty()
+        state.update {
+            it.copy(
+                liveErrors = list.count { d -> d.severity == DiagnosticSeverity.ERROR },
+                liveWarnings = list.count { d -> d.severity == DiagnosticSeverity.WARNING },
+            )
+        }
+    }
+
+    // ---- Editor commands ----
+
+    /** F12: opens the definition of the symbol under the caret. */
+    fun goToDefinition() {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        val position = controller.caretPosition() ?: return
+        if (!ClangdSession.supports(File(document.path))) return host.showMessage(strings.get(R.string.editor_definition_c_only))
+        if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        host.scope.launch {
+            val target = intel.definition(document.path, document.text(), position).firstOrNull()
+            val file = target?.file ?: return@launch host.showMessage(strings.get(R.string.editor_no_definition, controller.wordAtCaret()))
+            val inProject = host.project?.root?.let { ProjectFiles.contains(it, file) } == true
+            if (!inProject) {
+                // Library or system header: open read-only would need more UI; show where it is.
+                host.showMessage(strings.get(R.string.editor_defined_outside, file.name, target.range.start.line + 1))
+                return@launch
+            }
+            val line = target.range.start.line + 1
+            val column = target.range.start.character + 1
+            if (file.path == controller.document?.path) {
+                controller.goTo(line, column)
+            } else {
+                host.openFile(file, inSplit = controller === host.splitEditor)
+                delay(OPEN_SETTLE_MS)
+                host.focusedEditor.goTo(line, column)
+            }
+        }
+    }
+
+    /** Ctrl+Shift+I: shows the type and documentation of the symbol under the caret. */
+    fun showHover() {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        val position = controller.caretPosition() ?: return
+        if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        host.scope.launch {
+            val text = intel.hover(document.path, document.text(), position)
+            if (text.isNullOrBlank()) host.showMessage(strings.get(R.string.editor_nothing_to_show)) else state.update { it.copy(hoverText = text.trim()) }
+        }
+    }
+
+    fun dismissHover() = state.update { it.copy(hoverText = null) }
+
+    /** F2: renames the symbol under the caret in every project file that uses it. */
+    fun renameSymbol(newName: String) {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        val position = controller.caretPosition() ?: return
+        val name = newName.trim()
+        if (!IDENTIFIER.matches(name)) return host.showMessage(strings.get(R.string.editor_invalid_identifier, name))
+        if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        val root = host.project?.root ?: return
+        host.scope.launch {
+            val edit = intel.rename(document.path, document.text(), position, name)
+            if (edit == null || edit.changes.isEmpty()) return@launch host.showMessage(strings.get(R.string.editor_cannot_rename_symbol))
+            var files = 0
+            edit.changes.forEach { (uri, edits) ->
+                val file = DocumentUri.toFile(uri) ?: return@forEach
+                if (!ProjectFiles.contains(root, file)) return@forEach
+                files++
+                val shown = host.editorShowing(file.path)
+                if (shown != null) {
+                    shown.applyEdits(edits)
+                } else {
+                    host.documents.remove(file.path)
+                    withContext(host.io) { file.writeText(TextEdits.apply(file.readText(), edits)) }
+                }
+            }
+            host.showMessage(strings.get(R.string.editor_renamed_symbol, name, strings.plural(R.plurals.common_file_count, files, files)))
+        }
+    }
+
+    /** Shift+Alt+F: formats the focused file with clang-format. */
+    fun formatDocument(quiet: Boolean = false) {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        host.scope.launch { formatInPlace(controller, document, quiet) }
+    }
+
+    /** Formats [document] shown in [controller]; true when clang-format ran. */
+    suspend fun formatInPlace(controller: CodeEditorController, document: EditorDocument, quiet: Boolean): Boolean {
+        val file = File(document.path)
+        if (!ClangdSession.supports(file)) {
+            if (!quiet) host.showMessage(strings.get(R.string.editor_format_c_only))
+            return false
+        }
+        val root = host.project?.root ?: return false
+        val current = settings.value
+        val result = withContext(host.io) {
+            runCatching { formatter.format(document.text(), file, root, current.formatStyle, current.editor.tabWidth) }
+        }
+        result.onSuccess { replacements ->
+            if (replacements.isNotEmpty()) controller.applyReplacements(replacements.map { Triple(it.offset, it.length, it.text) })
+            if (!quiet) host.showMessage(strings.get(if (replacements.isEmpty()) R.string.editor_already_formatted else R.string.editor_formatted))
+        }.onFailure { if (!quiet) host.showMessage(it.message ?: strings.get(R.string.editor_clang_format_failed)) }
+        return result.isSuccess
+    }
+
+    private fun unavailableMessage(): String = when (val status = intel.status.value) {
+        IntelStatus.Off -> strings.get(R.string.editor_intel_off)
+        IntelStatus.Starting -> strings.get(R.string.editor_clangd_starting)
+        is IntelStatus.Unavailable -> strings.get(R.string.editor_clangd_unavailable, status.reason)
+        IntelStatus.Ready -> ""
+    }
+
+    private companion object {
+        val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+        /** Time for a newly opened file to reach the editor before the caret moves. */
+        const val OPEN_SETTLE_MS = 120L
+    }
+}

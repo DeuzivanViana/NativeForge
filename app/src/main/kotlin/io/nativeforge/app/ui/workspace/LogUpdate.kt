@@ -15,7 +15,7 @@ sealed interface LogUpdate {
 }
 
 /**
- * Compares by identity: [WorkspaceViewModel] builds each new log as `(old + line).takeLast(max)`,
+ * Compares by identity: [BuildLog] builds each new log as `(old + line).takeLast(max)`,
  * so lines kept from the previous list are the same instances.
  */
 fun planLogUpdate(shown: List<LogLine>, next: List<LogLine>): LogUpdate {
