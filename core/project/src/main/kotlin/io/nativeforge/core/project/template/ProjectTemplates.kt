@@ -461,6 +461,39 @@ object ProjectTemplates {
             sources = { language -> resourceSources(language, "sdl3-nfc") },
         ),
         SimpleTemplate(
+            id = "sdl3-documents",
+            displayName = "Save text to Documents",
+            description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",
+            details = "Type a note with the on-screen keyboard and save it as a new file or add it to a journal in " +
+                "Documents/<project name>, outside the app's own storage: the Files app, a computer over USB and " +
+                "other apps see it, and it stays when the app is uninstalled. Files are written with plain fopen() " +
+                "(std::ofstream in C++); JNI only finds the Documents folder. Asks for the storage permission where " +
+                "Android needs it (Android 10 and older, and inside NativeForge). Exported apps get the Shared " +
+                "storage permission.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.STORAGE.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-documents") },
+        ),
+        SimpleTemplate(
+            id = "sdl3-file-explorer",
+            displayName = "Mini file explorer",
+            description = "SDL3: browse the phone's folders, preview files, create and delete.",
+            details = "A touch file manager for the phone's shared storage: shortcuts to Download, Documents, DCIM and " +
+                "the app's private folder, folders first with sizes and dates, Back to return, hidden files on " +
+                "demand, a preview of text files or a hex dump of others, New folder, and Delete with a " +
+                "confirmation. Uses opendir(), stat() and fopen() in C, std::filesystem in C++. Exported apps on " +
+                "Android 11 and newer open the All files access setting so they can see every file.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-file-explorer") },
+        ),
+        SimpleTemplate(
             id = "slint-dashboard",
             displayName = "Phone dashboard (Slint)",
             description = "Live battery, CPU, RAM, storage and temperatures; black theme.",

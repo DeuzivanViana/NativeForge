@@ -142,6 +142,17 @@ each `android.nfc.Tag` for the program to `poll()` (see the "NFC tag reader"
 example). Their names and JNI signatures are an API that user programs and
 exported apps rely on, so change them only compatibly.
 
+Shared storage (Documents, Download...) is reached with ordinary paths in both
+places, but under different rules: the IDE targets API 28, so programs run from
+it get the classic storage model once the IDE holds READ/WRITE_EXTERNAL_STORAGE
+(SDL programs can ask with `SDL_RequestAndroidPermission`); exported apps target
+35, so on Android 11+ they may create files in Documents and Download without a
+permission and need MANAGE_EXTERNAL_STORAGE ("All files access") to see other
+apps' files. `runtime-template` sets `requestLegacyExternalStorage` for Android 10,
+and its `LauncherActivity` skips the legacy permissions where Android ignores
+them (`AppPermission.isObsoleteOn`). The "Save text to Documents" and "Mini file
+explorer" examples show both paths.
+
 ### Exporting APKs on the device
 
 There is no aapt2 or Gradle on the phone, so export works on binary files:

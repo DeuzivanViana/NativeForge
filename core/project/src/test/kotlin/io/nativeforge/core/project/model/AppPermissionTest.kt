@@ -27,6 +27,27 @@ class AppPermissionTest {
     }
 
     @Test
+    fun `storage groups do not overlap, so turning one off keeps the other`() {
+        val both = AppPermission.toggle(AppPermission.STORAGE.androidNames, AppPermission.ALL_FILES, enabled = true)
+        val withoutAllFiles = AppPermission.toggle(both, AppPermission.ALL_FILES, enabled = false)
+        assertTrue(AppPermission.STORAGE.isIn(withoutAllFiles))
+        assertFalse(AppPermission.ALL_FILES.isIn(withoutAllFiles))
+        assertTrue(AppPermission.STORAGE.runtime)
+        assertFalse(AppPermission.ALL_FILES.runtime, "All files access is a settings switch, not a dialog")
+    }
+
+    @Test
+    fun `legacy storage permissions are not asked for where Android ignores them`() {
+        val write = "android.permission.WRITE_EXTERNAL_STORAGE"
+        val read = "android.permission.READ_EXTERNAL_STORAGE"
+        assertFalse(AppPermission.isObsoleteOn(write, 29))
+        assertTrue(AppPermission.isObsoleteOn(write, 30))
+        assertFalse(AppPermission.isObsoleteOn(read, 32))
+        assertTrue(AppPermission.isObsoleteOn(read, 33))
+        assertFalse(AppPermission.isObsoleteOn("android.permission.CAMERA", 35))
+    }
+
+    @Test
     fun `older project files without permissions still load`() {
         val json = """{"name":"game","export":{"appName":"Game","packageId":"com.example.game"}}"""
         val config = io.nativeforge.core.project.ProjectJson.decodeFromString(ProjectConfig.serializer(), json)

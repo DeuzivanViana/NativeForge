@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+* Two new SDL3 examples, in C and C++, for files outside the app: **Save text to Documents**
+  (type a note and save it with `fopen()`/`std::ofstream` as a `.txt` in
+  `Documents/<project>`, or add it to a journal; the saved files are listed and open back
+  into the editor) and **Mini file explorer** (shortcuts to Download, Documents, DCIM and the
+  app's private folder, folders first with sizes and dates, Back history, hidden files,
+  text or hex preview, New folder, Delete with a confirmation). Both ask for the storage
+  permission with `SDL_RequestAndroidPermission` where Android needs it, and the explorer
+  opens the All files access setting in exported apps on Android 11+.
+* Export permissions: new **Shared storage** (READ/WRITE_EXTERNAL_STORAGE) and **All files
+  access** (MANAGE_EXTERNAL_STORAGE) switches. Exported apps no longer ask at start for
+  storage permissions that their Android version ignores, and set
+  `requestLegacyExternalStorage` so file paths in shared storage work on Android 10.
 * Allegro programs no longer show a black window that closes at once on phones. SDL2 on
   Android reports the accelerometer as a joystick, and Allegro's SDL backend handed its events
   to the joystick event source even when the program never called `al_install_joystick()`:

@@ -62,6 +62,51 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `Documents example writes with plain file APIs, asks for storage and exports the Shared storage permission`() {
+        val c = generate("sdl3-documents", Language.C)
+        val cpp = generate("sdl3-documents", Language.CPP)
+        listOf(c, cpp).forEach { project ->
+            assertEquals(RuntimeKind.SDL3, project.config.runtime)
+            assertEquals(listOf("sdl3"), project.config.packages)
+            assertTrue(AppPermission.STORAGE.isIn(project.config.export.permissions))
+        }
+        val cSource = c.files.getValue("src/main.c")
+        val cppSource = cpp.files.getValue("src/main.cpp")
+        assertTrue("fopen(path, \"w\")" in cSource && "fopen(path, \"a\")" in cSource && "mkdir(" in cSource)
+        assertTrue("std::ofstream" in cppSource && "fs::create_directories" in cppSource)
+        for (source in listOf(cSource, cppSource)) {
+            assertTrue("#include <jni.h>" in source)
+            assertTrue("\"getExternalStoragePublicDirectory\", \"(Ljava/lang/String;)Ljava/io/File;\"" in source)
+            assertTrue("SDL_RequestAndroidPermission(\"android.permission.WRITE_EXTERNAL_STORAGE\"" in source)
+            assertTrue("\"targetSdkVersion\", \"I\"" in source)
+            // The folder inside Documents is named after the project.
+            assertTrue("\"demo\"" in source && "@PROJECT_NAME@" !in source)
+        }
+    }
+
+    @Test
+    fun `file explorer browses with POSIX or std filesystem and exports storage and all files access`() {
+        val c = generate("sdl3-file-explorer", Language.C)
+        val cpp = generate("sdl3-file-explorer", Language.CPP)
+        listOf(c, cpp).forEach { project ->
+            assertEquals(RuntimeKind.SDL3, project.config.runtime)
+            assertEquals(listOf("sdl3"), project.config.packages)
+            assertTrue(AppPermission.STORAGE.isIn(project.config.export.permissions))
+            assertTrue(AppPermission.ALL_FILES.isIn(project.config.export.permissions))
+        }
+        val cSource = c.files.getValue("src/main.c")
+        val cppSource = cpp.files.getValue("src/main.cpp")
+        assertTrue("opendir(" in cSource && "readdir(" in cSource && "remove(path)" in cSource)
+        assertTrue("fs::directory_iterator" in cppSource && "fs::remove(" in cppSource)
+        for (source in listOf(cSource, cppSource)) {
+            assertTrue("\"isExternalStorageManager\", \"()Z\"" in source)
+            assertTrue("\"android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION\"" in source)
+            assertTrue("\"android.permission.READ_EXTERNAL_STORAGE\"" in source)
+            assertTrue("SDL_ShowMessageBox" in source, "deleting asks first")
+        }
+    }
+
+    @Test
     fun `templates without permissions export none`() {
         assertEquals(emptyList(), generate("sdl3-snake", Language.C).config.export.permissions)
     }
