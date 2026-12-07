@@ -10,7 +10,7 @@
 #include <vector>
 
 struct Crate {
-    b2Body* body;
+    b2BodyId body;
     float size;  // metres
     Color color;
 };
@@ -40,20 +40,19 @@ struct Toolbar {
     }
 };
 
-static b2Body* addCrate(b2World& world, Vector2 pixels, float size, float pixelsPerMetre) {
-    b2BodyDef def;
+// Box2D 3 has a C API: objects are ids made from "def" structs that start from defaults.
+static b2BodyId addCrate(b2WorldId world, Vector2 pixels, float size, float pixelsPerMetre) {
+    b2BodyDef def = b2DefaultBodyDef();
     def.type = b2_dynamicBody;
-    def.position.Set(pixels.x / pixelsPerMetre, pixels.y / pixelsPerMetre);
-    b2Body* body = world.CreateBody(&def);
+    def.position = {pixels.x / pixelsPerMetre, pixels.y / pixelsPerMetre};
+    const b2BodyId body = b2CreateBody(world, &def);
 
-    b2PolygonShape shape;
-    shape.SetAsBox(size / 2, size / 2);
-    b2FixtureDef fixture;
-    fixture.shape = &shape;
-    fixture.density = 1.0f;
-    fixture.friction = 0.5f;
-    fixture.restitution = 0.2f;
-    body->CreateFixture(&fixture);
+    const b2Polygon box = b2MakeBox(size / 2, size / 2);
+    b2ShapeDef shape = b2DefaultShapeDef();
+    shape.density = 1.0f;
+    shape.material.friction = 0.5f;
+    shape.material.restitution = 0.2f;
+    b2CreatePolygonShape(body, &shape, &box);
     return body;
 }
 
@@ -65,12 +64,14 @@ int main() {
     const float pixelsPerMetre = 20 * Toolbar(GetScreenWidth(), GetScreenHeight()).unit;
 
     // Screen coordinates grow downwards, so gravity is +y.
-    b2World world(b2Vec2(0.0f, 10.0f));
-    b2BodyDef groundDef;
-    b2Body* ground = world.CreateBody(&groundDef);
-    b2PolygonShape groundShape;
-    groundShape.SetAsBox(1000.0f, 0.5f);  // wide enough for any screen, upright or sideways
-    ground->CreateFixture(&groundShape, 0.0f);
+    b2WorldDef worldDef = b2DefaultWorldDef();
+    worldDef.gravity = {0.0f, 10.0f};
+    const b2WorldId world = b2CreateWorld(&worldDef);
+    const b2BodyDef groundDef = b2DefaultBodyDef();  // static: it never moves by itself
+    const b2BodyId ground = b2CreateBody(world, &groundDef);
+    const b2Polygon groundBox = b2MakeBox(1000.0f, 0.5f);  // wide enough for any screen, upright or sideways
+    const b2ShapeDef groundShape = b2DefaultShapeDef();
+    b2CreatePolygonShape(ground, &groundShape, &groundBox);
 
     const std::array<Color, 4> palette{{{229, 192, 123, 255}, {97, 175, 239, 255}, {152, 195, 121, 255}, {224, 108, 117, 255}}};
     std::vector<Crate> crates;
@@ -85,28 +86,28 @@ int main() {
 
         // The floor's top sits 2 units above the bottom edge, also after the screen rotates.
         const float floorTop = height - 40 * bar.unit;
-        ground->SetTransform(b2Vec2(0.0f, floorTop / pixelsPerMetre + 0.5f), 0.0f);
+        b2Body_SetTransform(ground, {0.0f, floorTop / pixelsPerMetre + 0.5f}, b2Rot_identity);
 
         const Vector2 touch = GetMousePosition();
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && touch.y > bar.bottom && touch.y < floorTop) {
             crates.push_back({addCrate(world, touch, crateSize, pixelsPerMetre), crateSize,
                               palette[crates.size() % palette.size()]});
         }
-        if (!paused) world.Step(1.0f / 60.0f, 8, 3);
+        if (!paused) b2World_Step(world, 1.0f / 60.0f, 4);  // 4 sub-steps
 
         BeginDrawing();
         ClearBackground(Color{24, 26, 33, 255});
         DrawRectangle(0, static_cast<int>(floorTop), static_cast<int>(width), static_cast<int>(height - floorTop),
                       Color{60, 64, 72, 255});
         for (const Crate& crate : crates) {
-            const b2Vec2 p = crate.body->GetPosition();
+            const b2Vec2 p = b2Body_GetPosition(crate.body);
             const float side = crate.size * pixelsPerMetre;
             DrawRectanglePro({p.x * pixelsPerMetre, p.y * pixelsPerMetre, side, side}, {side / 2, side / 2},
-                             crate.body->GetAngle() * RAD2DEG, crate.color);
+                             b2Rot_GetAngle(b2Body_GetRotation(crate.body)) * RAD2DEG, crate.color);
         }
 
         if (GuiButton(bar.reset, "Reset")) {
-            for (const Crate& crate : crates) world.DestroyBody(crate.body);
+            for (const Crate& crate : crates) b2DestroyBody(crate.body);
             crates.clear();
         }
         if (GuiButton(bar.pause, paused ? "Play" : "Pause")) paused = !paused;
@@ -116,6 +117,7 @@ int main() {
         EndDrawing();
     }
 
+    b2DestroyWorld(world);
     CloseWindow();
     return 0;
 }

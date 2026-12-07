@@ -68,7 +68,7 @@ Large files, read by range or grep: `RemoteServer.kt` (~820 lines),
 
 ## Build and test
 
-Requirements: JDK 17, Android SDK 35, NDK `27.2.12479018` (CMake 3.22.1 for libs).
+Requirements: JDK 17, Android SDK 35, NDK `27.2.12479018`; CMake 3.22.1 for the runner shim, 3.31.6 for `packages/build-android-libs.sh` (SFML 3.1 needs 3.28+).
 
 ```bash
 ./gradlew test                     # all JVM unit tests (core modules)
