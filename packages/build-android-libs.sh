@@ -3,7 +3,7 @@
 # (SDL3, raylib, SFML, LVGL, Allegro, native_app_glue, EGL/GLES headers) with the NDK, packages each one as a
 # NativeForge "isolated" package and writes the index the IDE reads.
 #
-# Output: app/src/main/assets/packages/{index.json,<arch>/<name>-<version>.tar.xz}
+# Output: app/bundled-packages/{index.json,<arch>/<name>-<version>.tar.xz}
 #
 # Usage: packages/build-android-libs.sh [abi...]   (default: arm64-v8a armeabi-v7a x86_64)
 #        ONLY="sdl2 imgui" packages/build-android-libs.sh   builds just those packages (and their
@@ -27,7 +27,7 @@ export PATH=$SDK/cmake/3.22.1/bin:$PATH
 LLVM=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 WORK=${WORK_DIR:-$REPO/build/android-libs}
 SRC=$WORK/src
-OUT=$REPO/app/src/main/assets/packages
+OUT=$REPO/app/bundled-packages
 API=24
 JOBS=$(nproc)
 ABIS=${*:-arm64-v8a armeabi-v7a x86_64}

@@ -1,4 +1,7 @@
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.HasUnitTestBuilder
+import io.nativeforge.buildlogic.BundledPackagesTask
+import io.nativeforge.buildlogic.IdeAbi
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -27,6 +30,23 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // One APK per CPU architecture (see IdeAbi): each carries only its native libraries and
+    // its bundled packages (BundledPackagesTask below). Tasks: assembleArm64Release,
+    // assembleArmRelease, assembleX86_64Release.
+    flavorDimensions += IdeAbi.DIMENSION
+    productFlavors {
+        IdeAbi.values().forEach { abi ->
+            create(abi.flavorName) {
+                dimension = IdeAbi.DIMENSION
+                isDefault = abi == IdeAbi.DEFAULT
+                ndk.abiFilters += abi.androidAbi
+                // The ABI the app runs as (AppContainer.abi): an armeabi-v7a APK on a 64-bit phone
+                // runs as a 32-bit process, although Build.SUPPORTED_ABIS starts with arm64-v8a.
+                buildConfigField("String", "ABI", "\"${abi.androidAbi}\"")
+            }
+        }
     }
 
     buildTypes {
@@ -87,8 +107,20 @@ val copyRuntimeTemplate = tasks.register<CopyRuntimeTemplateTask>("copyRuntimeTe
 }
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
+    beforeVariants { variant ->
+        // The JVM tests don't depend on the architecture: run them for one flavor only.
+        if (variant.flavorName != IdeAbi.DEFAULT.flavorName) (variant as HasUnitTestBuilder).enableUnitTest = false
+    }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyRuntimeTemplate, CopyRuntimeTemplateTask::outputDirectory)
+
+        // assets/packages/ with this flavor's architecture only (source: app/bundled-packages/).
+        val abi = IdeAbi.forFlavor(variant.flavorName)
+        val bundledPackages = tasks.register<BundledPackagesTask>("bundledPackages${variant.name.replaceFirstChar(Char::uppercase)}") {
+            packagesDirectory.set(layout.projectDirectory.dir("bundled-packages"))
+            architecture.set(abi.packagesArch)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundledPackages, BundledPackagesTask::outputDirectory)
     }
 }
 

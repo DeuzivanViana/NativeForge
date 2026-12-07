@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Signs the release APK with the RELEASE_* secrets and writes it, with SHA256SUMS, to dist/.
-# Usage: sign-apk.sh <unsigned.apk>
+# Signs one release APK with the RELEASE_* secrets and writes it to dist/<abi>/ as
+# NativeForge-<version>-<abi>.apk, with a SHA256SUMS file next to it.
+# Usage: sign-apk.sh <unsigned.apk> <abi>     (abi: arm64-v8a, armeabi-v7a, x86_64)
 # release.yml keeps its own copy of these steps: it may build an old tag that predates this file.
 # Env: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD (empty KEYSTORE_BASE64:
 # the APK is copied unsigned, which happens on pull requests from forks).
 set -euo pipefail
 
 unsigned=$1
+abi=$2
 version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-mkdir -p dist
+out=dist/$abi
+mkdir -p "$out"
 if [ -n "${KEYSTORE_BASE64:-}" ]; then
   tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
   # Copying the secret from a phone or an editor can add line breaks or spaces.
@@ -23,11 +26,12 @@ if [ -n "${KEYSTORE_BASE64:-}" ]; then
   "$tools/zipalign" -f -p 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
   "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias "$KEY_ALIAS" \
     --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-    --out "dist/NativeForge-$version.apk" "$RUNNER_TEMP/aligned.apk"
-  "$tools/apksigner" verify --print-certs "dist/NativeForge-$version.apk" | grep SHA-256 >> "$GITHUB_STEP_SUMMARY"
+    --out "$out/NativeForge-$version-$abi.apk" "$RUNNER_TEMP/aligned.apk"
+  rm -f "$out/NativeForge-$version-$abi.apk.idsig"
+  echo "$abi: $("$tools/apksigner" verify --print-certs "$out/NativeForge-$version-$abi.apk" | grep SHA-256)" >> "$GITHUB_STEP_SUMMARY"
   rm "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/aligned.apk"
 else
-  cp "$unsigned" "dist/NativeForge-$version-unsigned.apk"
-  echo "No signing secrets: the APK is unsigned." >> "$GITHUB_STEP_SUMMARY"
+  cp "$unsigned" "$out/NativeForge-$version-$abi-unsigned.apk"
+  echo "$abi: no signing secrets, the APK is unsigned." >> "$GITHUB_STEP_SUMMARY"
 fi
-(cd dist && sha256sum *.apk > SHA256SUMS)
+(cd "$out" && sha256sum *.apk > SHA256SUMS)

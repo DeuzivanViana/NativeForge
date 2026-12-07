@@ -47,6 +47,17 @@ Termux makes. The IDE is distributed outside Google Play for that reason.
 Exported apps are not affected: they target API 35 because they only load
 libraries bundled in their own APK (see `NativeForgeConfig`).
 
+### One IDE APK per architecture
+
+Most of the APK is bundled libraries (`app/bundled-packages/`, one archive per
+library and architecture), so `app` has a product flavor per ABI (`IdeAbi` in
+build-logic: `arm64`, `arm`, `x86_64`). Each flavor packages only its native
+libraries (`ndk.abiFilters`) and, through `BundledPackagesTask`, only its
+architecture's archives plus an index filtered to them. The app takes its ABI
+from `BuildConfig.ABI` (`di/BundledAbi.kt`): an armeabi-v7a APK on a 64-bit
+phone runs as a 32-bit process, which `Build.SUPPORTED_ABIS` would not show.
+Releases publish arm64-v8a and armeabi-v7a; x86_64 is for the emulator.
+
 ### Projects outside the workspace
 
 Workspace projects are folders of `files/workspace/` and are named by their

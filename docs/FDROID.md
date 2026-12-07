@@ -23,8 +23,14 @@ repository, and how to submit. Policy references are from the
 
 1. **Release tag.** Tag the release (`v0.7.2` for the current recipe). The
    recipe builds that tag; `release.yml` publishes the same tag on GitHub.
-2. **Prebuilt libraries in the source tree.** `app/src/main/assets/packages/`
-   holds about 20 MB of `.tar.xz` archives (SDL2/SDL3, raylib, SFML, ImGui...).
+   Releases after 0.15.0 build one APK per architecture (product flavors
+   `arm64`, `arm`, `x86_64`, see `IdeAbi` in build-logic) and keep the
+   libraries in `app/bundled-packages/` instead of `app/src/main/assets/packages/`.
+   A recipe for those tags needs `rm: app/bundled-packages`, one build entry
+   per flavor (`gradle: [arm64]`, `gradle: [arm]`) and a distinct
+   `versionCode` for each entry, which the app does not set yet.
+2. **Prebuilt libraries in the source tree.** `app/bundled-packages/`
+   holds about 45 MB of `.tar.xz` archives (SDL2/SDL3, raylib, SFML, ImGui...).
    F-Droid's scanner rejects binaries, so the recipe deletes them (`rm`, which
    runs before `prebuild`) and rebuilds them in `prebuild` with
    `packages/build-android-libs.sh`, then deletes the script's work directory

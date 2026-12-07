@@ -1,6 +1,6 @@
 name: Libraries from source
 
-# Rebuilds every bundled Android library (app/src/main/assets/packages) from its
+# Rebuilds every bundled Android library (app/bundled-packages) from its
 # pinned upstream sources, the way the F-Droid recipe does, and checks that the
 # result has the same packages and versions as the committed index.
 on:
@@ -51,15 +51,20 @@ jobs:
             ~/.cargo/registry/index
           key: cargo-crates-${{ hashFiles('packages/build-android-libs.sh') }}
 
+      # Older tags (0.15.0 and before), built by release.yml, keep the libraries in
+      # app/src/main/assets/packages: the script says where its output goes.
       - name: Keep the committed index for comparison
-        run: cp app/src/main/assets/packages/index.json "$RUNNER_TEMP/committed-index.json"
+        run: |
+          dir=$(sed -n 's#^OUT=\$REPO/##p' packages/build-android-libs.sh)
+          echo "PACKAGES_DIR=$dir" >> "$GITHUB_ENV"
+          cp "$dir/index.json" "$RUNNER_TEMP/committed-index.json"
 
       - name: Build the libraries (all ABIs)
         run: packages/build-android-libs.sh
 
       - name: Compare with the committed index
         run: |
-          python3 - "$RUNNER_TEMP/committed-index.json" app/src/main/assets/packages/index.json <<'PY'
+          python3 - "$RUNNER_TEMP/committed-index.json" "$PACKAGES_DIR/index.json" <<'PY'
           import json, sys
           old, new = (json.load(open(p))["packages"] for p in sys.argv[1:])
           key = lambda p: (p["name"], p["architecture"])
@@ -78,5 +83,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-libs
-          path: app/src/main/assets/packages/
+          path: ${{ env.PACKAGES_DIR }}/
           if-no-files-found: error

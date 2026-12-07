@@ -3,6 +3,7 @@ package io.nativeforge.app.cli
 import io.nativeforge.app.BuildConfig
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.app.di.AssetAwareHttpClient
+import io.nativeforge.app.di.bundledAbi
 import io.nativeforge.core.packages.PackageCli
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.packages.install.InstalledPackageDatabase
@@ -10,7 +11,6 @@ import io.nativeforge.core.packages.net.UrlConnectionHttpClient
 import io.nativeforge.core.packages.source.JsonIndexSource
 import io.nativeforge.core.packages.source.PackageSource
 import io.nativeforge.core.packages.source.TermuxAptSource
-import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.core.toolchain.ToolchainLayout
@@ -47,7 +47,7 @@ object PkgMain {
             ?: System.getProperty("java.class.path").orEmpty().split(':').firstOrNull { it.endsWith(".apk") && File(it).isFile }
             ?: throw IOException("the app's APK was not found")
         val layout = ToolchainLayout(File(prefix).parentFile ?: throw IOException("bad PREFIX: $prefix"))
-        val abi = Abi.preferred(android.os.Build.SUPPORTED_ABIS.toList())
+        val abi = bundledAbi()
 
         return ZipFile(apk).use { zip ->
             val http = AssetAwareHttpClient(

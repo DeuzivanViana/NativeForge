@@ -2,7 +2,7 @@
 """Compiles and links the full-screen (NativeActivity) example projects with the NDK.
 
 The phone builds these examples with Termux's clang against the libraries bundled in the APK.
-This does the same on CI with the NDK's clang and the same archives (app/src/main/assets/packages),
+This does the same on CI with the NDK's clang and the same archives (app/bundled-packages),
 so an example that no longer compiles, or links with a missing symbol, fails the pull request
 instead of the user's first build. Flags follow core/build's CompilerFlags for a NativeActivity
 program: a shared library linked with --no-undefined that keeps ANativeActivity_onCreate.
@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 TEMPLATES_KT = REPO / "core/project/src/main/kotlin/io/nativeforge/core/project/template/ProjectTemplates.kt"
 RESOURCES = REPO / "core/project/src/main/resources/io/nativeforge/core/project/templates"
-PACKAGES = REPO / "app/src/main/assets/packages"
+PACKAGES = REPO / "app/bundled-packages"
 API_LEVEL = 24  # ClangToolchain.DEFAULT_API_LEVEL
 ABIS = {"aarch64": "aarch64-linux-android", "arm": "armv7a-linux-androideabi", "x86_64": "x86_64-linux-android"}
 STANDARDS = {".c": "c17", ".cpp": "c++20"}  # Language.defaultStandard

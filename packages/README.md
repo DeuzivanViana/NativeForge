@@ -4,7 +4,8 @@ Graphical libraries must be built for the Android platform (SurfaceView/EGL),
 not for X11, so they cannot come from the Termux repository. NativeForge reads
 them from a JSON index instead.
 
-The IDE ships its own index inside the APK (`app/src/main/assets/packages/`,
+The IDE ships its own index inside the APK (`app/bundled-packages/`, copied to
+`assets/packages/` with only the APK's own architecture and `all`, and
 read through the `asset:` URL scheme), so SDL3, raylib, SFML,
 native-app-glue and opengles (EGL/GLES headers, which Termux's ndk-sysroot
 deletes) show up under "Android graphics" with no network access.

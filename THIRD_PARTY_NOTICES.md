@@ -50,7 +50,7 @@
 Grammar and theme JSON files were taken from the `tm-grammars` 1.32.22 and
 `tm-themes` 1.12.12 npm packages.
 
-The Android libraries in `app/src/main/assets/packages/` are built from the
+The Android libraries in `app/bundled-packages/` are built from the
 Ubuntu source packages of each project (Box3D, LVGL, Slint and libpng from their git tags, commits checked; Slint's Rust crates from crates.io, checked against its `Cargo.lock`) by `packages/build-android-libs.sh`.
 Each archive ships the project's license file under `share/licenses/`.
 | [CodeMirror 6](https://codemirror.net/) (state, view, language, commands, autocomplete, lint, search, lang-cpp, streamparser, legacy-modes for CMake, shell, YAML, TOML, properties, XML, JSON, diff and Python) and [Lezer](https://lezer.codemirror.net/) (common, highlight, lr, cpp), with style-mod, w3c-keyname, crelt and find-cluster-break; files copied unchanged from npm by `core/remote/web/vendor.sh` | Editor of the remote web IDE (browser) | MIT |
