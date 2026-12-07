@@ -92,22 +92,23 @@ Requirements: JDK 17+, Android SDK (API 35) and NDK `27.2.12479018`.
 
 ```bash
 ./gradlew test                # JVM unit tests for every core module
-./gradlew :app:assembleDebug  # IDE APK (embeds the runtime template APK)
+./gradlew :app:assembleArm64Debug  # IDE APK for arm64 phones (embeds the runtime template APK)
+./gradlew :app:assembleArmDebug    # the same for 32-bit ARM phones (x86_64: assembleX86_64Debug)
 ```
 
 CI (GitHub Actions):
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `android.yml` | every push to `main` and every pull request | unit tests and the debug APK (workflow artifact) |
+| `android.yml` | every push to `main` and every pull request | unit tests, then the arm64-v8a APK and the armeabi-v7a APK, each a workflow artifact as soon as it is built |
 | `libs-from-source.yml` | pull requests that touch `packages/`, or by hand | rebuilds every bundled library from its pinned sources and compares with the committed index |
-| `release.yml` | a `v*` tag | libraries from source, tests, release APK (signed when the `RELEASE_*` secrets are set), GitHub release with the changelog |
+| `release.yml` | a `v*` tag | libraries from source, tests, one release APK per architecture (arm64-v8a first, then armeabi-v7a; signed when the `RELEASE_*` secrets are set), GitHub release with the changelog |
 
 To publish a version: bump `versionCode`/`versionName` in `app/build.gradle.kts`,
 add `fastlane/metadata/android/*/changelogs/<versionCode>.txt`, merge, and push
 a tag such as `v0.7.2`.
 
-The bundled libraries in `app/src/main/assets/packages/` are rebuilt with
+The bundled libraries in `app/bundled-packages/` are rebuilt with
 `packages/build-android-libs.sh`; every source file it downloads is checked
 against `packages/sources.sha256`.
 
@@ -177,7 +178,7 @@ the folders you open. There are no ads, analytics or trackers.
 
 Issues and pull requests are welcome. Notes for AI coding assistants are in
 [CLAUDE.md](CLAUDE.md) (also read through [AGENTS.md](AGENTS.md)). Keep code and comments in English, add a
-JVM test for logic in `core/*`, and run `./gradlew test :app:assembleDebug`
+JVM test for logic in `core/*`, and run `./gradlew test :app:assembleArm64Debug`
 before sending a change.
 
 ## License

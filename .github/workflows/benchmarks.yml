@@ -49,8 +49,9 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Assemble release APK
-        run: ./gradlew :app:assembleRelease --stacktrace
+      # The emulator is x86_64: build that flavor (see IdeAbi in build-logic).
+      - name: Assemble the x86_64 release APK
+        run: ./gradlew :app:assembleX86_64Release --stacktrace
 
       # A throwaway key: the APK only has to install on the emulator.
       - name: Sign with a benchmark key
@@ -59,7 +60,7 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/bench.jks" -storepass benchmark -keypass benchmark \
             -alias bench -keyalg RSA -keysize 2048 -validity 2 -dname CN=benchmark
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/bench.jks" --ks-pass pass:benchmark \
-            --out "$RUNNER_TEMP/bench.apk" "$(ls app/build/outputs/apk/release/*.apk | head -1)"
+            --out "$RUNNER_TEMP/bench.apk" "$(ls app/build/outputs/apk/x86_64/release/*.apk | head -1)"
 
       - name: APK size
         run: |

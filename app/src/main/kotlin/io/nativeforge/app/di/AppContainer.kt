@@ -1,7 +1,6 @@
 package io.nativeforge.app.di
 
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import io.nativeforge.app.BuildConfig
 import io.nativeforge.app.i18n.AppStrings
@@ -46,7 +45,8 @@ class AppContainer(context: Context) {
     /** User-visible text for view models and services (see `res/values/strings*.xml`). */
     val strings = AppStrings(appContext)
     val settings = SettingsRepository(appContext)
-    val abi: Abi = Abi.preferred(Build.SUPPORTED_ABIS.toList())
+    /** The architecture this APK was built for (one APK per ABI, see `IdeAbi` in build-logic). */
+    val abi: Abi = bundledAbi()
     val layout = ToolchainLayout(appContext.filesDir).also { it.ensureDirectories() }
     val toolchain: Toolchain = ClangToolchain(layout, abi)
 

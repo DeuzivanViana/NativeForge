@@ -2,20 +2,25 @@
 """Checks that a built IDE APK carries what package installs need.
 
 The bundled library index (assets/packages/index.json) must be there, every archive it names
-for every ABI must be in the APK with the SHA-256 the index gives, and the runtime template
-and the `pkg` command's entry point must be present. A packaging change (resource or asset
+must be in the APK with the SHA-256 the index gives, and the runtime template and the `pkg`
+command's entry point must be present. Each APK is built for one ABI: its native libraries and
+bundled packages must be that ABI's only (plus the architecture-independent `all` packages). A packaging change (resource or asset
 shrinking, an aapt ignore pattern, a renamed asset folder) then fails CI instead of failing on
 the phone with "library not found" or a checksum error.
 
-Usage: check-apk-packages.py <app.apk>
+Usage: check-apk-packages.py <app.apk> <abi>   (abi: arm64-v8a, armeabi-v7a or x86_64)
 """
 import hashlib
 import json
 import sys
 import zipfile
 
+# Android ABI -> directory of its bundled packages (Termux/Debian architecture name).
+PACKAGE_ARCH = {"arm64-v8a": "aarch64", "armeabi-v7a": "arm", "x86_64": "x86_64"}
 
-def main(path: str) -> int:
+
+def main(path: str, abi: str) -> int:
+    arch = PACKAGE_ARCH[abi]
     errors = []
     with zipfile.ZipFile(path) as apk:
         names = set(apk.namelist())
@@ -42,9 +47,16 @@ def main(path: str) -> int:
             digest = hashlib.sha256(apk.read(entry)).hexdigest()
             if digest != pkg.get("sha256", "").lower():
                 errors.append(f"{label}: {entry} has SHA-256 {digest}, the index says {pkg.get('sha256')}")
-        for abi in ("aarch64", "arm", "x86_64"):
-            if abi not in abis:
-                errors.append(f"no bundled libraries for {abi}")
+        if arch not in abis:
+            errors.append(f"no bundled libraries for {arch}")
+        if abis - {arch, "all"}:
+            errors.append(f"the index lists packages for {sorted(abis - {arch, 'all'})}; this is the {abi} APK")
+        other_assets = sorted({n.split("/")[2] for n in names if n.startswith("assets/packages/") and n.count("/") > 2} - {arch, "all"})
+        if other_assets:
+            errors.append(f"assets/packages/ has archives for {other_assets}; this is the {abi} APK")
+        lib_abis = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.count("/") > 1})
+        if lib_abis != [abi]:
+            errors.append(f"native libraries for {lib_abis}, expected only {abi}")
         if "assets/runtime/template.apk" not in names:
             errors.append("assets/runtime/template.apk is missing (Export needs it)")
         dex = b"".join(apk.read(n) for n in names if n.startswith("classes") and n.endswith(".dex"))
@@ -59,4 +71,6 @@ def main(path: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    if len(sys.argv) != 3 or sys.argv[2] not in PACKAGE_ARCH:
+        sys.exit(__doc__)
+    sys.exit(main(sys.argv[1], sys.argv[2]))
