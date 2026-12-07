@@ -67,6 +67,8 @@ internal object CompilerWrappers {
         }
         val linkFlags = CompilerFlags.linkOptions(request) + CompilerFlags.linkLibraries(request)
         val dropped = DESKTOP_ONLY_LIBRARIES.sorted().joinToString("|") { "-l$it" }
+        // A Makefile's own -lncursesw must link the package's library, not Termux's copy.
+        val packageLibraries = PackageLibraries(request).packageLibraries().toSortedMap()
         // Compile-only calls (-c) go through ccache when it is installed; links never do.
         val cached = CompilerCache.launcher(request)?.let { quote(it.path) + " " }.orEmpty()
         return buildString {
@@ -77,6 +79,11 @@ internal object CompilerWrappers {
             appendLine("for a do")
             appendLine("  shift")
             appendLine("  case \"\$a\" in $dropped) continue ;; esac")
+            if (packageLibraries.isNotEmpty()) {
+                appendLine("  case \"\$a\" in")
+                packageLibraries.forEach { (name, file) -> appendLine("    ${quote("-l$name")}) a=${quote(file.path)} ;;") }
+                appendLine("  esac")
+            }
             appendLine("  set -- \"\$@\" \"\$a\"")
             appendLine("done")
             appendLine("if [ \$link = 1 ] && [ \$# -gt 0 ]; then")

@@ -66,13 +66,9 @@ internal object CompilerFlags {
 
     /**
      * Linker options that may appear anywhere on the command line (before the objects).
-     *
-     * The packages' library folders come before the toolchain's own (`-L` order is the search
-     * order, and the linker takes the first folder with `libX.so` or `libX.a`). The toolchain
-     * folder holds Termux's shared copies of some libraries, such as ncurses (`libformw.so.6`
-     * for bash and nano), so `-lformw` used to pick those over the bundled static `libformw.a`.
-     * That ran in the IDE, through the rpath, but an exported APK does not ship Termux's files
-     * and stopped with `library "libformw.so.6" not found`.
+     * The packages' library folders come first among our `-L` flags, though clang's config file
+     * still puts the toolchain folder before them: package libraries are therefore linked by
+     * path (see [PackageLibraries]), and these folders serve the rpath and other `-l` flags.
      */
     fun linkOptions(request: BuildRequest): List<String> = buildList {
         request.dependencies.asReversed().forEach { dep ->
@@ -93,16 +89,26 @@ internal object CompilerFlags {
         }
     }
 
-    /** Libraries, which must come after the objects that use them. */
+    /**
+     * Libraries, which must come after the objects that use them. Package libraries are given
+     * as file paths, also when named with `-l` in a package's or the project's linker flags.
+     */
     fun linkLibraries(request: BuildRequest): List<String> = buildList {
+        val libraries = PackageLibraries(request)
         // Dependencies arrive dependencies-first; static archives must be linked dependents-first.
         request.dependencies.asReversed().forEach { dep ->
-            dep.linkLibraries.forEach { add("-l$it") }
-            addAll(dep.linkFlags)
+            dep.linkLibraries.forEach { add(libraries.link(it)) }
+            dep.linkFlags.forEach { add(libraries.rewrite(it)) }
         }
-        addAll(request.project.config.linkerFlags)
+        request.project.config.linkerFlags.forEach { add(libraries.rewrite(it)) }
         // libm is separate from libc on Android; C code calling sinf() etc. needs it.
         add("-lm")
+    }
+
+    /** What each package library name links (a path, or `-lname`), for CMake's NATIVEFORGE_LIBRARIES. */
+    fun packageLibraryArguments(request: BuildRequest): List<String> {
+        val libraries = PackageLibraries(request)
+        return request.dependencies.asReversed().flatMap { it.linkLibraries }.map(libraries::link)
     }
 
     /**

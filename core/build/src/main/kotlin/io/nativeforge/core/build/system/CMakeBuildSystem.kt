@@ -70,7 +70,9 @@ class CMakeBuildSystem : BuildSystem {
             "CMAKE_EXPORT_COMPILE_COMMANDS" to "ON",
             "NATIVEFORGE" to "ON",
             "NATIVEFORGE_RUNTIME" to config.runtime.name,
-            "NATIVEFORGE_LIBRARIES" to request.dependencies.asReversed().flatMap { it.linkLibraries }.joinToString(";"),
+            // Paths for package libraries, so target_link_libraries() never picks Termux's copies.
+            "NATIVEFORGE_LIBRARIES" to CompilerFlags.packageLibraryArguments(request)
+                .joinToString(";") { it.removePrefix("-l") },
             "NATIVEFORGE_INCLUDE_DIRS" to request.dependencies.flatMap { it.includeDirectories }.joinToString(";") { it.path },
         )
         if (prefixPath.isNotEmpty()) definitions["CMAKE_PREFIX_PATH"] = prefixPath
