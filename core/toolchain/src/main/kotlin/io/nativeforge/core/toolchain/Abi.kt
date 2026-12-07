@@ -14,6 +14,8 @@ enum class Abi(
     X86_64("x86_64", "x86_64-linux-android", "x86_64", 62),
     X86("x86", "i686-linux-android", "i686", 3);
 
+    val is64Bit: Boolean get() = this == ARM64_V8A || this == X86_64
+
     companion object {
         fun fromAndroidName(name: String): Abi? = entries.firstOrNull { it.androidName == name }
 

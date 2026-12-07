@@ -5,7 +5,7 @@ import android.content.Intent
 import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.model.BuildArtifact
-import io.nativeforge.core.export.ElfDynamicInfo
+import io.nativeforge.core.toolchain.ElfDynamicInfo
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.runtime.LaunchSpec

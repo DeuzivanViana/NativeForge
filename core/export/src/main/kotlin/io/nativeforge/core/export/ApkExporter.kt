@@ -127,8 +127,9 @@ class ApkExporter(
         }.distinct()
         if (missing.isEmpty()) return null
         return "The program needs ${missing.joinToString()}, which the exported app would not contain, " +
-            "so it could not start. These come from the toolchain's own folder rather than from a package " +
-            "in nativeforge.json. Add the package that provides them, or link them statically, then export again."
+            "so it could not start. These are the toolchain's own (Termux) libraries, which only exist inside " +
+            "NativeForge. Use the library from More › Libraries instead (its files are linked into the app), " +
+            "or link a static library (.a), then export again."
     }
 
     internal fun assemble(request: ExportRequest, destination: File) {

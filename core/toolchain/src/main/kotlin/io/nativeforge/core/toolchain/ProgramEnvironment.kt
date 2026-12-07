@@ -29,7 +29,7 @@ object ProgramEnvironment {
         needed: Collection<String>,
         exists: (File) -> Boolean = File::isFile,
     ): Map<String, String> {
-        val systemLibraries = File(if (abi.is64Bit) "/system/lib64" else "/system/lib")
+        val systemLibraries = AndroidSystemLibraries.directory(abi)
         val preload = SYSTEM_FIRST
             .filterNot { it in needed }
             .map { File(systemLibraries, it) }
@@ -39,6 +39,4 @@ object ProgramEnvironment {
         val existing = base["LD_PRELOAD"]?.split(' ', ':')?.filter(String::isNotEmpty).orEmpty()
         return base + ("LD_PRELOAD" to (preload + existing).distinct().joinToString(":"))
     }
-
-    private val Abi.is64Bit: Boolean get() = this == Abi.ARM64_V8A || this == Abi.X86_64
 }

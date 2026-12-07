@@ -1,5 +1,6 @@
 package io.nativeforge.core.export
 
+import io.nativeforge.core.toolchain.ElfDynamicInfo
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test

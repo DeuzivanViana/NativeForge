@@ -11,7 +11,7 @@ data class NativeDependency(
     val name: String,
     val includeDirectories: List<File> = emptyList(),
     val libraryDirectories: List<File> = emptyList(),
-    /** Libraries linked with `-l<name>`. */
+    /** Library names: linked by file path when one of [libraryDirectories] has them, else with `-l<name>`. */
     val linkLibraries: List<String> = emptyList(),
     val compileFlags: List<String> = emptyList(),
     val linkFlags: List<String> = emptyList(),

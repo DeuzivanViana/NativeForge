@@ -95,18 +95,69 @@ class BuildSystemsTest {
         assertEquals(listOf(File(sdlRoot, "lib/libSDL2.so")), plan.artifact.runtimeLibraries)
     }
 
-    @Test
-    fun `package library folders are searched before the toolchain's`() {
-        // The toolchain folder has Termux's libformw.so.6; the package ships libformw.a.
-        val prefixLib = File(root, "toolchain/usr/lib")
-        val tools = FakeToolchain(File(root, "toolchain"), extraLinkFlags = listOf("-L${prefixLib.path}"))
-        val ncurses = File(root, "ncursesw/lib")
-        val project = project(ProjectConfig(name = "tui2", language = Language.C), "src/main.c" to "int main(){}")
-        val dep = NativeDependency("ncursesw", libraryDirectories = listOf(ncurses), linkLibraries = listOf("formw", "ncursesw"))
-        val link = SingleSourceBuildSystem().plan(BuildRequest(project, tools, dependencies = listOf(dep))).steps.last().process.command
+    /** A package folder like the bundled ones: static archives and shared libraries with a soname. */
+    private fun packageLib(dir: String, vararg files: String): File = File(root, dir).apply {
+        mkdirs()
+        files.forEach { name ->
+            File(this, name).writeBytes(if (name.endsWith(".so")) TestElf.build(soname = name) else "!<arch>\n".toByteArray())
+        }
+    }
 
-        val packageDir = link.indexOf("-L${ncurses.path}")
-        assertTrue(packageDir >= 0 && packageDir < link.indexOf("-L${prefixLib.path}"), link.joinToString(" "))
+    @Test
+    fun `package libraries are linked by path, not searched for`() {
+        // The toolchain folder (first on clang's search path, from clang.cfg) has Termux's
+        // libformw.so.6; the package ships libformw.a. -lformw would pick Termux's copy.
+        val ncurses = packageLib("ncursesw/lib", "libformw.a", "libncursesw.a")
+        val sdl = packageLib("sdl2/lib", "libSDL2.so", "libSDL2main.a")
+        val project = project(
+            ProjectConfig(name = "tui2", language = Language.C, linkerFlags = listOf("-lSDL2main", "-lfoo", "-l:libbar.a")),
+            "src/main.c" to "int main(){}",
+        )
+        val deps = listOf(
+            NativeDependency("sdl2", libraryDirectories = listOf(sdl), linkLibraries = listOf("SDL2")),
+            NativeDependency("ncursesw", libraryDirectories = listOf(ncurses), linkLibraries = listOf("formw", "ncursesw", "log"), linkFlags = listOf("-lformw")),
+        )
+        val link = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain, dependencies = deps)).steps.last().process.command
+
+        val expected = listOf(
+            File(ncurses, "libformw.a").path, File(ncurses, "libncursesw.a").path, "-llog", File(ncurses, "libformw.a").path,
+            File(sdl, "libSDL2.so").path,
+            File(sdl, "libSDL2main.a").path, "-lfoo", "-l:libbar.a",
+            "-lm",
+        )
+        assertEquals(expected, link.takeLast(expected.size))
+        assertTrue("-lformw" !in link && "-lSDL2" !in link, link.joinToString(" "))
+        // The folders stay for the rpath (programs run from the IDE) and other -l flags.
+        assertTrue("-L${ncurses.path}" in link && "-Wl,-rpath,${sdl.path}" in link)
+    }
+
+    @Test
+    fun `a shared library without a soname is left to the linker`() {
+        // Linked by path, it would be recorded by that path in the program.
+        val dir = File(root, "nosoname/lib").apply { mkdirs() }
+        File(dir, "libfoo.so").writeBytes(TestElf.build())
+        val project = project(ProjectConfig(name = "ns", language = Language.C), "src/main.c" to "int main(){}")
+        val dep = NativeDependency("foo", libraryDirectories = listOf(dir), linkLibraries = listOf("foo"))
+        val link = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain, dependencies = listOf(dep))).steps.last().process.command
+        assertTrue("-lfoo" in link)
+    }
+
+    @Test
+    fun `cmake and makefile builds get the same package library paths`() {
+        val ncurses = packageLib("ncw/lib", "libformw.a", "libncursesw.a")
+        val dep = NativeDependency("ncursesw", libraryDirectories = listOf(ncurses), linkLibraries = listOf("formw", "ncursesw", "m"))
+
+        val cmakeProject = project(ProjectConfig(name = "cmn", buildSystem = BuildSystemKind.CMAKE), "CMakeLists.txt" to "project(cmn)")
+        val cache = cmakeCache(CMakeBuildSystem().plan(BuildRequest(cmakeProject, toolchain, dependencies = listOf(dep))))
+        assertEquals("${File(ncurses, "libformw.a").path};${File(ncurses, "libncursesw.a").path};m", cache["NATIVEFORGE_LIBRARIES"])
+        assertTrue(File(ncurses, "libformw.a").path in cache.getValue("CMAKE_C_STANDARD_LIBRARIES"))
+
+        // A desktop Makefile's own -lncursesw goes through the cc wrapper, which swaps in the path.
+        File(toolchain.make.path).apply { parentFile.mkdirs(); writeText("") }
+        val makeProject = project(ProjectConfig(name = "mkn", buildSystem = BuildSystemKind.MAKE), "Makefile" to "all:\n")
+        MakeBuildSystem().plan(BuildRequest(makeProject, toolchain, dependencies = listOf(dep)))
+        val cc = File(makeProject.root, "build/.nativeforge/bin/cc").readText()
+        assertTrue("-lncursesw) a=${File(ncurses, "libncursesw.a").path} ;;" in cc, cc)
     }
 
     @Test

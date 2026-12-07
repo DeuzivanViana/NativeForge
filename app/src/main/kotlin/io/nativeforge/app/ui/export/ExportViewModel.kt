@@ -202,6 +202,10 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             val current = save() ?: project
             val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
 
+            // Like a build from the editor: without the project's packages, clang would quietly
+            // use Termux's copies of the headers and libraries, which the app does not contain.
+            if (!installProjectPackages(current.config.packages)) return@launch
+
             _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) container.strings.get(R.string.export_building_release) else container.strings.get(R.string.export_building_debug))) }
             val request = BuildRequest(
                 project = current,
@@ -343,6 +347,23 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     }
 
     fun dismissWebDownload() = _state.update { it.copy(webDownloadPrompt = null) }
+
+    /** Updates outdated bundled libraries and installs the project's missing packages; false (with a message) on failure. */
+    private suspend fun installProjectPackages(names: List<String>): Boolean {
+        container.updateBundledPackages()
+        val missing = names.filterNot(container.packageManager::isInstalled)
+        if (missing.isEmpty()) return true
+        var ok = false
+        container.packageManager.install(missing).collect { event ->
+            when (event) {
+                is InstallEvent.Extracting -> _state.update { it.copy(status = ExportStatus.Working(container.strings.get(R.string.build_log_installing, event.pkg.name))) }
+                is InstallEvent.Failed -> _state.update { it.copy(status = ExportStatus.Failed(event.error.message)) }
+                InstallEvent.Completed -> ok = true
+                else -> Unit
+            }
+        }
+        return ok
+    }
 
     private suspend fun installWebPackages(names: List<String>): Boolean {
         var ok = false

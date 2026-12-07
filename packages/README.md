@@ -109,6 +109,13 @@ like the other files NativeForge copies into exported apps.
 * `target: "isolated"` installs into `files/android-libs/<name>/`, which is also
   added to `CMAKE_PREFIX_PATH`, so ship `lib/cmake/<Name>/<Name>Config.cmake`
   for `find_package()` support.
+* `linkLibraries` that the package's `libDirs` contain are linked by file path (`lib<name>.so`
+  when it has a soname, else `lib<name>.a`), also when a project or Makefile says `-l<name>`:
+  clang's config file puts the toolchain folder first on the search path, and it holds Termux's
+  own copies of some libraries (ncurses, zlib), which exported apps do not contain. Other names
+  stay `-l<name>` and must be Android system libraries. Shared libraries must have a soname equal
+  to their file name and be listed in `runtimeLibraries`. `BundledLibrariesTest` (core/packages)
+  checks all of this for every bundled archive and ABI.
 * `linkFlags` are added to the final link (raylib needs `-Wl,--wrap=fopen`, which
   cannot be recorded in a static archive).
 * `runtimeLibraries` are preloaded before the program and bundled into exported APKs.

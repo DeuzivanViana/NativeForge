@@ -70,8 +70,50 @@ echo "$output"
 [ "$output" = "hello from nativeforge" ] || { echo "::error::the program built by clang did not run"; exit 1; }
 echo "::endgroup::"
 
+echo "::group::Link bundled static libraries and zlib the way exported apps need"
+# clang.cfg puts -L<prefix>/lib before every command line flag, and that folder has Termux's
+# shared ncurses (libformw.so.6...) and zlib (libz.so.1), which exported apps do not contain.
+# core/build therefore links package libraries by path (PackageLibraries) and -lz against the
+# device's own libz.so. Build the same way here and check what the program would load.
+nc=$files/android-libs/ncursesw
+cat > "$RUNNER_TEMP/tui.c" <<'C'
+#include <stdio.h>
+#include <form.h>
+#include <menu.h>
+#include <panel.h>
+const char *zlibVersion(void);
+int main(void) {
+    printf("%s zlib %s %d\n", curses_version(), zlibVersion(), new_form != 0 && new_menu != 0 && new_panel != 0);
+    return 0;
+}
+C
+adb push "$RUNNER_TEMP/tui.c" "$files/home/tui.c" > /dev/null
+link_needed() { # <output> <link arguments...>: links tui.c, writes its NEEDED entries; fails when clang does
+  local out=$1; shift
+  on_device "$env clang -fuse-ld=lld tui.c -I$nc/include -o $out $*; echo cc-exit=\$?" | tee "$RUNNER_TEMP/cc.txt"
+  grep -q '^cc-exit=0$' "$RUNNER_TEMP/cc.txt" || return 1
+  adb pull "$files/home/$out" "$RUNNER_TEMP/$out" > /dev/null
+  readelf -d "$RUNNER_TEMP/$out" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' > "$RUNNER_TEMP/$out.needed"
+  echo "$out needs: $(tr '\n' ' ' < "$RUNNER_TEMP/$out.needed")"
+}
+# Before: found by name. Shows which copies the search picks; for comparison only.
+link_needed tui-searched "-L$nc/lib -lformw -lmenuw -lpanelw -lncursesw -lz" || echo "(searching by name did not link)"
+# Now: package libraries by path, zlib from the device, as core/build does.
+link_needed tui "$nc/lib/libformw.a $nc/lib/libmenuw.a $nc/lib/libpanelw.a $nc/lib/libncursesw.a /system/lib64/libz.so" ||
+  { echo "::error::clang could not link the ncurses program by path"; exit 1; }
+unexpected=$(grep -vxE 'lib(c|m|dl|log|z)\.so' "$RUNNER_TEMP/tui.needed" || true)
+if [ -n "$unexpected" ]; then
+  echo "::error::the program needs libraries an exported app does not contain: $unexpected"
+  exit 1
+fi
+output=$(on_device "cd $files/home && ./tui")
+echo "$output"
+grep -q ' 1$' <<< "$output" || { echo "::error::the statically linked ncurses program did not run"; exit 1; }
+echo "::endgroup::"
+
 {
   echo "### Package install smoke test (emulator)"
   echo ""
-  echo "Bundled libraries: ${bundled}s. Toolchain from Termux: ${toolchain}s. clang built and ran a C program."
+  echo "Bundled libraries: ${bundled}s. Toolchain from Termux: ${toolchain}s. clang built and ran a C program,"
+  echo "and an ncurses + zlib program linked by path needs only Android's libraries."
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
