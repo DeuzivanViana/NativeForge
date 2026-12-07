@@ -58,7 +58,7 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
   Parts share state through `WorkspaceHost`; tests use `FakeWorkspaceHost`. New
   workspace features get their own part instead of growing the view model.
 
-Large files, read by range or grep: `TemplateSources.kt` (~1000 lines),
+Large files, read by range or grep: `RemoteServer.kt` (~820 lines),
 `WorkspaceScreen.kt` (~700), `packages/build-android-libs.sh` (~620).
 
 ## Build and test

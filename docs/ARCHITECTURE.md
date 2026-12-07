@@ -410,7 +410,19 @@ and never create symlinks; clones are HTTPS-only without submodules. See
 | A code generator (like `slint-compiler`) | `generators` in the package's index entry | nothing: `SingleSourceBuildSystem` runs it for matching files |
 | An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorTheme` |
 | A screen | Composable + ViewModel | `Routes` / `NativeForgeNavHost` |
+| A workspace feature (panel, command) | a `Workspace<Feature>` part taking `WorkspaceHost` | `WorkspaceViewModel` (one delegating function per screen action) |
 | A remote (browser) API | route in `RemoteServer.authenticated` + UI in `web/js/` | `RemoteBackend` when it needs the app |
+
+### Keeping screens small
+
+A screen with many features keeps one view model as its API but no feature logic in one
+file. The workspace is the model: `WorkspaceViewModel` owns the screen state, open documents
+and editors and implements `WorkspaceHost`; `WorkspaceFiles`, `WorkspaceGit`, `WorkspaceSearch`,
+`WorkspaceIntel`, `WorkspaceConfig` and `WorkspaceBuild` each take the host plus only the
+services they use (never the whole `AppContainer`), and are tested with `FakeWorkspaceHost`.
+Rules that do not need Android (paths, parsing, file formats) go to a `core/*` module instead,
+like `ProjectFiles` in `core/project`. Large template sources are resource files, not Kotlin
+strings. When a file passes ~500 lines, split it along features before adding more.
 
 ## Conventions
 
