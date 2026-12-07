@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Android-targeted graphics libraries bundled with the IDE
-# (SDL3, raylib, SFML, LVGL, native_app_glue, EGL/GLES headers) with the NDK, packages each one as a
+# (SDL3, raylib, SFML, LVGL, Allegro, native_app_glue, EGL/GLES headers) with the NDK, packages each one as a
 # NativeForge "isolated" package and writes the index the IDE reads.
 #
 # Output: app/src/main/assets/packages/{index.json,<arch>/<name>-<version>.tar.xz}
@@ -64,6 +64,12 @@ SLINT_VERSION=1.19.1
 SLINT_COMMIT=5d235f5fbf237c74d18c1c6af4dd1821fe46acd0
 # Slint is written in Rust: this toolchain (installed with rustup) builds it.
 RUST_VERSION=1.97.0
+ALLEGRO_VERSION=5.2.10.1
+LIBJPEG_TURBO_VERSION=3.1.3
+# Ubuntu's libpng orig tarball (1.6.50) predates several security fixes that only live in
+# Debian's patches, so libpng comes from its release tag (checked against the commit).
+LIBPNG_VERSION=1.6.59
+LIBPNG_COMMIT=cd952f49f95bb27154ae77dbb103032d95f6e580
 # Packages built by ONLY=... runs (names as in the index); empty means everything.
 ONLY=${ONLY:-}
 wanted() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
@@ -126,7 +132,8 @@ fetch_new_sources() {
       "SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3/$f"
   done
   fetch_lvgl
-  fetch_slint
+  if wanted slint; then fetch_slint; fi
+  if wanted allegro; then fetch_allegro; fi
 }
 
 # LVGL is not in the Ubuntu archive: shallow clone of the release tag, checked against its commit.
@@ -168,6 +175,53 @@ lib = root / "api/cpp/lib.rs"
 old = '#[cfg(target_os = "android")]\nmod android {'
 assert old in lib.read_text(), "api/cpp/lib.rs changed upstream"
 lib.write_text(lib.read_text().replace(old, '#[cfg(any())] // NativeForge: programs register their own platform\nmod android {'))
+PY2
+}
+
+# Allegro 5 and the image and audio libraries its add-ons link statically. Allegro's own
+# Android port needs its Java activity; NativeForge builds Allegro's SDL2 backend instead, so
+# programs run in the SDL2 host. Two patches: the CMake files keep Android's Java port out
+# when ALLEGRO_SDL is on, and allegro5/allegro.h renames main() to SDL_main as SDL.h does.
+fetch_allegro() {
+  local A=$SRC/allegro5-$ALLEGRO_VERSION
+  fetch "$UBUNTU/universe/a/allegro5/allegro5_${ALLEGRO_VERSION}+dfsg.orig.tar.gz" "allegro5-$ALLEGRO_VERSION"
+  fetch "$UBUNTU/main/libj/libjpeg-turbo/libjpeg-turbo_${LIBJPEG_TURBO_VERSION}.orig.tar.gz" "libjpeg-turbo-$LIBJPEG_TURBO_VERSION"
+  fetch "$UBUNTU/main/libo/libogg/libogg_${OGG_VERSION}.orig.tar.xz" "libogg-$OGG_VERSION"
+  fetch "$UBUNTU/main/libv/libvorbis/libvorbis_${VORBIS_VERSION}.orig.tar.gz" "libvorbis-$VORBIS_VERSION"
+  fetch "$UBUNTU/main/f/flac/flac_${FLAC_VERSION}+ds.orig.tar.xz" "flac-$FLAC_VERSION"
+  # Generated files removed from the Debian tarball, from the upstream tag.
+  for f in src/convert.c src/scanline_drawers.inc include/allegro5/internal/aintern_convert.h \
+           include/allegro5/opengl/GLext/{gl,glx,wgl}_ext_alias.h addons/audio/kcm_mixer_helpers.inc; do
+    download "$RAW/liballeg/allegro5/$ALLEGRO_VERSION/$f" "allegro5-$ALLEGRO_VERSION/$f"
+  done
+  local P=$SRC/libpng-$LIBPNG_VERSION
+  [ -d "$P" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "v$LIBPNG_VERSION" \
+    https://github.com/pnggroup/libpng "$P"
+  [ "$(git -C "$P" rev-parse HEAD)" = "$LIBPNG_COMMIT" ] ||
+    { echo "libpng tag v$LIBPNG_VERSION is not commit $LIBPNG_COMMIT" >&2; exit 1; }
+  grep -q "NativeForge" "$A/include/allegro5/platform/allegro_sdl_config.h" && return
+  python3 - "$A" <<'PY2'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+def patch(rel, old, new):
+    f = root / rel
+    text = f.read_text()
+    assert text.count(old) == 1, rel + " changed upstream"
+    f.write_text(text.replace(old, new))
+# With ALLEGRO_SDL the platform is SDL, not Allegro's Java-based Android port.
+patch("CMakeLists.txt", "   set(ALLEGRO_ANDROID 1)\n",
+      "   if(NOT ALLEGRO_SDL) # NativeForge: the SDL backend replaces the Java port\n      set(ALLEGRO_ANDROID 1)\n   endif()\n")
+patch("CMakeLists.txt", "    list(APPEND LIBRARY_SOURCES ${ALLEGRO_SRC_ANDROID_FILES})\n",
+      "    if(NOT ALLEGRO_SDL)\n        list(APPEND LIBRARY_SOURCES ${ALLEGRO_SRC_ANDROID_FILES})\n    endif()\n")
+patch("CMakeLists.txt", "    list(APPEND ALLEGRO_PUBLIC_HEADERS ${ALLEGRO_INCLUDE_ALLEGRO_ANDROID_FILES})\n",
+      "    if(NOT ALLEGRO_SDL)\n        list(APPEND ALLEGRO_PUBLIC_HEADERS ${ALLEGRO_INCLUDE_ALLEGRO_ANDROID_FILES})\n    endif()\n")
+patch("CMakeLists.txt", "if(ANDROID)\n    include(AndroidApp)\n", "if(ANDROID AND NOT ALLEGRO_SDL)\n    include(AndroidApp)\n")
+# The SDL2 host calls SDL_main: programs get SDL2's rename of main(), as with #include <SDL.h>.
+patch("include/allegro5/platform/allegro_sdl_config.h", '#define ALLEGRO_PLATFORM_STR "SDL"\n',
+      '#define ALLEGRO_PLATFORM_STR "SDL"\n\n'
+      '/* NativeForge: programs run in the SDL2 host, which calls SDL_main. SDL_main.h renames\n'
+      ' * main(int argc, char **argv) to SDL_main, as #include <SDL.h> does in SDL2 programs. */\n'
+      '#if defined(__ANDROID__) && !defined(ALLEGRO_LIB_BUILD)\n#include "SDL_main.h"\n#endif\n')
 PY2
 }
 
@@ -235,6 +289,35 @@ triple() {
   esac
 }
 
+# Static libraries other packages link in, installed into the ABI's deps prefix.
+build_freetype() { # abi
+  local abi=$1 B=$WORK/build/$1 D=$WORK/build/$1/deps
+  [ -f "$D/lib/libfreetype.a" ] && return
+  mkdir -p "$B"
+  cmk "$SRC/freetype-$FREETYPE_VERSION" "$B/freetype" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
+    -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON \
+    -DFT_DISABLE_BROTLI=ON -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/freetype" >/dev/null
+}
+
+# Ogg, Vorbis and FLAC (static).
+build_xiph() { # abi
+  local abi=$1 B=$WORK/build/$1 D=$WORK/build/$1/deps
+  [ -f "$D/lib/libFLAC.a" ] && return
+  mkdir -p "$B"
+  cmk "$SRC/libogg-$OGG_VERSION" "$B/ogg" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF \
+    -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/ogg" >/dev/null
+  cmk "$SRC/libvorbis-$VORBIS_VERSION" "$B/vorbis" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
+    -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/vorbis" >/dev/null
+  cmk "$SRC/flac-$FLAC_VERSION" "$B/flac" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DBUILD_CXXLIBS=OFF \
+    -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF \
+    -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF \
+    -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/flac" >/dev/null
+}
+
 build_abi() {
   local abi=$1 B=$WORK/build/$1 S=$WORK/stage/$1 D=$WORK/build/$1/deps
   mkdir -p "$B" "$S"
@@ -258,23 +341,8 @@ build_abi() {
     "$LLVM/llvm-ar" rcs "$S/native-app-glue/lib/libnative_app_glue.a" "$B/glue/glue.o"
     cp "$glue/android_native_app_glue.h" "$S/native-app-glue/include/"
   fi
-  if [ ! -f "$D/lib/libFLAC.a" ]; then
-    cmk "$SRC/freetype-$FREETYPE_VERSION" "$B/freetype" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
-      -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON \
-      -DFT_DISABLE_BROTLI=ON -DCMAKE_INSTALL_PREFIX="$D"
-    cmake --install "$B/freetype" >/dev/null
-    cmk "$SRC/libogg-$OGG_VERSION" "$B/ogg" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF \
-      -DCMAKE_INSTALL_PREFIX="$D"
-    cmake --install "$B/ogg" >/dev/null
-    cmk "$SRC/libvorbis-$VORBIS_VERSION" "$B/vorbis" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
-      -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
-    cmake --install "$B/vorbis" >/dev/null
-    cmk "$SRC/flac-$FLAC_VERSION" "$B/flac" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DBUILD_CXXLIBS=OFF \
-      -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF \
-      -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF \
-      -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
-    cmake --install "$B/flac" >/dev/null
-  fi
+  build_freetype "$abi"
+  build_xiph "$abi"
   if [ ! -f "$S/sfml/lib/libsfml-graphics.so" ]; then
     # On Android, SFML always builds shared libraries and installs into the NDK tree.
     local ndk_sfml=$NDK/sources/third_party/sfml
@@ -368,12 +436,7 @@ build_sdl2() { # abi
       -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$S/sdl2-image"
     cmake --install "$B/sdl2-image" --strip >/dev/null
   fi
-  if [ ! -f "$D/lib/libfreetype.a" ]; then
-    cmk "$SRC/freetype-$FREETYPE_VERSION" "$B/freetype" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
-      -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON \
-      -DFT_DISABLE_BROTLI=ON -DCMAKE_INSTALL_PREFIX="$D"
-    cmake --install "$B/freetype" >/dev/null
-  fi
+  build_freetype "$abi"
   if [ ! -f "$S/sdl2-ttf/lib/libSDL2_ttf.so" ]; then
     cmk "$SRC/SDL2_ttf-$SDL2_TTF_VERSION" "$B/sdl2-ttf" $(common $abi) $sdl_args -DBUILD_SHARED_LIBS=ON \
       -DSDL2TTF_VENDORED=OFF -DSDL2TTF_HARFBUZZ=OFF -DSDL2TTF_SAMPLES=OFF \
@@ -461,6 +524,74 @@ PY
   cp "$L/COPYRIGHTS.md" "$S/share/licenses/lvgl/COPYRIGHTS.md"
   cp "$L/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt" "$S/share/licenses/lvgl/Montserrat-OFL.txt"
   cp "$REPO/LICENSE.runtime" "$S/share/licenses/lvgl/lv_nativeforge-LICENSE"
+}
+
+# Allegro 5 on its SDL2 backend (OpenGL ES 2), one shared library per add-on like a desktop
+# install: primitives, font, ttf, image (BMP, PCX, TGA, DDS, PNG, JPEG), audio (through SDL),
+# acodec (WAV, VOC, Ogg Vorbis, FLAC, MP3), color, memfile and main. FreeType, libpng,
+# libjpeg-turbo, Ogg, Vorbis and FLAC are linked in statically; zlib is Android's own.
+build_allegro() { # abi sdl2-prefix (include/SDL2 and lib/libSDL2.so)
+  local abi=$1 sdl2=$2 B=$WORK/build/$1 S=$WORK/stage/$1/allegro D=$WORK/build/$1/deps
+  [ -f "$S/lib/liballegro_acodec.so" ] && return
+  mkdir -p "$B"
+  build_freetype "$abi"
+  build_xiph "$abi"
+  if [ ! -f "$D/lib/libpng16.a" ]; then
+    cmk "$SRC/libpng-$LIBPNG_VERSION" "$B/libpng" $(common $abi) -DPNG_SHARED=OFF -DPNG_STATIC=ON \
+      -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DPNG_FRAMEWORK=OFF -DCMAKE_INSTALL_PREFIX="$D"
+    cmake --install "$B/libpng" >/dev/null
+  fi
+  if [ ! -f "$D/lib/libjpeg.a" ]; then
+    # The x86_64 SIMD code needs nasm; leave it out so every build machine gives the same library.
+    local simd=ON; [ "$abi" = x86_64 ] && simd=OFF
+    cmk "$SRC/libjpeg-turbo-$LIBJPEG_TURBO_VERSION" "$B/libjpeg" $(common $abi) -DENABLE_SHARED=OFF \
+      -DENABLE_STATIC=ON -DWITH_TURBOJPEG=OFF -DWITH_TOOLS=OFF -DWITH_TESTS=OFF -DWITH_SIMD=$simd \
+      -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_PREFIX="$D"
+    cmake --install "$B/libjpeg" >/dev/null
+  fi
+  rm -rf "$B/allegro" "$S"
+  cmk "$SRC/allegro5-$ALLEGRO_VERSION" "$B/allegro" $(common $abi) -DALLEGRO_SDL=ON -DSHARED=ON \
+    -DSDL2_INCLUDE_DIR="$sdl2/include/SDL2" -DSDL2_LIBRARY="$sdl2/lib/libSDL2.so" \
+    -DWANT_DOCS=OFF -DWANT_EXAMPLES=OFF -DWANT_DEMO=OFF -DWANT_TESTS=OFF -DWANT_RELEASE_LOGGING=OFF \
+    -DWANT_NATIVE_DIALOG=OFF -DWANT_VIDEO=OFF -DWANT_PHYSFS=OFF -DWANT_NATIVE_IMAGE_LOADER=OFF \
+    -DWANT_IMAGE_WEBP=OFF -DWANT_IMAGE_FREEIMAGE=OFF -DWANT_OPENAL=OFF -DWANT_OPENSL=OFF -DWANT_ALSA=OFF \
+    -DWANT_OSS=OFF -DWANT_PULSEAUDIO=OFF -DWANT_OPUS=OFF -DWANT_DUMB=OFF -DWANT_OPENMPT=OFF \
+    -DPREFER_STATIC_DEPS=ON -DFLAC_STATIC=ON \
+    -DMINIMP3_INCLUDE_DIRS="$SRC/SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3" \
+    -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$S" \
+    -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
+  cmake --install "$B/allegro" --strip >/dev/null
+  find "$S" -path '*/lib/pkgconfig/*.pc' | while read -r pc; do sed -i 's|^prefix=.*|prefix=${pcfiledir}/../..|' "$pc"; done
+  # find_package(Allegro) on the phone: the static libraries are already inside the add-ons, and
+  # system libraries are named, not given as paths on the build machine.
+  python3 - "$S/lib/cmake/allegro" <<'PY2'
+import pathlib, re, sys
+d = pathlib.Path(sys.argv[1])
+def link_list(m):
+    keep = []
+    for item in m.group(2).split(";"):
+        if item.endswith(".a"):
+            continue
+        so = re.fullmatch(r"/.*/lib([^/]+)\.so", item)
+        keep.append(so.group(1) if so else item)
+    return m.group(1) + ";".join(keep) + '"'
+targets = d / "AllegroTargets.cmake"
+targets.write_text(re.sub(r'(INTERFACE_LINK_LIBRARIES ")([^"]*)"', link_list, targets.read_text()))
+config = d / "AllegroConfig.cmake"
+config.write_text(re.sub(r'set\(ALLEGRO_PKG_HOST_SYSTEM "[^"]*"\)', 'set(ALLEGRO_PKG_HOST_SYSTEM "Linux")', config.read_text()))
+PY2
+  ! grep -rq "$WORK\|$NDK" "$S/lib/cmake" || { echo "Build paths left in Allegro's CMake files" >&2; exit 1; }
+  local lic=$S/share/licenses/allegro
+  mkdir -p "$lic"
+  cp "$SRC/allegro5-$ALLEGRO_VERSION/LICENSE.txt" "$lic/LICENSE.txt"
+  cp "$SRC/freetype-$FREETYPE_VERSION/docs/FTL.TXT" "$lic/freetype-FTL.TXT"
+  cp "$SRC/libpng-$LIBPNG_VERSION/LICENSE" "$lic/libpng-LICENSE"
+  cp "$SRC/libjpeg-turbo-$LIBJPEG_TURBO_VERSION/LICENSE.md" "$lic/libjpeg-turbo-LICENSE.md"
+  cp "$SRC/libjpeg-turbo-$LIBJPEG_TURBO_VERSION/README.ijg" "$lic/libjpeg-turbo-README.ijg"
+  cp "$SRC/libogg-$OGG_VERSION/COPYING" "$lic/libogg-COPYING"
+  cp "$SRC/libvorbis-$VORBIS_VERSION/COPYING" "$lic/libvorbis-COPYING"
+  cp "$SRC/flac-$FLAC_VERSION/COPYING.Xiph" "$lic/flac-COPYING.Xiph"
+  cp "$SRC/SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3/LICENSE" "$lic/minimp3-LICENSE"
 }
 
 rust_target() {
@@ -686,12 +817,16 @@ package() {
   SDL3_IMAGE_VERSION=$SDL3_IMAGE_VERSION SDL3_TTF_VERSION=$SDL3_TTF_VERSION SDL3_MIXER_VERSION=$SDL3_MIXER_VERSION \
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
+  ALLEGRO_VERSION=$ALLEGRO_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
 v = os.environ
 arch = {"arm64-v8a": "aarch64", "armeabi-v7a": "arm", "x86_64": "x86_64", "x86": "i686"}
 sfml_libs = ["system", "window", "network", "graphics", "audio"]
+# Allegro add-ons, each after the ones it needs (the order libraries are preloaded in).
+allegro_libs = ["allegro", "allegro_main", "allegro_color", "allegro_memfile", "allegro_primitives",
+                "allegro_image", "allegro_font", "allegro_ttf", "allegro_audio", "allegro_acodec"]
 specs = {
     "sdl3": dict(version=sdl3, description="Simple DirectMedia Layer 3 (Android backend, runs in the SDL host)",
                  build=dict(linkLibraries=["SDL3"], runtimeLibraries=["lib/libSDL3.so"])),
@@ -752,6 +887,10 @@ specs = {
                                               arguments=["{input}", "-o", "{output}", "--depfile", "{depfile}",
                                                          "--embed-resources=embed-files", "--style", "material",
                                                          "--edition=" + ".".join(v["SLINT_VERSION"].split(".")[:2])])])),
+    "allegro": dict(version=v["ALLEGRO_VERSION"], depends=["sdl2"],
+                    description="Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+                    build=dict(linkLibraries=list(reversed(allegro_libs)),
+                               runtimeLibraries=["lib/lib%s.so" % m for m in allegro_libs])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -824,6 +963,17 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
     if wanted sqlite3; then build_sqlite "$abi"; fi
     if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi
+    if wanted allegro; then
+      # Allegro links SDL2; an ONLY run reads it from the bundled archive.
+      if [ -f "$WORK/stage/$abi/sdl2/lib/libSDL2.so" ]; then
+        build_allegro "$abi" "$WORK/stage/$abi/sdl2"
+      else
+        mkdir -p "$WORK/stage/$abi/sdl2-prebuilt"
+        tar -xJf "$OUT/$(python3 -c "print({'arm64-v8a':'aarch64','armeabi-v7a':'arm','x86_64':'x86_64'}['$abi'])")/sdl2-$SDL2_VERSION.tar.xz" \
+          -C "$WORK/stage/$abi/sdl2-prebuilt" include lib
+        build_allegro "$abi" "$WORK/stage/$abi/sdl2-prebuilt"
+      fi
+    fi
     if wanted lvgl; then
       # LVGL's SDL driver needs SDL2's headers; an ONLY run reads them from the bundled archive.
       if [ -d "$WORK/stage/$abi/sdl2/include/SDL2" ]; then

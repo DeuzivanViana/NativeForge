@@ -1905,6 +1905,144 @@
           }
         ]
       }
+    },
+    {
+      "name": "allegro",
+      "version": "5.2.10.1",
+      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+      "architecture": "aarch64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/aarch64/allegro-5.2.10.1.tar.xz",
+      "sha256": "37a1efcabd38c41ef8dc8d459aa7e10de7c871534440d1be4ab7170565370546",
+      "sizeBytes": 1095652,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "allegro_acodec",
+          "allegro_audio",
+          "allegro_ttf",
+          "allegro_font",
+          "allegro_image",
+          "allegro_primitives",
+          "allegro_memfile",
+          "allegro_color",
+          "allegro_main",
+          "allegro"
+        ],
+        "runtimeLibraries": [
+          "lib/liballegro.so",
+          "lib/liballegro_main.so",
+          "lib/liballegro_color.so",
+          "lib/liballegro_memfile.so",
+          "lib/liballegro_primitives.so",
+          "lib/liballegro_image.so",
+          "lib/liballegro_font.so",
+          "lib/liballegro_ttf.so",
+          "lib/liballegro_audio.so",
+          "lib/liballegro_acodec.so"
+        ]
+      }
+    },
+    {
+      "name": "allegro",
+      "version": "5.2.10.1",
+      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+      "architecture": "arm",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/arm/allegro-5.2.10.1.tar.xz",
+      "sha256": "04cf2ee2a6d399e621ecfc55567783733cb1e4b0864e6dcff7a9528e40c2331e",
+      "sizeBytes": 1057828,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "allegro_acodec",
+          "allegro_audio",
+          "allegro_ttf",
+          "allegro_font",
+          "allegro_image",
+          "allegro_primitives",
+          "allegro_memfile",
+          "allegro_color",
+          "allegro_main",
+          "allegro"
+        ],
+        "runtimeLibraries": [
+          "lib/liballegro.so",
+          "lib/liballegro_main.so",
+          "lib/liballegro_color.so",
+          "lib/liballegro_memfile.so",
+          "lib/liballegro_primitives.so",
+          "lib/liballegro_image.so",
+          "lib/liballegro_font.so",
+          "lib/liballegro_ttf.so",
+          "lib/liballegro_audio.so",
+          "lib/liballegro_acodec.so"
+        ]
+      }
+    },
+    {
+      "name": "allegro",
+      "version": "5.2.10.1",
+      "description": "Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
+      "architecture": "x86_64",
+      "depends": [
+        "sdl2"
+      ],
+      "downloadUrl": "asset:packages/x86_64/allegro-5.2.10.1.tar.xz",
+      "sha256": "4e062c14778344eb711e1dddab1b7e9b4f28bcf1f9009285e341d585e1e5496a",
+      "sizeBytes": 1193076,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "allegro_acodec",
+          "allegro_audio",
+          "allegro_ttf",
+          "allegro_font",
+          "allegro_image",
+          "allegro_primitives",
+          "allegro_memfile",
+          "allegro_color",
+          "allegro_main",
+          "allegro"
+        ],
+        "runtimeLibraries": [
+          "lib/liballegro.so",
+          "lib/liballegro_main.so",
+          "lib/liballegro_color.so",
+          "lib/liballegro_memfile.so",
+          "lib/liballegro_primitives.so",
+          "lib/liballegro_image.so",
+          "lib/liballegro_font.so",
+          "lib/liballegro_ttf.so",
+          "lib/liballegro_audio.so",
+          "lib/liballegro_acodec.so"
+        ]
+      }
     }
   ]
 }

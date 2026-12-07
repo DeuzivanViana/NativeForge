@@ -28,6 +28,12 @@ internal data class DesktopLibrary(
 
 internal object DesktopLibraries {
 
+    /** pkg-config modules of Allegro and the add-ons NativeForge bundles. */
+    private val ALLEGRO_MODULES = listOf(
+        "allegro-5", "allegro_main-5", "allegro_primitives-5", "allegro_font-5", "allegro_ttf-5",
+        "allegro_image-5", "allegro_audio-5", "allegro_acodec-5", "allegro_color-5", "allegro_memfile-5",
+    )
+
     private fun sdlAddon(cmakeName: String, pkg: String) = DesktopLibrary(
         cmakeFind = listOf("find_package($cmakeName REQUIRED CONFIG)"),
         cmakeLink = listOf("$cmakeName::$cmakeName"),
@@ -65,6 +71,15 @@ internal object DesktopLibraries {
             cmakeFind = listOf("find_package(SFML 3 REQUIRED COMPONENTS Graphics Window System Audio Network)"),
             cmakeLink = listOf("SFML::Graphics", "SFML::Window", "SFML::System", "SFML::Audio", "SFML::Network"),
             pkgConfig = listOf("sfml-graphics", "sfml-window", "sfml-system", "sfml-audio", "sfml-network"),
+        ),
+        "allegro" to DesktopLibrary(
+            cmakeFind = listOf(
+                "find_package(PkgConfig REQUIRED)",
+                "pkg_check_modules(ALLEGRO REQUIRED IMPORTED_TARGET ${ALLEGRO_MODULES.joinToString(" ")})",
+            ),
+            cmakeLink = listOf("PkgConfig::ALLEGRO"),
+            pkgConfig = ALLEGRO_MODULES,
+            note = "Allegro 5 through pkg-config: liballegro5-dev and the liballegro-*5-dev add-ons, or Homebrew's or MSYS2's allegro.",
         ),
         "opengles" to DesktopLibrary(
             cmakeFind = listOf("find_library(GLESV2_LIBRARY NAMES GLESv2 libGLESv2 REQUIRED)"),

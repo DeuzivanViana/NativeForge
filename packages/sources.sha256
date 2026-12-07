@@ -42,3 +42,12 @@ f19b9715877fe004b26917f076155918b284c3f201e479a4395ba23b719ed0cf  SDL2_mixer-2.8
 cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05  SFML-3.0.2/extlibs/headers/stb_image/stb_image_write.h
 6b2029714f8634c4d7c70cc042f45074e0565766113fc064f20cd27c986be9c9  SFML-3.0.2/extlibs/headers/miniaudio/miniaudio.h
 e280541f4f601b8586bec305976c873fd641607f9bc4254bf661034dcccac4e9  ncurses_6.6+20251231.orig.tar.gz
+ae6840861ad56a364076cae2a061efa107efb94190006abe37de8d550df2653e  allegro5_5.2.10.1+dfsg.orig.tar.gz
+3a13a5ba767dc8264bc40b185e41368a80d5d5f945944d1dbaa4b2fb0099f4e5  libjpeg-turbo_3.1.3.orig.tar.gz
+a480faf1df6fcc3389473da0eb5344d7723c70d32eb8a131654821721e1b4f59  allegro5-5.2.10.1/src/convert.c
+155018dd1f049470317637b34aa594cbb27bbf7ba9292a0ba02b35c04aea95ac  allegro5-5.2.10.1/src/scanline_drawers.inc
+b3186de4486ce14f9adbdeb6c8a79725e94afd316360b703ca593c6f3985a810  allegro5-5.2.10.1/include/allegro5/internal/aintern_convert.h
+2cfe35d8ea10abd8ec9f2b902186e7dd0bdc0eaf80ac8243f09334d6bbf90535  allegro5-5.2.10.1/include/allegro5/opengl/GLext/gl_ext_alias.h
+7e0943c84ac7e26831bfefa280539784cd9dbecfae5ca99b3b118ecc24818b03  allegro5-5.2.10.1/include/allegro5/opengl/GLext/glx_ext_alias.h
+c46b36f67eed6a9f5a4acb29dbc867ac6e0ffdec08acddc1cccb8bd651b7a49b  allegro5-5.2.10.1/include/allegro5/opengl/GLext/wgl_ext_alias.h
+909e3029cfb76d9a38a99ae9bc7348b2a1d96aa6d0564e06cbeb92a1d7f01156  allegro5-5.2.10.1/addons/audio/kcm_mixer_helpers.inc

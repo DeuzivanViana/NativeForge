@@ -50,6 +50,18 @@ class PortableBuildFilesTest {
     }
 
     @Test
+    fun `desktop builds find Allegro and its add-ons with pkg-config`() {
+        val cmake = generate("allegro", BuildSystemKind.CMAKE, Language.C)
+        assertTrue("    find_package(PkgConfig REQUIRED)\n" in cmake)
+        assertTrue("pkg_check_modules(ALLEGRO REQUIRED IMPORTED_TARGET allegro-5 allegro_main-5 allegro_primitives-5" in cmake)
+        assertTrue(Regex("target_link_libraries\\(main PRIVATE .*PkgConfig::ALLEGRO").containsMatchIn(cmake))
+
+        val make = generate("allegro", BuildSystemKind.MAKE, Language.C)
+        assertTrue("allegro_ttf-5" in make)
+        assertTrue("allegro_acodec-5" in make)
+    }
+
+    @Test
     fun `console CMake projects stay executables everywhere`() {
         val cmake = generate("console", BuildSystemKind.CMAKE, Language.C)
         assertFalse("add_library" in cmake)

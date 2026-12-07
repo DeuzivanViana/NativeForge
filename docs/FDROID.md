@@ -30,8 +30,8 @@ repository, and how to submit. Policy references are from the
    `packages/build-android-libs.sh`, then deletes the script's work directory
    (`build/android-libs`) so the scanner only sees the new archives. The
    script only uses pinned upstream tarballs
-   (Ubuntu archive), single files from upstream git tags and the Box3D and
-   LVGL git tags (each checked against its commit), all checked against
+   (Ubuntu archive), single files from upstream git tags and the Box3D,
+   LVGL and libpng git tags (each checked against its commit), all checked against
    `packages/sources.sha256`. The LVGL clone needs `git`, which the recipe
    already installs. Slint is cloned from its release tag the same way and
    built with Rust: the recipe needs `rustup` (the script installs the pinned
