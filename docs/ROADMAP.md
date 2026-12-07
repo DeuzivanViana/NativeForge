@@ -1,6 +1,6 @@
 # Roadmap
 
-## Unreleased
+## 0.15.1 — Allegro, NFC example, terminal tabs, one APK per architecture
 
 * Terminal sessions: the terminal button opens shells in tabs. Add one with +, tap a tab to
   switch, long-press it to rename or close it, and the ⋮ menu lists every session with its
@@ -28,6 +28,15 @@
 * The IDE declares `android.permission.NFC` (normal permission; NFC stays optional) so
   programs run from it can read tags. The export screen has an "NFC" permission switch, and
   templates can preset export permissions (the NFC example turns it on).
+* One IDE APK per architecture instead of one for all: `arm64-v8a` (nearly every current
+  phone) and `armeabi-v7a` (older 32-bit phones), each with only its own native libraries and
+  bundled packages, so the download is about half as large. `app` has product flavors `arm64`,
+  `arm` and `x86_64` (emulator only, for CI); the app reads its ABI from `BuildConfig.ABI`.
+  CI and releases build arm64-v8a first, then armeabi-v7a, and publish each as soon as it is
+  signed. Both APKs share one `versionCode`, so either one updates 0.15.0 in place.
+* Internal: `WorkspaceViewModel` delegates to one part per feature (files, Git, search, code
+  intelligence, `nativeforge.json`, build), and the larger template sources moved from
+  `TemplateSources.kt` to resource files.
 
 ## 0.15.0 — performance overlay, new project screen
 
