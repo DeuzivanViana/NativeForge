@@ -161,10 +161,12 @@ void draw(SDL_Renderer *renderer, const std::array<float, KEYS> &levels)
         SDL_RenderFillRect(renderer, &rect);
     }
     // SDL's built-in debug font is 8x8 pixels: scale it so that the longest line fits the
-    // width, and is not larger than 1/45 of the screen's short side per character.
+    // width, and is not larger than 1/45 of the screen's short side per character (a tablet's
+    // short side counts as at most 480 dp, so the text keeps a phone-like size there).
     static constexpr std::array<const char *, 3> lines = {"Touch synth", "Play with up to 10 fingers", "Higher = brighter sound"};
     const float longest = static_cast<float>(std::strlen(lines[1])) * 8.0f + 16.0f;
-    const auto shortSide = static_cast<float>(std::min(width, height));
+    const float density = std::max(1.0f, SDL_GetWindowDisplayScale(SDL_GetRenderWindow(renderer)));
+    const float shortSide = std::min(static_cast<float>(std::min(width, height)), 480.0f * density);
     const float textScale = std::max(1.0f, std::min(static_cast<float>(width) / longest, shortSide / 45.0f / 8.0f));
     // A dark band behind the text keeps it readable over lit keys.
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);

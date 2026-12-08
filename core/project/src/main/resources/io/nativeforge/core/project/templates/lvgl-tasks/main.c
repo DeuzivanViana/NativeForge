@@ -172,14 +172,19 @@ static void on_input(lv_event_t *e)
     }
 }
 
+/* Widest the list and the chart get: on a tablet they stay a readable column in the middle. */
+#define CONTENT_WIDTH LV_DPX(640)
+
 static void build_tasks_tab(lv_obj_t *tab)
 {
     lv_obj_set_flex_flow(tab, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(tab, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
     lv_obj_set_style_pad_row(tab, LV_DPX(10), 0);
 
     lv_obj_t *bar = lv_obj_create(tab);
     lv_obj_remove_style_all(bar);
     lv_obj_set_size(bar, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(bar, CONTENT_WIDTH, 0);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(bar, LV_DPX(8), 0);
     input = lv_textarea_create(bar);
@@ -195,6 +200,7 @@ static void build_tasks_tab(lv_obj_t *tab)
     list = lv_obj_create(tab);
     lv_obj_remove_style_all(list);
     lv_obj_set_width(list, lv_pct(100));
+    lv_obj_set_style_max_width(list, CONTENT_WIDTH, 0);
     lv_obj_set_flex_grow(list, 1);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, LV_DPX(6), 0);
@@ -222,6 +228,7 @@ static void build_progress_tab(lv_obj_t *tab)
     lv_label_set_text(caption, "History (done / open)");
     chart = lv_chart_create(tab);
     lv_obj_set_size(chart, lv_pct(95), LV_DPX(180));
+    lv_obj_set_style_max_width(chart, CONTENT_WIDTH, 0);
     lv_chart_set_type(chart, LV_CHART_TYPE_BAR);
     lv_chart_set_point_count(chart, 12);
     done_series = lv_chart_add_series(chart, lv_palette_main(LV_PALETTE_GREEN), LV_CHART_AXIS_PRIMARY_Y);

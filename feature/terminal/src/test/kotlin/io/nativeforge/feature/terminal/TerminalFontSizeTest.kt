@@ -28,4 +28,13 @@ class TerminalFontSizeTest {
         assertEquals(range.last, TerminalFontSize.afterPinch(range.last, 1.5f))
         assertEquals(range.first, TerminalFontSize.afterPinch(range.first, 0.5f))
     }
+
+    @Test
+    fun `tablets start with a larger font than phones`() {
+        assertEquals(ConsoleRequest.DEFAULT_FONT_SIZE, ConsoleRequest.defaultFontSize(411))
+        assertEquals(ConsoleRequest.DEFAULT_FONT_SIZE, ConsoleRequest.defaultFontSize(599))
+        assertEquals(ConsoleRequest.TABLET_FONT_SIZE, ConsoleRequest.defaultFontSize(600))
+        assertEquals(ConsoleRequest.TABLET_FONT_SIZE, ConsoleRequest.defaultFontSize(800))
+        assertTrue(ConsoleRequest.TABLET_FONT_SIZE in ConsoleRequest.FONT_SIZES)
+    }
 }

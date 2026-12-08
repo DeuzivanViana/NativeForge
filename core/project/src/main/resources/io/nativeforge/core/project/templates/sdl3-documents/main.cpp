@@ -306,16 +306,19 @@ static std::string fit(const std::string& text, int columns) {
     return text.substr(0, end);
 }
 
-// Sizes from the screen: unit is 1/360 of the short side; text uses SDL's 8x8 debug font at whole scales, so it stays sharp.
+// Sizes from the screen: unit is 1/360 of the short side (at most 480 dp, see layout); text uses SDL's 8x8 debug font at whole scales, so it stays sharp.
 class Screen {
 public:
     explicit Screen(SDL_Renderer* renderer) : renderer_(renderer) {}
 
-    void layout(int width, int height) {
+    void layout(int width, int height, float density) {
         width_ = static_cast<float>(width);
         height_ = static_cast<float>(height);
-        unit = std::min(width_, height_) / 360.0f;
-        margin_ = 16.0f * unit;
+        // 1/360 of the short side. A tablet's short side counts as at most 480 dp (density is pixels
+        // per dp), so buttons and text keep a phone-like size and the extra room shows more content.
+        unit = std::min({width_, height_, 480.0f * std::max(1.0f, density)}) / 360.0f;
+        // The page is a column at most 540 units wide, centred: lines stay readable on a tablet or a phone on its side.
+        margin_ = std::max(16.0f * unit, (width_ - 540.0f * unit) / 2);
         textScale_ = std::max(1.0f, std::round(unit));
         titleScale_ = std::max(2.0f, std::round(2.0f * unit));
         scrollBy(0);
@@ -337,7 +340,7 @@ public:
     void draw(const Notes& notes, bool typing) {
         float scale = textScale_, inner = width_ - 2 * margin_;
         int columns = columnsFor(inner, scale);
-        float y = margin_ - scroll_;
+        float y = 16.0f * unit - scroll_;  // margin_ is the side margin: it grows on wide screens
         std::fill(std::begin(visible_), std::end(visible_), false);
         fileRows_.clear();
         setColour(renderer_, 0x10141c);
@@ -429,7 +432,7 @@ public:
             text(size, margin_ + inner - 10 * unit - sizeWidth, textY, scale, 64);
             y += rowHeight;
         }
-        contentHeight_ = y + scroll_ + margin_;
+        contentHeight_ = y + scroll_ + 16.0f * unit;
         SDL_RenderPresent(renderer_);
     }
 
@@ -494,7 +497,7 @@ int main(int, char*[]) {
     Screen screen(renderer);
     int width = 0, height = 0;
     SDL_GetRenderOutputSize(renderer, &width, &height);
-    screen.layout(width, height);
+    screen.layout(width, height, SDL_GetWindowDisplayScale(window));
 
     Notes notes;
     std::string documents = documentsFolder();
@@ -536,7 +539,7 @@ int main(int, char*[]) {
                     break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     SDL_GetRenderOutputSize(renderer, &width, &height);
-                    screen.layout(width, height);
+                    screen.layout(width, height, SDL_GetWindowDisplayScale(window));
                     break;
                 case SDL_EVENT_TEXT_INPUT:  // typed characters, already in UTF-8
                     notes.type(event.text.text);

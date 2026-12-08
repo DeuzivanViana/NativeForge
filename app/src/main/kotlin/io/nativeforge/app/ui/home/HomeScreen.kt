@@ -19,7 +19,12 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -30,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.nativeforge.core.ui.component.NfSnackbarHost
+import io.nativeforge.core.ui.component.centringPadding
 import io.nativeforge.core.ui.component.NfTextField
 import io.nativeforge.core.ui.component.Tag
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,8 +53,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cast
@@ -112,7 +116,7 @@ fun HomeScreen(
     var pendingDelete by remember { mutableStateOf<Project?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val workspaceNames = remember(state.projects) { state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet() }
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
 
     // Folders of the device: the system picker, the "Files and media" permission and the
     // copy fallback for folders that cannot be built in place.
@@ -187,48 +191,58 @@ fun HomeScreen(
                     val words = query.trim().lowercase().split(' ').filter(String::isNotEmpty)
                     state.projects.filter { summary -> words.all { word -> summary.searchText.contains(word) } }
                 }
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    item(key = "start") {
-                        StartActions(
-                            onNewProject = { showNewProject = true },
-                            onOpenFolder = { pickFolder(FolderPurpose.OPEN_PROJECT) },
-                            onClone = { showClone = true },
-                            modifier = Modifier.padding(bottom = 10.dp),
-                        )
-                    }
-                    item(key = "header") {
-                        ProjectsHeader(
-                            count = state.projects.size,
-                            query = query,
-                            onQueryChange = { query = it },
-                            searchable = state.projects.size > SEARCH_FROM,
-                        )
-                    }
-                    items(shown, key = { it.project.root.path }) { summary ->
-                        ProjectCard(
-                            summary = summary,
-                            onOpen = { onOpenProject(summary.project.key) },
-                            onDelete = { pendingDelete = summary.project },
-                            onSaveZip = {
-                                pendingZip = summary.project
-                                saveZip.launch(SourceArchive.fileName(summary.project))
-                            },
-                            onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
-                        )
-                    }
-                    if (shown.isEmpty()) {
-                        item(key = "none") {
-                            Text(
-                                stringResource(R.string.home_no_match, query.trim()),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp),
+                // A phone shows one column of projects; a tablet as many as fit (cards at least
+                // 340dp wide), and the whole list stays centred and at most 1200dp wide.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val side = centringPadding(maxWidth, HomeMaxWidth, 12.dp)
+                    // The start actions fit in one row only when the summary of "New project" isn't cut.
+                    val wide = maxWidth - side * 2 >= StartActionsRowWidth
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(ProjectCardMinWidth),
+                        modifier = Modifier.fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(start = side, end = side, top = 12.dp, bottom = 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item(key = "start", span = { GridItemSpan(maxLineSpan) }) {
+                            StartActions(
+                                onNewProject = { showNewProject = true },
+                                onOpenFolder = { pickFolder(FolderPurpose.OPEN_PROJECT) },
+                                onClone = { showClone = true },
+                                modifier = Modifier.padding(bottom = 10.dp),
+                                inOneRow = wide,
                             )
+                        }
+                        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                            ProjectsHeader(
+                                count = state.projects.size,
+                                query = query,
+                                onQueryChange = { query = it },
+                                searchable = state.projects.size > SEARCH_FROM,
+                            )
+                        }
+                        items(shown, key = { it.project.root.path }) { summary ->
+                            ProjectCard(
+                                summary = summary,
+                                onOpen = { onOpenProject(summary.project.key) },
+                                onDelete = { pendingDelete = summary.project },
+                                onSaveZip = {
+                                    pendingZip = summary.project
+                                    saveZip.launch(SourceArchive.fileName(summary.project))
+                                },
+                                onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
+                            )
+                        }
+                        if (shown.isEmpty()) {
+                            item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(
+                                    stringResource(R.string.home_no_match, query.trim()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -387,45 +401,74 @@ private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
 /** The search field appears once the list is long enough to need it. */
 private const val SEARCH_FROM = 5
 
+/** Narrowest a project card gets on a tablet before the list drops a column. */
+private val ProjectCardMinWidth = 340.dp
+
+/** Narrowest list in which "New project", "Open folder" and "Clone" share one row. */
+private val StartActionsRowWidth = 960.dp
+
+/** Widest the home list gets: beyond it, the extra room goes to the margins. */
+private val HomeMaxWidth = 1200.dp
+
 /**
  * The ways to start: "New project" as the main, filled action, with opening a folder and
  * cloning a repository as smaller tiles beside each other.
  */
 @Composable
-private fun StartActions(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onClone: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Same look as the tiles below, only larger: the first place to look, without a bright fill.
-        val colors = MaterialTheme.colorScheme
-        Surface(
-            onClick = onNewProject,
-            shape = MaterialTheme.shapes.large,
-            color = colors.surfaceContainerLow,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.medium, color = colors.primary.copy(alpha = 0.12f), modifier = Modifier.size(38.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Add, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.home_new_project), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(R.string.home_new_project_summary),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
-            }
+private fun StartActions(
+    onNewProject: () -> Unit,
+    onOpenFolder: () -> Unit,
+    onClone: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Wide screens: the three actions side by side instead of one button over two tiles. */
+    inOneRow: Boolean = false,
+) {
+    if (inOneRow) {
+        Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NewProjectTile(onNewProject, Modifier.weight(1.2f).fillMaxHeight())
+            ActionTile(Icons.Filled.FolderOpen, stringResource(R.string.home_open_folder), stringResource(R.string.home_open_folder_summary), onOpenFolder, Modifier.weight(1f).fillMaxHeight())
+            ActionTile(Icons.Filled.Download, stringResource(R.string.home_clone), stringResource(R.string.home_clone_summary), onClone, Modifier.weight(1f).fillMaxHeight())
         }
+        return
+    }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NewProjectTile(onNewProject, Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
             ActionTile(Icons.Filled.FolderOpen, stringResource(R.string.home_open_folder), stringResource(R.string.home_open_folder_summary), onOpenFolder, Modifier.weight(1f).fillMaxHeight())
             ActionTile(Icons.Filled.Download, stringResource(R.string.home_clone), stringResource(R.string.home_clone_summary), onClone, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun NewProjectTile(onNewProject: () -> Unit, modifier: Modifier) {
+    // Same look as the other tiles, only larger: the first place to look, without a bright fill.
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onNewProject,
+        shape = MaterialTheme.shapes.large,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = modifier,
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = MaterialTheme.shapes.medium, color = colors.primary.copy(alpha = 0.12f), modifier = Modifier.size(38.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.home_new_project), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.home_new_project_summary),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -456,15 +499,22 @@ private fun ActionTile(icon: ImageVector, title: String, subtitle: String, onCli
 @Composable
 private fun ProjectsHeader(count: Int, query: String, onQueryChange: (String) -> Unit, searchable: Boolean) {
     Column(Modifier.fillMaxWidth().padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp)) {
-            Text(stringResource(R.string.home_projects), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(6.dp))
-            Tag("$count", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 2.dp)) {
+            // Title and count on the left, "most recent first" at the right edge.
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.home_projects), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f, fill = false))
+                Spacer(Modifier.width(6.dp))
+                Tag("$count", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(stringResource(R.string.home_most_recent_first), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (searchable || query.isNotEmpty()) {
-            NfTextField(value = query, onValueChange = onQueryChange, placeholder = stringResource(R.string.home_search_placeholder))
+            NfTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.home_search_placeholder),
+                modifier = Modifier.widthIn(max = 480.dp),
+            )
         }
     }
 }
@@ -489,6 +539,7 @@ internal fun NoProjects(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onCl
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 480.dp),
             )
         }
         StartActions(onNewProject, onOpenFolder, onClone, Modifier.widthIn(max = 480.dp))

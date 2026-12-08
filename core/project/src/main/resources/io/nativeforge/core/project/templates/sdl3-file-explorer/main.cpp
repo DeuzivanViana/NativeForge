@@ -516,16 +516,19 @@ static Uint32 fileColour(const std::string& name) {
     return 0x8a94a6;
 }
 
-// Sizes from the screen: unit is 1/360 of the short side; text uses SDL's 8x8 debug font at whole scales, so it stays sharp.
+// Sizes from the screen: unit is 1/360 of the short side (at most 480 dp, see layout); text uses SDL's 8x8 debug font at whole scales, so it stays sharp.
 class Screen {
 public:
     explicit Screen(SDL_Renderer* renderer) : renderer_(renderer) {}
 
-    void layout(int width, int height) {
+    void layout(int width, int height, float density) {
         width_ = static_cast<float>(width);
         height_ = static_cast<float>(height);
-        unit = std::min(width_, height_) / 360.0f;
-        margin_ = 12.0f * unit;
+        // 1/360 of the short side. A tablet's short side counts as at most 480 dp (density is pixels
+        // per dp), so buttons and text keep a phone-like size and the extra room shows more content.
+        unit = std::min({width_, height_, 480.0f * std::max(1.0f, density)}) / 360.0f;
+        // The page is a column at most 540 units wide, centred: lines stay readable on a tablet or a phone on its side.
+        margin_ = std::max(12.0f * unit, (width_ - 540.0f * unit) / 2);
         textScale_ = std::max(1.0f, std::round(unit));
         smallScale_ = std::max(1.0f, std::round(unit * 0.75f));
         titleScale_ = std::max(2.0f, std::round(2.0f * unit));
@@ -653,7 +656,7 @@ private:
 
     void drawPreview(const Explorer& explorer) {
         float inner = width_ - 2 * margin_;
-        float y = margin_ - scroll_;
+        float y = 12.0f * unit - scroll_;  // margin_ is the side margin: it grows on wide screens
         const Entry& entry = explorer.preview;
 
         float x = margin_ + button(Close, margin_, y, buttonWidth("< Back"), "< Back", 0x4a5568).w + 8 * unit;
@@ -678,12 +681,12 @@ private:
         setColour(renderer_, 0xd8dee8);
         text(explorer.previewText, margin_ + pad, y + pad, textScale_, inner - 2 * pad);
         y += textHeight + 2 * pad;
-        contentHeight_ = y + scroll_ + margin_;
+        contentHeight_ = y + scroll_ + 12.0f * unit;
     }
 
     void drawFolder(const Explorer& explorer) {
         float inner = width_ - 2 * margin_;
-        float y = margin_ - scroll_;
+        float y = 12.0f * unit - scroll_;  // margin_ is the side margin: it grows on wide screens
 
         setColour(renderer_, 0xffffff);
         y += text("Files", margin_, y, titleScale_, inner);
@@ -757,7 +760,7 @@ private:
             setColour(renderer_, 0x8a94a6);
             y += text("This folder is empty.", margin_, y, textScale_, inner);
         }
-        contentHeight_ = y + scroll_ + margin_;
+        contentHeight_ = y + scroll_ + 12.0f * unit;
     }
 };
 
@@ -777,7 +780,7 @@ int main(int, char*[]) {
     Screen screen(renderer);
     int width = 0, height = 0;
     SDL_GetRenderOutputSize(renderer, &width, &height);
-    screen.layout(width, height);
+    screen.layout(width, height, SDL_GetWindowDisplayScale(window));
 
     Explorer explorer;
     fs::path root = storageRoot();
@@ -831,7 +834,7 @@ int main(int, char*[]) {
                     break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     SDL_GetRenderOutputSize(renderer, &width, &height);
-                    screen.layout(width, height);
+                    screen.layout(width, height, SDL_GetWindowDisplayScale(window));
                     break;
                 case SDL_EVENT_KEY_DOWN:
                     if (event.key.key == SDLK_AC_BACK || event.key.key == SDLK_ESCAPE) {

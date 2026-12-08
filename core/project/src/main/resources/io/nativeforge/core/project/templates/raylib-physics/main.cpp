@@ -25,7 +25,9 @@ struct Toolbar {
     float bottom;  // taps below this drop crates
 
     explicit Toolbar(float width, float height) {
-        unit = std::min(width, height) / 360.0f;
+        // 1/360 of the short side; on a tablet the short side counts as at most 480 dp
+        // (GetWindowScaleDPI() is pixels per dp), so the controls keep a phone-like size.
+        unit = std::min({width, height, 480 * std::max(1.0f, GetWindowScaleDPI().x)}) / 360.0f;
         const float margin = 8 * unit, buttonHeight = 44 * unit;
         const float buttonWidth = std::min((width - 3 * margin) / 2, 140 * unit);
         reset = {margin, margin, buttonWidth, buttonHeight};

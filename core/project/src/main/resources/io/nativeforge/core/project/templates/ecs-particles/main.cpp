@@ -19,8 +19,13 @@ struct Bouncy {};  // a "tag" component: no data, it only marks entities
 namespace {
 
 // Distances are in units of 1/360 of the screen's short side, so the spray looks the same
-// on small and large phones, upright or sideways.
-float unit() { return std::min(GetScreenWidth(), GetScreenHeight()) / 360.0f; }
+// on small and large phones, upright or sideways. On a tablet the short side counts as at
+// most 480 dp (GetWindowScaleDPI() is pixels per dp), so particles and text keep a
+// phone-like size instead of growing with the screen.
+float unit() {
+    const float shortSide = static_cast<float>(std::min(GetScreenWidth(), GetScreenHeight()));
+    return std::min(shortSide, 480 * std::max(1.0f, GetWindowScaleDPI().x)) / 360.0f;
+}
 
 // Largest font size, up to size, at which text fits in maxWidth pixels.
 int fitText(const char* text, int size, float maxWidth) {

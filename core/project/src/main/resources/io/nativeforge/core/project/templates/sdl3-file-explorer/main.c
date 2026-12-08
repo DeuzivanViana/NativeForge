@@ -520,7 +520,7 @@ static void add_shortcut(Explorer *explorer, const char *label, const char *path
 
 enum { BUTTON_UP, BUTTON_NEW_FOLDER, BUTTON_HIDDEN, BUTTON_ACCESS, BUTTON_SETTINGS, BUTTON_CLOSE, BUTTON_DELETE, BUTTON_COUNT };
 
-/* Sizes from the screen: unit is 1/360 of the short side; text uses SDL's 8x8 debug font at whole scales, so it stays sharp. */
+/* Sizes from the screen: unit is 1/360 of the short side (at most 480 dp, see layout); text uses SDL's 8x8 debug font at whole scales, so it stays sharp. */
 typedef struct {
     SDL_Renderer *renderer;
     float width, height, unit, margin;
@@ -534,12 +534,15 @@ typedef struct {
     float row_height;
 } Screen;
 
-static void layout(Screen *screen, int width, int height)
+static void layout(Screen *screen, int width, int height, float density)
 {
     screen->width = (float)width;
     screen->height = (float)height;
-    screen->unit = (float)SDL_min(width, height) / 360.0f;
-    screen->margin = 12.0f * screen->unit;
+    /* 1/360 of the short side. A tablet's short side counts as at most 480 dp (density is pixels
+       per dp), so buttons and text keep a phone-like size and the extra room shows more content. */
+    screen->unit = SDL_min((float)SDL_min(width, height), 480.0f * SDL_max(1.0f, density)) / 360.0f;
+    /* The page is a column at most 540 units wide, centred: lines stay readable on a tablet or a phone on its side. */
+    screen->margin = SDL_max(12.0f * screen->unit, (screen->width - 540.0f * screen->unit) / 2);
     screen->text_scale = SDL_max(1.0f, SDL_roundf(screen->unit));
     screen->small_scale = SDL_max(1.0f, SDL_roundf(screen->unit * 0.75f));
     screen->title_scale = SDL_max(2.0f, SDL_roundf(2.0f * screen->unit));
@@ -696,7 +699,7 @@ static void draw_preview(Screen *screen, const Explorer *explorer)
     float unit = screen->unit, margin = screen->margin, scale = screen->text_scale;
     float inner = screen->width - 2 * margin;
     int columns = columns_for(inner, scale);
-    float y = margin - screen->scroll;
+    float y = 12.0f * unit - screen->scroll; /* margin is the side margin: it grows on wide screens */
     const Entry *entry = &explorer->preview;
 
     float x = margin;
@@ -726,7 +729,7 @@ static void draw_preview(Screen *screen, const Explorer *explorer)
     draw_wrapped(renderer, explorer->preview_text, margin + pad, y + pad, scale, columns_for(inner - 2 * pad, scale), true);
     y += text_height + 2 * pad;
     (void)columns;
-    screen->content_height = y + screen->scroll + margin;
+    screen->content_height = y + screen->scroll + 12.0f * unit;
 }
 
 static void draw_folder(Screen *screen, const Explorer *explorer)
@@ -734,7 +737,7 @@ static void draw_folder(Screen *screen, const Explorer *explorer)
     SDL_Renderer *renderer = screen->renderer;
     float unit = screen->unit, margin = screen->margin, scale = screen->text_scale;
     float inner = screen->width - 2 * margin;
-    float y = margin - screen->scroll;
+    float y = 12.0f * unit - screen->scroll; /* margin is the side margin: it grows on wide screens */
 
     set_colour(renderer, 0xffffff);
     y += draw_wrapped(renderer, "Files", margin, y, screen->title_scale, columns_for(inner, screen->title_scale), true);
@@ -817,7 +820,7 @@ static void draw_folder(Screen *screen, const Explorer *explorer)
         set_colour(renderer, 0x8a94a6);
         y += draw_wrapped(renderer, "This folder is empty.", margin, y, scale, columns_for(inner, scale), true);
     }
-    screen->content_height = y + screen->scroll + margin;
+    screen->content_height = y + screen->scroll + 12.0f * unit;
 }
 
 static void draw(Screen *screen, const Explorer *explorer)
@@ -907,7 +910,7 @@ int main(int argc, char *argv[])
     screen.renderer = renderer;
     int width = 0, height = 0;
     SDL_GetRenderOutputSize(renderer, &width, &height);
-    layout(&screen, width, height);
+    layout(&screen, width, height, SDL_GetWindowDisplayScale(window));
 
     static Explorer explorer; /* static: the history and preview take about 50 KB */
     char root[PATH_SIZE], path[PATH_SIZE];
@@ -935,7 +938,7 @@ int main(int argc, char *argv[])
                     break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     SDL_GetRenderOutputSize(renderer, &width, &height);
-                    layout(&screen, width, height);
+                    layout(&screen, width, height, SDL_GetWindowDisplayScale(window));
                     scroll_by(&screen, 0);
                     break;
                 case SDL_EVENT_KEY_DOWN:

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +50,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.R
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.core.ui.component.CompactTopBar
+import io.nativeforge.core.ui.component.centringPadding
 import io.nativeforge.core.ui.component.Tag
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.core.ui.theme.LocalDiagnosticColors
@@ -65,80 +68,87 @@ fun PackagesScreen(onBack: () -> Unit) {
             navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
             actions = { ToolbarIconButton(Icons.Filled.Refresh, stringResource(R.string.explorer_refresh), viewModel::refresh) },
         )
-        SearchField(state.query, viewModel::setQuery)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            PackageFilter.entries.forEach { filter ->
-                FilterChip(
-                    selected = state.filter == filter,
-                    onClick = { viewModel.setFilter(filter) },
-                    label = { Text(stringResource(filter.label), style = MaterialTheme.typography.labelMedium) },
-                    modifier = Modifier.height(28.dp),
-                )
-            }
-        }
-        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        state.status?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-            )
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        LazyColumn(Modifier.fillMaxSize().navigationBarsPadding()) {
-            items(state.rows, key = { it.info.name }) { row ->
+        // On a tablet the list stays at most 840dp wide and centred; the side room is padding, so
+        // the whole screen still scrolls.
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val side = centringPadding(maxWidth, PackagesMaxWidth, 0.dp)
+            Column(Modifier.fillMaxSize()) {
+                SearchField(state.query, viewModel::setQuery, Modifier.padding(horizontal = side))
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxWidth().padding(horizontal = side).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Long names shrink with an ellipsis; version and tags never wrap.
-                            Text(
-                                row.info.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                row.info.version,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 96.dp),
-                            )
-                            if (row.isAndroidLibrary) {
-                                Spacer(Modifier.width(6.dp))
-                                Tag("Android")
-                            }
-                            if (row.installed) {
-                                Spacer(Modifier.width(6.dp))
-                                Tag(stringResource(R.string.packages_filter_installed), color = LocalDiagnosticColors.current.success)
-                            }
-                        }
-                        Text(
-                            row.info.description,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                    PackageFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = state.filter == filter,
+                            onClick = { viewModel.setFilter(filter) },
+                            label = { Text(stringResource(filter.label), style = MaterialTheme.typography.labelMedium) },
+                            modifier = Modifier.height(28.dp),
                         )
                     }
-                    when {
-                        state.busyPackage == row.info.name -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        row.installed -> TextButton(onClick = { viewModel.uninstall(row.info.name) }) {
-                            Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
-                        }
-                        else -> TextButton(onClick = { viewModel.install(row.info.name) }, enabled = state.busyPackage == null) {
-                            Text(stringResource(R.string.action_install), maxLines = 1, softWrap = false)
+                }
+                if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.status?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = side).padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(horizontal = side)) {
+                    items(state.rows, key = { it.info.name }) { row ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // Long names shrink with an ellipsis; version and tags never wrap.
+                                    Text(
+                                        row.info.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        row.info.version,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 96.dp),
+                                    )
+                                    if (row.isAndroidLibrary) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Tag("Android")
+                                    }
+                                    if (row.installed) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Tag(stringResource(R.string.packages_filter_installed), color = LocalDiagnosticColors.current.success)
+                                    }
+                                }
+                                Text(
+                                    row.info.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            when {
+                                state.busyPackage == row.info.name -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                row.installed -> TextButton(onClick = { viewModel.uninstall(row.info.name) }) {
+                                    Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
+                                }
+                                else -> TextButton(onClick = { viewModel.install(row.info.name) }, enabled = state.busyPackage == null) {
+                                    Text(stringResource(R.string.action_install), maxLines = 1, softWrap = false)
+                                }
+                            }
                         }
                     }
                 }
@@ -147,13 +157,16 @@ fun PackagesScreen(onBack: () -> Unit) {
     }
 }
 
+/** Widest the packages list gets on a tablet. */
+private val PackagesMaxWidth = 840.dp
+
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         color = colors.surfaceContainerHigh,
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(34.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).height(34.dp),
     ) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariant)
