@@ -163,7 +163,9 @@ struct Ui::Layout {
 Ui::Layout Ui::layout() const {
     const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
     Layout l{};
-    l.unit = std::min(w, h) / 360.0f;
+    // 1/360 of the short side; on a tablet the short side counts as at most 480 dp
+    // (GetWindowScaleDPI() is pixels per dp), so the pad and buttons keep a phone-like size.
+    l.unit = std::min({w, h, 480 * std::max(1.0f, GetWindowScaleDPI().x)}) / 360.0f;
     const float u = l.unit;
     l.margin = 12 * u;
     l.text = std::max(10, static_cast<int>(13 * u));

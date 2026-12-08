@@ -110,12 +110,16 @@ int main(int, char*[]) {
     lv_theme_default_init(lv_display_get_default(), lv_palette_main(LV_PALETTE_ORANGE),
                           lv_palette_main(LV_PALETTE_GREY), true, lv_theme_get_font_normal(nullptr));
     lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
+    // On a tablet the calculator keeps a phone-like width in the middle instead of stretching its keys.
+    lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    const int32_t maxWidth = LV_DPX(480);
     lv_obj_set_style_pad_all(screen, LV_DPX(12), 0);
     lv_obj_set_style_pad_row(screen, LV_DPX(12), 0);
 
     // Display: the pending operation on the left, the number right-aligned in a large font.
     lv_obj_t* panel = lv_obj_create(screen);
     lv_obj_set_size(panel, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(panel, maxWidth, 0);
     lv_obj_set_scrollable(panel, false);
     operation = lv_label_create(panel);
     lv_label_set_text(operation, "");
@@ -131,6 +135,7 @@ int main(int, char*[]) {
     lv_obj_t* matrix = lv_buttonmatrix_create(screen);
     lv_buttonmatrix_set_map(matrix, keys);
     lv_obj_set_width(matrix, lv_pct(100));
+    lv_obj_set_style_max_width(matrix, maxWidth, 0);
     lv_obj_set_flex_grow(matrix, 1);
     lv_obj_set_style_text_font(matrix, lv_nativeforge_font(28), 0);
     lv_obj_set_style_pad_all(matrix, LV_DPX(6), 0);

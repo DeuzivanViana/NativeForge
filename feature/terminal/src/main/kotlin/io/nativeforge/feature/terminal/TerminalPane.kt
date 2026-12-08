@@ -30,7 +30,8 @@ internal class TerminalPane(
     private val onEnterAfterExit: (session: TerminalSession) -> Boolean,
 ) {
     /** Whole sp, as in Settings; pinch zoom steps it by one. */
-    var fontSizeSp = (initialFontSizeSp ?: ConsoleRequest.DEFAULT_FONT_SIZE).coerceIn(ConsoleRequest.FONT_SIZES)
+    var fontSizeSp = (initialFontSizeSp ?: ConsoleRequest.defaultFontSize(activity.resources.configuration.smallestScreenWidthDp))
+        .coerceIn(ConsoleRequest.FONT_SIZES)
         private set
 
     val terminalView: TerminalView = TerminalView(activity, null).apply {

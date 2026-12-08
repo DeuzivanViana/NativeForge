@@ -340,7 +340,7 @@ static void type_text(App *app, const char *typed)
 
 enum { BUTTON_SAVE, BUTTON_JOURNAL, BUTTON_CLEAR, BUTTON_ASK, BUTTON_SETTINGS, BUTTON_COUNT };
 
-/* Sizes from the screen: unit is 1/360 of the short side; text uses SDL's 8x8 debug font at whole scales, so it stays sharp. */
+/* Sizes from the screen: unit is 1/360 of the short side (at most 480 dp, see layout); text uses SDL's 8x8 debug font at whole scales, so it stays sharp. */
 typedef struct {
     SDL_Renderer *renderer;
     float width, height, unit, margin;
@@ -353,12 +353,15 @@ typedef struct {
     SDL_FRect file_rows[MAX_FILES];
 } Screen;
 
-static void layout(Screen *screen, int width, int height)
+static void layout(Screen *screen, int width, int height, float density)
 {
     screen->width = (float)width;
     screen->height = (float)height;
-    screen->unit = (float)SDL_min(width, height) / 360.0f;
-    screen->margin = 16.0f * screen->unit;
+    /* 1/360 of the short side. A tablet's short side counts as at most 480 dp (density is pixels
+       per dp), so buttons and text keep a phone-like size and the extra room shows more content. */
+    screen->unit = SDL_min((float)SDL_min(width, height), 480.0f * SDL_max(1.0f, density)) / 360.0f;
+    /* The page is a column at most 540 units wide, centred: lines stay readable on a tablet or a phone on its side. */
+    screen->margin = SDL_max(16.0f * screen->unit, (screen->width - 540.0f * screen->unit) / 2);
     screen->text_scale = SDL_max(1.0f, SDL_roundf(screen->unit));
     screen->title_scale = SDL_max(2.0f, SDL_roundf(2.0f * screen->unit));
 }
@@ -430,7 +433,7 @@ static void draw(Screen *screen, const App *app)
     float unit = screen->unit, margin = screen->margin, scale = screen->text_scale;
     float inner = screen->width - 2 * margin;
     int columns = columns_for(inner, scale);
-    float y = margin - screen->scroll;
+    float y = 16.0f * unit - screen->scroll; /* margin is the side margin: it grows on wide screens */
     SDL_zeroa(screen->button_visible);
     set_colour(renderer, 0x10141c);
     SDL_RenderClear(renderer);
@@ -529,7 +532,7 @@ static void draw(Screen *screen, const App *app)
         draw_wrapped(renderer, size, margin + inner - 10 * unit - size_width, text_y, scale, 64, true);
         y += row_height;
     }
-    screen->content_height = y + screen->scroll + margin;
+    screen->content_height = y + screen->scroll + 16.0f * unit;
     SDL_RenderPresent(renderer);
 }
 
@@ -596,7 +599,7 @@ int main(int argc, char *argv[])
     screen.renderer = renderer;
     int width = 0, height = 0;
     SDL_GetRenderOutputSize(renderer, &width, &height);
-    layout(&screen, width, height);
+    layout(&screen, width, height, SDL_GetWindowDisplayScale(window));
 
     static App app; /* static: about 25 KB */
     SDL_strlcpy(app.text, "Hello from @PROJECT_NAME@!\nThis text was written with fopen() and fputs().", sizeof app.text);
@@ -625,7 +628,7 @@ int main(int argc, char *argv[])
                     break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                     SDL_GetRenderOutputSize(renderer, &width, &height);
-                    layout(&screen, width, height);
+                    layout(&screen, width, height, SDL_GetWindowDisplayScale(window));
                     scroll_by(&screen, 0);
                     break;
                 case SDL_EVENT_TEXT_INPUT: /* typed characters, already in UTF-8 */

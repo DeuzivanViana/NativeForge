@@ -1349,7 +1349,7 @@ public:
     SDL_Renderer* renderer = nullptr;
     float width = 0, height = 0;
     SDL_FRect safe{};  // not under a notch or the system bars, in pixels
-    float unit = 1;    // 1/360 of the short side
+    float unit = 1;    // 1/360 of the short side, which counts as at most 480 dp on a tablet
     int zoom = 0;
     float scroll = 0, contentHeight = 0, bodyTop = 0;
     SDL_FRect buttons[ButtonCount]{};
@@ -1362,7 +1362,8 @@ public:
         SDL_GetRenderOutputSize(renderer, &w, &h);
         width = static_cast<float>(w);
         height = static_cast<float>(h);
-        unit = static_cast<float>(std::min(w, h)) / 360.0f;
+        // On a tablet the short side counts as at most 480 dp, so text and buttons keep a phone-like size.
+        unit = std::min(static_cast<float>(std::min(w, h)), 480.0f * std::max(1.0f, SDL_GetWindowDisplayScale(window))) / 360.0f;
         if (zoom == 0) zoom = std::max(1, static_cast<int>(SDL_roundf(unit)));
         safe = {0, 0, width, height};
         SDL_Rect area;

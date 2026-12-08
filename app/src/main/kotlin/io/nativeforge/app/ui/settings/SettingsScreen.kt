@@ -4,7 +4,7 @@ import io.nativeforge.app.R
 import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.widthIn
+import io.nativeforge.core.ui.component.readableWidth
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Surface
@@ -96,7 +96,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp)
-                .widthIn(max = 720.dp),
+                .readableWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             FormSection(stringResource(R.string.settings_section_appearance)) {

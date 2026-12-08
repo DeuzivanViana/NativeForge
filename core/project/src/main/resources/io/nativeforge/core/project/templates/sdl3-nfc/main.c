@@ -1519,7 +1519,7 @@ typedef struct {
     SDL_Renderer *renderer;
     float width, height;
     SDL_FRect safe; /* not under a notch or the system bars, in pixels */
-    float unit;     /* 1/360 of the short side */
+    float unit;     /* 1/360 of the short side, which counts as at most 480 dp on a tablet */
     int zoom;
     float scroll, content_height, body_top;
     SDL_FRect buttons[BUTTON_COUNT];
@@ -1534,7 +1534,8 @@ static void layout(Screen *screen)
     SDL_GetRenderOutputSize(screen->renderer, &width, &height);
     screen->width = (float)width;
     screen->height = (float)height;
-    screen->unit = (float)SDL_min(width, height) / 360.0f;
+    /* On a tablet the short side counts as at most 480 dp, so text and buttons keep a phone-like size. */
+    screen->unit = SDL_min((float)SDL_min(width, height), 480.0f * SDL_max(1.0f, SDL_GetWindowDisplayScale(screen->window))) / 360.0f;
     if (screen->zoom == 0) screen->zoom = SDL_max(1, (int)SDL_roundf(screen->unit));
     screen->safe = (SDL_FRect){0, 0, (float)width, (float)height};
     SDL_Rect safe;

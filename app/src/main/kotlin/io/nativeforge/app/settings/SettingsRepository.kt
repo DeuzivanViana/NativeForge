@@ -57,6 +57,9 @@ data class AppSettings(
 /** Persists [AppSettings] in SharedPreferences and exposes them as a flow. */
 class SettingsRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    /** Terminal font size until the user picks one: a little larger on tablets. Read before [load]. */
+    private val terminalDefault = ConsoleRequest.defaultFontSize(context.resources.configuration.smallestScreenWidthDp)
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
@@ -86,7 +89,7 @@ class SettingsRepository(context: Context) {
             ),
             showEditorToolbar = prefs.getBoolean(KEY_EDITOR_TOOLBAR, defaults.showEditorToolbar),
             showSymbolRow = prefs.getBoolean(KEY_SYMBOL_ROW, defaults.showSymbolRow),
-            terminalFontSizeSp = prefs.getInt(KEY_TERMINAL_FONT, defaults.terminalFontSizeSp).coerceIn(AppSettings.TERMINAL_FONT_SIZES),
+            terminalFontSizeSp = prefs.getInt(KEY_TERMINAL_FONT, terminalDefault).coerceIn(AppSettings.TERMINAL_FONT_SIZES),
             autoSave = prefs.getBoolean(KEY_AUTO_SAVE, defaults.autoSave),
             explorerSwipe = prefs.getBoolean(KEY_EXPLORER_SWIPE, defaults.explorerSwipe),
             gitName = prefs.getString(KEY_GIT_NAME, null).orEmpty(),

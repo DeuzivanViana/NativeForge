@@ -23,7 +23,9 @@ struct Toolbar {
     float bottom;  // touches below this move the camera or drop things
 
     explicit Toolbar(float width, float height) {
-        unit = std::min(width, height) / 360.0f;
+        // 1/360 of the short side; on a tablet the short side counts as at most 480 dp
+        // (GetWindowScaleDPI() is pixels per dp), so the controls keep a phone-like size.
+        unit = std::min({width, height, 480 * std::max(1.0f, GetWindowScaleDPI().x)}) / 360.0f;
         const float margin = 8 * unit, buttonHeight = 44 * unit;
         const float buttonWidth = std::min((width - 5 * margin) / 4, 110 * unit);
         for (int i = 0; i < 4; ++i) buttons[i] = {margin + i * (buttonWidth + margin), margin, buttonWidth, buttonHeight};

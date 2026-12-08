@@ -248,7 +248,7 @@ static const Color kGreen{152, 195, 121, 255};
 static const Color kYellow{229, 192, 123, 255};
 
 struct Ui {
-    float unit;  // 1/360 of the screen's short side
+    float unit;  // 1/360 of the screen's short side, which counts as at most 480 dp on a tablet
 
     int size(float points) const { return std::max(10, static_cast<int>(points * unit)); }
 
@@ -326,7 +326,7 @@ int main() {
         if (ball.y < 0 || ball.y > 1) { ball.y = std::clamp(ball.y, 0.0f, 1.0f); velocity.y *= -0.5f; }
 
         const float width = static_cast<float>(GetScreenWidth()), height = static_cast<float>(GetScreenHeight());
-        const Ui ui{std::min(width, height) / 360.0f};
+        const Ui ui{std::min({width, height, 480 * std::max(1.0f, GetWindowScaleDPI().x)}) / 360.0f};
         const float u = ui.unit, margin = 12 * u, gap = 10 * u;
         const bool wide = width > height * 1.2f;
 

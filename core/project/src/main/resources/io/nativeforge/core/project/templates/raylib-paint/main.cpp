@@ -31,7 +31,9 @@ struct Toolbar {
     float top;  // the canvas ends here
 
     Toolbar(float width, float height) {
-        unit = std::min(width, height) / 360.0f;
+        // 1/360 of the short side; on a tablet the short side counts as at most 480 dp
+        // (GetWindowScaleDPI() is pixels per dp), so the controls keep a phone-like size.
+        unit = std::min({width, height, 480 * std::max(1.0f, GetWindowScaleDPI().x)}) / 360.0f;
         const float margin = 8 * unit;
         const float swatch = std::min((width - (PALETTE.size() + 1) * margin) / PALETTE.size(), 40 * unit);
         const float buttonHeight = 40 * unit, buttonWidth = 80 * unit;

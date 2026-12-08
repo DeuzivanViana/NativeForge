@@ -20,8 +20,18 @@ data class ConsoleRequest(
         const val DEFAULT_SHELL = "/system/bin/sh"
         const val DEFAULT_FONT_SIZE = 12
 
+        /** Default on tablets: read from further away, and there is room for long lines anyway. */
+        const val TABLET_FONT_SIZE = 14
+
+        /** Smallest screen width (dp) from which a device counts as a tablet. */
+        const val TABLET_MIN_WIDTH_DP = 600
+
         /** Terminal font sizes in whole sp, for Settings and pinch zoom alike. */
         val FONT_SIZES = 8..24
+
+        /** The font size to start with when none was chosen, from the screen's smallest width in dp. */
+        fun defaultFontSize(smallestWidthDp: Int): Int =
+            if (smallestWidthDp >= TABLET_MIN_WIDTH_DP) TABLET_FONT_SIZE else DEFAULT_FONT_SIZE
     }
 }
 

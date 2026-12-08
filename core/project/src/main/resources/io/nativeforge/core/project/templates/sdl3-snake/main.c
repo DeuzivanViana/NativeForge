@@ -8,7 +8,7 @@
  *
  * The board is laid out from the screen size: about 16 cells across the short side, and the
  * text scales with the screen, so it looks the same on small and large phones and in
- * landscape. This file is written in the common part of C and C++, so it builds as either.
+ * landscape. A tablet gets more cells of about the same size instead of huge ones. This file is written in the common part of C and C++, so it builds as either.
  */
 
 #define MAX_CELLS 2048
@@ -85,10 +85,14 @@ static void place_food(Game *game)
     } while (occupied(game, game->food.x, game->food.y));
 }
 
-/* Fits the board to a window of width x height pixels. */
-static void layout(Game *game, int width, int height)
+/*
+ * Fits the board to a window of width x height pixels. On a tablet the short side counts as at
+ * most 480 dp (density is pixels per dp): cells and text keep a phone-like size and the bigger
+ * screen gives a bigger board instead of bigger cells.
+ */
+static void layout(Game *game, int width, int height, float density)
 {
-    float short_side = (float)SDL_min(width, height);
+    float short_side = SDL_min((float)SDL_min(width, height), 480.0f * SDL_max(1.0f, density));
     game->unit = short_side / 360.0f;
     game->hud_height = 40.0f * game->unit;
     float margin = 8.0f * game->unit;
@@ -247,7 +251,7 @@ int main(int argc, char *argv[])
     static Game game; /* static: the body array is too large for some stacks */
     int width = 0, height = 0;
     SDL_GetRenderOutputSize(renderer, &width, &height);
-    layout(&game, width, height);
+    layout(&game, width, height, SDL_GetWindowDisplayScale(window));
     load_best(&game);
     restart(&game);
 
@@ -261,7 +265,7 @@ int main(int argc, char *argv[])
                     break;
                 case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: /* rotated: lay out again and start over */
                     SDL_GetRenderOutputSize(renderer, &width, &height);
-                    layout(&game, width, height);
+                    layout(&game, width, height, SDL_GetWindowDisplayScale(window));
                     restart(&game);
                     break;
                 case SDL_EVENT_KEY_DOWN:

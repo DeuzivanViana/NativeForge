@@ -22,8 +22,10 @@ int main(void)
     while (!WindowShouldClose()) {
         const float width = (float)GetScreenWidth(), height = (float)GetScreenHeight();
         /* Sizes are in units of 1/360 of the screen's short side, so the game looks the same
-           on small and large phones, upright or sideways. */
-        const float unit = fminf(width, height) / 360.0f;
+           on small and large phones, upright or sideways. On a tablet the short side counts as
+           at most 480 dp (GetWindowScaleDPI() is pixels per dp), so the ball and the text keep
+           a phone-like size instead of growing with the screen. */
+        const float unit = fminf(fminf(width, height), 480 * fmaxf(1.0f, GetWindowScaleDPI().x)) / 360.0f;
         const float radius = 20 * unit, speed = 180 * unit * GetFrameTime();
 
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) color = (color + 1) % 4; /* a tap counts as a click */

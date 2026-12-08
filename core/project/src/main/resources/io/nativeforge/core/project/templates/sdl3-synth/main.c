@@ -173,10 +173,11 @@ int main(int argc, char *argv[])
         }
         SDL_UnlockAudioStream(stream);
         /* SDL's built-in debug font is 8x8 pixels: scale it so that the longest line fits the
-           width, and is not larger than 1/45 of the screen's short side per character. */
+           width, and is not larger than 1/45 of the screen's short side per character (a tablet's
+           short side counts as at most 480 dp, so the text keeps a phone-like size there). */
         static const char *const lines[] = {"Touch synth", "Play with up to 10 fingers", "Higher = brighter sound"};
         const float longest = (float)SDL_strlen(lines[1]) * 8.0f + 16.0f;
-        const float short_side = (float)SDL_min(width, height);
+        const float short_side = SDL_min((float)SDL_min(width, height), 480.0f * SDL_max(1.0f, SDL_GetWindowDisplayScale(window)));
         const float text_scale = SDL_max(1.0f, SDL_min((float)width / longest, short_side / 45.0f / 8.0f));
         /* A dark band behind the text keeps it readable over lit keys. */
         SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);

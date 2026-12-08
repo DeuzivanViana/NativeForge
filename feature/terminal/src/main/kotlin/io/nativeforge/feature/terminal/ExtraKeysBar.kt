@@ -53,12 +53,16 @@ internal class ExtraKeysBar(
     init {
         setBackgroundColor(Color.BLACK)
         isHorizontalScrollBarEnabled = false
+        // A phone scrolls the keys; a tablet has room for all of them, so they share the whole
+        // width instead of bunching up on the left.
+        isFillViewport = true
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(ctrl)
-            addView(alt)
-            DEFAULT_EXTRA_KEYS.forEach { extra -> addView(key(extra.label) { onKey(extra) }) }
+            val spread = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+            addView(ctrl, spread())
+            addView(alt, spread())
+            DEFAULT_EXTRA_KEYS.forEach { extra -> addView(key(extra.label) { onKey(extra) }, spread()) }
         }
         addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -48,6 +49,8 @@ import io.nativeforge.core.ui.theme.LocalAppPalette
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.nativeforge.app.signing.SavedKeystore
+import io.nativeforge.core.ui.component.WindowWidths
+import io.nativeforge.core.ui.component.readableWidth
 import io.nativeforge.core.ui.component.DenseRow
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import androidx.compose.material3.Button
@@ -144,106 +147,147 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
         val settings = state.settings ?: return@Column
         val graphical = state.project?.config?.runtime != RuntimeKind.CONSOLE
         var target by rememberSaveable { mutableStateOf(ExportTarget.ANDROID) }
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            TargetPicker(target, onSelect = { target = it }, webAvailable = !graphical)
-            when (target) {
-                ExportTarget.ANDROID -> {
-                    AppSection(settings, viewModel)
-                    IconSection(settings, state, viewModel, onPick = { pickIcon.launch("image/*") })
-                    DisplaySection(settings, graphical, viewModel)
-                    BuildSection(settings, state, viewModel)
-                    PermissionsSection(
-                        permissions = settings.permissions,
-                        onChange = { value -> viewModel.update { it.copy(permissions = value) } },
-                    )
-                    PackageSection(settings, state, viewModel)
-                    FormSection(stringResource(R.string.export_section_signing)) {
-                        Column {
-                            DenseRow(
-                                title = stringResource(R.string.export_device_key),
-                                subtitle = stringResource(R.string.export_device_key_summary),
-                                icon = Icons.Filled.PhoneAndroid,
-                                selected = settings.signingKeyId == null,
-                                onClick = { viewModel.selectKey(null) },
+        // A tablet on its side shows the Android settings in two columns; otherwise one column,
+        // centred and at most 720dp wide.
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val twoColumns = maxWidth >= WindowWidths.Expanded && target == ExportTarget.ANDROID
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp)
+                    .readableWidth(if (twoColumns) TwoColumnWidth else WindowWidths.Readable),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                TargetPicker(target, onSelect = { target = it }, webAvailable = !graphical)
+                when (target) {
+                    ExportTarget.ANDROID -> {
+                        // What the app is and how it is built, then what it may do and how it is signed.
+                        val appAndBuild: @Composable () -> Unit = {
+                            AppSection(settings, viewModel)
+                            IconSection(settings, state, viewModel, onPick = { pickIcon.launch("image/*") })
+                            DisplaySection(settings, graphical, viewModel)
+                            BuildSection(settings, state, viewModel)
+                        }
+                        val packageAndSigning: @Composable () -> Unit = {
+                            PermissionsSection(
+                                permissions = settings.permissions,
+                                onChange = { value -> viewModel.update { it.copy(permissions = value) } },
                             )
-                            state.keystores.forEach { key ->
-                                KeyRow(
-                                    key = key,
-                                    selected = key.id == settings.signingKeyId,
-                                    onSelect = { viewModel.selectKey(key.id) },
-                                    onBackUp = { backupTarget = key; backUpKey.launch(viewModel.keyFileName(key)) },
-                                    onForgetPassword = { viewModel.forgetPasswords(key.id) },
-                                    onDelete = { deleteTarget = key },
-                                )
+                            PackageSection(settings, state, viewModel)
+                            FormSection(stringResource(R.string.export_section_signing)) {
+                                Column {
+                                    DenseRow(
+                                        title = stringResource(R.string.export_device_key),
+                                        subtitle = stringResource(R.string.export_device_key_summary),
+                                        icon = Icons.Filled.PhoneAndroid,
+                                        selected = settings.signingKeyId == null,
+                                        onClick = { viewModel.selectKey(null) },
+                                    )
+                                    state.keystores.forEach { key ->
+                                        KeyRow(
+                                            key = key,
+                                            selected = key.id == settings.signingKeyId,
+                                            onSelect = { viewModel.selectKey(key.id) },
+                                            onBackUp = { backupTarget = key; backUpKey.launch(viewModel.keyFileName(key)) },
+                                            onForgetPassword = { viewModel.forgetPasswords(key.id) },
+                                            onDelete = { deleteTarget = key },
+                                        )
+                                    }
+                                }
+                                val selectedKey = state.keystores.firstOrNull { it.id == settings.signingKeyId }
+                                if (settings.signingKeyId != null && selectedKey == null) {
+                                    Text(stringResource(R.string.export_key_deleted), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (selectedKey != null && !selectedKey.backedUp) {
+                                    Text(
+                                        stringResource(R.string.export_key_backup_warning),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CompactButton(stringResource(R.string.export_new_key)) { creatingKey = true }
+                                    CompactButton(stringResource(R.string.export_import_keystore), outlined = true) { pickKeystore.launch(arrayOf("*/*")) }
+                                }
+                                state.keyMessage?.let { message ->
+                                    Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
+                            state.problems.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                         }
-                        val selectedKey = state.keystores.firstOrNull { it.id == settings.signingKeyId }
-                        if (settings.signingKeyId != null && selectedKey == null) {
-                            Text(stringResource(R.string.export_key_deleted), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        if (twoColumns) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { appAndBuild() }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) { packageAndSigning() }
+                            }
+                        } else {
+                            appAndBuild()
+                            packageAndSigning()
                         }
-                        if (selectedKey != null && !selectedKey.backedUp) {
-                            Text(
-                                stringResource(R.string.export_key_backup_warning),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelSmall,
+                    }
+                    ExportTarget.WEB -> {
+                        WebTargetInfo(consoleProgram = !graphical)
+                        FormSection(stringResource(R.string.export_section_page)) {
+                            NfTextField(
+                                value = settings.appName,
+                                onValueChange = { value -> viewModel.update { it.copy(appName = value) } },
+                                label = stringResource(R.string.export_page_title),
+                                supportingText = stringResource(R.string.export_page_title_hint),
                             )
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CompactButton(stringResource(R.string.export_new_key)) { creatingKey = true }
-                            CompactButton(stringResource(R.string.export_import_keystore), outlined = true) { pickKeystore.launch(arrayOf("*/*")) }
-                        }
-                        state.keyMessage?.let { message ->
-                            Text(message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
+                        BuildSection(settings, state, viewModel)
                     }
-                    state.problems.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                }
-                ExportTarget.WEB -> {
-                    WebTargetInfo(consoleProgram = !graphical)
-                    FormSection(stringResource(R.string.export_section_page)) {
-                        NfTextField(
-                            value = settings.appName,
-                            onValueChange = { value -> viewModel.update { it.copy(appName = value) } },
-                            label = stringResource(R.string.export_page_title),
-                            supportingText = stringResource(R.string.export_page_title_hint),
-                        )
-                    }
-                    BuildSection(settings, state, viewModel)
                 }
             }
         }
         // The result and the main action stay on screen while the settings scroll.
         BottomActionBar {
-            when (target) {
-                ExportTarget.ANDROID -> {
-                    AndroidResult(
+            val result: @Composable () -> Unit = {
+                when (target) {
+                    ExportTarget.ANDROID -> AndroidResult(
                         status = state.status,
                         onInstall = { installApk(context, it) },
                         onSave = { file -> saveSource = file; saveCopy.launch(file.name) },
                         onShare = { shareApk(context, it) },
                     )
-                    PrimaryActionButton(
-                        text = if (settings.format == ExportSettings.Format.AAB) stringResource(R.string.export_build_aab) else stringResource(R.string.export_build_apk),
-                        icon = Icons.Filled.Android,
-                        enabled = state.status !is ExportStatus.Working,
-                        onClick = viewModel::export,
-                    )
-                }
-                ExportTarget.WEB -> {
-                    WebResult(
+                    ExportTarget.WEB -> WebResult(
                         state = state,
                         onPreview = { previewingWeb = true },
                         onSave = { zip -> saveSource = zip; saveCopy.launch(zip.name) },
                     )
-                    PrimaryActionButton(
+                }
+            }
+            val action: @Composable (Modifier) -> Unit = { modifier ->
+                when (target) {
+                    ExportTarget.ANDROID -> PrimaryActionButton(
+                        text = if (settings.format == ExportSettings.Format.AAB) stringResource(R.string.export_build_aab) else stringResource(R.string.export_build_apk),
+                        icon = Icons.Filled.Android,
+                        enabled = state.status !is ExportStatus.Working,
+                        onClick = viewModel::export,
+                        modifier = modifier,
+                    )
+                    ExportTarget.WEB -> PrimaryActionButton(
                         text = stringResource(R.string.export_build_web),
                         icon = Icons.Filled.Public,
                         enabled = !graphical && state.webStatus !is ExportStatus.Working,
                         onClick = { viewModel.exportWeb() },
+                        modifier = modifier,
                     )
+                }
+            }
+            BoxWithConstraints {
+                if (maxWidth >= WindowWidths.Expanded) {
+                    // Wide screens: the result and the button side by side instead of a 1200dp button.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { result() }
+                        action(Modifier.width(320.dp))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        result()
+                        action(Modifier)
+                    }
                 }
             }
         }
@@ -278,6 +322,9 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
         )
     }
 }
+
+/** Widest the export form gets in two columns, on a tablet on its side. */
+private val TwoColumnWidth = 1200.dp
 
 /** Where the program goes: an Android app (APK/AAB) or a web page (WebAssembly). */
 internal enum class ExportTarget { ANDROID, WEB }

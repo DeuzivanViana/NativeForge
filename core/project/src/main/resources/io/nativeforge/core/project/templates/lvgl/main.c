@@ -72,11 +72,15 @@ static void on_greet(lv_event_t *e)
     lv_msgbox_add_close_button(box);
 }
 
+/* Widest the cards get: on a tablet they stay a readable column in the middle of the screen. */
+#define CONTENT_WIDTH LV_DPX(600)
+
 /* A white card with rounded corners that stacks its children vertically. */
 static lv_obj_t *card(lv_obj_t *parent, const char *title)
 {
     lv_obj_t *box = lv_obj_create(parent);
     lv_obj_set_width(box, lv_pct(100));
+    lv_obj_set_style_max_width(box, CONTENT_WIDTH, 0);
     lv_obj_set_height(box, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(box, LV_DPX(10), 0);
@@ -94,6 +98,7 @@ int main(int argc, char *argv[])
 
     lv_obj_t *screen = lv_screen_active();
     lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START); /* centred column */
     lv_obj_set_style_pad_all(screen, LV_DPX(16), 0);
     lv_obj_set_style_pad_row(screen, LV_DPX(12), 0);
 
@@ -102,6 +107,7 @@ int main(int argc, char *argv[])
     lv_obj_set_style_text_font(title, lv_nativeforge_font(28), 0);
     /* A long project name continues on the next line instead of running off the screen. */
     lv_obj_set_width(title, lv_pct(100));
+    lv_obj_set_style_max_width(title, CONTENT_WIDTH, 0);
     lv_label_set_long_mode(title, LV_LABEL_LONG_MODE_WRAP);
 
     lv_obj_t *counter = card(screen, "Counter");
