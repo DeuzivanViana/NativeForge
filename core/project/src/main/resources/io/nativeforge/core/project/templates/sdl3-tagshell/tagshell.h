@@ -189,7 +189,7 @@ enum { STATE_IDLE, STATE_ARMED, STATE_RUNNING, STATE_DONE };
 enum { REGION_UID, REGION_LOCK, REGION_CC, REGION_DATA, REGION_DYNLOCK, REGION_CONFIG, REGION_SECRET, REGION_UNREAD, REGION_COUNT };
 enum { MEM_NONE, MEM_TYPE2, MEM_CLASSIC, MEM_NFCV };
 
-#define INFO_ROWS 24
+#define INFO_ROWS 36
 #define MEM_MAX 4096
 
 typedef struct {
@@ -226,6 +226,10 @@ typedef struct {
     int total_units;
     Uint8 region[MEM_MAX / 4];
     int user_first, user_last; /* Type 2 pages a page write may touch */
+    /* Payment cards: the row that shows the card number masked, and the number in full. */
+    int card_row;              /* -1 when there is none */
+    char card_number[32];
+    char card_masked[32];
 } TagInfo;
 
 /* One line of the trace in the LOG screen. */
@@ -272,6 +276,46 @@ typedef struct {
 
 extern Shared shared;
 
+/* ---------------------------------------------------------------- payment cards (emv.c) */
+
+/* Sends one APDU and returns the answer's length with its two status bytes, or -1 when the card is gone. */
+typedef int (*EmvSend)(void *user, const Uint8 *command, int length, Uint8 *answer, int max);
+
+#define EMV_APPS 4
+#define EMV_LOG 10
+
+typedef struct {
+    char label[40];  /* "VISA DEBITO", from the card */
+    char aid[40];    /* hex */
+    Uint8 aid_bytes[16];
+    int aid_length;
+} EmvApp;
+
+typedef struct {
+    bool answered;           /* a payment application was found */
+    EmvApp apps[EMV_APPS];
+    int app_count;
+    int chosen;              /* the application read */
+    char brand[24];          /* from the AID: "Visa", "Mastercard"... or the card's label */
+    char pan[24];            /* digits only */
+    char expiry[8];          /* "YYMM" */
+    char effective[8];       /* "YYMM" */
+    char name[32];           /* cardholder, often empty on contactless */
+    int country;             /* ISO 3166 numeric, -1 if unknown */
+    int pin_tries;           /* -1 if the card does not tell */
+    int atc;                 /* transactions made, -1 if unknown */
+    int log_offered;         /* records in the card's transaction log, -1 = no log */
+    char log[EMV_LOG][96];
+    int log_count;
+    char note[96];           /* why something is missing */
+} EmvCard;
+
+/* Reads a contactless payment card: PPSE, then the first application. Only public data:
+ * a card never gives its PIN, CVV or keys, and a copy of this data cannot pay. */
+bool emv_read(EmvSend send, void *user, EmvCard *card);
+const char *emv_country(int code);
+void emv_group_pan(const char *pan, bool masked, char *out, size_t size);
+
 void tag_init(void);   /* finds the host's NfcReader and starts the tag thread */
 void tag_quit(void);
 int tag_status(void);  /* NFC_*, cheap */
@@ -303,7 +347,7 @@ enum {
     ICON_GEO, ICON_WIFI, ICON_CONTACT, ICON_APP, ICON_IMAGE, ICON_MIME, ICON_BLUETOOTH, ICON_RAW,
     ICON_TRASH, ICON_COPY, ICON_SHIELD, ICON_TERMINAL, ICON_SOUND, ICON_MUTE, ICON_PLUS, ICON_GEAR,
     ICON_PLAY, ICON_UP, ICON_DOWN, ICON_WARN, ICON_CHECK, ICON_CROSS, ICON_RADAR, ICON_GHOST,
-    ICON_INFO, ICON_BOLT, ICON_COUNT
+    ICON_INFO, ICON_BOLT, ICON_CARD, ICON_COUNT
 };
 
 /* ================================================================ drawing (gfx.c) */

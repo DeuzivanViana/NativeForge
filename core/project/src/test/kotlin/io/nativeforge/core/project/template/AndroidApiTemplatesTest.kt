@@ -80,7 +80,7 @@ class AndroidApiTemplatesTest {
         assertEquals(RuntimeKind.SDL3, project.config.runtime)
         assertEquals(listOf("sdl3", "stb"), project.config.packages)
         assertTrue(AppPermission.NFC.isIn(project.config.export.permissions))
-        val expected = listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc").map { "src/$it.c" } + "include/tagshell.h"
+        val expected = listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc", "emv").map { "src/$it.c" } + "include/tagshell.h"
         assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
         val all = project.files.values.joinToString("\n")
         assertTrue("@PROJECT_NAME@" !in all && "\"demo\"" in project.files.getValue("src/main.c"))
@@ -109,6 +109,10 @@ class AndroidApiTemplatesTest {
         // Tablet rule: the short side counts as at most 480 dp, text-heavy pages keep a 540-unit column.
         val gfx = project.files.getValue("src/gfx.c")
         assertTrue("480.0f * SDL_max(1.0f, SDL_GetWindowDisplayScale" in gfx && "U(540)" in main)
+        // Bank cards: PPSE first, public data only, the number masked until the person asks.
+        val emv = project.files.getValue("src/emv.c")
+        assertTrue("'2', 'P', 'A', 'Y', '.', 'S', 'Y', 'S', '.', 'D', 'D', 'F', '0', '1'" in emv && "0x80, 0xA8" in emv)
+        assertTrue("read_payment_card();" in tag && "Show the full card number" in main)
         // SDL_min/SDL_max evaluate an argument twice: a JNI call inside one ran twice and the second
         // used a byte[] the first had deleted, crashing ART on the first real tag.
         val twice = Regex("""SDL_(min|max|clamp)\([^;]*(->\w+\(|copy_array\(|tech_\w+\(|message_bytes\()""")
