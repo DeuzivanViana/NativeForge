@@ -10,6 +10,7 @@ import kotlin.test.assertTrue
 class TermuxShellPatchTest {
 
     private val termuxSh = "/data/data/com.termux/files/usr/bin/sh"
+    private val termuxBashrc = "/data/data/com.termux/files/usr/etc/bash.bashrc"
 
     private fun elf(vararg strings: String): ByteArray {
         val body = strings.joinToString("") { it + "\u0000" }.toByteArray(Charsets.US_ASCII)
@@ -47,5 +48,34 @@ class TermuxShellPatchTest {
         assertTrue(TermuxShellPatch.replacement in ninja.readBytes().decodeToString())
         assertTrue("#!$termuxSh" in File(bin, "script").readText(), "text files are the relocator's job")
         assertEquals(emptyList(), TermuxShellPatch.patchDirectory(bin, stamp))
+    }
+
+    @Test
+    fun `bash's system-wide bashrc points at a missing file with the same length and tail`() {
+        val replacement = TermuxShellPatch.bashrcReplacement
+        assertEquals(termuxBashrc.length, replacement.length)
+        assertTrue(replacement.endsWith("/bash.bashrc"))
+        assertEquals("/nativeforge-no-global-rc/bash.bashrc", replacement.replace(Regex("/+"), "/"))
+        assertFalse("com.termux" in replacement)
+
+        val bytes = elf("~/.bashrc", termuxBashrc, "$termuxBashrc.d", termuxSh)
+        assertEquals(2, TermuxShellPatch.patch(bytes))
+        val text = bytes.decodeToString()
+        assertTrue("\u0000$replacement\u0000" in text)
+        assertTrue("~/.bashrc\u0000" in text && "$termuxBashrc.d" in text)
+        assertTrue(TermuxShellPatch.replacement in text)
+    }
+
+    @Test
+    fun `binaries checked by an older patch version are read again`() {
+        val root = Files.createTempDirectory("nf-shpatch").toFile()
+        val bash = File(root, "bash").apply { writeBytes(elf(termuxBashrc)); setExecutable(true) }
+        // Stamp written before the bashrc rewrite existed: no header, bash already listed.
+        val stamp = File(root, "stamp.txt").apply { writeText("bash\t${bash.length()}\t${bash.lastModified()}\n") }
+
+        assertEquals(listOf("bash"), TermuxShellPatch.patchFiles(listOf(bash), stamp))
+        assertTrue(TermuxShellPatch.bashrcReplacement in bash.readBytes().decodeToString())
+        assertTrue(bash.canExecute())
+        assertEquals(emptyList(), TermuxShellPatch.patchFiles(listOf(bash), stamp))
     }
 }
