@@ -5,10 +5,12 @@ import org.eclipse.jgit.lib.Repository
 import org.eclipse.jgit.storage.file.FileBasedConfig
 import org.eclipse.jgit.storage.file.WindowCacheConfig
 import org.eclipse.jgit.util.FS
+import org.eclipse.jgit.util.FS.ExecutionResult
 import org.eclipse.jgit.util.FS_POSIX
 import org.eclipse.jgit.util.ProcessResult
 import org.eclipse.jgit.util.SystemReader
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
 
 /**
@@ -16,7 +18,8 @@ import java.io.OutputStream
  * - no JMX (java.lang.management does not exist on Android);
  * - the user config lives in the app's home folder, and no system config is read, which
  *   would otherwise make JGit look for and run a `git` binary;
- * - repository hooks never run (a cloned or imported folder could carry scripts).
+ * - repository hooks never run (a cloned or imported folder could carry scripts);
+ * - no command from a repository's configuration ever runs (see [NoHooksFs.runInShell]).
  */
 internal object JGitSetup {
 
@@ -35,9 +38,9 @@ internal object JGitSetup {
 }
 
 /**
- * POSIX file system support without hooks and without symbolic links: repositories
- * created through it get `core.symlinks=false`, so links are checked out as small text
- * files and can never point the editor or the build at files outside the project.
+ * POSIX file system support without hooks, without external commands and without symbolic
+ * links: repositories created through it get `core.symlinks=false`, so links are checked out
+ * as small text files and can never point the editor or the build at files outside the project.
  */
 internal class NoHooksFs : FS_POSIX() {
     override fun newInstance(): FS = NoHooksFs().also { it.setUserHome(userHome()) }
@@ -54,7 +57,28 @@ internal class NoHooksFs : FS_POSIX() {
         errRedirect: OutputStream?,
         stdinArgs: String?,
     ): ProcessResult = ProcessResult(ProcessResult.Status.NOT_PRESENT)
+
+    /**
+     * JGit runs `filter.<driver>.clean` and `.smudge` commands from the repository's
+     * `.git/config` through this (on `git add`, checkout, and even on status when it has to
+     * hash a changed file). A project opened from shared storage or a downloaded archive
+     * brings its own `.git/config`, so a filter would run any command with the IDE's
+     * permissions as soon as the Home screen read the project's status. NativeForge never
+     * configures filters itself, so every such command is refused and the operation fails.
+     */
+    override fun runInShell(cmd: String, args: Array<out String>): ProcessBuilder =
+        throw RepositoryCommandRefused(cmd)
+
+    /** Second line of defence for anything that builds a process without [runInShell]. */
+    override fun execute(pb: ProcessBuilder, `in`: InputStream?): ExecutionResult =
+        throw RepositoryCommandRefused(pb.command().joinToString(" "))
 }
+
+/** A repository asked JGit to run an external command (a filter driver); NativeForge never does. */
+internal class RepositoryCommandRefused(command: String) : UnsupportedOperationException(
+    "This repository's configuration asks to run an external command (${command.take(80)}). " +
+        "NativeForge never runs commands from a repository (filters, hooks); remove the filter from .git/config.",
+)
 
 private class AppSystemReader(private val delegate: SystemReader, private val homeDir: File) : SystemReader() {
     override fun getHostname(): String = "android"

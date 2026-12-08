@@ -22,6 +22,8 @@ enum class FormatStyle(val clangName: String) {
 class ClangFormatter(
     private val clangFormat: File,
     private val environment: Map<String, String> = emptyMap(),
+    /** Longest a run may take; format on save waits for it, so it must never hang. */
+    private val timeoutMillis: Long = 30_000,
 ) {
     val isAvailable: Boolean get() = clangFormat.isFile
 
@@ -45,15 +47,19 @@ class ClangFormatter(
         val writer = BackgroundThreads.writeAndClose(process.outputStream, input, "clang-format-input")
         val errors = StringBuffer()
         val errorReader = BackgroundThreads.drainLines(process.errorStream, "clang-format-errors") { errors.appendLine(it) }
-        val output = process.inputStream.bufferedReader().readText()
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroy()
+        // Read on its own thread: reading here first would wait for clang-format to end, so a
+        // clang-format that hangs would hang the save that asked for formatting, timeout or not.
+        val output = StringBuffer()
+        val outputReader = BackgroundThreads.start("clang-format-output") { output.append(process.inputStream.bufferedReader().readText()) }
+        if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly()
             error("clang-format timed out")
         }
+        outputReader.join(5_000)
         writer.join(1_000)
         errorReader.join(1_000)
         if (process.exitValue() != 0) error("clang-format failed: ${errors.toString().trim().ifEmpty { "exit code ${process.exitValue()}" }}")
-        return parseReplacements(output, input)
+        return parseReplacements(output.toString(), input)
     }
 
     companion object {

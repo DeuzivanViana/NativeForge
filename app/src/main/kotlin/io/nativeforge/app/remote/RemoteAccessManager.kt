@@ -129,10 +129,12 @@ class RemoteAccessManager(private val context: Context, private val container: A
     /** Called by the service. Blocking: creates the TLS key on first use. */
     internal fun startServer(onIdle: () -> Unit, onStatus: () -> Unit) {
         if (server != null) return
+        var opened: java.net.ServerSocket? = null
+        var made: RemoteServer? = null
         try {
             val identity = TlsIdentity.loadOrCreate(tlsFile)
             val config = _settings.value
-            val socket = openSocket(identity, config.port)
+            val socket = openSocket(identity, config.port).also { opened = it }
             val created = RemoteServer(
                 backend = AndroidRemoteBackend(context, container),
                 access = access,
@@ -143,6 +145,7 @@ class RemoteAccessManager(private val context: Context, private val container: A
                     acceptLocalAddress = { local -> !arrivedOnCellular(local) },
                 ),
             )
+            made = created
             created.onIdle = onIdle
             created.onStatusChanged = { refresh(); onStatus() }
             // Set before start(): the server chains its own listener (closing revoked browsers' connections).
@@ -156,6 +159,12 @@ class RemoteAccessManager(private val context: Context, private val container: A
             }
             refresh()
         } catch (e: Exception) {
+            // Never leave a half-started server listening (or its port taken) behind a failure.
+            if (server == null) {
+                runCatching { made?.stop() }
+                runCatching { opened?.close() }
+                access.onChanged = ::refresh
+            }
             container.logger.error(TAG, "Remote access did not start", e)
             _state.update { it.copy(running = false, starting = false, error = e.message ?: e.javaClass.simpleName) }
             throw e

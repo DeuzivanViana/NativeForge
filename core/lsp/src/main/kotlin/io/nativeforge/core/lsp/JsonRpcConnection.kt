@@ -123,7 +123,8 @@ class JsonRpcConnection(
         } finally {
             closed = true
             failPending(failure ?: EOFException("$name server exited"))
-            onClosed(failure)
+            // A listener bug must not escape this thread: on Android that would end the app.
+            runCatching { onClosed(failure) }
         }
     }
 
@@ -139,6 +140,8 @@ class JsonRpcConnection(
             }
         }
         if (length < 0) throw IOException("Missing Content-Length header")
+        // A corrupt header (a crash message on stdout) must not make the app allocate gigabytes.
+        if (length > MAX_MESSAGE_BYTES) throw IOException("Message of $length bytes is too large")
         val body = ByteArray(length)
         var read = 0
         while (read < length) {
@@ -155,6 +158,7 @@ class JsonRpcConnection(
             val c = input.read()
             if (c < 0) return if (line.isEmpty()) null else line.toString()
             if (c == '\n'.code) return line.toString().trimEnd('\r')
+            if (line.length >= MAX_HEADER_LINE) throw IOException("Header line too long")
             line.append(c.toChar())
         }
     }
@@ -194,6 +198,12 @@ class JsonRpcConnection(
         val futures = pending.values.toList()
         pending.clear()
         futures.forEach { it.completeExceptionally(error) }
+    }
+
+    internal companion object {
+        /** Far above any real reply (a big completion list is a few MB). */
+        const val MAX_MESSAGE_BYTES = 64 * 1024 * 1024
+        const val MAX_HEADER_LINE = 8 * 1024
     }
 }
 

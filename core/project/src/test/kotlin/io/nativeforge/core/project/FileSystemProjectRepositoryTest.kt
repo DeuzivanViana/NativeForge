@@ -177,6 +177,20 @@ class FileSystemProjectRepositoryTest {
     }
 
     @Test
+    fun `a project key cannot name a folder outside the workspace`() = runBlocking<Unit> {
+        val outside = Files.createTempDirectory("nf-outside").toFile()
+        val stray = File(outside, "stray").apply { mkdirs() }
+        File(stray, ProjectConfig.FILE_NAME).writeText("""{"name":"stray"}""")
+        val relative = stray.relativeTo(workspace).path
+        assertTrue(relative.startsWith(".."), relative)
+        assertIs<Outcome.Failure>(repository.open(relative))
+        assertIs<Outcome.Failure>(repository.open(".."))
+        assertIs<Outcome.Failure>(repository.open(""))
+        // An absolute path only opens a folder the user opened before.
+        assertIs<Outcome.Failure>(repository.open(stray.path))
+    }
+
+    @Test
     fun `config round trips and unknown keys are ignored`() {
         val json = """{"name":"x","runtime":"sdl2","futureField":42}"""
         val config = ProjectJson.decodeFromString(ProjectConfig.serializer(), json)

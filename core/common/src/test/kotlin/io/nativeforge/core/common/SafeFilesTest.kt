@@ -51,6 +51,33 @@ class SafeFilesTest {
     }
 
     @Test
+    fun `a linked assets folder gives no files`() {
+        val keys = File(root, "keys").apply { mkdirs() }
+        File(keys, "upload.p12").writeText("key")
+        val assets = File(root, "linked-assets")
+        Files.createSymbolicLink(assets.toPath(), keys.toPath())
+        assertEquals(emptyList(), SafeFiles.regularFiles(assets))
+    }
+
+    @Test
+    fun `concurrent atomic writes of one file never fail or mix contents`() {
+        val dir = Files.createTempDirectory("nf-atomic-race").toFile()
+        val file = File(dir, "main.c")
+        val texts = (0 until 8).map { n -> "x".repeat(10_000 + n) }
+        val errors = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val threads = texts.map { text ->
+            Thread {
+                repeat(25) { runCatching { SafeFiles.writeTextAtomically(file, text) }.onFailure { errors += it } }
+            }
+        }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+        assertTrue(errors.isEmpty(), errors.joinToString { it.toString() })
+        assertTrue(file.readText() in texts)
+        assertEquals(listOf("main.c"), dir.list()!!.toList())
+    }
+
+    @Test
     fun `atomic writes go through a symbolic link`() {
         val dir = java.nio.file.Files.createTempDirectory("nf-atomic-link").toFile()
         val target = File(dir, "real.c").apply { writeText("old") }

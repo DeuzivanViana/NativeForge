@@ -53,6 +53,10 @@ class FileSystemProjectRepository(
                     Outcome.Failure(NfError.NotFound("$key is not available. Is the storage or SD card still there?"))
                 else -> readProject(dir, ProjectLocation.EXTERNAL)
             }
+        } else if (!isWorkspaceKey(key)) {
+            // "../x" or "a/b" would open any folder that holds a nativeforge.json as a workspace
+            // project, which skips the trust check that opened folders get.
+            Outcome.Failure(NfError.NotFound("Project '$key' not found"))
         } else {
             val dir = File(workspaceRoot, key)
             if (!File(dir, ProjectConfig.FILE_NAME).isFile) {
@@ -166,6 +170,10 @@ class FileSystemProjectRepository(
         SafeFiles.deleteTree(buildRootFor(project.root))
         Outcome.Success(Unit)
     }
+
+    /** A workspace project's key is the name of a folder directly inside [workspaceRoot]. */
+    private fun isWorkspaceKey(key: String): Boolean =
+        key.isNotBlank() && key != "." && key != ".." && '/' !in key && '\\' !in key && '\u0000' !in key
 
     /** Why [dir] cannot hold an external project, or null when it can. */
     private fun externalFolderProblem(dir: File): String? {

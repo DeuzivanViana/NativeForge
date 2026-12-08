@@ -29,6 +29,8 @@ class CodeIntelHub(
     @Volatile private var session: ClangdSession? = null
     @Volatile private var project: Project? = null
     @Volatile private var starting = false
+    /** Set by [stop]: a clangd that finishes starting afterwards is stopped instead of kept. */
+    @Volatile private var stopped = false
     private val pending = LinkedHashMap<String, String>() // path -> text, synced once clangd is up
 
     val status: String get() = when {
@@ -96,12 +98,14 @@ class CodeIntelHub(
 
     /** Rewrites the compilation database after a build (CMake writes a more exact one). */
     fun refreshDatabase(target: Project) {
-        if (project?.root != target.root) return
-        starter.execute { runCatching { ClangdFiles.writeDatabase(backend.buildRequest(target)) } }
+        if (stopped || project?.root != target.root) return
+        // A build that ends while the server stops would otherwise hit the shut-down executor.
+        runCatching { starter.execute { runCatching { ClangdFiles.writeDatabase(backend.buildRequest(target)) } } }
     }
 
     fun stop() {
         synchronized(lock) {
+            stopped = true
             session?.let { s -> Thread { s.stop() }.apply { isDaemon = true }.start() }
             session = null
             project = null
@@ -112,6 +116,7 @@ class CodeIntelHub(
 
     private fun sessionFor(target: Project): ClangdSession? {
         synchronized(lock) {
+            if (stopped) return null
             val current = session
             if (current != null && current.isAlive && project?.root == target.root) return current
             if (starting) return null
@@ -121,17 +126,24 @@ class CodeIntelHub(
             starting = true
         }
         publish(Json.obj("t" to "intel", "status" to "starting"))
-        starter.execute {
+        val accepted = runCatching { starter.execute {
             val started = runCatching { ClangdSession.start(backend.buildRequest(target), backend.codeIntelOptions()) }
             val toSync: Map<String, String>
+            val abandoned: Boolean
             synchronized(lock) {
                 starting = false
-                started.getOrNull()?.let { live ->
+                // The server stopped, or the browser moved to another project, while clangd started.
+                abandoned = stopped || project?.root != target.root
+                started.getOrNull()?.takeUnless { abandoned }?.let { live ->
                     live.onDiagnostics = { file, list -> publishDiagnostics(target, file, list) }
                     session = live
                 }
-                toSync = LinkedHashMap(pending)
+                toSync = if (abandoned) emptyMap() else LinkedHashMap(pending)
                 pending.clear()
+            }
+            if (abandoned) {
+                started.getOrNull()?.let { orphan -> runCatching { orphan.stop() } }
+                return@execute
             }
             started.exceptionOrNull()?.let { logger.warn(TAG, "clangd did not start", it) }
             val live = started.getOrNull()
@@ -143,7 +155,9 @@ class CodeIntelHub(
                     "message" to started.exceptionOrNull()?.message,
                 ),
             )
-        }
+        } }
+        // Rejected only when the server stopped in the meantime.
+        if (accepted.isFailure) synchronized(lock) { starting = false }
         return null
     }
 

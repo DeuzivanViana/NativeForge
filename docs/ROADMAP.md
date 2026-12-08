@@ -18,6 +18,18 @@
   ConnectivityManager, TrafficStats, HttpURLConnection). Hacker look: CRT shader with
   scanlines, glow and glitches, digital rain, and synthesized sound effects.
 
+* **Security and stability audit.** Git no longer runs `filter` commands from a project's own
+  `.git/config` (they ran on status, commit and discard, so a folder from shared storage could
+  run code just by being listed), and pull never fetches submodules. A failed save (full disk,
+  removed SD card) shows a message and keeps the tab instead of closing the app; two saves of
+  one file no longer race. Project keys cannot leave the workspace, a linked `assets` folder is
+  not exported, and the untrusted-projects list is written atomically. The remote server starts
+  at most one build at a time, closes a signed-out browser's terminals on the next keystroke,
+  never leaves a clangd running after it stops, and frees its port when it fails to start. A
+  hanging clang-format times out, a failed download leaves no partial file, a cancelled clone
+  (leaving the screen) cleans up, and the console survives display size, font size and language
+  changes.
+
 ## 0.15.3 — library updates, new examples, tablets, export code as .zip
 
 * New **NFC toolkit (TagShell)** example in C (SDL3 + JNI + stb_image), split into seven files:

@@ -36,6 +36,12 @@ class PasswordVault(private val keyAlias: String = "nativeforge-signing-password
         String(plain, Charsets.UTF_8).toCharArray().also { plain.fill(0) }
     }.getOrNull()
 
+    /**
+     * Synchronized: two first uses at once (saving passwords while an export reads them) would
+     * each generate a key under the same alias, and the passwords sealed with the first key
+     * could never be read again.
+     */
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }

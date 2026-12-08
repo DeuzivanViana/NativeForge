@@ -28,6 +28,16 @@ class ProjectTrustTest {
     )
 
     @Test
+    fun `the list is replaced atomically and leaves no temporary file`() {
+        val dirs = (1..5).map { File(workspace, "p$it").apply { mkdirs() } }
+        dirs.forEach(trust::markUntrusted)
+        trust.trust(dirs[0])
+        assertTrue(dirs.drop(1).none { ProjectTrust(trustFile).isTrusted(it) })
+        assertTrue(ProjectTrust(trustFile).isTrusted(dirs[0]))
+        assertTrue(appFiles.list()!!.none { it.endsWith(".tmp") || it.endsWith(".nf-save") }, appFiles.list()!!.joinToString())
+    }
+
+    @Test
     fun `unknown projects are trusted, marked ones until confirmed, and the list persists`() {
         val dir = File(workspace, "a").apply { mkdirs() }
         File(workspace, "x").mkdirs()

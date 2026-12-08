@@ -47,10 +47,12 @@ object SafeFiles {
 
     /**
      * Regular files below [root] (sorted), skipping links and anything whose real
-     * location is outside [root].
+     * location is outside [root]. A [root] that is itself a link gives nothing: `assets`
+     * linked to another folder would otherwise pull that folder (signing keys, say) into an
+     * exported app.
      */
     fun regularFiles(root: File): List<File> {
-        if (!root.isDirectory) return emptyList()
+        if (!root.isDirectory || isSymlink(root)) return emptyList()
         val base = root.canonicalPath + File.separator
         return root.walkTopDown()
             .onEnter { it == root || !isSymlink(it) }
@@ -82,7 +84,9 @@ object SafeFiles {
         }
         val dir = file.absoluteFile.parentFile ?: throw IOException("No parent folder: $file")
         dir.mkdirs()
-        val temp = File(dir, ".${file.name}.nf-save")
+        // A name of its own per write: two saves of one file at the same time (an auto save
+        // and an explicit save) must not write into the same temporary file.
+        val temp = File(dir, ".${file.name}.${Thread.currentThread().id}-${System.nanoTime()}.nf-save")
         try {
             temp.writeText(text)
             if (file.canExecute()) temp.setExecutable(true, false)

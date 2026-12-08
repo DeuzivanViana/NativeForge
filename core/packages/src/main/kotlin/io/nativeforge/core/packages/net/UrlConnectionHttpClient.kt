@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
@@ -34,24 +35,8 @@ class UrlConnectionHttpClient(
             val connection = open(url)
             try {
                 val total = connection.contentLengthLong.takeIf { it > 0 }
-                destination.parentFile?.mkdirs()
-                val partial = File(destination.path + ".part")
-                connection.inputStream.use { input ->
-                    partial.outputStream().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
-                        var read = 0L
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            read += count
-                            onProgress(read, total)
-                        }
-                    }
-                }
-                if (destination.exists()) destination.delete()
-                check(partial.renameTo(destination)) { "Could not move download to $destination" }
+                val context = coroutineContext
+                connection.inputStream.use { input -> save(input, destination, total, onProgress) { context.ensureActive() } }
             } finally {
                 connection.disconnect()
             }
@@ -78,6 +63,41 @@ class UrlConnectionHttpClient(
     }
 
     companion object {
+        /**
+         * Copies [input] to [destination] through a `.part` file, so [destination] only ever
+         * holds a complete download. A failed or cancelled download leaves nothing behind
+         * (toolchain archives are tens of megabytes each). [checkActive] throws to cancel.
+         */
+        internal fun save(
+            input: InputStream,
+            destination: File,
+            total: Long?,
+            onProgress: (Long, Long?) -> Unit,
+            checkActive: () -> Unit = {},
+        ) {
+            destination.parentFile?.mkdirs()
+            val partial = File(destination.path + ".part")
+            try {
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
+                    var read = 0L
+                    while (true) {
+                        checkActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        read += count
+                        onProgress(read, total)
+                    }
+                }
+            } catch (e: Throwable) {
+                partial.delete()
+                throw e
+            }
+            if (destination.exists()) destination.delete()
+            check(partial.renameTo(destination)) { "Could not move download to $destination" }
+        }
+
         /** Throws unless [url] is an absolute `https://` URL with a host. */
         fun requireHttps(url: String) {
             val uri = runCatching { java.net.URI(url) }.getOrNull()
