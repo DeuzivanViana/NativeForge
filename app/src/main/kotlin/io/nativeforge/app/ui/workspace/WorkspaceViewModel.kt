@@ -91,6 +91,7 @@ class WorkspaceViewModel(
         override val intel get() = this@WorkspaceViewModel.intel
         override fun showMessage(message: String) = this@WorkspaceViewModel.showMessage(message)
         override fun openFile(file: File, inSplit: Boolean) = this@WorkspaceViewModel.openFile(file, inSplit)
+        override suspend fun showFile(file: File, inSplit: Boolean) = this@WorkspaceViewModel.showFile(file, inSplit)
         override fun refreshFiles() = explorer.refresh()
         override fun refreshGit() = git.refresh()
         override suspend fun save(path: String) { this@WorkspaceViewModel.save(path) }
@@ -196,31 +197,40 @@ class WorkspaceViewModel(
             _state.update { it.copy(assetFile = file) }
             return
         }
-        if (inSplit) return openInSplit(file)
+        safeScope.launch { showFile(file, inSplit) }
+    }
+
+    /** [openFile] that returns once the file is shown, with the editor showing it (null when it could not be opened). */
+    private suspend fun showFile(file: File, inSplit: Boolean): CodeEditorController? {
+        if (file.isDirectory) return null
+        if (AssetKinds.of(file) != null && !inSplit) {
+            _state.update { it.copy(assetFile = file) }
+            return null
+        }
+        if (inSplit) return showInSplit(file)
         if (file.path == _state.value.splitFile) {
             // One document cannot be shown by both editors (they would share the caret).
             splitEditor.focus()
-            return
+            return splitEditor
         }
-        safeScope.launch {
-            val document = documents[file.path] ?: withContext(io) { readDocument(file, explain = true) }
-                ?.also { documents[file.path] = it } ?: return@launch
-            editor.open(document)
-            when (document.highlightMode) {
-                HighlightMode.FULL -> Unit
-                HighlightMode.VIEWPORT -> showMessage(container.strings.get(R.string.editor_file_large, file.name))
-                HighlightMode.OFF -> showMessage(container.strings.get(R.string.editor_file_very_large, file.name))
-            }
-            intel.opened(document.path) { document.text() }
-            editor.setDiagnostics(document.path, intel.diagnostics.value[document.path].orEmpty())
-            _state.update {
-                it.copy(
-                    openFiles = if (file.path in it.openFiles) it.openFiles else it.openFiles + file.path,
-                    activeFile = file.path,
-                )
-            }
-            codeIntel.refreshLiveCounts()
+        val document = documents[file.path] ?: withContext(io) { readDocument(file, explain = true) }
+            ?.also { documents[file.path] = it } ?: return null
+        editor.open(document)
+        when (document.highlightMode) {
+            HighlightMode.FULL -> Unit
+            HighlightMode.VIEWPORT -> showMessage(container.strings.get(R.string.editor_file_large, file.name))
+            HighlightMode.OFF -> showMessage(container.strings.get(R.string.editor_file_very_large, file.name))
         }
+        intel.opened(document.path) { document.text() }
+        editor.setDiagnostics(document.path, intel.diagnostics.value[document.path].orEmpty())
+        _state.update {
+            it.copy(
+                openFiles = if (file.path in it.openFiles) it.openFiles else it.openFiles + file.path,
+                activeFile = file.path,
+            )
+        }
+        codeIntel.refreshLiveCounts()
+        return editor
     }
 
     /**
@@ -269,26 +279,35 @@ class WorkspaceViewModel(
     }
 
     private fun openInSplit(file: File) {
+        safeScope.launch { showInSplit(file) }
+    }
+
+    private suspend fun showInSplit(file: File): CodeEditorController? {
         if (file.path == _state.value.activeFile) {
             // Move the file to the split pane and show another tab on the left.
             val other = _state.value.openFiles.firstOrNull { it != file.path && it != _state.value.splitFile }
-            if (other == null) return showMessage(container.strings.get(R.string.editor_split_needs_other_file))
-            openFile(File(other), inSplit = false)
-        }
-        safeScope.launch {
-            val document = loadDocument(file) ?: return@launch showMessage(container.strings.get(R.string.editor_cannot_open, file.name))
-            _state.value.splitFile?.takeIf { it != file.path }?.let { save(it) }
-            splitEditor.open(document)
-            intel.opened(document.path) { document.text() }
-            splitEditor.setDiagnostics(document.path, intel.diagnostics.value[document.path].orEmpty())
-            _state.update {
-                it.copy(
-                    splitOpen = true,
-                    splitFile = file.path,
-                    openFiles = if (file.path in it.openFiles) it.openFiles else it.openFiles + file.path,
-                )
+            if (other == null) {
+                showMessage(container.strings.get(R.string.editor_split_needs_other_file))
+                return null
             }
+            showFile(File(other), inSplit = false)
         }
+        val document = loadDocument(file) ?: run {
+            showMessage(container.strings.get(R.string.editor_cannot_open, file.name))
+            return null
+        }
+        _state.value.splitFile?.takeIf { it != file.path }?.let { save(it) }
+        splitEditor.open(document)
+        intel.opened(document.path) { document.text() }
+        splitEditor.setDiagnostics(document.path, intel.diagnostics.value[document.path].orEmpty())
+        _state.update {
+            it.copy(
+                splitOpen = true,
+                splitFile = file.path,
+                openFiles = if (file.path in it.openFiles) it.openFiles else it.openFiles + file.path,
+            )
+        }
+        return splitEditor
     }
 
     // ---- Tabs ----
@@ -330,39 +349,76 @@ class WorkspaceViewModel(
         }
     }
 
-    /** Open tabs follow a file or folder renamed from [from] to [to]. */
+    /**
+     * Open tabs follow a file or folder renamed from [from] to [to]. Both editors get the
+     * document under its new path: an editor left on the old one would keep taking edits that
+     * no save ever writes.
+     */
     private fun remapPaths(from: String, to: String) {
         fun map(path: String) = ProjectFiles.remap(path, from, to)
-        val remapped = documents.entries.associate { (path, doc) -> map(path) to if (map(path) != path) doc.copyTo(map(path)) else doc }
+        val remapped = LinkedHashMap<String, EditorDocument>()
+        documents.forEach { (path, doc) ->
+            val moved = map(path)
+            if (moved != path) intel.closed(path)
+            remapped[moved] = if (moved != path) doc.copyTo(moved) else doc
+        }
         documents.clear()
         documents.putAll(remapped)
         _state.update { state ->
             state.copy(
                 openFiles = state.openFiles.map(::map),
                 activeFile = state.activeFile?.let(::map),
+                splitFile = state.splitFile?.let(::map),
                 dirtyFiles = state.dirtyFiles.map(::map).toSet(),
             )
         }
-        _state.value.activeFile?.let { openFile(File(it)) }
+        reshowEditors()
     }
 
-    /** Closes the tabs of a deleted file, or of the files of a deleted folder. */
+    /**
+     * Closes the tabs of a deleted file, or of the files of a deleted folder. Only what is
+     * really gone closes: when the delete failed half way, the files still there keep their tab
+     * and their unsaved edits.
+     */
     private fun closeDeleted(path: String) {
-        _state.value.openFiles.filter { ProjectFiles.isAtOrUnder(it, path) }.forEach { open ->
+        val gone = _state.value.openFiles.filter { ProjectFiles.isAtOrUnder(it, path) && !File(it).exists() }
+        gone.forEach { open ->
             documents.remove(open)
-            _state.update { it.copy(openFiles = it.openFiles - open, dirtyFiles = it.dirtyFiles - open) }
+            intel.closed(open)
         }
-        _state.update { it.copy(activeFile = it.activeFile?.takeIf { active -> active in it.openFiles } ?: it.openFiles.lastOrNull()) }
-        _state.value.activeFile?.let { openFile(File(it)) } ?: editor.close()
+        _state.update { it.copy(openFiles = it.openFiles - gone.toSet(), dirtyFiles = it.dirtyFiles - gone.toSet()) }
+        reshowEditors()
     }
 
-    /** Re-reads open files from disk after git changed them; unsaved edits were saved first. */
+    /**
+     * Re-reads open files from disk after git changed them. Unsaved edits were saved first; a
+     * file whose save failed keeps its edits rather than lose them to the version on disk.
+     */
     private fun reloadOpenDocuments() {
-        val active = _state.value.activeFile
-        documents.clear()
-        val existing = _state.value.openFiles.filter { File(it).isFile }
-        _state.update { it.copy(openFiles = existing, activeFile = active?.takeIf { path -> path in existing } ?: existing.lastOrNull()) }
-        _state.value.activeFile?.let { openFile(File(it)) } ?: editor.close()
+        val dirty = _state.value.dirtyFiles
+        documents.keys.retainAll(dirty)
+        reshowEditors()
+    }
+
+    /**
+     * Shows the active file and the split file again after their paths or documents changed;
+     * tabs of files that no longer exist close, and an editor with nothing left to show empties.
+     */
+    private fun reshowEditors() {
+        val state = _state.value
+        val existing = state.openFiles.filter { it in documents || File(it).isFile }
+        val split = state.splitFile?.takeIf { it in existing }
+        val active = state.activeFile?.takeIf { it in existing && it != split } ?: existing.lastOrNull { it != split }
+        _state.update { it.copy(openFiles = existing, activeFile = active, splitFile = split) }
+        // An editor that still shows the current document of its file is left alone (caret, scroll).
+        when {
+            split == null -> if (state.splitFile != null) splitEditor.close()
+            documents[split] == null || splitEditor.document !== documents[split] -> openInSplit(File(split))
+        }
+        when {
+            active == null -> editor.close()
+            documents[active] == null || editor.document !== documents[active] -> openFile(File(active), inSplit = false)
+        }
     }
 
     // ---- Saving ----

@@ -116,6 +116,16 @@ class WorkspaceGitTest {
     }
 
     @Test
+    fun `a second tap while files are being saved does not start a second operation`() = runTest {
+        val (host, git) = setUp()
+        git.init()
+        git.init()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+        assertNull(host.state.value.gitBusy)
+    }
+
+    @Test
     fun `commits without a name in Settings get a placeholder author`() {
         val identity = WorkspaceGit.identityOf(" ", "")
         assertEquals("NativeForge user", identity.name)

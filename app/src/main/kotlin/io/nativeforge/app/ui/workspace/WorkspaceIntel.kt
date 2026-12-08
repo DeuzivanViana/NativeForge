@@ -8,6 +8,7 @@ import io.nativeforge.core.codeintel.ClangFormatter
 import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.codeintel.CodeIntelOptions
 import io.nativeforge.core.codeintel.TextEdits
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.lsp.DiagnosticSeverity
 import io.nativeforge.core.lsp.DocumentUri
 import io.nativeforge.core.packages.PackageManager
@@ -17,7 +18,6 @@ import io.nativeforge.core.toolchain.NativeDependency
 import io.nativeforge.core.toolchain.Toolchain
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -136,9 +136,7 @@ internal class WorkspaceIntel(
             if (file.path == controller.document?.path) {
                 controller.goTo(line, column)
             } else {
-                host.openFile(file, inSplit = controller === host.splitEditor)
-                delay(OPEN_SETTLE_MS)
-                host.focusedEditor.goTo(line, column)
+                host.showFile(file, inSplit = controller === host.splitEditor)?.goTo(line, column)
             }
         }
     }
@@ -175,11 +173,21 @@ internal class WorkspaceIntel(
                 if (!ProjectFiles.contains(root, file)) return@forEach
                 files++
                 val shown = host.editorShowing(file.path)
-                if (shown != null) {
-                    shown.applyEdits(edits)
-                } else {
-                    host.documents.remove(file.path)
-                    withContext(host.io) { file.writeText(TextEdits.apply(file.readText(), edits)) }
+                val open = host.documents[file.path]
+                when {
+                    shown != null -> shown.applyEdits(edits)
+                    open != null -> {
+                        // Open in a background tab, maybe with unsaved edits: clangd computed the
+                        // edits against that text, so they apply to it, not to the file on disk.
+                        val text = TextEdits.apply(open.text(), edits)
+                        host.documents[file.path] = EditorDocument(file.path, text)
+                        state.update { it.copy(dirtyFiles = it.dirtyFiles + file.path) }
+                        intel.textChanged(file.path) { text }
+                        host.save(file.path)
+                    }
+                    else -> withContext(host.io) {
+                        SafeFiles.writeTextAtomically(file, TextEdits.apply(file.readText(), edits))
+                    }
                 }
             }
             host.showMessage(strings.get(R.string.editor_renamed_symbol, name, strings.plural(R.plurals.common_file_count, files, files)))
@@ -221,8 +229,5 @@ internal class WorkspaceIntel(
 
     private companion object {
         val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
-
-        /** Time for a newly opened file to reach the editor before the caret moves. */
-        const val OPEN_SETTLE_MS = 120L
     }
 }

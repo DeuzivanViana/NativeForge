@@ -126,7 +126,12 @@ class RemoteAccessManager(private val context: Context, private val container: A
     val isIgnoringBatteryOptimizations: Boolean
         get() = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
 
-    /** Called by the service. Blocking: creates the TLS key on first use. */
+    /**
+     * Called by the service. Blocking: creates the TLS key on first use. Start and stop are
+     * serialized: Stop tapped while the key is being made waits for the start to finish and then
+     * stops it, instead of finding no server and leaving one listening without its service.
+     */
+    @Synchronized
     internal fun startServer(onIdle: () -> Unit, onStatus: () -> Unit) {
         if (server != null) return
         var opened: java.net.ServerSocket? = null
@@ -184,8 +189,9 @@ class RemoteAccessManager(private val context: Context, private val container: A
         throw last ?: IllegalStateException("No free port")
     }
 
+    @Synchronized
     internal fun stopServer() {
-        server?.stop()
+        server?.let { running -> runCatching { running.stop() }.onFailure { container.logger.warn(TAG, "Remote access did not stop cleanly", it) } }
         server = null
         access.onChanged = ::refresh
         _state.update { it.copy(running = false, starting = false, connectedBrowsers = 0) }

@@ -54,6 +54,14 @@ internal class FakeWorkspaceHost(
         opened += file
     }
 
+    /** Records the file like [openFile] and shows it in the matching editor, as the view model does. */
+    override suspend fun showFile(file: File, inSplit: Boolean): CodeEditorController? {
+        opened += file
+        if (!file.isFile) return null
+        val document = documents.getOrPut(file.path) { EditorDocument(file.path, file.readText()) }
+        return (if (inSplit) splitEditor else editor).also { it.open(document) }
+    }
+
     override fun refreshFiles() {
         fileRefreshes++
     }

@@ -7,7 +7,7 @@ protects against and what it cannot.
 
 | Risk | Protection |
 | --- | --- |
-| A cloned repository plants symlinks to private app files (toolchain, other projects) | JGit is told the file system has no symlinks, so links are checked out as plain files; leftover links are removed after a clone |
+| A cloned repository plants symlinks to private app files (toolchain, other projects) | JGit is told the file system has no symlinks and `core.symlinks` is forced off in memory for every repository (also one set up by another git tool), so links are checked out as plain files; leftover links are removed after a clone |
 | Git hooks or config run code on clone, commit or pull | No hooks (`NoHooksFs`), no system/user git config, no submodules (pull never fetches them) |
 | A folder's own `.git/config` defines `filter.*.clean`/`smudge` commands that JGit runs on status, add, commit and checkout | `NoHooksFs` refuses every external command JGit asks for (`runInShell`, `execute`); the operation fails with a message instead |
 | A project key such as `../x` opens a folder outside the workspace as a trusted workspace project | Workspace keys are a single folder name; other folders open only through "Open folder", which marks them untrusted |

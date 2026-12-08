@@ -75,7 +75,7 @@ class RemoteAccessService : Service() {
     override fun onDestroy() {
         scope.cancel()
         // Stopping closes sockets and terminals; do it off the main thread.
-        Thread { manager.stopServer() }.start()
+        Thread { runCatching { manager.stopServer() } }.start()
         releaseLocks()
         super.onDestroy()
     }
