@@ -8,6 +8,15 @@
   card keeps one, its log of recent purchases (date, amount, currency, merchant). Only public
   data: no PIN, CVV or keys. Also fixes a crash on the first real tag (a JNI array used after
   it was deleted).
+* New example **Network scanner (NetSpecter)** (C++, raylib, NativeActivity): maps the devices
+  on the Wi-Fi network (ICMP and TCP sweeps, ARP table, NetBIOS, mDNS, SSDP/UPnP, reverse DNS,
+  an IEEE OUI vendor table) and guesses each one's type, model and OS from the evidence, with
+  the reasons shown. Six tabs: SCAN (radar and device list), NET (link, Wi-Fi, subnet, gateway,
+  DNS, public IP), SPEED (Cloudflare download/upload with parallel streams, ping, jitter,
+  bufferbloat grade), PORTS (top ports, 1-1024 or all 65535, with service banners), NERD
+  (traffic and scan statistics) and LOG. Android APIs through JNI (WifiManager,
+  ConnectivityManager, TrafficStats, HttpURLConnection). Hacker look: CRT shader with
+  scanlines, glow and glitches, digital rain, and synthesized sound effects.
 
 ## 0.15.3 — library updates, new examples, tablets, export code as .zip
 

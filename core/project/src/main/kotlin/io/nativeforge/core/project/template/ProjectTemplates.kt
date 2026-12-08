@@ -15,6 +15,9 @@ object ProjectTemplates {
     /** libandroid (sensors, looper, configuration) and liblog (the Android log) of the NDK. */
     private val ANDROID_LIBRARIES = listOf("-landroid", "-llog")
 
+    /** The network scanner example's source files, in src/ as <name>.cpp. */
+    private val NETSCAN_SOURCES = listOf("main", "ui", "sound", "net", "discovery", "fingerprint", "ports", "speedtest", "platform", "oui")
+
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
@@ -489,6 +492,30 @@ object ProjectTemplates {
             sources = {
                 listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc", "emv").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
                     ("include/tagshell.h" to TemplateResources.read("sdl3-tagshell/tagshell.h"))
+            },
+        ),
+        SimpleTemplate(
+            id = "raylib-netscan",
+            displayName = "Network scanner (NetSpecter)",
+            description = "raylib + JNI: find and identify every device on your Wi-Fi, port scan, speed test, hacker style.",
+            details = "A LAN recon tool with a CRT terminal look (a fragment shader adds scanlines, glow, colour " +
+                "fringes and glitches), a radar, digital rain and synthesized sound effects. SCAN finds the devices on " +
+                "the network with a ping sweep, TCP probes, NetBIOS, mDNS, SSDP/UPnP, the ARP table and reverse DNS, " +
+                "then guesses each one's type, model and OS (router, iPhone, Chromecast, printer, NAS...) from MAC " +
+                "vendors, service records, open ports and TTLs, and shows why. NET has the Wi-Fi signal, band and " +
+                "channel, subnet maths, gateway latency, DNS and the public IP. SPEED measures latency, jitter, " +
+                "download, upload and bufferbloat against Cloudflare. PORTS scans TCP ports with banners; NERD and " +
+                "LOG show traffic counters, scan telemetry and every probe. Split into ten C++ files. Exported apps " +
+                "get the Internet and Wi-Fi state permissions. Only scan networks you own.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            exportPermissions = AppPermission.INTERNET.androidNames + "android.permission.ACCESS_WIFI_STATE",
+            sources = {
+                NETSCAN_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("raylib-netscan/$it.cpp") } +
+                    listOf("netspecter", "ui").associate { "include/$it.h" to TemplateResources.read("raylib-netscan/$it.h") }
             },
         ),
         SimpleTemplate(
