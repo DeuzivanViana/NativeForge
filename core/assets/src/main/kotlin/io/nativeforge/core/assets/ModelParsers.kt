@@ -30,6 +30,7 @@ object ObjParser {
             val n = parts.getOrNull(2)?.takeIf { it.isNotEmpty() }?.toInt()?.let { resolve(it, sourceNormals.size / 3) } ?: -1
             if (n < 0) hasNormals = false
             return vertexIds.getOrPut(p to n) {
+                require(positions.size / 3 < ModelLoader.MAX_VERTICES) { "The model has more than ${ModelLoader.MAX_VERTICES} vertices" }
                 for (axis in 0..2) positions += sourcePositions[p * 3 + axis]
                 for (axis in 0..2) normals += if (n >= 0) sourceNormals[n * 3 + axis] else 0f
                 positions.size / 3 - 1
@@ -48,6 +49,7 @@ object ObjParser {
                     for (i in 1 until face.size - 1) {
                         indices += face[0]; indices += face[i]; indices += face[i + 1]
                     }
+                    require(indices.size / 3 <= ModelLoader.MAX_TRIANGLES) { "The model has more than ${ModelLoader.MAX_TRIANGLES} triangles" }
                 }
             }
         }
@@ -125,6 +127,8 @@ object PlyParser {
                 p[0] == "property" && current == "face" && p[1] == "list" -> { faceCountType = p[2]; faceIndexType = p[3] }
             }
         }
+        require(vertexCount in 0..ModelLoader.MAX_VERTICES) { "The model has $vertexCount vertices; the viewer shows up to ${ModelLoader.MAX_VERTICES}" }
+        require(faceCount in 0..ModelLoader.MAX_TRIANGLES) { "The model has $faceCount faces; the viewer shows up to ${ModelLoader.MAX_TRIANGLES}" }
         val names = vertexProps.map { it.first }
         val positions = FloatArray(vertexCount * 3)
         val normals = FloatArray(vertexCount * 3)
@@ -137,7 +141,7 @@ object PlyParser {
                 store(values, v, positions, normals)
             }
             repeat(faceCount) {
-                val n = tokens.next().toInt()
+                val n = faceSize(tokens.next().toInt())
                 val face = IntArray(n) { tokens.next().toInt() }
                 fan(face, indices)
             }
@@ -150,7 +154,7 @@ object PlyParser {
                 store(values, v, positions, normals)
             }
             repeat(faceCount) {
-                val n = read(buffer, faceCountType).toInt()
+                val n = faceSize(read(buffer, faceCountType).toInt())
                 val face = IntArray(n) { read(buffer, faceIndexType).toInt() }
                 fan(face, indices)
             }
@@ -165,7 +169,13 @@ object PlyParser {
 
     private fun fan(face: IntArray, indices: MutableList<Int>) {
         for (i in 1 until face.size - 1) { indices += face[0]; indices += face[i]; indices += face[i + 1] }
+        require(indices.size / 3 <= ModelLoader.MAX_TRIANGLES) { "The model has more than ${ModelLoader.MAX_TRIANGLES} triangles" }
     }
+
+    /** Polygons in real files have a handful of corners; a huge count is a damaged file. */
+    private fun faceSize(n: Int): Int = n.also { require(it in 0..MAX_FACE_CORNERS) { "Damaged PLY file: a face with $it corners" } }
+
+    private const val MAX_FACE_CORNERS = 1024
 
     private fun read(buffer: ByteBuffer, type: String): Double = when (type) {
         "char", "int8" -> buffer.get().toDouble()
@@ -244,6 +254,8 @@ object GltfParser {
             val components = when (a["type"]?.jsonPrimitive?.contentOrNull) { "SCALAR" -> 1; "VEC2" -> 2; "VEC3" -> 3; "VEC4" -> 4; "MAT4" -> 16; else -> 1 }
             val componentType = a.int("componentType")
             val normalized = a["normalized"]?.jsonPrimitive?.contentOrNull == "true"
+            // The count comes from the file: bound it before allocating anything for it.
+            require(count in 0..MAX_ACCESSOR_VALUES / components) { "Damaged glTF file: accessor $index holds $count values" }
             val result = FloatArray(count * components)
             val viewIndex = a["bufferView"]?.jsonPrimitive?.intOrNull ?: return result to components
             val view = views[viewIndex]
@@ -251,6 +263,11 @@ object GltfParser {
             val size = componentSize(componentType)
             val stride = view["byteStride"]?.jsonPrimitive?.intOrNull ?: (size * components)
             val start = (view["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0) + (a["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0)
+            require(start >= 0 && stride >= 0) { "Damaged glTF file: accessor $index" }
+            if (count > 0) {
+                val end = start.toLong() + (count - 1).toLong() * stride + components.toLong() * size
+                require(end <= data.size) { "Damaged glTF file: accessor $index reads past its buffer" }
+            }
             val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
             for (i in 0 until count) for (c in 0 until components) {
                 val at = start + i * stride + c * size
@@ -279,6 +296,7 @@ object GltfParser {
                 val n = attributes["NORMAL"]?.jsonPrimitive?.intOrNull?.let { accessor(it).first }
                 if (n == null) allNormals = false
                 val base = positions.size / 3
+                require(base + p.size / 3 <= ModelLoader.MAX_VERTICES) { "The model has more than ${ModelLoader.MAX_VERTICES} vertices" }
                 for (v in 0 until p.size / 3) {
                     val t = Matrices.transformPoint(matrix, p[v * 3], p[v * 3 + 1], p[v * 3 + 2])
                     positions += t[0]; positions += t[1]; positions += t[2]
@@ -291,15 +309,24 @@ object GltfParser {
                 }
                 val indexAccessor = primitive["indices"]?.jsonPrimitive?.intOrNull
                 if (indexAccessor != null) {
-                    accessor(indexAccessor).first.forEach { indices += base + it.toInt() }
+                    val values = accessor(indexAccessor).first
+                    require(indices.size + values.size <= ModelLoader.MAX_TRIANGLES * 3) { "The model has more than ${ModelLoader.MAX_TRIANGLES} triangles" }
+                    // Indices are whole numbers below the primitive's vertex count; anything else is damage.
+                    values.forEach { value ->
+                        require(value >= 0f && value < p.size / 3) { "Damaged glTF file: index $value of ${p.size / 3} vertices" }
+                        indices += base + value.toInt()
+                    }
                 } else {
                     for (v in 0 until p.size / 3) indices += base + v
                 }
             }
         }
 
+        // Nodes may name the same child many times: count visits so a crafted graph cannot loop for hours.
+        var visits = 0
         fun visit(nodeIndex: Int, parent: FloatArray, depth: Int) {
             if (depth > 64) return
+            require(++visits <= MAX_NODE_VISITS) { "Damaged glTF file: the node tree has more than $MAX_NODE_VISITS nodes" }
             val node = nodes[nodeIndex]
             val matrix = Matrices.multiply(parent, Matrices.nodeMatrix(node))
             node["mesh"]?.jsonPrimitive?.intOrNull?.let { addMesh(it, matrix) }
@@ -316,6 +343,12 @@ object GltfParser {
         }
         return Mesh.of(positions.toFloatArray(), indices.toIntArray(), if (allNormals) normals.toFloatArray() else null)
     }
+
+    /** Values one accessor may hold: positions of [ModelLoader.MAX_VERTICES] vertices. */
+    private const val MAX_ACCESSOR_VALUES = ModelLoader.MAX_VERTICES * 3
+
+    /** Node visits in one scene, instances included. */
+    private const val MAX_NODE_VISITS = 100_000
 
     private fun componentSize(type: Int) = when (type) { 5120, 5121 -> 1; 5122, 5123 -> 2; else -> 4 }
 

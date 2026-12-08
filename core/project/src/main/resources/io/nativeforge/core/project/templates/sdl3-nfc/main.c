@@ -1160,7 +1160,7 @@ static void probe_ultralight(Scan *s, const Tech *t)
     if (count == 8) {
         emit(INK_DIM, "", "vendor %02X %s, type %02X, subtype %02X, v%d.%d, storage %02X, protocol %02X", answer[1], manufacturer(answer[1]),
              answer[2], answer[3], answer[4], answer[5], answer[6], answer[7]);
-        int bytes = 1 << (answer[6] >> 1);
+        int bytes = 1 << SDL_min(answer[6] >> 1, 30); /* the byte comes from the tag: keep the shift defined */
         emit(INK_DIM, "", "user memory %s%d B", answer[6] & 1 ? "between " : "", bytes);
         for (size_t i = 0; i < SDL_arraysize(type2_products); i++) {
             if (type2_products[i].type == answer[2] && type2_products[i].storage == answer[6]) {
@@ -1272,7 +1272,7 @@ static void probe_classic(Scan *s, const Tech *t)
             emit(INK_DIM, "", "block 0: UID %02X%02X%02X%02X BCC %02X (%s), maker data %02X %02X %02X..", data[0], data[1], data[2], data[3],
                  data[4], bcc == data[4] ? "ok" : "bad", data[5], data[6], data[7]);
         }
-        if (got == count * 16) classic_access(data + got - 16, sector);
+        if (got >= 16 && got == count * 16) classic_access(data + got - 16, sector);
     }
     emit(opened == sectors ? INK_OK : INK_TEXT, "SUM", "%d of %d sectors open with default keys", opened, sectors);
     if (opened > 0) emit(INK_DIM, "", "key A always reads back as 00; so does key B unless the access bits allow");
@@ -1346,7 +1346,7 @@ static void desfire_version(Scan *s, const Tech *t)
     const char *version = hw[1] != 0x01 ? "" : hw[3] == 0x00 ? " EV0" : hw[3] == 0x01 ? " EV1" : hw[3] == 0x12 ? " EV2" : hw[3] == 0x33 ? " EV3" : "";
     emit(INK_OK, "CHIP", "%s%s, vendor %02X %s", family, version, hw[0], manufacturer(hw[0]));
     emit(INK_DIM, "", "hw %d.%d, sw %d.%d, storage %s%d B, protocol %02X", hw[3], hw[4], sw_part[3], sw_part[4], hw[5] & 1 ? "> " : "",
-         1 << (hw[5] >> 1), hw[6]);
+         1 << SDL_min(hw[5] >> 1, 30), hw[6]);
     if (count == 16 && sw == 0x9100) emit(INK_DIM, "", "produced week %02X of 20%02X (BCD), batch %02X%02X%02X%02X%02X", last[12], last[13],
                                            last[7], last[8], last[9], last[10], last[11]);
 }

@@ -8,6 +8,8 @@ class DecodedImage(val width: Int, val height: Int, val argb: IntArray)
  * and 8-bit grayscale, raw or RLE-compressed, either row order.
  */
 object TgaDecoder {
+    /** 64 MB of ARGB pixels (8192 x 2048, 4096 x 4096...), plus as much again for the bitmap. */
+    const val MAX_PIXELS = 4096L * 4096
     fun decode(bytes: ByteArray): DecodedImage {
         require(bytes.size >= 18) { "Not a TGA file" }
         fun u8(i: Int) = bytes[i].toInt() and 0xFF
@@ -26,6 +28,13 @@ object TgaDecoder {
         require(bytesPerPixel in setOf(1, 3, 4)) { "Unsupported TGA depth $bpp" }
         val colorMapLength = u16(5) * ((u8(7) + 7) / 8)
         var offset = 18 + idLength + colorMapLength
+        require(width.toLong() * height <= MAX_PIXELS) { "The TGA image is ${width}x$height; the viewer opens up to $MAX_PIXELS pixels" }
+        // Each RLE packet covers at most 128 pixels: a file far too short for its size is damaged,
+        // and must not make the viewer allocate the whole image first.
+        if (type == 10 || type == 11) {
+            val packets = (width.toLong() * height + 127) / 128
+            require(bytes.size - offset >= packets * (1 + bytesPerPixel)) { "Truncated TGA file" }
+        }
         val pixels = IntArray(width * height)
 
         fun readPixel(at: Int): Int = when (bytesPerPixel) {

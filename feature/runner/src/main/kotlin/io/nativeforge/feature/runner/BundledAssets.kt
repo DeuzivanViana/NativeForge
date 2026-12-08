@@ -3,6 +3,7 @@ package io.nativeforge.feature.runner
 import android.content.Context
 import android.content.res.AssetManager
 import android.util.Log
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.project.runtime.LaunchSpec
 import java.io.File
 
@@ -25,7 +26,7 @@ object BundledAssets {
             val stamp = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
             if (stampFile.isFile && stampFile.readText() == stamp) return home
             val target = File(home, LaunchSpec.BUNDLED_ASSETS_DIR)
-            target.deleteRecursively()
+            SafeFiles.deleteTree(target) // a link the program left there is removed, not followed
             copy(context.assets, LaunchSpec.BUNDLED_ASSETS_DIR, target)
             stampFile.writeText(stamp)
         }.onFailure { Log.w(TAG, "Could not extract the bundled assets", it) }

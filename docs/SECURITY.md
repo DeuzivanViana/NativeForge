@@ -20,6 +20,14 @@ protects against and what it cannot.
 | Build settings point outside the project (`../../`) | Program file, source folder and icon paths are resolved inside the project |
 | The editor opens a link to a private file | Links that leave the project are refused; binary and very large files are not opened |
 | Other apps start IDE screens or read files | Every component except the launcher is `exported=false`; the FileProvider only shares `exports/`; `allowBackup=false` |
+| Another app crashes the IDE by starting the launcher with extras it cannot unparcel | `MainActivity` reads its one extra inside a try and ignores unreadable intents |
+| Uninstalling a package follows a folder link in it and empties the shared prefix | Package folders are removed with `SafeFiles.deleteTree` |
+| Model or image files in a cloned project read other files (`"uri": "../../dev/zero"` in a glTF), exhaust memory or hang the viewer | `ModelLoader` reads regular files up to 256 MB, keeps glTF buffers in the model's folder, bounds every count before allocating (PLY, glTF accessors, TGA) and stops glTF node graphs after 100 000 visits |
+| A model's indices point past its vertices, so OpenGL ES reads GPU memory out of bounds (driver crash) | `ModelLoader.validate` checks every index before the viewer uploads the mesh |
+| A shared source `.zip` holds `..\..\file` names that Windows tools extract outside the folder | `SourceArchive` turns `\` and control characters in entry names into `_` |
+| A program or build prints endless output without a newline | Process output is read in lines of at most 16 KB (`BoundedLineReader`) |
+| Stopping a build leaves compilers running | Builds get SIGTERM first (make, ninja and cmake stop their children), then SIGKILL after 2 s |
+| Export file names carry paths (`versionName` "1.0/../x") | `ExportValidator` refuses `/`, `\` and control characters in the version name and control characters in the app name |
 
 ## Remote access (browser IDE)
 

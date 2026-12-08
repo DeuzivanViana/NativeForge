@@ -19,4 +19,19 @@ class ExportValidatorTest {
         val problems = ExportValidator.validate(valid.copy(permissions = listOf("CAMERA", "android.permission.CAMERA", "bad name.x")))
         assertEquals(listOf("\"CAMERA\" is not a valid permission name", "\"bad name.x\" is not a valid permission name"), problems)
     }
+
+    @Test
+    fun `version names cannot carry paths or control characters into the output file name`() {
+        assertTrue(ExportValidator.validate(valid.copy(versionName = "1.2.3-beta+4")).isEmpty())
+        for (bad in listOf("1.0/../../x", "..", "1\\0", "1.0\n", "9".repeat(65))) {
+            assertEquals(1, ExportValidator.validate(valid.copy(versionName = bad)).size, bad)
+        }
+    }
+
+    @Test
+    fun `app names stay one short line`() {
+        assertTrue(ExportValidator.validate(valid.copy(appName = "Jogo da Cobrinha 2")).isEmpty())
+        assertEquals(1, ExportValidator.validate(valid.copy(appName = "Game\nline")).size)
+        assertEquals(1, ExportValidator.validate(valid.copy(appName = "x".repeat(101))).size)
+    }
 }

@@ -61,8 +61,15 @@ object ProjectFiles {
         (0 until maxOf(read, 0)).any { buffer[it] == 0.toByte() }
     }
 
-    /** The file opened with a project: the first `main.*` under [sourceDirectory], else its first file. */
-    fun defaultSourceFile(sourceDirectory: File): File? =
-        sourceDirectory.walkTopDown().firstOrNull { it.isFile && it.nameWithoutExtension == "main" }
-            ?: sourceDirectory.walkTopDown().firstOrNull { it.isFile }
+    /**
+     * The file opened with a project: the first `main.*` under [sourceDirectory], else its first
+     * file. Linked folders are not entered: a link to `.` or to a big folder elsewhere would make
+     * opening the project walk forever.
+     */
+    fun defaultSourceFile(sourceDirectory: File): File? {
+        fun files() = sourceDirectory.walkTopDown()
+            .onEnter { it == sourceDirectory || !SafeFiles.isSymlink(it) }
+            .filter { it.isFile && !SafeFiles.isSymlink(it) }
+        return files().firstOrNull { it.nameWithoutExtension == "main" } ?: files().firstOrNull()
+    }
 }

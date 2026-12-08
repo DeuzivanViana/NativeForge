@@ -67,11 +67,12 @@ object SourceArchive {
         val top = safeName(folderName)
         var files = 0
         var bytes = 0L
+        val used = HashSet<String>()
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("$top/"))
             zip.closeEntry()
             for ((path, file) in entries(root)) {
-                val entry = ZipEntry("$top/$path").apply { time = file.lastModified() }
+                val entry = ZipEntry(uniqueName("$top/${entryPath(path)}", used)).apply { time = file.lastModified() }
                 zip.putNextEntry(entry)
                 bytes += file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
@@ -88,6 +89,23 @@ object SourceArchive {
         val read = file.inputStream().use { it.read(head) }
         if (read >= 4 && head[0] == 0x7F.toByte() && head[1] == 'E'.code.toByte() && head[2] == 'L'.code.toByte() && head[3] == 'F'.code.toByte()) return true
         return read == 8 && String(head, Charsets.US_ASCII) == "!<arch>\n"
+    }
+
+    /**
+     * [path] as it may appear in the archive. Linux allows `\` and control characters in file
+     * names, and a project cloned from anywhere can hold a file named `..\..\evil.bat`: zip
+     * tools on Windows read `\` as a folder separator and would write it outside the folder the
+     * user extracts to. Those characters become `_`.
+     */
+    internal fun entryPath(path: String): String =
+        path.split('/').joinToString("/") { segment -> segment.replace(Regex("""[\\\u0000-\u001F\u007F]"""), "_") }
+
+    /** [name], or `name~2`, `name~3`... when a cleaned name already went in. */
+    private fun uniqueName(name: String, used: MutableSet<String>): String {
+        if (used.add(name)) return name
+        var n = 2
+        while (!used.add("$name~$n")) n++
+        return "$name~$n"
     }
 
     private fun safeName(name: String): String =

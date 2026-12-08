@@ -79,7 +79,7 @@ object CompileDatabase {
         if (request.project.config.buildSystem == BuildSystemKind.SINGLE) return emptyList()
         val root = request.project.root
         return root.walkTopDown().maxDepth(4)
-            .onEnter { it == root || (!it.name.startsWith(".") && it.name !in SourceFiles.IGNORED_DIRS) }
+            .onEnter { it == root || (!it.name.startsWith(".") && it.name !in SourceFiles.IGNORED_DIRS && !SourceFiles.isSymlink(it)) }
             .filter { it.isDirectory && it.name in setOf("include", "src") && it != request.project.sourceDirectory }
             .map { "-I${it.path}" }
             .toList()
