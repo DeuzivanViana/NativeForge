@@ -58,7 +58,20 @@ class AndroidApiTemplatesTest {
                 "\"openSettings\", \"(Landroid/app/Activity;)Z\"",
             ).forEach { method -> assertTrue(method in source, "missing $method") }
             assertTrue("getCachedNdefMessage" in source && "getTechList" in source)
+            // Low-level reading: raw NDEF bytes parsed by hand, commands sent with transceive().
+            assertTrue("\"toByteArray\"" in source && "\"transceive\", \"([B)[B\"" in source)
+            assertTrue("\"getAtqa\"" in source && "\"getSak\"" in source && "\"getHistoricalBytes\"" in source)
+            assertTrue("\"authenticateSectorWithKeyA\", \"(I[B)Z\"" in source && "\"readBlock\", \"(I)[B\"" in source)
+            assertTrue("'2', 'P', 'A', 'Y', '.', 'S', 'Y', 'S', '.', 'D', 'D', 'F', '0', '1'" in source, "SELECT PPSE")
+            assertTrue("SDL_RenderDebugText" in source && "SDL_SetClipboardText" in source)
+            // It only reads: no method that writes to, formats or locks a tag.
+            listOf("writeBlock", "writePage", "writeNdefMessage", "\"makeReadOnly\"", "\"format\"", "increment", "decrement").forEach { call ->
+                assertTrue(call !in source, "the NFC example must not call $call")
+            }
         }
+        // The tag is read off the render thread.
+        assertTrue("SDL_CreateThread(scan_thread" in c.files.getValue("src/main.c"))
+        assertTrue("std::thread" in cpp.files.getValue("src/main.cpp"))
     }
 
     @Test

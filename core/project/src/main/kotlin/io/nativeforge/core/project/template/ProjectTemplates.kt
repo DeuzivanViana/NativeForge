@@ -448,12 +448,18 @@ object ProjectTemplates {
         SimpleTemplate(
             id = "sdl3-nfc",
             displayName = "NFC tag reader",
-            description = "SDL3 + JNI: read NFC tags and cards.",
-            details = "Hold an NFC tag, card or sticker to the back of the phone to see its ID, the technologies " +
-                "it speaks (NfcA, IsoDep, MifareClassic...), the NfcA ATQA and SAK bytes, and its NDEF records: " +
-                "text, web links and other data. The screen is drawn with SDL3; the tag is read through JNI with " +
-                "Android's android.nfc classes. Says so when the phone has no NFC or it is turned off, with a " +
-                "button to open the NFC settings. Exported apps get the NFC permission.",
+            description = "SDL3 + JNI: dump NFC tags and cards at the byte level, terminal style.",
+            details = "Hold an NFC tag, card, sticker or phone to the back of the phone for a low-level dump in a " +
+                "green-on-black terminal: UID size and chip maker, NFC-A ATQA/SAK bits with a chip guess, NFC-B " +
+                "frame limits, FeliCa IDm/PMm, ISO-DEP historical bytes, and the NDEF message as a hex dump with " +
+                "each record's header bits, TNF, type and decoded payload (text, URI prefix, smart poster, Wi-Fi, " +
+                "Bluetooth, Android app). Then it talks to the tag with transceive() and shows the trace: " +
+                "GET_VERSION, READ_SIG and a page dump on Ultralight/NTAG, a MIFARE Classic sector dump with the " +
+                "public default keys and decoded access bits, ISO 15693 system info and blocks, and APDUs on smart " +
+                "cards (DESFire GetVersion, SELECT PPSE as a BER-TLV tree, Type 4 CC file). Read-only: nothing is " +
+                "written to the tag. Reading runs on its own thread; text size buttons and COPY to the clipboard. " +
+                "Says so when the phone has no NFC or it is off, with a button to the NFC settings. Exported apps " +
+                "get the NFC permission.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.SDL3,
             languages = C_AND_CPP,

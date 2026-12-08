@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+* The **NFC tag reader** example is now a low-level dump in a green-on-black terminal (C and
+  C++). Besides UID, technologies and ATQA/SAK, it decodes the SAK and ATQA bits with a chip
+  guess, the UID maker (ISO/IEC 7816-6), NFC-B frame limits, FeliCa PMm and system code, and
+  the NDEF message byte by byte (hex dump, record header flags, TNF, URI prefix codes, smart
+  posters, Wi-Fi and Bluetooth pairing records). It then talks to the tag with `transceive()`
+  and shows the trace: GET_VERSION, READ_SIG and a page dump with CC and AUTH0 decoded on
+  Ultralight/NTAG, a MIFARE Classic sector dump with the public default keys and access bits,
+  ISO 15693 system info and blocks, and APDUs on smart cards (DESFire GetVersion, SELECT PPSE
+  as a BER-TLV tree, the Type 4 CC file). Read-only; reading runs on its own thread, repeated
+  hex rows collapse to `*`, and A-/A+ and COPY (to the clipboard) buttons were added.
+
 * Every bundled library updated to its latest release: SDL 3.4.22 (and its Java glue),
   SDL_image 3.4.10, SDL_mixer 3.2.6, SFML 3.1.0, Allegro 5.2.11.3, Box2D 3.2.0, Lua 5.5.1,
   Dear ImGui 1.93.1, SQLite 3.55.0, ncurses 6.6 (20260608), FreeType 2.15.0, libogg 1.3.6,
