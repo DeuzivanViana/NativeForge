@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.home
 
+import android.content.Context
+import android.content.Intent
 import io.nativeforge.app.R
 import androidx.compose.ui.res.stringResource
 import android.net.Uri
@@ -74,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -82,6 +85,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.run.ProgramRunner
 import io.nativeforge.app.storage.DeviceFolders
+import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
@@ -130,6 +134,13 @@ fun HomeScreen(
     }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         folderPicker.launch(null)
+    }
+    // "Save code as .zip": the system's save dialog, so the archive lands where a file manager sees it.
+    var pendingZip by remember { mutableStateOf<Project?>(null) }
+    val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val project = pendingZip
+        if (uri != null && project != null) viewModel.saveSourceZip(project) { context.contentResolver.openOutputStream(uri) }
+        pendingZip = null
     }
     val pickFolder: (FolderPurpose) -> Unit = { purpose ->
         pickPurpose = purpose
@@ -203,6 +214,11 @@ fun HomeScreen(
                             summary = summary,
                             onOpen = { onOpenProject(summary.project.key) },
                             onDelete = { pendingDelete = summary.project },
+                            onSaveZip = {
+                                pendingZip = summary.project
+                                saveZip.launch(SourceArchive.fileName(summary.project))
+                            },
+                            onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
                         )
                     }
                     if (shown.isEmpty()) {
@@ -477,4 +493,14 @@ internal fun NoProjects(onNewProject: () -> Unit, onOpenFolder: () -> Unit, onCl
         }
         StartActions(onNewProject, onOpenFolder, onClone, Modifier.widthIn(max = 480.dp))
     }
+}
+
+/** Offers a source archive from the app's exports folder to other apps (mail, chat, Drive…). */
+private fun shareSourceZip(context: Context, zip: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", zip)
+    val intent = Intent(Intent.ACTION_SEND)
+        .setType("application/zip")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.home_share_zip_title, zip.name)))
 }
