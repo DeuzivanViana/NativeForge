@@ -52,10 +52,17 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One project in the home list: kind icon, name, a few tags (language, build system,
- * libraries) and a muted line with files, last edit and git branch.
+ * libraries) and a muted line with files, last edit and git branch. Its menu opens, exports
+ * the source as a .zip (save or share) and deletes or forgets the project.
  */
 @Composable
-fun ProjectCard(summary: ProjectSummary, onOpen: () -> Unit, onDelete: () -> Unit) {
+fun ProjectCard(
+    summary: ProjectSummary,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+    onSaveZip: () -> Unit = {},
+    onShareZip: () -> Unit = {},
+) {
     val config = summary.project.config
     val colors = MaterialTheme.colorScheme
     val palette = LocalAppPalette.current
@@ -124,6 +131,17 @@ fun ProjectCard(summary: ProjectSummary, onOpen: () -> Unit, onDelete: () -> Uni
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_open), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { menuOpen = false; onOpen() },
+                        modifier = Modifier.height(36.dp),
+                    )
+                    // The source only, to keep in a file manager or send to someone.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_save_zip), style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; onSaveZip() },
+                        modifier = Modifier.height(36.dp),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_share_zip), style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; onShareZip() },
                         modifier = Modifier.height(36.dp),
                     )
                     DropdownMenuItem(

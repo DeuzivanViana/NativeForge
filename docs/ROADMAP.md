@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+* Every bundled library updated to its latest release: SDL 3.4.22 (and its Java glue),
+  SDL_image 3.4.10, SDL_mixer 3.2.6, SFML 3.1.0, Allegro 5.2.11.3, Box2D 3.2.0, Lua 5.5.1,
+  Dear ImGui 1.93.1, SQLite 3.55.0, ncurses 6.6 (20260608), FreeType 2.15.0, libogg 1.3.6,
+  FLAC 1.5.0, libjpeg-turbo 3.2.1, raygui 5.0, GLM 1.0.3, nlohmann/json 3.12.0, EnTT 4.0.0,
+  miniaudio 0.11.26 and stb (Nov 2026, with its security fixes). SDL 2.32.10, its satellites,
+  raylib 6.2, LVGL 9.6, Slint 1.19.1, Box3D 0.1, libvorbis 1.3.7 and libpng 1.6.59 were
+  already the latest.
+* Box2D 3 replaces the 2.4 C++ classes with a C API (`b2CreateWorld`, `b2BodyId`...); the
+  2D physics example is ported. EnTT 4 needs C++20, so the particles example now asks for it.
+  Projects that use Box2D 2.4 code need porting (see Box2D's migration guide).
+* SFML 3.1 links Mbed TLS 3.6.8 and libssh2 1.11.1 (TLS and SFTP in its network module) and
+  HarfBuzz 15.2.0 and SheenBidi 3.1.0 (text shaping), built from pinned sources like the rest.
+  It needs CMake 3.28, so `packages/build-android-libs.sh` now uses the SDK's CMake 3.31.6.
+* Allegro 5.2.11 rewrote its SDL joystick driver but still crashes when SDL reports the
+  accelerometer as a joystick and `al_install_joystick()` was not called (it now reads through
+  a NULL joystick). The `fetch_allegro` patch is redone for the new driver.
 * Two new SDL3 examples, in C and C++, for files outside the app: **Save text to Documents**
   (type a note and save it with `fopen()`/`std::ofstream` as a `.txt` in
   `Documents/<project>`, or add it to a journal; the saved files are listed and open back

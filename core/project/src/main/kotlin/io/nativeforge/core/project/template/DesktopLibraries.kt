@@ -93,9 +93,20 @@ internal object DesktopLibraries {
             pkgConfig = listOf("vulkan"),
         ),
         "box2d" to DesktopLibrary(
-            cmakeFind = listOf("find_package(box2d REQUIRED)"),
+            cmakeFind = listOf(
+                "find_package(box2d 3 QUIET)",
+                "if(NOT box2d_FOUND)",
+                "  include(FetchContent)",
+                "  set(BOX2D_SAMPLES OFF CACHE BOOL \"\")",
+                "  set(BOX2D_UNIT_TESTS OFF CACHE BOOL \"\")",
+                "  FetchContent_Declare(box2d GIT_REPOSITORY https://github.com/erincatto/box2d.git GIT_TAG v3.2.0 GIT_SHALLOW TRUE)",
+                "  FetchContent_MakeAvailable(box2d)",
+                "endif()",
+            ),
             cmakeLink = listOf("box2d::box2d"),
             makeLibs = listOf("-lbox2d"),
+            note = "Box2D 3 (C API): an installed Box2D 3 (vcpkg, Homebrew...) or, where the system has only 2.4, " +
+                "the same release downloaded and built by CMake (v3.2.0).",
         ),
         "box3d" to DesktopLibrary(
             cmakeFind = listOf(
@@ -114,9 +125,10 @@ internal object DesktopLibraries {
             cmakeFind = listOf("find_package(Lua 5.4 REQUIRED)"),
             cmakeLink = listOf("${'$'}{LUA_LIBRARIES}"),
             cmakeIncludes = listOf("${'$'}{LUA_INCLUDE_DIR}"),
-            // Debian and Ubuntu call it lua5.4, Fedora and Homebrew lua, FreeBSD lua-5.4.
+            // Debian and Ubuntu call it lua5.5 or lua5.4, Fedora and Homebrew lua, FreeBSD lua-5.4.
+            // NativeForge bundles Lua 5.5; the templates also build with 5.4.
             pkgConfig = listOf(
-                "${'$'}(firstword ${'$'}(foreach m,lua5.4 lua-5.4 lua54,${'$'}(if ${'$'}(shell pkg-config --exists ${'$'}(m) && echo y),${'$'}(m))) lua)",
+                "${'$'}(firstword ${'$'}(foreach m,lua5.5 lua-5.5 lua55 lua5.4 lua-5.4 lua54,${'$'}(if ${'$'}(shell pkg-config --exists ${'$'}(m) && echo y),${'$'}(m))) lua)",
             ),
         ),
         "sqlite3" to DesktopLibrary(

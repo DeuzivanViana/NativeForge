@@ -8,7 +8,7 @@
 # Usage: packages/build-android-libs.sh [abi...]   (default: arm64-v8a armeabi-v7a x86_64)
 #        ONLY="sdl2 imgui" packages/build-android-libs.sh   builds just those packages (and their
 #        satellites) and merges them into the existing index, leaving the other archives untouched
-# Env:   ANDROID_HOME (SDK with NDK 27.2.12479018 and CMake 3.22.1), ANDROID_NDK_HOME (another NDK r27c path),
+# Env:   ANDROID_HOME (SDK with NDK 27.2.12479018 and CMake 3.31.6), ANDROID_NDK_HOME (another NDK r27c path),
 #        WORK_DIR (default: build/android-libs),
 #        PACKAGE_ONLY=1 to repack a previous build, FETCH_ONLY=1 to only download sources
 #
@@ -23,7 +23,8 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 SDK=${ANDROID_HOME:?set ANDROID_HOME}
 NDK=${ANDROID_NDK_HOME:-$SDK/ndk/27.2.12479018}
-export PATH=$SDK/cmake/3.22.1/bin:$PATH
+# SFML 3.1 needs CMake 3.28 or newer; CMake 4 refuses the older minimums of libvorbis and others.
+export PATH=$SDK/cmake/3.31.6/bin:$PATH
 LLVM=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 WORK=${WORK_DIR:-$REPO/build/android-libs}
 SRC=$WORK/src
@@ -32,40 +33,50 @@ API=24
 JOBS=$(nproc)
 ABIS=${*:-arm64-v8a armeabi-v7a x86_64}
 
-SDL3_VERSION=3.4.20
+SDL3_VERSION=3.4.22
 RAYLIB_VERSION=6.2
-SFML_VERSION=3.0.2
-FREETYPE_VERSION=2.14.3
-OGG_VERSION=1.3.5
+SFML_VERSION=3.1.0
+# Linked into SFML 3.1 (network: TLS and SFTP; graphics: text shaping and bidirectional text).
+MBEDTLS_VERSION=3.6.8
+LIBSSH2_VERSION=1.11.1
+HARFBUZZ_VERSION=15.2.0
+SHEENBIDI_VERSION=3.1.0
+SHEENBIDI_COMMIT=ad1e91b4fc0f70480bd817931c05699837b1b7fb
+FREETYPE_VERSION=2.15.0
+OGG_VERSION=1.3.6
 VORBIS_VERSION=1.3.7
-FLAC_VERSION=1.4.3
-SDL3_IMAGE_VERSION=3.4.8
+FLAC_VERSION=1.5.0
+SDL3_IMAGE_VERSION=3.4.10
 SDL3_TTF_VERSION=3.2.2
-SDL3_MIXER_VERSION=3.2.4
-BOX2D_VERSION=2.4.1
+SDL3_MIXER_VERSION=3.2.6
+BOX2D_VERSION=3.2.0
+BOX2D_COMMIT=178495ba35695aefe9c321e569d2277f06db3b90
 BOX3D_VERSION=0.1.0
-LUA_VERSION=5.4.9
-GLM_VERSION=1.0.1
-JSON_VERSION=3.11.3
-RAYGUI_VERSION=4.0
-ENTT_VERSION=3.15.0
-STB_COMMIT=f58f558c120e9b32c217290b80bad1a0729fbb2c
-MINIAUDIO_VERSION=0.11.22
+LUA_VERSION=5.5.1
+GLM_VERSION=1.0.3
+GLM_COMMIT=8d1fd52e5ab5590e2c81768ace50c72bae28f2ed
+JSON_VERSION=3.12.0
+RAYGUI_VERSION=5.0
+ENTT_VERSION=4.0.0
+STB_COMMIT=6b5799bae8a1fe3792691ef4b72ae26434c3e799
+MINIAUDIO_VERSION=0.11.26
 SDL2_VERSION=2.32.10
 SDL2_IMAGE_VERSION=2.8.12
 SDL2_TTF_VERSION=2.24.0
 SDL2_MIXER_VERSION=2.8.2
-IMGUI_VERSION=1.92.2b
+IMGUI_VERSION=1.93.1
+IMGUI_COMMIT=1ddd7ee13d12cf2663ca175141e38398fab39711
 LVGL_VERSION=9.6.0
 LVGL_COMMIT=80ca777e37a2b176770726a02e07a6fb79ef0b39
-SQLITE_VERSION=3.54.1
-NCURSES_VERSION=6.6+20251231
+SQLITE_VERSION=3.55.0
+SQLITE_COMMIT=65ceee7c97b1ec3db2c2e76a78f3c254abc1d473
+NCURSES_VERSION=6.6+20260608
 SLINT_VERSION=1.19.1
 SLINT_COMMIT=5d235f5fbf237c74d18c1c6af4dd1821fe46acd0
 # Slint is written in Rust: this toolchain (installed with rustup) builds it.
 RUST_VERSION=1.97.0
-ALLEGRO_VERSION=5.2.10.1
-LIBJPEG_TURBO_VERSION=3.1.3
+ALLEGRO_VERSION=5.2.11.3
+LIBJPEG_TURBO_VERSION=3.2.1
 # Ubuntu's libpng orig tarball (1.6.50) predates several security fixes that only live in
 # Debian's patches, so libpng comes from its release tag (checked against the commit).
 LIBPNG_VERSION=1.6.59
@@ -115,14 +126,22 @@ fetch() { # url dir
   [ -d "$SRC/$2" ] || tar -xf "$SRC/$name" -C "$SRC"
 }
 
+# Sources that are not in the Ubuntu archive (or only in an older version): shallow clone of
+# the release tag, checked against its commit.
+clone_tag() { # url tag dir commit
+  [ -d "$SRC/$3" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "$2" "$1" "$SRC/$3"
+  [ "$(git -C "$SRC/$3" rev-parse HEAD)" = "$4" ] || { echo "$1 tag $2 is not commit $4" >&2; exit 1; }
+}
+
 fetch_new_sources() {
   fetch "$UBUNTU/main/f/freetype/freetype_${FREETYPE_VERSION}+dfsg.orig.tar.xz" "freetype-$FREETYPE_VERSION"
   fetch "$UBUNTU/main/libs/libsdl2/libsdl2_${SDL2_VERSION}+dfsg.orig.tar.gz" "SDL2-$SDL2_VERSION"
   fetch "$UBUNTU/universe/libs/libsdl2-image/libsdl2-image_${SDL2_IMAGE_VERSION}+dfsg.orig.tar.gz" "SDL2_image-$SDL2_IMAGE_VERSION"
   fetch "$UBUNTU/universe/libs/libsdl2-ttf/libsdl2-ttf_${SDL2_TTF_VERSION}+dfsg.orig.tar.gz" "SDL2_ttf-$SDL2_TTF_VERSION"
   fetch "$UBUNTU/universe/libs/libsdl2-mixer/libsdl2-mixer_${SDL2_MIXER_VERSION}+dfsg.orig.tar.gz" "SDL2_mixer-$SDL2_MIXER_VERSION"
-  fetch "$UBUNTU/universe/i/imgui/imgui_${IMGUI_VERSION}+ds.orig.tar.xz" "imgui-$IMGUI_VERSION"
-  fetch "$UBUNTU/main/s/sqlite3/sqlite3_${SQLITE_VERSION}.orig.tar.xz" "sqlite3-$SQLITE_VERSION"
+  clone_tag https://github.com/ocornut/imgui "v$IMGUI_VERSION" "imgui-$IMGUI_VERSION" "$IMGUI_COMMIT"
+  # SQLite's canonical source tree (the official GitHub mirror carries manifest and manifest.uuid).
+  clone_tag https://github.com/sqlite/sqlite "version-$SQLITE_VERSION" "sqlite3-$SQLITE_VERSION" "$SQLITE_COMMIT"
   fetch "$UBUNTU/main/n/ncurses/ncurses_${NCURSES_VERSION}.orig.tar.gz" "ncurses-${NCURSES_VERSION/+/-}"
   # minimp3 (CC0), removed from the Debian SDL2_mixer tarball.
   local mp3=$SRC/SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3
@@ -185,7 +204,8 @@ PY2
 fetch_allegro() {
   local A=$SRC/allegro5-$ALLEGRO_VERSION
   fetch "$UBUNTU/universe/a/allegro5/allegro5_${ALLEGRO_VERSION}+dfsg.orig.tar.gz" "allegro5-$ALLEGRO_VERSION"
-  fetch "$UBUNTU/main/libj/libjpeg-turbo/libjpeg-turbo_${LIBJPEG_TURBO_VERSION}.orig.tar.gz" "libjpeg-turbo-$LIBJPEG_TURBO_VERSION"
+  # Ubuntu still has 3.1; the release tarball comes from the project's GitHub release.
+  fetch "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$LIBJPEG_TURBO_VERSION/libjpeg-turbo-$LIBJPEG_TURBO_VERSION.tar.gz" "libjpeg-turbo-$LIBJPEG_TURBO_VERSION"
   fetch "$UBUNTU/main/libo/libogg/libogg_${OGG_VERSION}.orig.tar.xz" "libogg-$OGG_VERSION"
   fetch "$UBUNTU/main/libv/libvorbis/libvorbis_${VORBIS_VERSION}.orig.tar.gz" "libvorbis-$VORBIS_VERSION"
   fetch "$UBUNTU/main/f/flac/flac_${FLAC_VERSION}+ds.orig.tar.xz" "flac-$FLAC_VERSION"
@@ -223,30 +243,25 @@ patch("include/allegro5/platform/allegro_sdl_config.h", '#define ALLEGRO_PLATFOR
       ' * main(int argc, char **argv) to SDL_main, as #include <SDL.h> does in SDL2 programs. */\n'
       '#if defined(__ANDROID__) && !defined(ALLEGRO_LIB_BUILD)\n#include "SDL_main.h"\n#endif\n')
 # SDL2 on Android reports the accelerometer as a joystick, so joystick events arrive even when
-# the program never called al_install_joystick(): Allegro then locked a NULL event source and
-# the program died with SIGSEGV on its first al_wait_for_event(). SDL also numbers joysticks
-# by instance id, not by the device index Allegro used to look them up.
+# the program never called al_install_joystick(). Allegro 5.2.10 then locked a NULL event
+# source; 5.2.11 looks the joystick up in an empty list and reads through the NULL it gets.
+# Either way the program died with SIGSEGV on its first al_wait_for_event(). Events for a
+# joystick Allegro has not opened (also one plugged in before al_reconfigure_joysticks())
+# are now dropped.
 J = "src/sdl/sdl_joystick.c"
+patch(J, "      if (joy->id == id)\n         return joy;\n   }\n   ASSERT(false);\n   return NULL;\n}\n\nstatic ALLEGRO_JOYSTICK_SDL *get_or_insert_joystick",
+      "      if (joy->id == id)\n         return joy;\n   }\n"
+      "   return NULL; /* NativeForge: a joystick Allegro did not open */\n}\n\nstatic ALLEGRO_JOYSTICK_SDL *get_or_insert_joystick")
 patch(J, "void _al_sdl_joystick_event(SDL_Event *e)\n{\n",
-      "/* NativeForge: find a joystick by SDL instance id; NULL if Allegro did not open it. */\n"
-      "static ALLEGRO_JOYSTICK *joystick_for(SDL_JoystickID which)\n{\n"
-      "   int i;\n   for (i = 0; i < count; i++) {\n"
-      "      if (SDL_JoystickInstanceID(joysticks[i].sdl) == which)\n"
-      "         return &joysticks[i].allegro;\n   }\n   return NULL;\n}\n\n"
       "void _al_sdl_joystick_event(SDL_Event *e)\n{\n"
       "   /* NativeForge: ignore joystick events unless al_install_joystick() was called. */\n"
-      "   ALLEGRO_EVENT_SOURCE *es = al_get_joystick_event_source();\n"
-      "   if (!es)\n      return;\n\n")
-for kind in ("jaxis", "jbutton"):
-    f = root / J
-    text = f.read_text()
-    old = "      event.joystick.id = &joysticks[e->%s.which].allegro;\n" % kind
-    assert text.count(old) >= 1, J + " changed upstream"
-    f.write_text(text.replace(old,
-        "      event.joystick.id = joystick_for(e->%s.which);\n"
-        "      if (!event.joystick.id)\n         return;\n" % kind))
-patch(J, "   ALLEGRO_EVENT_SOURCE *es = al_get_joystick_event_source();\n   _al_event_source_lock(es);\n",
-      "   _al_event_source_lock(es);\n")
+      "   if (!al_get_joystick_event_source())\n      return;\n")
+import re
+f = root / J
+text = f.read_text()
+lookup = re.compile(r"(\n( +)ALLEGRO_JOYSTICK_SDL \*joy = get_joystick\(e->\w+\.which\);\n)")
+assert len(lookup.findall(text)) == 5, J + " changed upstream"
+f.write_text(lookup.sub(lambda m: m.group(1) + m.group(2) + "if (!joy)\n" + m.group(2) + "   return;\n", text))
 PY2
 }
 
@@ -254,19 +269,23 @@ fetch_sources() {
   mkdir -p "$SRC"
   fetch_new_sources
   [ -n "$ONLY" ] && return
-  fetch "$UBUNTU/main/libs/libsdl3/libsdl3_${SDL3_VERSION}+ds.orig.tar.xz" "SDL3-$SDL3_VERSION"
+  # Debian repacked 3.4.22 a second time (+ds2).
+  fetch "$UBUNTU/main/libs/libsdl3/libsdl3_${SDL3_VERSION}+ds2.orig.tar.xz" "SDL3-$SDL3_VERSION"
   fetch "$UBUNTU/universe/r/raylib/raylib_${RAYLIB_VERSION}+ds.orig.tar.xz" "raylib"
   fetch "$UBUNTU/universe/libs/libsfml/libsfml_${SFML_VERSION}+dfsg.orig.tar.xz" "SFML-$SFML_VERSION"
+  # The SFML tarball unpacks to SFML-SFML-<commit>.
+  [ -d "$SRC/SFML-$SFML_VERSION" ] || mv "$SRC"/SFML-SFML-* "$SRC/SFML-$SFML_VERSION"
   fetch "$UBUNTU/main/f/freetype/freetype_${FREETYPE_VERSION}+dfsg.orig.tar.xz" "freetype-$FREETYPE_VERSION"
   fetch "$UBUNTU/main/libo/libogg/libogg_${OGG_VERSION}.orig.tar.xz" "libogg-$OGG_VERSION"
   fetch "$UBUNTU/main/libv/libvorbis/libvorbis_${VORBIS_VERSION}.orig.tar.gz" "libvorbis-$VORBIS_VERSION"
   fetch "$UBUNTU/main/f/flac/flac_${FLAC_VERSION}+ds.orig.tar.xz" "flac-$FLAC_VERSION"
-  fetch "$UBUNTU/universe/libs/libsdl3-image/libsdl3-image_${SDL3_IMAGE_VERSION}+ds.orig.tar.xz" "libsdl3-image-$SDL3_IMAGE_VERSION"
+  fetch "$UBUNTU/universe/libs/libsdl3-image/libsdl3-image_${SDL3_IMAGE_VERSION}+ds.orig.tar.xz" "SDL3_image-$SDL3_IMAGE_VERSION"
   fetch "$UBUNTU/universe/libs/libsdl3-ttf/libsdl3-ttf_${SDL3_TTF_VERSION}+ds.orig.tar.xz" "SDL3_ttf-$SDL3_TTF_VERSION"
   fetch "$UBUNTU/universe/libs/libsdl3-mixer/libsdl3-mixer_${SDL3_MIXER_VERSION}+ds.orig.tar.xz" "SDL3_mixer-$SDL3_MIXER_VERSION"
-  fetch "$UBUNTU/universe/b/box2d/box2d_${BOX2D_VERSION}.orig.tar.gz" "box2d-$BOX2D_VERSION"
-  fetch "$UBUNTU/main/l/lua5.4/lua5.4_${LUA_VERSION}.orig.tar.gz" "lua-$LUA_VERSION"
-  fetch "$UBUNTU/universe/g/glm/glm_${GLM_VERSION}+ds.orig.tar.xz" "glm-${GLM_VERSION}+ds"
+  # Box2D 3 and GLM 1.0.3 are newer than the Ubuntu archive.
+  clone_tag https://github.com/erincatto/box2d "v$BOX2D_VERSION" "box2d-$BOX2D_VERSION" "$BOX2D_COMMIT"
+  fetch "$UBUNTU/main/l/lua${LUA_VERSION%.*}/lua${LUA_VERSION%.*}_${LUA_VERSION}.orig.tar.gz" "lua-$LUA_VERSION"
+  clone_tag https://github.com/g-truc/glm "$GLM_VERSION" "glm-$GLM_VERSION" "$GLM_COMMIT"
   fetch "$UBUNTU/main/n/nlohmann-json3/nlohmann-json3_${JSON_VERSION}.orig.tar.gz" "json-$JSON_VERSION"
   # Single-header libraries straight from their repositories, pinned to a tag or commit.
   mkdir -p "$SRC/headers"
@@ -277,9 +296,11 @@ fetch_sources() {
   raw "skypjack/entt/v$ENTT_VERSION/LICENSE" entt-LICENSE
   raw "mackron/miniaudio/$MINIAUDIO_VERSION/miniaudio.h" miniaudio.h
   raw "mackron/miniaudio/$MINIAUDIO_VERSION/LICENSE" miniaudio-LICENSE
-  for f in stb_image.h stb_image_write.h stb_truetype.h stb_rect_pack.h stb_vorbis.c stb_perlin.h stb_ds.h stb_sprintf.h LICENSE; do
+  for f in stb_image.h stb_image_write.h stb_truetype.h stb_rect_pack.h stb_vorbis.c stb_perlin.h stb_ds.h LICENSE; do
     raw "nothings/stb/$STB_COMMIT/$f" "stb-$f"
   done
+  # stb moved stb_sprintf.h to deprecated/ in Nov 2026 (it still works and stays bundled).
+  raw "nothings/stb/$STB_COMMIT/deprecated/stb_sprintf.h" stb-stb_sprintf.h
   # Box3D is not in any distribution archive yet: shallow clone of the release tag.
   [ -d "$SRC/box3d-$BOX3D_VERSION" ] || git -c advice.detachedHead=false clone -q --depth 1 \
     --branch "v$BOX3D_VERSION" https://github.com/erincatto/box3d "$SRC/box3d-$BOX3D_VERSION"
@@ -289,10 +310,25 @@ fetch_sources() {
   [ -d "$SRC/raylib" ] || mv "$SRC"/raysan5-raylib-* "$SRC/raylib"
   # Headers removed from the Debian SFML tarball.
   local sfml=$SRC/SFML-$SFML_VERSION/extlibs/headers
-  for f in stb_image/stb_image.h stb_image/stb_image_write.h miniaudio/miniaudio.h; do
+  for f in stb_image/stb_image.h stb_image/stb_image_write.h miniaudio/miniaudio.h miniaudio/miniaudio.c qoi/qoi.h; do
     mkdir -p "$sfml/$(dirname $f)"
     download "$RAW/SFML/SFML/$SFML_VERSION/extlibs/headers/$f" "SFML-$SFML_VERSION/extlibs/headers/$f"
   done
+  # SFML 3.1's own dependencies, from their release tarballs (SheenBidi from its tag). SFML's
+  # patch scripts (tools/<name>/Patch*.cmake) are applied as its FetchContent build would.
+  fetch "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2" "mbedtls-$MBEDTLS_VERSION"
+  fetch "https://github.com/libssh2/libssh2/releases/download/libssh2-$LIBSSH2_VERSION/libssh2-$LIBSSH2_VERSION.tar.xz" "libssh2-$LIBSSH2_VERSION"
+  fetch "https://github.com/harfbuzz/harfbuzz/releases/download/$HARFBUZZ_VERSION/harfbuzz-$HARFBUZZ_VERSION.tar.xz" "harfbuzz-$HARFBUZZ_VERSION"
+  clone_tag https://github.com/Tehreer/SheenBidi "v$SHEENBIDI_VERSION" "SheenBidi-$SHEENBIDI_VERSION" "$SHEENBIDI_COMMIT"
+  local tools=$SRC/SFML-$SFML_VERSION/tools
+  if [ ! -f "$SRC/mbedtls-$MBEDTLS_VERSION/include/mbedtls/threading_alt.h" ]; then
+    cmake -DMBEDTLS_DIR="$SRC/mbedtls-$MBEDTLS_VERSION" -P "$tools/mbedtls/PatchMbedTLS.cmake"
+    # SFML's libssh2 script targets a later commit; its one source fix: copy the error message
+    # instead of keeping a pointer to a stack buffer.
+    sed -i 's/return _libssh2_error(session, LIBSSH2_ERROR_FILE, buf);/return _libssh2_error_flags(session, LIBSSH2_ERROR_FILE, buf, LIBSSH2_ERR_FLAG_DUP);/' \
+      "$SRC/libssh2-$LIBSSH2_VERSION/src/mbedtls.c"
+    cmake -DSHEENBIDI_DIR="$SRC/SheenBidi-$SHEENBIDI_VERSION" -P "$tools/sheenbidi/PatchSheenBidi.cmake"
+  fi
 }
 
 common() {
@@ -325,7 +361,8 @@ build_freetype() { # abi
   cmake --install "$B/freetype" >/dev/null
 }
 
-# Ogg, Vorbis and FLAC (static).
+# Ogg, Vorbis and FLAC (static). FLAC 1.5's fseeko check fails on 32-bit ARM, although API 24
+# has fseeko (with a 64-bit off_t), so the result is given.
 build_xiph() { # abi
   local abi=$1 B=$WORK/build/$1 D=$WORK/build/$1/deps
   [ -f "$D/lib/libFLAC.a" ] && return
@@ -338,9 +375,34 @@ build_xiph() { # abi
   cmake --install "$B/vorbis" >/dev/null
   cmk "$SRC/flac-$FLAC_VERSION" "$B/flac" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DBUILD_CXXLIBS=OFF \
     -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF -DINSTALL_MANPAGES=OFF \
-    -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF \
+    -DWITH_OGG=ON -DWITH_FORTIFY_SOURCE=OFF -DWITH_STACK_PROTECTOR=OFF -DHAVE_FSEEKO=1 \
     -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
   cmake --install "$B/flac" >/dev/null
+}
+
+# Mbed TLS, libssh2 and HarfBuzz (static), linked into SFML's shared libraries. Mbed TLS is
+# configured by SFML's patch (threading through SFML's own mutexes); HarfBuzz gets the same
+# feature switches SFML sets when it builds HarfBuzz itself.
+build_sfml_deps() { # abi
+  local abi=$1 B=$WORK/build/$1 D=$WORK/build/$1/deps
+  [ -f "$D/lib/libharfbuzz.a" ] && return
+  mkdir -p "$B"
+  cmk "$SRC/mbedtls-$MBEDTLS_VERSION" "$B/mbedtls" $(common $abi) -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF \
+    -DMBEDTLS_FATAL_WARNINGS=OFF -DGEN_FILES=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
+    -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/mbedtls" >/dev/null
+  cmk "$SRC/libssh2-$LIBSSH2_VERSION" "$B/libssh2" $(common $abi) -DCRYPTO_BACKEND=mbedTLS -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_STATIC_LIBS=ON -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DLIBSSH2_BUILD_DOCS=OFF -DLIBSSH2_NO_DEPRECATED=ON \
+    -DENABLE_ZLIB_COMPRESSION=OFF -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/libssh2" >/dev/null
+  local hb_off="HB_DISABLE_DEPRECATED HB_NO_ATEXIT HB_NO_BORING_EXPANSION HB_NO_BUFFER_MESSAGE HB_NO_BUFFER_SERIALIZE"
+  hb_off="$hb_off HB_NO_BUFFER_VERIFY HB_NO_BITMAP HB_NO_DRAW HB_NO_ERRNO HB_NO_GETENV HB_NO_MT HB_NO_PAINT HB_NO_SETLOCALE HB_OPTIMIZE_SIZE"
+  cmk "$SRC/harfbuzz-$HARFBUZZ_VERSION" "$B/harfbuzz" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DHB_HAVE_FREETYPE=ON \
+    -DHB_BUILD_SUBSET=OFF -DHB_BUILD_UTILS=OFF -DHB_BUILD_RASTER=OFF -DHB_BUILD_VECTOR=OFF -DHB_BUILD_GPU=OFF \
+    -DHB_HAVE_GLIB=OFF -DHB_HAVE_ICU=OFF -DHB_HAVE_GOBJECT=OFF -DHB_HAVE_INTROSPECTION=OFF \
+    -DCMAKE_CXX_FLAGS="$(printf -- '-D%s ' $hb_off)" \
+    -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" -DCMAKE_INSTALL_PREFIX="$D"
+  cmake --install "$B/harfbuzz" >/dev/null
 }
 
 build_abi() {
@@ -368,12 +430,14 @@ build_abi() {
   fi
   build_freetype "$abi"
   build_xiph "$abi"
+  build_sfml_deps "$abi"
   if [ ! -f "$S/sfml/lib/libsfml-graphics.so" ]; then
-    # On Android, SFML always builds shared libraries and installs into the NDK tree.
+    # On Android, SFML installs into the NDK tree. Since 3.1 it builds static libraries unless asked.
     local ndk_sfml=$NDK/sources/third_party/sfml
     rm -rf "$ndk_sfml" "$B/sfml"
-    cmk "$SRC/SFML-$SFML_VERSION" "$B/sfml" $(common $abi) -DSFML_USE_SYSTEM_DEPS=ON -DSFML_BUILD_AUDIO=ON \
+    cmk "$SRC/SFML-$SFML_VERSION" "$B/sfml" $(common $abi) -DSFML_USE_SYSTEM_DEPS=ON -DBUILD_SHARED_LIBS=ON -DSFML_BUILD_AUDIO=ON \
       -DSFML_BUILD_NETWORK=ON -DCMAKE_PREFIX_PATH="$D" -DCMAKE_FIND_ROOT_PATH="$D" \
+      -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_SOURCE_DIR_SHEENBIDI="$SRC/SheenBidi-$SHEENBIDI_VERSION" \
       -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-z,max-page-size=16384"
     cmake --install "$B/sfml" --strip >/dev/null
     mkdir -p "$S/sfml/lib"
@@ -389,7 +453,7 @@ build_extras() { # abi
   local abi=$1 B=$WORK/build/$1 S=$WORK/stage/$1 D=$WORK/build/$1/deps
   local sdl_args="-DSDL3_DIR=$S/sdl3/lib/cmake/SDL3 -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"
   if [ ! -f "$S/sdl3-image/lib/libSDL3_image.so" ]; then
-    cmk "$SRC/libsdl3-image-$SDL3_IMAGE_VERSION" "$B/sdl3-image" $(common $abi) $sdl_args -DBUILD_SHARED_LIBS=ON \
+    cmk "$SRC/SDL3_image-$SDL3_IMAGE_VERSION" "$B/sdl3-image" $(common $abi) $sdl_args -DBUILD_SHARED_LIBS=ON \
       -DSDLIMAGE_VENDORED=OFF -DSDLIMAGE_DEPS_SHARED=OFF -DSDLIMAGE_BACKEND_STB=ON -DSDLIMAGE_PNG_LIBPNG=OFF \
       -DSDLIMAGE_AVIF=OFF -DSDLIMAGE_JXL=OFF -DSDLIMAGE_TIF=OFF -DSDLIMAGE_WEBP=OFF -DSDLIMAGE_SVG=ON \
       -DSDLIMAGE_SAMPLES=OFF -DSDLIMAGE_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$S/sdl3-image"
@@ -410,8 +474,10 @@ build_extras() { # abi
     cmake --install "$B/sdl3-mixer" --strip >/dev/null
   fi
   if [ ! -f "$S/box2d/lib/libbox2d.a" ]; then
-    cmk "$SRC/box2d-$BOX2D_VERSION" "$B/box2d" $(common $abi) -DBUILD_SHARED_LIBS=OFF \
-      -DBOX2D_BUILD_UNIT_TESTS=OFF -DBOX2D_BUILD_TESTBED=OFF -DBOX2D_BUILD_DOCS=OFF -DCMAKE_INSTALL_PREFIX="$S/box2d"
+    # Box2D 3 picks NEON on arm64 and SSE2 on x86_64 itself; 32-bit ARM gets scalar math.
+    cmk "$SRC/box2d-$BOX2D_VERSION" "$B/box2d" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DBOX2D_SAMPLES=OFF \
+      -DBOX2D_UNIT_TESTS=OFF -DBOX2D_BENCHMARKS=OFF -DBOX2D_DOCS=OFF -DBOX2D_VALIDATE=OFF -DBOX2D_PROFILE=OFF \
+      -DCMAKE_INSTALL_PREFIX="$S/box2d"
     cmake --install "$B/box2d" >/dev/null
     "$LLVM/llvm-strip" --strip-debug "$S/box2d/lib/libbox2d.a"
   fi
@@ -601,7 +667,11 @@ def link_list(m):
         keep.append(so.group(1) if so else item)
     return m.group(1) + ";".join(keep) + '"'
 targets = d / "AllegroTargets.cmake"
-targets.write_text(re.sub(r'(INTERFACE_LINK_LIBRARIES ")([^"]*)"', link_list, targets.read_text()))
+text = re.sub(r'(INTERFACE_LINK_LIBRARIES ")([^"]*)"', link_list, targets.read_text())
+# Allegro 5.2.11 also exports its source folder as an include folder of one target.
+text = re.sub(r'(INTERFACE_INCLUDE_DIRECTORIES ")([^"]*)"',
+              lambda m: m.group(1) + ";".join(i for i in m.group(2).split(";") if not i.startswith("/")) + '"', text)
+targets.write_text(text)
 config = d / "AllegroConfig.cmake"
 config.write_text(re.sub(r'set\(ALLEGRO_PKG_HOST_SYSTEM "[^"]*"\)', 'set(ALLEGRO_PKG_HOST_SYSTEM "Linux")', config.read_text()))
 PY2
@@ -777,8 +847,8 @@ stage_headers() {
   local S=$WORK/stage/all H=$SRC/headers
   rm -rf "$S"; mkdir -p "$S"
   hdr() { mkdir -p "$S/$1/include" "$S/$1/lib" "$S/$1/share/licenses/$1"; }
-  hdr glm; cp -r "$SRC/glm-${GLM_VERSION}+ds/glm" "$S/glm/include/"; find "$S/glm/include" -name 'CMakeLists.txt' -delete
-  cp "$SRC/glm-${GLM_VERSION}+ds/copying.txt" "$S/glm/share/licenses/glm/copying.txt"
+  hdr glm; cp -r "$SRC/glm-$GLM_VERSION/glm" "$S/glm/include/"; find "$S/glm/include" -name 'CMakeLists.txt' -delete
+  cp "$SRC/glm-$GLM_VERSION/copying.txt" "$S/glm/share/licenses/glm/copying.txt"
   hdr nlohmann-json; cp -r "$SRC/json-$JSON_VERSION/single_include/nlohmann" "$S/nlohmann-json/include/"
   cp "$SRC/json-$JSON_VERSION/LICENSE.MIT" "$S/nlohmann-json/share/licenses/nlohmann-json/"
   hdr raygui; cp "$H/raygui.h" "$S/raygui/include/"; cp "$H/raygui-LICENSE" "$S/raygui/share/licenses/raygui/LICENSE"
@@ -820,7 +890,7 @@ licenses() { # abi
   lic raylib "$SRC/raylib/LICENSE" LICENSE
   lic native-app-glue "$NDK/sources/android/native_app_glue/NOTICE" NOTICE
   lic opengles "$NDK/NOTICE" NDK-NOTICE
-  lic sdl3-image "$SRC/libsdl3-image-$SDL3_IMAGE_VERSION/LICENSE.txt" LICENSE.txt
+  lic sdl3-image "$SRC/SDL3_image-$SDL3_IMAGE_VERSION/LICENSE.txt" LICENSE.txt
   lic sdl3-ttf "$SRC/SDL3_ttf-$SDL3_TTF_VERSION/LICENSE.txt" LICENSE.txt
   lic sdl3-ttf "$SRC/freetype-$FREETYPE_VERSION/docs/FTL.TXT" freetype-FTL.TXT
   lic sdl3-mixer "$SRC/SDL3_mixer-$SDL3_MIXER_VERSION/LICENSE.txt" LICENSE.txt
@@ -833,6 +903,10 @@ licenses() { # abi
   lic sfml "$SRC/libogg-$OGG_VERSION/COPYING" libogg-COPYING
   lic sfml "$SRC/libvorbis-$VORBIS_VERSION/COPYING" libvorbis-COPYING
   lic sfml "$SRC/flac-$FLAC_VERSION/COPYING.Xiph" flac-COPYING.Xiph
+  lic sfml "$SRC/mbedtls-$MBEDTLS_VERSION/LICENSE" mbedtls-LICENSE
+  lic sfml "$SRC/libssh2-$LIBSSH2_VERSION/COPYING" libssh2-COPYING
+  lic sfml "$SRC/harfbuzz-$HARFBUZZ_VERSION/COPYING" harfbuzz-COPYING
+  lic sfml "$SRC/SheenBidi-$SHEENBIDI_VERSION/LICENSE" SheenBidi-LICENSE
 }
 
 package() {
@@ -875,11 +949,11 @@ specs = {
     "sdl3-mixer": dict(version=v["SDL3_MIXER_VERSION"], depends=["sdl3"],
                        description="SDL3_mixer: play WAV, OGG, MP3, FLAC and MIDI music and sounds",
                        build=dict(linkLibraries=["SDL3_mixer"], runtimeLibraries=["lib/libSDL3_mixer.so"])),
-    "box2d": dict(version=v["BOX2D_VERSION"], description="Box2D 2.4: 2D rigid body physics (C++)",
-                  build=dict(linkLibraries=["box2d"])),
+    "box2d": dict(version=v["BOX2D_VERSION"], description="Box2D 3: 2D rigid body physics (C API, works from C and C++)",
+                  build=dict(linkLibraries=["box2d", "m"])),
     "box3d": dict(version=v["BOX3D_VERSION"], description="Box3D 0.1 (alpha): 3D rigid body physics by the Box2D author (C API)",
                   build=dict(linkLibraries=["box3d", "m"])),
-    "lua": dict(version=v["LUA_VERSION"], description="Lua 5.4 scripting language, embeddable from C and C++",
+    "lua": dict(version=v["LUA_VERSION"], description="Lua 5.5 scripting language, embeddable from C and C++",
                 build=dict(linkLibraries=["lua", "m"])),
     "sdl2": dict(version=v["SDL2_VERSION"], description="Simple DirectMedia Layer 2 (Android backend, runs in the SDL2 host)",
                  build=dict(includeDirs=["include", "include/SDL2"], linkLibraries=["SDL2"], runtimeLibraries=["lib/libSDL2.so"])),
@@ -931,7 +1005,7 @@ headers = {
     "nlohmann-json": dict(version=v["JSON_VERSION"], description="JSON for Modern C++: read and write JSON (header-only)", build={}),
     "raygui": dict(version=v["RAYGUI_VERSION"], depends=["raylib"],
                    description="raygui: immediate-mode buttons, sliders and windows for raylib (header-only)", build={}),
-    "entt": dict(version=v["ENTT_VERSION"], description="EnTT: fast entity-component-system for games (C++17, header-only)", build={}),
+    "entt": dict(version=v["ENTT_VERSION"], description="EnTT: fast entity-component-system for games (C++20, header-only)", build={}),
     "miniaudio": dict(version=v["MINIAUDIO_VERSION"], description="miniaudio: sound playback and capture in one header (C)",
                       build=dict(linkLibraries=["OpenSLES", "m"])),
     "stb": dict(version="2025", description="stb: image, font, Ogg Vorbis and noise single-file libraries (C)", build={}),

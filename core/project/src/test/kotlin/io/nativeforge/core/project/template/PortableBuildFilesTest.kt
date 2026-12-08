@@ -40,7 +40,7 @@ class PortableBuildFilesTest {
     fun `desktop CMake finds every library of the template`() {
         val cmake = generate("raylib-physics", BuildSystemKind.CMAKE)
         assertTrue("find_package(raylib REQUIRED)" in cmake)
-        assertTrue("find_package(box2d REQUIRED)" in cmake)
+        assertTrue("find_package(box2d 3 QUIET)" in cmake && "GIT_TAG v3.2.0" in cmake)
         assertTrue("find_path(RAYGUI_INCLUDE_DIR raygui.h HINTS \${CMAKE_CURRENT_SOURCE_DIR}/include REQUIRED)" in cmake)
         assertTrue("target_link_libraries(main PRIVATE raylib box2d::box2d)" in cmake)
         assertTrue("target_include_directories(main PRIVATE \${RAYGUI_INCLUDE_DIR})" in cmake)

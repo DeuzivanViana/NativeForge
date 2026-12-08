@@ -410,6 +410,7 @@ object ProjectTemplates {
             runtime = RuntimeKind.NATIVE_ACTIVITY,
             languages = listOf(Language.CPP),
             packages = listOf("raylib", "entt"),
+            minimumStandard = "c++20",  // EnTT 4 needs C++20
             sources = { mapOf("src/main.cpp" to TemplateResources.read("ecs-particles/main.cpp")) },
         ),
         SimpleTemplate(
@@ -517,7 +518,7 @@ object ProjectTemplates {
         SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
-            description = "Embed Lua 5.4 in C; interactive prompt.",
+            description = "Embed Lua 5.5 in C; interactive prompt.",
             details = "A C or C++ program that hosts the Lua interpreter: it exposes native functions to Lua, calls a " +
                 "Lua function from native code, runs scripts/startup.lua (edit it without rebuilding) and opens a Lua prompt " +
                 "in the terminal.",

@@ -26,6 +26,14 @@
     <string name="home_project_external">Folder on the phone</string>
     <string name="home_project_actions">Project actions</string>
     <string name="home_remove_from_list">Remove from list</string>
+    <string name="home_save_zip">Save code as .zip…</string>
+    <string name="home_share_zip">Share code…</string>
+    <string name="home_share_zip_title">Share %1$s</string>
+    <plurals name="home_zip_saved">
+        <item quantity="one">Saved %1$s as .zip (%2$d file)</item>
+        <item quantity="other">Saved %1$s as .zip (%2$d files)</item>
+    </plurals>
+    <string name="home_zip_failed">Could not export %1$s: %2$s</string>
     <string name="home_build_builtin">Built-in</string>
     <plurals name="home_source_count">
         <item quantity="one">%1$d source</item>

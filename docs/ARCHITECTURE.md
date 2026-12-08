@@ -124,7 +124,7 @@ zoom). Exported apps drop `TerminalSessionsActivity` from their manifest.
 | --- | --- | --- |
 | `CONSOLE` | executable | `ConsoleActivity` (Termux terminal emulator, PTY) |
 | `NATIVE_ACTIVITY` | `libmain.so` exporting `ANativeActivity_onCreate` | `NativeProgramActivity` + `libnativeforge_shim.so` |
-| `SDL3` | shared object exporting `SDL_main` | `SdlProgramActivity` (SDLActivity with the SDL 3.4.20 Java glue) |
+| `SDL3` | shared object exporting `SDL_main` | `SdlProgramActivity` (SDLActivity with the SDL 3.4.22 Java glue) |
 | `SDL2` | shared object exporting `SDL_main` | `Sdl2ProgramActivity` (SDL2's glue, moved to `org.libsdl.sdl2`) |
 
 `NativeActivity` can only load libraries packaged in the APK, so it loads a tiny

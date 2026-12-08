@@ -25,7 +25,7 @@ one are ignored, and archives are rejected when their SHA-256 does not match.
 ## Rebuilding the bundled libraries
 
 ```bash
-export ANDROID_HOME=~/android-sdk          # NDK 27.2.12479018 and CMake 3.22.1 installed
+export ANDROID_HOME=~/android-sdk          # NDK 27.2.12479018 and CMake 3.31.6 installed
 WORK_DIR=$HOME/nfwork packages/build-android-libs.sh            # arm64-v8a armeabi-v7a x86_64
 ABIS="arm64-v8a" WORK_DIR=$HOME/nfwork packages/build-android-libs.sh
 ```
@@ -83,11 +83,11 @@ like the other files NativeForge copies into exported apps.
   "packages": [
     {
       "name": "sdl3",
-      "version": "3.4.20",
+      "version": "3.4.22",
       "description": "Simple DirectMedia Layer 3 (Android backend)",
       "architecture": "aarch64",
       "depends": [],
-      "downloadUrl": "asset:packages/aarch64/sdl3-3.4.20.tar.xz",
+      "downloadUrl": "asset:packages/aarch64/sdl3-3.4.22.tar.xz",
       "sha256": "…",
       "format": "tar.xz",
       "target": "isolated",
@@ -135,14 +135,14 @@ like the other files NativeForge copies into exported apps.
 | lvgl | static | LVGL 9.6 on the SDL2 driver (depends on sdl2), widgets demo, `lv_nativeforge.h` for a full screen display (sharp at the screen's own resolution with `LV_NATIVEFORGE_SCALE_PIXELS`, or in dp scaled up), touch, keyboard and `lv_nativeforge_font()` (Montserrat at any dp size); configuration in `packages/lvgl/lv_conf.h` |
 | vulkan | headers + stub | Vulkan headers from the NDK and a `libvulkan.so` link stub |
 | raylib, raygui | static / header | raylib links with `-Wl,--wrap=fopen`; `libraylib.a` also carries a `__real_fopen` fallback |
-| sfml | shared | graphics, window, audio, network, system |
-| box2d, box3d, lua | static | Box3D 0.1 is an alpha C API; SIMD is off on armeabi-v7a |
+| sfml | shared | SFML 3.1: graphics, window, audio, network, system. Mbed TLS and libssh2 (TLS and SFTP in network), HarfBuzz and SheenBidi (text shaping in graphics), FreeType, Ogg/Vorbis and FLAC are linked in statically; SFML's own patch scripts (`tools/*/Patch*.cmake`) configure Mbed TLS and SheenBidi as SFML's bundled build would |
+| box2d, box3d, lua | static | Box2D 3 has a C API (`b2CreateWorld`, ids instead of pointers; Box2D 2.4 code needs porting) and uses scalar math on armeabi-v7a; Box3D 0.1 is an alpha C API, SIMD off on armeabi-v7a; Lua 5.5 |
 | slint | shared + compiler | Slint 1.19 (C++ API): `libslint_cpp.so` with the software renderer and no windowing backend, its headers in `include/slint/`, and `bin/slint-compiler` built for Android, which the built-in build runs on every `.slint` file of the project (`generators` in the index) so `app.slint` becomes `app.h` on the phone. `slint_nativeforge.h` (`packages/slint/`) registers a Slint platform on SDL3 (depends on sdl3); `find_package(Slint)` and `slint_target_sources()` work in CMake projects. Built from the release tag with Rust; see below |
-| allegro | shared | Allegro 5.2.10 on its SDL2 backend (depends on sdl2, runs in the SDL2 host): `liballegro.so` and one library per add-on (primitives, image, font, ttf, audio, acodec, color, memfile, main), with libpng, libjpeg-turbo, FreeType, Ogg/Vorbis, FLAC and minimp3 linked in statically. Allegro's own Android port needs its Java activity, so `fetch_allegro` patches the CMake files to leave it out when `ALLEGRO_SDL` is on, and `allegro5/allegro.h` includes `SDL_main.h` on Android so `main(int argc, char **argv)` becomes `SDL_main`. A third patch makes the SDL joystick driver ignore events while the joystick is not installed (SDL reports Android's accelerometer as a joystick, which crashed every program in its first `al_wait_for_event()`). `find_package(Allegro)` (targets `Allegro::allegro`, `Allegro::allegro_primitives`...) and the `allegro*-5` pkg-config files work. Generated files Debian removes from the tarball come from the upstream tag; libpng comes from its git tag because Ubuntu's orig tarball is older than its security fixes |
+| allegro | shared | Allegro 5.2.11 on its SDL2 backend (depends on sdl2, runs in the SDL2 host): `liballegro.so` and one library per add-on (primitives, image, font, ttf, audio, acodec, color, memfile, main), with libpng, libjpeg-turbo, FreeType, Ogg/Vorbis, FLAC and minimp3 linked in statically. Allegro's own Android port needs its Java activity, so `fetch_allegro` patches the CMake files to leave it out when `ALLEGRO_SDL` is on, and `allegro5/allegro.h` includes `SDL_main.h` on Android so `main(int argc, char **argv)` becomes `SDL_main`. A third patch makes the SDL joystick driver ignore events while the joystick is not installed and events for joysticks it did not open (SDL reports Android's accelerometer as a joystick, which crashed every program in its first `al_wait_for_event()`; still needed in 5.2.11, whose rewritten driver reads through a NULL joystick instead). `find_package(Allegro)` (targets `Allegro::allegro`, `Allegro::allegro_primitives`...) and the `allegro*-5` pkg-config files work. Generated files Debian removes from the tarball come from the upstream tag; libpng comes from its git tag because Ubuntu's orig tarball is older than its security fixes |
 | sqlite3 | static | SQLite 3 with FTS5, R*Tree, JSON and math functions; `find_package(SQLite3)` works through CMake's own module. The amalgamation is generated from the canonical sources with the host `cc` (SQLite's configure builds its own jimsh, so no Tcl) |
 | ncursesw | static | ncurses 6.6 with wide characters (`-lncursesw`, panel, menu and form). No terminfo database: `xterm-256color`, `xterm`, `vt100`, `linux` and `dumb` are compiled in (`--with-fallbacks`, generated with `tic`/`infocmp` built from the same sources), so text UIs also run in exported apps |
 | native-app-glue, opengles | static / headers | raw NativeActivity + EGL/GLES programs |
-| glm, nlohmann-json, entt, stb, miniaudio | header-only | one archive for every ABI (`architecture: all`) |
+| glm, nlohmann-json, entt, stb, miniaudio | header-only | one archive for every ABI (`architecture: all`); EnTT 4 needs C++20; `stb_sprintf.h` comes from stb's `deprecated/` folder, where stb moved it |
 
 A project lists packages in `nativeforge.json` (`packages`), edited from
 More › Libraries in the editor. Dependencies (`depends`) are installed and linked
