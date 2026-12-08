@@ -8,14 +8,16 @@ protects against and what it cannot.
 | Risk | Protection |
 | --- | --- |
 | A cloned repository plants symlinks to private app files (toolchain, other projects) | JGit is told the file system has no symlinks, so links are checked out as plain files; leftover links are removed after a clone |
-| Git hooks or config run code on clone, commit or pull | No hooks (`NoHooksFs`), no system/user git config, no submodules |
+| Git hooks or config run code on clone, commit or pull | No hooks (`NoHooksFs`), no system/user git config, no submodules (pull never fetches them) |
+| A folder's own `.git/config` defines `filter.*.clean`/`smudge` commands that JGit runs on status, add, commit and checkout | `NoHooksFs` refuses every external command JGit asks for (`runInShell`, `execute`); the operation fails with a message instead |
+| A project key such as `../x` opens a folder outside the workspace as a trusted workspace project | Workspace keys are a single folder name; other folders open only through "Open folder", which marks them untrusted |
 | Non-HTTPS remotes (`file://`, `ssh://`, `ext::`) or credentials in a URL | Clone, pull and push accept `https://` without user info only |
 | Tokens leaked to disk | Credentials live in memory for the session only and are never written |
 | Deleting a project or folder follows a link out of it | `SafeFiles.deleteTree` never follows links and only deletes inside the workspace |
 | Package archives write through a planted link or hard-link outside the folder | `ArchiveExtractor` removes an existing link before writing and rejects outside targets; archives are verified with SHA-256 over HTTPS |
 | A download is redirected to plain HTTP or another scheme (`file:`, `jar:`) | `UrlConnectionHttpClient` accepts only absolute `https://` URLs and checks where redirects ended; index names never become paths (`../`) of the download folder |
 | A cloned or copied project runs its build scripts as soon as the user taps Build | Projects that came from outside (clone, copied folder, folder opened in place) are recorded in `files/untrusted-projects.json` (`ProjectTrust`); their first build shows what will run (build script, custom flags, packages) and waits for "I trust it". Builds from Export and from the browser are refused or asked the same way. The record is outside the project, so a repository cannot mark itself trusted |
-| Exported APKs pick up private files through links in `assets/` | Only regular files are bundled |
+| Exported APKs pick up private files through links in `assets/` | Only regular files are bundled, and an `assets` folder that is itself a link is ignored |
 | Web exports run injected script or reach the network | The page's Content-Security-Policy allows only its own inline script and style (SHA-256 hashes) and WebAssembly compilation (`default-src 'none'`); the app name and arguments are escaped. The in-app preview loads it as data in a WebView without file, content or network access |
 | Build settings point outside the project (`../../`) | Program file, source folder and icon paths are resolved inside the project |
 | The editor opens a link to a private file | Links that leave the project are refused; binary and very large files are not opened |

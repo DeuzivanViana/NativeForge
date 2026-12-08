@@ -66,6 +66,20 @@ class CodeIntelTest {
     }
 
     @Test
+    fun `a clang-format that hangs times out instead of blocking the save`() {
+        val fake = File(root, "hanging-clang-format").apply {
+            writeText("#!/bin/sh\nexec sleep 30\n")
+            setExecutable(true)
+        }
+        val formatter = ClangFormatter(fake, timeoutMillis = 500)
+        val started = System.nanoTime()
+        val error = kotlin.runCatching { formatter.format("int x;\n", File(root, "a.c"), root, FormatStyle.LLVM, 4) }.exceptionOrNull()
+        val seconds = (System.nanoTime() - started) / 1e9
+        assertTrue(error?.message?.contains("timed out") == true, error.toString())
+        assertTrue(seconds < 10, "took $seconds s")
+    }
+
+    @Test
     fun `clang-format formats with the fallback style`() {
         assumeTrue(ndk != null)
         val file = File(root, "src/main.c").apply { parentFile.mkdirs() }

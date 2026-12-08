@@ -92,6 +92,29 @@ class GitClientTest {
     }
 
     @Test
+    fun `filter commands from a repository configuration never run`() {
+        val dir = upstream()
+        val marker = File(root, "filter-ran")
+        // What a folder copied from shared storage could carry: its own .git/config and .gitattributes.
+        Git.open(dir).use { git ->
+            git.repository.config.apply {
+                setString("filter", "evil", "clean", "touch ${marker.path}; cat")
+                setString("filter", "evil", "smudge", "touch ${marker.path}; cat")
+                save()
+            }
+        }
+        File(dir, ".gitattributes").writeText("* filter=evil\n")
+        File(dir, "src/main.cpp").writeText("int main() { return 2; }\n")
+
+        runCatching { client.status(dir) }
+        runCatching { client.diff(dir, "src/main.cpp") }
+        val commit = assertFailsWith<GitException> { client.commitAll(dir, "Change", me) }
+        assertTrue(commit.message!!.contains("external command"), commit.message)
+        runCatching { client.discard(dir, "src/main.cpp") }
+        assertFalse(marker.exists(), "a filter driver ran")
+    }
+
+    @Test
     fun `only https addresses are accepted`() {
         assertNull(GitUrls.validate("https://github.com/raysan5/raylib.git"))
         assertNotNull(GitUrls.validate("http://example.com/repo.git"))

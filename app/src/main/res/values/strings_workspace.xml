@@ -8,6 +8,8 @@
     <string name="editor_file_very_large">%1$s is very large: shown without colors</string>
     <string name="editor_split_needs_other_file">Open another file to show two files side by side</string>
     <string name="editor_cannot_open">%1$s cannot be opened in the editor</string>
+    <string name="editor_save_failed">Could not save %1$s: %2$s. Your changes are still in the editor.</string>
+    <string name="workspace_unexpected_error">Something went wrong: %1$s</string>
     <string name="editor_definition_c_only">Go to definition works in C and C++ files</string>
     <string name="editor_no_definition">No definition found for \'%1$s\'</string>
     <string name="editor_defined_outside">Defined in %1$s:%2$d (outside the project)</string>

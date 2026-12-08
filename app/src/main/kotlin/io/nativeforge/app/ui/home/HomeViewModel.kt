@@ -153,7 +153,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                         branch = branch.ifBlank { null },
                         credentials = credentials,
                         onProgress = { progress -> _state.update { it.copy(clone = CloneState(progress.task, progress.percent)) } },
-                        isCancelled = { cloneCancelled },
+                        // Also when the screen goes away: the clone would otherwise finish in the
+                        // background and leave a folder that is not a project but blocks its name.
+                        isCancelled = { cloneCancelled || cloneJob?.isCancelled == true },
                     )
                     null
                 } catch (e: GitException) {

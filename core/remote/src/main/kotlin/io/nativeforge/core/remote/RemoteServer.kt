@@ -490,11 +490,13 @@ class RemoteServer(
         }
 
         override fun onBinary(socket: WebSocket, data: ByteArray) {
+            if (!signedIn(socket)) return
             touch()
             session.write(data)
         }
 
         override fun onText(socket: WebSocket, text: String) {
+            if (!signedIn(socket)) return
             val message = Json.parseObject(text) ?: return
             when (message.string("t")) {
                 "resize" -> session.resize(message.int("rows") ?: 24, message.int("cols") ?: 80)
@@ -503,6 +505,13 @@ class RemoteServer(
         }
 
         override fun onClose(socket: WebSocket) = session.detach(socket)
+
+        /** Like the other channels: a browser signed out (or expired) types nothing more into a shell. */
+        private fun signedIn(socket: WebSocket): Boolean {
+            if (access.authenticate(token) != null) return true
+            socket.close(4001, "Signed out")
+            return false
+        }
     }
 
     // ---------------------------------------------------------------- program screen
@@ -664,7 +673,10 @@ class RemoteServer(
     private fun runTarget(message: JsonObject) =
         RunTarget(message.string("on") == "phone", message.int("w") ?: 1280, message.int("h") ?: 720)
 
-    private fun startBuild(project: Project, run: RunTarget?) {
+    /** Two browsers (or two tabs) can ask for a build at the same moment, each on its own socket thread. */
+    private val buildStartLock = Any()
+
+    private fun startBuild(project: Project, run: RunTarget?) = synchronized(buildStartLock) {
         if (buildJob?.isActive == true) throw IllegalStateException("A build is already running")
         synchronized(buildLog) {
             buildLog.clear()

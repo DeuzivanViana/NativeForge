@@ -21,6 +21,8 @@ import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
 import io.nativeforge.feature.editor.highlight.HighlightMode
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,6 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -45,6 +49,19 @@ class WorkspaceViewModel(
     private val projectName: String,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+
+    /**
+     * The scope every workspace coroutine runs in: the view model's, plus a handler that turns
+     * an unexpected exception (a full disk, a removed SD card, a folder deleted from a terminal)
+     * into a message. Without it, one failed write in a coroutine ends the whole app and every
+     * other unsaved file with it.
+     */
+    private val safeScope = CoroutineScope(
+        viewModelScope.coroutineContext + CoroutineExceptionHandler { _, error ->
+            container.logger.error(TAG, "Workspace task failed", error)
+            showMessage(container.strings.get(R.string.workspace_unexpected_error, error.message ?: error.javaClass.simpleName))
+        },
+    )
 
     val editor = CodeEditorController()
 
@@ -63,7 +80,7 @@ class WorkspaceViewModel(
     // constructor returns, and later properties are still null then.
 
     private val host: WorkspaceHost = object : WorkspaceHost {
-        override val scope get() = viewModelScope
+        override val scope get() = safeScope
         override val io get() = this@WorkspaceViewModel.io
         override val strings get() = container.strings
         override val state get() = _state
@@ -76,7 +93,7 @@ class WorkspaceViewModel(
         override fun openFile(file: File, inSplit: Boolean) = this@WorkspaceViewModel.openFile(file, inSplit)
         override fun refreshFiles() = explorer.refresh()
         override fun refreshGit() = git.refresh()
-        override suspend fun save(path: String) = this@WorkspaceViewModel.save(path)
+        override suspend fun save(path: String) { this@WorkspaceViewModel.save(path) }
         override suspend fun saveAll() = saveOpenDocuments()
         override fun reloadOpenDocuments() = this@WorkspaceViewModel.reloadOpenDocuments()
         override fun onMoved(from: String, to: String) = remapPaths(from, to)
@@ -99,6 +116,9 @@ class WorkspaceViewModel(
     /** Pending auto saves by path. */
     private val autoSaves = HashMap<String, Job>()
 
+    /** Serializes file writes (see [save]). */
+    private val saveLock = Mutex()
+
     /**
      * Build output, apart from [state] so that a fast build only recomposes the output panel,
      * not the whole workspace. Lines are batched (see [BuildLog]).
@@ -117,14 +137,14 @@ class WorkspaceViewModel(
         splitEditor.onContentChanged = onChanged
         editor.onFocused = { _state.update { it.copy(splitFocused = false) }; codeIntel.refreshLiveCounts() }
         splitEditor.onFocused = { _state.update { it.copy(splitFocused = true) }; codeIntel.refreshLiveCounts() }
-        viewModelScope.launch {
+        safeScope.launch {
             intel.diagnostics.collect { all ->
                 editor.document?.path?.let { path -> editor.setDiagnostics(path, all[path].orEmpty()) }
                 splitEditor.document?.path?.let { path -> splitEditor.setDiagnostics(path, all[path].orEmpty()) }
                 codeIntel.refreshLiveCounts()
             }
         }
-        viewModelScope.launch {
+        safeScope.launch {
             intel.status.collect { status ->
                 val ready = status == IntelStatus.Ready
                 editor.intelligence = if (ready) intel else null
@@ -132,7 +152,7 @@ class WorkspaceViewModel(
                 _state.update { it.copy(intelStatus = status) }
             }
         }
-        viewModelScope.launch {
+        safeScope.launch {
             when (val result = container.projectRepository.open(projectName)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(project = result.value) }
@@ -182,7 +202,7 @@ class WorkspaceViewModel(
             splitEditor.focus()
             return
         }
-        viewModelScope.launch {
+        safeScope.launch {
             val document = documents[file.path] ?: withContext(io) { readDocument(file, explain = true) }
                 ?.also { documents[file.path] = it } ?: return@launch
             editor.open(document)
@@ -231,7 +251,7 @@ class WorkspaceViewModel(
     fun toggleSplit() {
         val state = _state.value
         if (state.splitOpen) {
-            state.splitFile?.let { path -> viewModelScope.launch { save(path) } }
+            state.splitFile?.let { path -> safeScope.launch { save(path) } }
             splitEditor.close()
             _state.update { it.copy(splitOpen = false, splitFile = null, splitFocused = false) }
             editor.focus()
@@ -255,7 +275,7 @@ class WorkspaceViewModel(
             if (other == null) return showMessage(container.strings.get(R.string.editor_split_needs_other_file))
             openFile(File(other), inSplit = false)
         }
-        viewModelScope.launch {
+        safeScope.launch {
             val document = loadDocument(file) ?: return@launch showMessage(container.strings.get(R.string.editor_cannot_open, file.name))
             _state.value.splitFile?.takeIf { it != file.path }?.let { save(it) }
             splitEditor.open(document)
@@ -289,8 +309,9 @@ class WorkspaceViewModel(
     }
 
     fun closeFile(path: String) {
-        viewModelScope.launch {
-            save(path)
+        safeScope.launch {
+            // Closing must not throw unsaved edits away: the tab stays open when the write failed.
+            if (!save(path)) return@launch
             documents.remove(path)
             intel.closed(path)
             if (path == _state.value.splitFile) {
@@ -347,19 +368,32 @@ class WorkspaceViewModel(
     // ---- Saving ----
 
     fun saveAll() {
-        viewModelScope.launch { saveOpenDocuments() }
+        safeScope.launch { saveOpenDocuments() }
     }
 
     private suspend fun saveOpenDocuments() = documents.keys.toList().forEach { save(it) }
 
-    private suspend fun save(path: String, format: Boolean = true) {
-        val document = documents[path] ?: return
-        if (path !in _state.value.dirtyFiles) return
+    /**
+     * Writes [path] when it has unsaved changes. Returns false when writing failed (the file
+     * stays unsaved and a message says why), so callers can keep the tab open.
+     */
+    private suspend fun save(path: String, format: Boolean = true): Boolean {
+        val document = documents[path] ?: return true
+        if (path !in _state.value.dirtyFiles) return true
         if (format && container.settings.settings.value.formatOnSave) {
             host.editorShowing(path)?.let { controller -> codeIntel.formatInPlace(controller, document, quiet = true) }
         }
         val text = document.text()
-        withContext(io) { SafeFiles.writeTextAtomically(File(path), text) }
+        val written = withContext(io) {
+            // One save of a file at a time: an auto save and an explicit save must not race.
+            saveLock.withLock { runCatching { SafeFiles.writeTextAtomically(File(path), text) } }
+        }
+        written.exceptionOrNull()?.let { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            container.logger.warn(TAG, "Could not save $path", error)
+            showMessage(container.strings.get(R.string.editor_save_failed, File(path).name, error.message ?: error.javaClass.simpleName))
+            return false
+        }
         intel.saved(path)
         // Typed again while the file was being written: it stays unsaved.
         if (document.text() == text) _state.update { it.copy(dirtyFiles = it.dirtyFiles - path) }
@@ -368,6 +402,7 @@ class WorkspaceViewModel(
         if (config.isConfigFile(path)) config.reload()
         // Auto saves happen at every pause in typing; the Changes list follows explicit saves.
         if (format && _state.value.git != null) git.refresh()
+        return true
     }
 
     /**
@@ -377,7 +412,7 @@ class WorkspaceViewModel(
     private fun scheduleAutoSave(path: String) {
         if (!container.settings.settings.value.autoSave) return
         autoSaves.remove(path)?.cancel()
-        autoSaves[path] = viewModelScope.launch {
+        autoSaves[path] = safeScope.launch {
             delay(AUTO_SAVE_DELAY_MS)
             autoSaves.remove(path)
             save(path, format = false)
@@ -493,6 +528,7 @@ class WorkspaceViewModel(
     }
 
     private companion object {
+        const val TAG = "Workspace"
         const val AUTO_SAVE_DELAY_MS = 1_500L
     }
 }

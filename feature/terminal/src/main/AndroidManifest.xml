@@ -2,9 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <!-- The program ends with the screen, so the screen must survive every configuration
+             change (display size, font size, language): recreating it would kill the program. -->
         <activity
             android:name="io.nativeforge.feature.terminal.ConsoleActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale"
             android:exported="false"
             android:theme="@style/Theme.NativeForge.Console"
             android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />

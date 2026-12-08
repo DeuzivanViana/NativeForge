@@ -1,5 +1,6 @@
 package io.nativeforge.core.project
 
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Project
 import kotlinx.serialization.Serializable
@@ -41,14 +42,12 @@ class ProjectTrust(private val file: File) {
         ProjectJson.decodeFromString(UntrustedProjects.serializer(), file.readText()).paths.toSet()
     }.getOrDefault(emptySet())
 
+    /**
+     * Atomic: [read] treats an unreadable list as empty, so a half-written file (the app killed
+     * mid-write, a full disk) would silently trust every project from outside.
+     */
     private fun write(paths: Set<String>) {
-        file.parentFile?.mkdirs()
-        val temp = File(file.path + ".tmp")
-        temp.writeText(ProjectJson.encodeToString(UntrustedProjects.serializer(), UntrustedProjects(paths.sorted())))
-        if (!temp.renameTo(file)) {
-            file.writeText(temp.readText())
-            temp.delete()
-        }
+        SafeFiles.writeTextAtomically(file, ProjectJson.encodeToString(UntrustedProjects.serializer(), UntrustedProjects(paths.sorted())))
     }
 
     companion object {

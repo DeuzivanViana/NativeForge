@@ -20,4 +20,20 @@ class HttpsOnlyTest {
             "not a url",
         ).forEach { url -> assertFailsWith<IllegalArgumentException>(url) { UrlConnectionHttpClient.requireHttps(url) } }
     }
+
+    @Test
+    fun `a failed download leaves neither the file nor a partial one`() {
+        val dir = java.nio.file.Files.createTempDirectory("nf-download").toFile()
+        val target = java.io.File(dir, "clang.deb")
+        val broken = object : java.io.InputStream() {
+            var sent = 0
+            override fun read(): Int = if (sent++ < 100_000) 1 else throw java.io.IOException("Connection reset")
+        }
+        assertFailsWith<java.io.IOException> { UrlConnectionHttpClient.save(broken, target, null, { _, _ -> }) }
+        kotlin.test.assertEquals(emptyList(), dir.list()!!.toList())
+
+        UrlConnectionHttpClient.save("complete".byteInputStream(), target, 8, { _, _ -> })
+        kotlin.test.assertEquals("complete", target.readText())
+        kotlin.test.assertEquals(listOf("clang.deb"), dir.list()!!.toList())
+    }
 }

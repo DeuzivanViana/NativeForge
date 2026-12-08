@@ -10,6 +10,7 @@ import org.eclipse.jgit.lib.BranchConfig
 import org.eclipse.jgit.lib.ConfigConstants
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.lib.Repository
+import org.eclipse.jgit.lib.SubmoduleConfig
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder
 import org.eclipse.jgit.transport.CredentialsProvider
 import org.eclipse.jgit.transport.RemoteConfig
@@ -158,6 +159,9 @@ class GitClient(private val homeDir: File) {
         withGit(dir, "Pull failed") { git ->
             requireHttpsRemote(git.repository, pullRemote(git.repository))
             val result = git.pull()
+                // A repository from shared storage may carry submodules and fetch.recurseSubmodules:
+                // their remotes are not checked above, so never fetch them.
+                .setRecurseSubmodules(SubmoduleConfig.FetchRecurseSubmodulesMode.NO)
                 .setTimeout(TIMEOUT_SECONDS)
                 .setCredentialsProvider(credentials.provider())
                 .setProgressMonitor(Monitor(onProgress) { false })
