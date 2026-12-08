@@ -1,6 +1,6 @@
 # Roadmap
 
-## Unreleased
+## 0.15.3 — library updates, new examples, tablets, export code as .zip
 
 * New **NFC toolkit (TagShell)** example in C (SDL3 + JNI + stb_image), split into seven files:
   a hacker-style NFC tool with animations (hex rain, scanlines, glitches, radar, scrambled
@@ -65,6 +65,27 @@
   backtrace (the `:runner` hosts install the native crash recorder with the run's error file).
   Programs' stdout and stderr go to the log under the tag `Program`, so `printf` output shows
   up in More › Program log instead of being lost.
+
+* Each project's ⋮ menu in the home list has **Save code as .zip…** (system save dialog) and
+  **Share code…** (share sheet). `core/project` `SourceArchive` packs everything under one
+  `<project>/` folder and leaves out build output (`build/` and `out/` at the root, `.git`,
+  `.cache`, `.nativeforge`, `CMakeFiles` and similar at any depth, compiled ELF and `ar` files
+  found by magic bytes) and symbolic links.
+* Tablets: Home shows projects in a grid, Export has two columns from 840dp, and Packages,
+  Settings and Remote access keep a readable width (`core/ui` `Adaptive.kt`). The console's
+  extra keys share the whole width when they fit and the terminal font defaults to 14sp on
+  tablets. The raylib, SDL3 and LVGL examples count the screen's short side as at most 480dp,
+  so controls keep a phone-like size and the extra room shows more of the game.
+* The terminal no longer prints `bash.bashrc: Permission denied` on phones that also have
+  Termux: `TermuxShellPatch` rewrites bash's compiled-in `SYS_BASHRC` to a path that never
+  exists, and `ShellSetup.prepare()` patches bash when the terminal opens.
+* Security and stability audit (second round, see `docs/SECURITY.md`): uninstalling a package
+  no longer follows folder links (it could delete other packages' files); the 3D viewer checks
+  indices, counts and external buffers of glTF/PLY/TGA files before allocating or uploading;
+  process output lines are capped at 16 KB; stopping a build sends SIGTERM first (make and ninja
+  stop their compilers), then SIGKILL after 2 s; source zips sanitize `\` and control characters in names; an unreadable launch
+  intent no longer closes the IDE; export refuses version names and app names with path
+  characters or line breaks; project walks no longer enter folder links.
 
 ## 0.15.2 — export fixes for package libraries
 
