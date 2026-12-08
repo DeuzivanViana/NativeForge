@@ -15,9 +15,6 @@ object ProjectTemplates {
     /** libandroid (sensors, looper, configuration) and liblog (the Android log) of the NDK. */
     private val ANDROID_LIBRARIES = listOf("-landroid", "-llog")
 
-    /** The network scanner example's source files, in src/ as <name>.cpp. */
-    private val NETSCAN_SOURCES = listOf("main", "ui", "sound", "net", "discovery", "fingerprint", "ports", "speedtest", "platform", "oui")
-
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
@@ -514,8 +511,20 @@ object ProjectTemplates {
             linkerFlags = ANDROID_LIBRARIES,
             exportPermissions = AppPermission.INTERNET.androidNames + "android.permission.ACCESS_WIFI_STATE",
             sources = {
-                NETSCAN_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("raylib-netscan/$it.cpp") } +
-                    listOf("netspecter", "ui").associate { "include/$it.h" to TemplateResources.read("raylib-netscan/$it.h") }
+                mapOf(
+                    "include/netspecter.h" to TemplateResources.read("raylib-netscan/netspecter.h"),
+                    "include/ui.h" to TemplateResources.read("raylib-netscan/ui.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-netscan/main.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-netscan/ui.cpp"),
+                    "src/sound.cpp" to TemplateResources.read("raylib-netscan/sound.cpp"),
+                    "src/net.cpp" to TemplateResources.read("raylib-netscan/net.cpp"),
+                    "src/discovery.cpp" to TemplateResources.read("raylib-netscan/discovery.cpp"),
+                    "src/fingerprint.cpp" to TemplateResources.read("raylib-netscan/fingerprint.cpp"),
+                    "src/ports.cpp" to TemplateResources.read("raylib-netscan/ports.cpp"),
+                    "src/speedtest.cpp" to TemplateResources.read("raylib-netscan/speedtest.cpp"),
+                    "src/platform.cpp" to TemplateResources.read("raylib-netscan/platform.cpp"),
+                    "src/oui.cpp" to TemplateResources.read("raylib-netscan/oui.cpp"),
+                )
             },
         ),
         SimpleTemplate(
