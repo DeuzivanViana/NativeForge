@@ -75,6 +75,43 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `NFC toolkit is split into files, uses SDL3 and stb, and writes tags through the host's NfcReader`() {
+        val project = generate("sdl3-tagshell", Language.C)
+        assertEquals(RuntimeKind.SDL3, project.config.runtime)
+        assertEquals(listOf("sdl3", "stb"), project.config.packages)
+        assertTrue(AppPermission.NFC.isIn(project.config.export.permissions))
+        val expected = listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc").map { "src/$it.c" } + "include/tagshell.h"
+        assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
+        val all = project.files.values.joinToString("\n")
+        assertTrue("@PROJECT_NAME@" !in all && "\"demo\"" in project.files.getValue("src/main.c"))
+        val tag = project.files.getValue("src/tag.c")
+        assertTrue("\"io.nativeforge.feature.runner.NfcReader\"" in tag)
+        listOf(
+            "\"start\", \"(Landroid/app/Activity;)I\"",
+            "\"stop\", \"(Landroid/app/Activity;)V\"",
+            "\"status\", \"(Landroid/content/Context;)I\"",
+            "\"poll\", \"()Landroid/nfc/Tag;\"",
+            "\"openSettings\", \"(Landroid/app/Activity;)Z\"",
+            "\"writeNdefMessage\", \"(Landroid/nfc/NdefMessage;)V\"",
+            "\"makeReadOnly\", \"()Z\"",
+            "\"transceive\", \"([B)[B\"",
+        ).forEach { method -> assertTrue(method in tag, "missing $method") }
+        // Tags are handled off the render thread; NXP's public key checks the originality signature.
+        assertTrue("SDL_CreateThread(tag_thread" in tag)
+        assertTrue("494E1A386D3D3CFE3DC10E5DE68A499B1C202DB5B132393E89ED19FE5BE8BC61" in project.files.getValue("src/ecc.c"))
+        // Irreversible jobs need a held confirmation; AUTHLIM stays 0 so a wrong password never destroys the tag.
+        val main = project.files.getValue("src/main.c")
+        assertTrue("HOLD 3 S TO CONFIRM" in main && "open_confirm(JOB_LOCK" in main && "open_confirm(JOB_SET_PASSWORD" in main)
+        assertTrue("AUTHLIM 0" in tag)
+        // Pictures: stb_image decodes, the PNG encoder and the synthesizer are the program's own.
+        assertTrue("#include <stb_image.h>" in project.files.getValue("src/image.c"))
+        assertTrue("SDL_OpenAudioDeviceStream" in project.files.getValue("src/sound.c"))
+        // Tablet rule: the short side counts as at most 480 dp, text-heavy pages keep a 540-unit column.
+        val gfx = project.files.getValue("src/gfx.c")
+        assertTrue("480.0f * SDL_max(1.0f, SDL_GetWindowDisplayScale" in gfx && "U(540)" in main)
+    }
+
+    @Test
     fun `Documents example writes with plain file APIs, asks for storage and exports the Shared storage permission`() {
         val c = generate("sdl3-documents", Language.C)
         val cpp = generate("sdl3-documents", Language.CPP)
