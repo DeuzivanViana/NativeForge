@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Piano
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsBasketball
@@ -636,6 +637,8 @@ private fun templateIcon(template: ProjectTemplate): ImageVector = when (templat
     "android-console" -> Icons.Filled.Android
     "android-raylib" -> Icons.Filled.PhoneAndroid
     "sdl3-nfc" -> Icons.Filled.Nfc
+    "sdl3-documents" -> Icons.Filled.Save
+    "sdl3-file-explorer" -> Icons.Filled.FolderOpen
     "lua-console" -> Icons.Filled.Code
     "sqlite-todo" -> Icons.Filled.Storage
     "json-contacts" -> Icons.Filled.Contacts

@@ -6,6 +6,7 @@ import android.content.pm.PermissionInfo
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.feature.runner.BundledAssets
 import io.nativeforge.feature.runner.LaunchResult
@@ -59,7 +60,10 @@ class LauncherActivity : Activity() {
         val declared = runCatching {
             packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions
         }.getOrNull() ?: emptyArray<String>()
-        return declared.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED && isRuntime(it) }.toTypedArray()
+        return declared.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED && isRuntime(it) &&
+                !AppPermission.isObsoleteOn(it, Build.VERSION.SDK_INT)
+        }.toTypedArray()
     }
 
     @Suppress("DEPRECATION")

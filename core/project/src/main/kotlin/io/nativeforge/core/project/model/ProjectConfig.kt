@@ -114,6 +114,9 @@ data class ExportSettings(
     }
 }
 
+private const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
+private const val WRITE_EXTERNAL_STORAGE = "android.permission.WRITE_EXTERNAL_STORAGE"
+
 /**
  * Permissions the export screen offers, each a group of Android permission names.
  * [runtime] ones are "dangerous": the exported app asks the user for them when it starts.
@@ -132,11 +135,33 @@ enum class AppPermission(
     SENSORS("Fast motion sensors", "Accelerometer and gyroscope above 200 Hz (Android 12+)", listOf("android.permission.HIGH_SAMPLING_RATE_SENSORS")),
     WAKE_LOCK("Wake lock", "Keep the CPU running while the screen is off", listOf("android.permission.WAKE_LOCK")),
     NFC("NFC", "Read NFC tags and contactless cards", listOf("android.permission.NFC")),
+    STORAGE(
+        "Shared storage",
+        "Read and write files in Documents, Download and other shared folders (needed up to Android 10)",
+        listOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE),
+        runtime = true,
+    ),
+    ALL_FILES(
+        "All files access",
+        "See and change every file in shared storage, as file managers do (the user turns it on in the system settings)",
+        listOf("android.permission.MANAGE_EXTERNAL_STORAGE"),
+    ),
     ;
 
     fun isIn(permissions: Collection<String>): Boolean = permissions.containsAll(androidNames)
 
     companion object {
+        /**
+         * True when asking for [permission] at start on Android [sdkInt] is pointless for an app that
+         * targets API 30 or newer (exported apps target 35): WRITE_EXTERNAL_STORAGE grants nothing from
+         * Android 11 on, and READ_EXTERNAL_STORAGE is refused without a dialog from Android 13 on.
+         */
+        fun isObsoleteOn(permission: String, sdkInt: Int): Boolean = when (permission) {
+            WRITE_EXTERNAL_STORAGE -> sdkInt >= 30
+            READ_EXTERNAL_STORAGE -> sdkInt >= 33
+            else -> false
+        }
+
         /** Adds or removes [permission]'s names in [current], keeping order and other entries. */
         fun toggle(current: List<String>, permission: AppPermission, enabled: Boolean): List<String> =
             if (enabled) (current + permission.androidNames).distinct() else current - permission.androidNames.toSet()
