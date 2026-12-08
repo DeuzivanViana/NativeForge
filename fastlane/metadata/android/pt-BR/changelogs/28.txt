@@ -1,0 +1,5 @@
+• Bibliotecas atualizadas: SDL 3.4, SFML 3.1, Allegro 5.2.11, Box2D 3.2 (nova API em C), Lua 5.5 e mais
+• Novos exemplos: TagShell (NFC), Salvar texto em Documentos, Explorador de arquivos; leitor NFC agora em baixo nível
+• Exportação: permissões de armazenamento; salvar ou compartilhar o código como .zip
+• Telas para tablet: app, console e exemplos
+• Correções: apps Allegro fechando ao abrir, "bash.bashrc: Permission denied"; crashes mostram o motivo; mais segurança
