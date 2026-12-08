@@ -35,7 +35,7 @@ Builds:
     rm:
       - app/src/main/assets/packages
     prebuild:
-      - sdkmanager 'cmake;3.22.1'
+      - sdkmanager 'cmake;3.22.1' 'cmake;3.31.6'
       - ANDROID_HOME=$$SDK$$ ANDROID_NDK_HOME=$$NDK$$ ../packages/build-android-libs.sh
       - rm -rf ../build/android-libs
     ndk: r27c
