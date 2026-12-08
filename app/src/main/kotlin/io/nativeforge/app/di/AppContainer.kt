@@ -146,23 +146,27 @@ class AppContainer(context: Context) {
     val exportsDirectory: File get() = File(appContext.filesDir, "exports").also { it.mkdirs() }
 
     /** Copies the bundled runtime template APK out of the assets (ZipFile needs a real file). */
-    fun runtimeTemplateApk(): File {
-        val target = File(appContext.cacheDir, "runtime-template-${BuildConfig.VERSION_CODE}.apk")
-        if (!target.isFile) {
-            appContext.assets.open("runtime/template.apk").use { input ->
-                target.outputStream().use { input.copyTo(it) }
-            }
-        }
-        return target
-    }
+    fun runtimeTemplateApk(): File =
+        cachedAsset("runtime/template.apk", File(appContext.cacheDir, "runtime-template-${BuildConfig.VERSION_CODE}.apk"))
 
     /** The runtime template's app bundle without dex and native libraries (see app/build.gradle.kts). */
-    fun runtimeBundleSkeleton(): File {
-        val target = File(appContext.cacheDir, "runtime-bundle-${BuildConfig.VERSION_CODE}.zip")
-        if (!target.isFile) {
-            appContext.assets.open("runtime/bundle-skeleton.zip").use { input ->
-                target.outputStream().use { input.copyTo(it) }
-            }
+    fun runtimeBundleSkeleton(): File =
+        cachedAsset("runtime/bundle-skeleton.zip", File(appContext.cacheDir, "runtime-bundle-${BuildConfig.VERSION_CODE}.zip"))
+
+    /**
+     * Copies [asset] to [target] once. The copy goes to a temporary file that is renamed when
+     * complete: a copy cut short (full storage, the app killed) would otherwise stay as the
+     * cached file and fail every later export until the app's cache is cleared.
+     */
+    @Synchronized
+    private fun cachedAsset(asset: String, target: File): File {
+        if (target.isFile) return target
+        val partial = File(target.path + ".part")
+        try {
+            appContext.assets.open(asset).use { input -> partial.outputStream().use { input.copyTo(it) } }
+            if (!partial.renameTo(target)) throw java.io.IOException("Could not write ${target.name}")
+        } finally {
+            partial.delete()
         }
         return target
     }

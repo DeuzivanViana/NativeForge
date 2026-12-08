@@ -102,9 +102,12 @@ class CMakeBuildSystem : BuildSystem {
         val artifact = config.artifactPath?.takeIf { it.isNotBlank() }?.let { path ->
             requireNotNull(SafeFiles.resolveInside(project.root, path)) { "The program file must be inside the project: $path" }
         }
-            ?: when (kind) {
-                ArtifactKind.SHARED_LIBRARY -> File(buildDir, "lib${config.cmakeTarget}.so")
-                ArtifactKind.EXECUTABLE -> File(buildDir, config.cmakeTarget)
+            ?: when {
+                // No target (a detected third-party project builds everything): the usual name,
+                // else the executor picks the newest program of the right kind in the build folder.
+                config.cmakeTarget.isBlank() -> CompilerFlags.artifactFile(request, buildDir)
+                kind == ArtifactKind.SHARED_LIBRARY -> File(buildDir, "lib${config.cmakeTarget}.so")
+                else -> File(buildDir, config.cmakeTarget)
             }
         val targetName = config.cmakeTarget.ifBlank { "all" }
         return BuildPlan(

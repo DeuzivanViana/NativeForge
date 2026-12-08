@@ -92,7 +92,13 @@ class ClangdSession private constructor(
     /** Last lines clangd wrote to stderr, for error reports. */
     fun recentLog(): List<String> = synchronized(stderrTail) { stderrTail.toList() }
 
-    /** Opens [file] or, when already open, sends its new [text] if it changed. */
+    /**
+     * Opens [file] or, when already open, sends its new [text] if it changed. Synchronized: the
+     * editor's completion thread and the I/O dispatcher both sync, and two calls in between
+     * could send the same version twice or versions out of order, so clangd's copy of the file
+     * no longer matched the editor (completions and diagnostics for the wrong text).
+     */
+    @Synchronized
     fun sync(file: File, text: String) {
         val uri = DocumentUri.of(file)
         val previous = sentText[uri]
@@ -103,11 +109,13 @@ class ClangdSession private constructor(
         if (previous == null) client.didOpen(uri, languageId(file), version, text) else client.didChange(uri, version, text)
     }
 
+    @Synchronized
     fun saved(file: File) {
         val uri = DocumentUri.of(file)
         if (sentText.containsKey(uri)) client.didSave(uri)
     }
 
+    @Synchronized
     fun close(file: File) {
         val uri = DocumentUri.of(file)
         if (sentText.remove(uri) != null) {

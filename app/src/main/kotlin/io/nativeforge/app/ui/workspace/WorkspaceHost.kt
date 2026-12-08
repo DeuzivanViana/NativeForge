@@ -43,6 +43,13 @@ internal interface WorkspaceHost {
     /** Opens [file] in an editor; by default in the one that has the focus. */
     fun openFile(file: File, inSplit: Boolean = state.value.splitOpen && state.value.splitFocused)
 
+    /**
+     * Opens [file] like [openFile] and returns once it is shown, with the editor showing it, or
+     * null when it could not be opened. Use it to move the caret in a file that may not be open
+     * yet: the file is read in the background, so a fixed delay is not enough on a slow device.
+     */
+    suspend fun showFile(file: File, inSplit: Boolean = state.value.splitOpen && state.value.splitFocused): CodeEditorController?
+
     /** Re-reads the explorer tree (and then the git status). */
     fun refreshFiles()
 

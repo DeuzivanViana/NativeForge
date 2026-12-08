@@ -91,4 +91,20 @@ class BuildExecutorTest {
         assertEquals(1, runner.mostAtOnce.get())
         assertEquals(listOf("cc1", "cc2", "cc3"), runner.started)
     }
+
+    @Test
+    fun `a program path that names a folder is not taken for the program`() = runTest {
+        // A CMake project without a target used to name its build folder as the program: the
+        // build "succeeded" with a folder to run. The newest program in the folder is used instead.
+        val buildDir = File(root, "cmake-build").apply { mkdirs() }
+        val program = File(buildDir, "app").apply { writeBytes(TestElf.build().also { it[16] = 2 }) }
+        val plan = BuildPlan(
+            listOf(step("cmake", parallel = false)),
+            BuildArtifact(buildDir, ArtifactKind.EXECUTABLE, emptyList()),
+            artifactSearchRoot = buildDir,
+        )
+        val result = (BuildExecutor(FakeRunner()).execute(plan).toList().last() as BuildEvent.Finished).result
+        assertTrue(result.success)
+        assertEquals(program, result.artifact?.file)
+    }
 }

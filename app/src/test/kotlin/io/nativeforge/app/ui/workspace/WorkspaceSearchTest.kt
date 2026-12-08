@@ -102,5 +102,7 @@ class WorkspaceSearchTest {
         search.openMatch(file, match)
         advanceUntilIdle()
         assertEquals(listOf(file), host.opened)
+        // The match is selected once the file is shown, not after a guessed delay.
+        assertEquals(file.path, host.editor.document?.path)
     }
 }

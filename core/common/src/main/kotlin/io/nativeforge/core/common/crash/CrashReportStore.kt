@@ -123,7 +123,9 @@ class CrashReportStore(
     private fun parse(file: File): Report? {
         val match = NAME.matchEntire(file.name) ?: return null
         val kind = CrashKind.fromId(match.groupValues[2]) ?: return null
-        return Report(file, match.groupValues[1].toLong(), kind)
+        // A name with more digits than a Long holds is not one of ours; it must not break the list.
+        val time = match.groupValues[1].toLongOrNull() ?: return null
+        return Report(file, time, kind)
     }
 
     companion object {

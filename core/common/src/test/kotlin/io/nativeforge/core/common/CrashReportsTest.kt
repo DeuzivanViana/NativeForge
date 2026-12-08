@@ -155,4 +155,13 @@ class CrashReportsTest {
     }
 
     private fun message(block: Message.() -> Unit): ByteArray = Message().apply(block).out.toByteArray()
+
+    @Test
+    fun `a stray file with a huge number does not break the report list`() {
+        val dir = Files.createTempDirectory("nf-crash-odd").toFile()
+        val store = CrashReportStore(dir)
+        File(dir, "crash-99999999999999999999999-jvm.txt").writeText("not ours")
+        store.write(CrashKind.JVM, 1_000L, emptyMap(), "boom")
+        assertEquals(listOf(1_000L), store.reports().map { it.time })
+    }
 }

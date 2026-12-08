@@ -3,8 +3,8 @@ package io.nativeforge.app.ui.workspace
 import io.nativeforge.app.R
 import io.nativeforge.core.vcs.GitClient
 import io.nativeforge.core.vcs.GitCredentials
-import io.nativeforge.core.vcs.GitException
 import io.nativeforge.core.vcs.GitIdentity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,22 +88,28 @@ internal class WorkspaceGit(
     private fun task(label: String, afterSuccess: (() -> Unit)? = null, block: (File) -> String) {
         val project = host.project ?: return
         if (state.value.gitBusy != null) return
+        // Busy before the first suspension (saving), so a second tap cannot start a second
+        // operation, and idle again whatever happens, so the panel never stays locked.
+        state.update { it.copy(gitBusy = label) }
         host.scope.launch {
-            host.saveAll()
-            state.update { it.copy(gitBusy = label) }
-            val result = withContext(host.io) {
-                try {
-                    Result.success(block(project.root))
-                } catch (e: GitException) {
-                    Result.failure(e)
-                } catch (e: IllegalArgumentException) {
-                    Result.failure(e)
+            try {
+                host.saveAll()
+                val result = withContext(host.io) {
+                    try {
+                        Result.success(block(project.root))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // JGit also throws unchecked and I/O errors (a full disk, a locked index).
+                        Result.failure(e)
+                    }
                 }
+                if (result.isSuccess) afterSuccess?.invoke()
+                host.showMessage(result.getOrElse { it.message ?: it.javaClass.simpleName })
+            } finally {
+                state.update { it.copy(gitBusy = null) }
+                host.refreshFiles()
             }
-            if (result.isSuccess) afterSuccess?.invoke()
-            state.update { it.copy(gitBusy = null) }
-            host.showMessage(result.getOrElse { it.message.orEmpty() })
-            host.refreshFiles()
         }
     }
 

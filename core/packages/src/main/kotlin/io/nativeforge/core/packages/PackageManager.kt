@@ -211,7 +211,10 @@ class PackageManager(
                 return@withLock
             }
             send(InstallEvent.Resolved(plan))
-            coroutineScope {
+            // Checked archives not extracted yet; whatever is left when this ends (a failure, the
+            // screen closed) is deleted, instead of tens of MB staying in the cache.
+            val downloaded = java.util.concurrent.ConcurrentHashMap.newKeySet<File>()
+            try { coroutineScope {
                 // Archives download (and are checked) a few at a time while earlier ones are
                 // extracted, which keeps the network busy. Extraction stays in dependency order.
                 val slots = Semaphore(PARALLEL_DOWNLOADS)
@@ -219,7 +222,7 @@ class PackageManager(
                     async {
                         slots.withPermit {
                             outcomeOf(errorFactory = { NfError.Io("Failed to install ${pkg.name}: ${it.message}", it) }) {
-                                download(pkg) { event -> send(event) }
+                                download(pkg) { event -> send(event) }.also { downloaded += it }
                             }
                         }
                     }
@@ -244,6 +247,8 @@ class PackageManager(
                 }
                 _installed.value = database.all()
                 send(InstallEvent.Completed)
+            } } finally {
+                downloaded.forEach { it.delete() }
             }
         }
     }.flowOn(dispatchers.io)
@@ -320,15 +325,26 @@ class PackageManager(
     /** Unpacks a checked archive from [download] and records the package as installed. */
     private fun extract(pkg: PackageInfo, archive: File) {
         val root = installRoot(pkg)
+        val isolated = pkg.target == InstallTarget.ISOLATED
         // A reinstall of an isolated package starts from an empty directory.
-        if (pkg.target == InstallTarget.ISOLATED && database.get(pkg.name) != null) SafeFiles.deleteTree(root)
+        if (isolated && database.get(pkg.name) != null) SafeFiles.deleteTree(root)
         val strip = pkg.stripPrefix.trim('/').let { if (it.isEmpty()) "" else "$it/" }
-        val files = extractor.extract(archive, pkg.format, root) { path ->
-            when {
-                strip.isEmpty() -> path
-                path.startsWith(strip) -> path.removePrefix(strip)
-                else -> null // Entries outside the package prefix are not installed.
+        val files = try {
+            extractor.extract(archive, pkg.format, root) { path ->
+                when {
+                    strip.isEmpty() -> path
+                    path.startsWith(strip) -> path.removePrefix(strip)
+                    else -> null // Entries outside the package prefix are not installed.
+                }
             }
+        } catch (e: Exception) {
+            // The folder of an isolated package is gone or half there: it is not installed any
+            // more. Left in the list, it looked installed (and up to date) without its headers.
+            if (isolated) {
+                SafeFiles.deleteTree(root)
+                if (database.get(pkg.name) != null) database.remove(pkg.name)
+            }
+            throw e
         }
         if (pkg.target == InstallTarget.PREFIX) {
             // Scripts name Termux's home too (`.../files/home/.termux`), so map the whole files dir.

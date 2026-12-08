@@ -14,6 +14,7 @@ import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.toolchain.Toolchain
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -57,30 +58,22 @@ internal class WorkspaceBuild(
         job = host.scope.launch {
             host.saveAll()
             output.clear()
+            lastArtifact = null
             state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
-
-            val project = when (val fresh = config.reload()) {
-                is Outcome.Success -> fresh.value
-                is Outcome.Failure -> {
-                    output.append(fresh.error.message, true)
-                    output.append(strings.get(R.string.build_log_fix_config, ProjectConfig.FILE_NAME), false)
-                    output.flush()
-                    state.update { it.copy(buildStatus = BuildStatus.FAILED) }
-                    return@launch
-                }
-            }
-
-            if (!installMissingPackages(project)) {
+            val project = try {
+                buildAndReport() ?: return@launch
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A compiler that cannot start, a full disk: the build failed, it is not still
+                // running (the Build button would stay disabled until the project is reopened).
+                output.append(strings.get(R.string.build_log_error, e.message ?: e.javaClass.simpleName), true)
+                output.flush()
                 state.update { it.copy(buildStatus = BuildStatus.FAILED) }
                 return@launch
             }
-
-            val request = BuildRequest(
-                project = project,
-                toolchain = toolchain,
-                dependencies = packageManager.nativeDependencies(project.config.packages),
-            )
-            buildService.build(request).collect(::onBuildEvent)
+            // The build flow ended without a result: never leave the status at RUNNING.
+            if (state.value.buildStatus == BuildStatus.RUNNING) state.update { it.copy(buildStatus = BuildStatus.FAILED) }
 
             val artifact = lastArtifact
             if (runAfterBuild && artifact != null && state.value.buildStatus == BuildStatus.SUCCEEDED) {
@@ -89,7 +82,35 @@ internal class WorkspaceBuild(
         }
     }
 
+    /** Re-reads the configuration, installs missing packages and builds; the project built, or null when a step failed (already reported). */
+    private suspend fun buildAndReport(): Project? {
+        val project = when (val fresh = config.reload()) {
+            is Outcome.Success -> fresh.value
+            is Outcome.Failure -> {
+                output.append(fresh.error.message, true)
+                output.append(strings.get(R.string.build_log_fix_config, ProjectConfig.FILE_NAME), false)
+                output.flush()
+                state.update { it.copy(buildStatus = BuildStatus.FAILED) }
+                return null
+            }
+        }
+
+        if (!installMissingPackages(project)) {
+            state.update { it.copy(buildStatus = BuildStatus.FAILED) }
+            return null
+        }
+
+        val request = BuildRequest(
+            project = project,
+            toolchain = toolchain,
+            dependencies = packageManager.nativeDependencies(project.config.packages),
+        )
+        buildService.build(request).collect(::onBuildEvent)
+        return project
+    }
+
     fun cancel() {
+        if (job?.isActive != true) return
         job?.cancel()
         state.update { it.copy(buildStatus = BuildStatus.IDLE) }
         output.append(strings.get(R.string.build_log_cancelled), true)
@@ -137,8 +158,8 @@ internal class WorkspaceBuild(
         val path = diagnostic.file ?: return
         val file = File(path).let { if (it.isAbsolute) it else File(project.root, path) }
         if (!file.isFile) return
-        host.openFile(file)
-        host.scope.launch { host.editor.goTo(diagnostic.line ?: 1, diagnostic.column ?: 1) }
+        // The file may still be loading: move the caret once it is shown, in whichever editor shows it.
+        host.scope.launch { host.showFile(file)?.goTo(diagnostic.line ?: 1, diagnostic.column ?: 1) }
     }
 
     /** Shows why a graphical program closed (start-up error or native crash), when the runner reported it. */

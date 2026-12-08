@@ -35,6 +35,7 @@ import io.nativeforge.core.project.model.SourceFiles
 import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -129,7 +130,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    val source = open()?.use(BitmapFactory::decodeStream) ?: error(container.strings.get(R.string.export_not_an_image))
+                    val source = decodeSampled(open, ICON_SOURCE_MAX.toInt()) ?: error(container.strings.get(R.string.export_not_an_image))
                     val scale = minOf(1f, ICON_SOURCE_MAX / maxOf(source.width, source.height).toFloat())
                     val bitmap = if (scale < 1f) {
                         Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true)
@@ -168,87 +169,108 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val problems = ExportValidator.validate(settings)
         if (problems.isNotEmpty()) return _state.update { it.copy(problems = problems) }
 
-        viewModelScope.launch {
-            // Open the key first, so a wrong password does not cost a build.
-            val signingKey = try {
-                withContext(Dispatchers.IO) {
-                    val id = settings.signingKeyId
-                    if (id == null) {
-                        container.signingKeyStore.loadOrCreate()
-                    } else {
-                        keys.load(id, passwords).also { if (passwords != null && remember) keys.rememberPasswords(id, passwords) }
+        // One export at a time: a second tap would build into the same folder and write the same file.
+        if (exportJob?.isActive == true) return
+        exportJob = viewModelScope.launch {
+            reportingErrors({ message -> _state.update { it.copy(status = ExportStatus.Failed(message)) } }) {
+                // Open the key first, so a wrong password does not cost a build.
+                val signingKey = try {
+                    withContext(Dispatchers.IO) {
+                        val id = settings.signingKeyId
+                        if (id == null) {
+                            container.signingKeyStore.loadOrCreate()
+                        } else {
+                            keys.load(id, passwords).also { if (passwords != null && remember) keys.rememberPasswords(id, passwords) }
+                        }
                     }
+                } catch (e: PasswordRequiredException) {
+                    _state.update { it.copy(passwordPrompt = e.keystore, status = ExportStatus.Idle) }
+                    return@launch
+                } catch (e: KeystoreException) {
+                    val entry = keys.find(settings.signingKeyId)
+                    // Saved passwords that no longer work (or a typo in the dialog): ask again.
+                    _state.update {
+                        it.copy(
+                            passwordPrompt = entry,
+                            status = ExportStatus.Failed(e.message ?: container.strings.get(R.string.export_key_open_failed)),
+                        )
+                    }
+                    return@launch
                 }
-            } catch (e: PasswordRequiredException) {
-                _state.update { it.copy(passwordPrompt = e.keystore, status = ExportStatus.Idle) }
-                return@launch
-            } catch (e: KeystoreException) {
-                val entry = keys.find(settings.signingKeyId)
-                // Saved passwords that no longer work (or a typo in the dialog): ask again.
-                _state.update {
-                    it.copy(
-                        passwordPrompt = entry,
-                        status = ExportStatus.Failed(e.message ?: container.strings.get(R.string.export_key_open_failed)),
+                _state.update { it.copy(passwordPrompt = null) }
+                if (!container.projectTrust.isTrusted(project.root)) {
+                    _state.update { it.copy(status = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
+                    return@launch
+                }
+                saveJob?.cancel()
+                val current = save() ?: project
+                val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
+
+                // Like a build from the editor: without the project's packages, clang would quietly
+                // use Termux's copies of the headers and libraries, which the app does not contain.
+                if (!installProjectPackages(current.config.packages)) return@launch
+
+                _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) container.strings.get(R.string.export_building_release) else container.strings.get(R.string.export_building_debug))) }
+                val request = BuildRequest(
+                    project = current,
+                    toolchain = container.toolchain,
+                    buildType = buildType,
+                    dependencies = container.packageManager.nativeDependencies(current.config.packages),
+                )
+                var finished: BuildEvent.Finished? = null
+                container.buildService.build(request).collect { if (it is BuildEvent.Finished) finished = it }
+                val artifact = finished?.result?.artifact
+                if (artifact == null) {
+                    _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_build_failed))) }
+                    return@launch
+                }
+
+                _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) container.strings.get(R.string.export_packaging_bundle) else container.strings.get(R.string.export_packaging))) }
+                val result = withContext(Dispatchers.IO) {
+                    val icon = iconFile()?.let { iconForeground(it, settings.iconFill) }
+                    val assets = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory }
+                    val bundle = settings.format == ExportSettings.Format.AAB
+                    container.apkExporter.export(
+                        ExportRequest(
+                            templateApk = container.runtimeTemplateApk(),
+                            bundleSkeleton = if (bundle) container.runtimeBundleSkeleton() else null,
+                            outputApk = File(container.exportsDirectory, "${settings.packageId}-${settings.versionName}.${settings.format.extension}"),
+                            settings = settings,
+                            binaries = listOf(AbiBinaries(container.abi, artifact.file, artifact.runtimeLibraries)),
+                            runtime = current.config.runtime,
+                            arguments = current.config.runArguments,
+                            signingKey = signingKey,
+                            iconForegroundPng = icon,
+                            assetsDirectory = assets,
+                        ),
                     )
                 }
-                return@launch
+                _state.update {
+                    it.copy(
+                        status = when (result) {
+                            is Outcome.Success -> ExportStatus.Done(result.value)
+                            is Outcome.Failure -> ExportStatus.Failed(result.error.message)
+                        },
+                    )
+                }
             }
-            _state.update { it.copy(passwordPrompt = null) }
-            if (!container.projectTrust.isTrusted(project.root)) {
-                _state.update { it.copy(status = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
-                return@launch
-            }
-            saveJob?.cancel()
-            val current = save() ?: project
-            val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
+        }
+    }
 
-            // Like a build from the editor: without the project's packages, clang would quietly
-            // use Termux's copies of the headers and libraries, which the app does not contain.
-            if (!installProjectPackages(current.config.packages)) return@launch
+    private var exportJob: Job? = null
 
-            _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) container.strings.get(R.string.export_building_release) else container.strings.get(R.string.export_building_debug))) }
-            val request = BuildRequest(
-                project = current,
-                toolchain = container.toolchain,
-                buildType = buildType,
-                dependencies = container.packageManager.nativeDependencies(current.config.packages),
-            )
-            var finished: BuildEvent.Finished? = null
-            container.buildService.build(request).collect { if (it is BuildEvent.Finished) finished = it }
-            val artifact = finished?.result?.artifact
-            if (artifact == null) {
-                _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_build_failed))) }
-                return@launch
-            }
-
-            _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) container.strings.get(R.string.export_packaging_bundle) else container.strings.get(R.string.export_packaging))) }
-            val result = withContext(Dispatchers.IO) {
-                val icon = iconFile()?.let { iconForeground(it, settings.iconFill) }
-                val assets = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory }
-                val bundle = settings.format == ExportSettings.Format.AAB
-                container.apkExporter.export(
-                    ExportRequest(
-                        templateApk = container.runtimeTemplateApk(),
-                        bundleSkeleton = if (bundle) container.runtimeBundleSkeleton() else null,
-                        outputApk = File(container.exportsDirectory, "${settings.packageId}-${settings.versionName}.${settings.format.extension}"),
-                        settings = settings,
-                        binaries = listOf(AbiBinaries(container.abi, artifact.file, artifact.runtimeLibraries)),
-                        runtime = current.config.runtime,
-                        arguments = current.config.runArguments,
-                        signingKey = signingKey,
-                        iconForegroundPng = icon,
-                        assetsDirectory = assets,
-                    ),
-                )
-            }
-            _state.update {
-                it.copy(
-                    status = when (result) {
-                        is Outcome.Success -> ExportStatus.Done(result.value)
-                        is Outcome.Failure -> ExportStatus.Failed(result.error.message)
-                    },
-                )
-            }
+    /**
+     * Runs [block]; an unexpected error (the runtime template could not be copied, a full disk,
+     * a damaged icon) ends in [fail] with its message instead of closing the app.
+     */
+    private inline fun reportingErrors(fail: (String) -> Unit, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            container.logger.error(TAG, "Export failed", e)
+            fail(e.message ?: e.javaClass.simpleName)
         }
     }
 
@@ -283,64 +305,66 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         }
         _state.update { it.copy(webDownloadPrompt = null, webPage = null) }
         webJob = viewModelScope.launch {
-            if (packages.isNotEmpty() && !installWebPackages(packages)) return@launch
-            saveJob?.cancel()
-            val current = save() ?: project
-            // A separate build folder, so web and Android objects never overwrite each other.
-            // Android's curses libraries give way to the web curses (WasiToolchain.webCurses).
-            val webProject = current.copy(
-                buildRoot = File(current.buildDirectory, WebExporter.OUTPUT_FOLDER),
-                config = current.config.copy(
-                    buildSystem = BuildSystemKind.SINGLE,
-                    linkerFlags = wasi.webLinkerFlags(current.config.linkerFlags),
-                ),
-            )
-            _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_compiling))) }
-            val dependencies = withContext(Dispatchers.IO) {
-                val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
-                runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
-            }
-            val request = BuildRequest(
-                project = webProject,
-                toolchain = wasi,
-                buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG,
-                dependencies = dependencies.getOrElse { error ->
-                    _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_prepare_failed, error.message))) }
-                    return@launch
-                },
-            )
-            var finished: BuildEvent.Finished? = null
-            val log = BuildFailureLog()
-            container.buildService.build(request).collect { event ->
-                if (event is BuildEvent.Finished) finished = event
-                log.add(event)
-            }
-            val artifact = finished?.result?.takeIf { it.success }?.artifact
-            if (artifact == null) {
-                val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n" + container.strings.get(R.string.web_missing_library) else ""
-                _state.update { it.copy(webStatus = ExportStatus.Failed((container.strings.get(R.string.export_web_build_failed) + "\n" + log.summary()).trim() + hint)) }
-                return@launch
-            }
-
-            _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_packaging))) }
-            val name = WebExporter.fileName(current.name)
-            val result = withContext(Dispatchers.IO) {
-                container.webExporter.export(
-                    WebExportRequest(
-                        wasm = artifact.file,
-                        title = settings.appName,
-                        programName = name,
-                        arguments = current.config.runArguments,
-                        assetsDirectory = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
-                        outputDirectory = File(container.exportsDirectory, "${WebExporter.OUTPUT_FOLDER}/$name"),
-                        outputZip = File(container.exportsDirectory, "$name-web.zip"),
+            reportingErrors({ message -> _state.update { it.copy(webStatus = ExportStatus.Failed(message)) } }) {
+                if (packages.isNotEmpty() && !installWebPackages(packages)) return@launch
+                saveJob?.cancel()
+                val current = save() ?: project
+                // A separate build folder, so web and Android objects never overwrite each other.
+                // Android's curses libraries give way to the web curses (WasiToolchain.webCurses).
+                val webProject = current.copy(
+                    buildRoot = File(current.buildDirectory, WebExporter.OUTPUT_FOLDER),
+                    config = current.config.copy(
+                        buildSystem = BuildSystemKind.SINGLE,
+                        linkerFlags = wasi.webLinkerFlags(current.config.linkerFlags),
                     ),
                 )
-            }
-            _state.update {
-                when (result) {
-                    is Outcome.Success -> it.copy(webStatus = ExportStatus.Done(result.value.zip), webPage = result.value.page)
-                    is Outcome.Failure -> it.copy(webStatus = ExportStatus.Failed(result.error.message))
+                _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_compiling))) }
+                val dependencies = withContext(Dispatchers.IO) {
+                    val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
+                    runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
+                }
+                val request = BuildRequest(
+                    project = webProject,
+                    toolchain = wasi,
+                    buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG,
+                    dependencies = dependencies.getOrElse { error ->
+                        _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_prepare_failed, error.message))) }
+                        return@launch
+                    },
+                )
+                var finished: BuildEvent.Finished? = null
+                val log = BuildFailureLog()
+                container.buildService.build(request).collect { event ->
+                    if (event is BuildEvent.Finished) finished = event
+                    log.add(event)
+                }
+                val artifact = finished?.result?.takeIf { it.success }?.artifact
+                if (artifact == null) {
+                    val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n" + container.strings.get(R.string.web_missing_library) else ""
+                    _state.update { it.copy(webStatus = ExportStatus.Failed((container.strings.get(R.string.export_web_build_failed) + "\n" + log.summary()).trim() + hint)) }
+                    return@launch
+                }
+
+                _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_packaging))) }
+                val name = WebExporter.fileName(current.name)
+                val result = withContext(Dispatchers.IO) {
+                    container.webExporter.export(
+                        WebExportRequest(
+                            wasm = artifact.file,
+                            title = settings.appName,
+                            programName = name,
+                            arguments = current.config.runArguments,
+                            assetsDirectory = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
+                            outputDirectory = File(container.exportsDirectory, "${WebExporter.OUTPUT_FOLDER}/$name"),
+                            outputZip = File(container.exportsDirectory, "$name-web.zip"),
+                        ),
+                    )
+                }
+                _state.update {
+                    when (result) {
+                        is Outcome.Success -> it.copy(webStatus = ExportStatus.Done(result.value.zip), webPage = result.value.page)
+                        is Outcome.Failure -> it.copy(webStatus = ExportStatus.Failed(result.error.message))
+                    }
                 }
             }
         }
@@ -495,7 +519,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
      * the 72 dp area that is always visible.
      */
     private fun iconForeground(file: File, fill: Boolean): ByteArray? {
-        val source = BitmapFactory.decodeFile(file.path) ?: return null
+        val source = decodeSampled({ file.inputStream() }, ICON_LAYER_PX) ?: return null
         val size = ICON_LAYER_PX
         val target = if (fill) size.toFloat() else size * 72f / 108f
         val scale = if (fill) {
@@ -515,6 +539,21 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         return ByteArrayOutputStream().also { layer.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
+    /**
+     * Decodes the image from [open] (called twice: size, then pixels) at a power-of-two
+     * fraction of its size that is still at least [minSide] px on its longer side. A camera
+     * photo decoded whole takes 50 MB or more and can run the app out of memory.
+     */
+    private fun decodeSampled(open: () -> InputStream?, minSide: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= minSide) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return open()?.use { BitmapFactory.decodeStream(it, null, options) }
+    }
+
     override fun onCleared() {
         // Keep edits made just before leaving the screen.
         if (saveJob?.isActive == true) {
@@ -524,6 +563,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     }
 
     private companion object {
+        const val TAG = "Export"
         const val ICON_FILE = "icon.png"
         const val ICON_SOURCE_MAX = 512f
         const val ICON_LAYER_PX = 432

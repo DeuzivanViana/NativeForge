@@ -45,7 +45,7 @@ class ProjectFilesTest {
         files.createFile("assets/img/a.txt")
         files.delete("assets")
         assertFalse(File(root, "assets").exists())
-        assertFalse(File(root, "src").listFiles()!!.any { it.name.endsWith(".nf-tmp") })
+        assertFalse(File(root, "src").listFiles()!!.any { it.name.endsWith(".nf-save") })
     }
 
     @Test

@@ -48,6 +48,7 @@
     <string name="build_log_step_failed">Step failed with exit code %1$d</string>
     <string name="build_log_succeeded">Build succeeded in %1$.1fs</string>
     <string name="build_log_failed">Build failed</string>
+    <string name="build_log_error">Build failed: %1$s</string>
     <string name="build_log_cancelled">Build cancelled</string>
     <string name="build_log_program_stopped">The program stopped:</string>
     <string name="build_log_see_program_log">Use More › Program log for the full log.</string>

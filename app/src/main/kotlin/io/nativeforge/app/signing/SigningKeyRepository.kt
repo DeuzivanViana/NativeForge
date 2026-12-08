@@ -179,12 +179,8 @@ class SigningKeyRepository(
 
     private fun writeIndex(entries: List<SavedKeystore>) {
         directory.mkdirs()
-        val temp = File(directory, "keystores.json.tmp")
-        temp.writeText(json.encodeToString(entries))
-        if (!temp.renameTo(indexFile)) {
-            indexFile.writeText(temp.readText())
-            temp.delete()
-        }
+        // Synced and renamed into place: a torn index would forget every saved key.
+        io.nativeforge.core.common.SafeFiles.writeTextAtomically(indexFile, json.encodeToString(entries))
         _keystores.value = entries
     }
 

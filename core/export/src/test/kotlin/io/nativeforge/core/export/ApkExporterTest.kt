@@ -219,4 +219,27 @@ class ApkExporterTest {
         val store = SigningKeyStore(File(temp, "reuse.p12"), "pw".toCharArray())
         assertEquals(store.loadOrCreate().certificate, store.loadOrCreate().certificate)
     }
+
+    @Test
+    fun `a failed export keeps the previous apk`() {
+        val program = File(temp, "libkeep.so").apply { writeText("program") }
+        val key = SigningKeyStore(File(temp, "keystore.p12"), "secret".toCharArray()).loadOrCreate()
+        val output = File(temp, "out/keep.apk")
+        fun export(signer: ApkSigningEngine) = ApkExporter(signer).export(
+            ExportRequest(
+                templateApk = templateApk(), outputApk = output,
+                settings = ExportSettings(appName = "Keep", packageId = "com.example.keep"),
+                binaries = listOf(AbiBinaries(Abi.ARM64_V8A, program, emptyList())),
+                runtime = RuntimeKind.NATIVE_ACTIVITY, signingKey = key,
+            ),
+        )
+        assertIs<Outcome.Success<File>>(export(ApkSigningEngine { unsigned, out, _, _, _ -> unsigned.copyTo(out, overwrite = true) }))
+        val good = output.readBytes()
+
+        // The signer writes half a file, then fails (a full disk).
+        val failed = export(ApkSigningEngine { _, out, _, _, _ -> out.writeText("half"); throw java.io.IOException("No space left") })
+        assertIs<Outcome.Failure>(failed)
+        assertTrue(good.contentEquals(output.readBytes()), "the earlier apk is untouched")
+        assertEquals(listOf("keep.apk"), output.parentFile.list()!!.filter { it.startsWith("keep") }, "no temporary file is left")
+    }
 }

@@ -10,6 +10,9 @@ import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplates
 import io.nativeforge.core.project.template.TemplateCategory
 import io.nativeforge.core.project.template.TemplateSources
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
@@ -236,4 +239,35 @@ class FileSystemProjectRepositoryTest {
     }
 
     private fun File.readTextOrEmpty() = if (isFile) readText() else ""
+
+    @Test
+    fun `a project that fails half way does not block its name`() = runBlocking<Unit> {
+        val broken = object : io.nativeforge.core.project.template.ProjectTemplate {
+            override val id = "broken"
+            override val displayName = "Broken"
+            override val description = ""
+            override val category = TemplateCategory.CONSOLE
+            override val runtime = RuntimeKind.CONSOLE
+            override val languages = listOf(Language.C)
+            // The second file needs a folder where the first one is a file: the write fails.
+            override fun generate(projectName: String, options: ProjectOptions) = io.nativeforge.core.project.template.GeneratedProject(
+                ProjectConfig(projectName),
+                linkedMapOf("src/main.c" to "int main(){}", "src/main.c/oops.c" to ""),
+            )
+        }
+        assertIs<Outcome.Failure>(repository.create("Halfway", broken))
+        assertTrue(!File(workspace, "Halfway").exists(), "the partial folder is removed")
+        assertIs<Outcome.Success<*>>(repository.create("Halfway", ProjectTemplates.all.first()))
+    }
+
+    @Test
+    fun `saving the configuration from two places at once never fails or leaves temporary files`() = runBlocking<Unit> {
+        val project = repository.create("Busy", ProjectTemplates.all.first()).getOrNull()!!
+        val results = (1..24).map { n ->
+            async(Dispatchers.IO) { repository.saveConfig(project, project.config.copy(runArguments = listOf("run$n"))) }
+        }.awaitAll()
+        assertTrue(results.all { it.isSuccess }, results.filterIsInstance<Outcome.Failure>().joinToString { it.error.message })
+        assertTrue(repository.reload(project).isSuccess)
+        assertEquals(emptyList(), project.root.list()!!.filter { it.contains(ProjectConfig.FILE_NAME) && it != ProjectConfig.FILE_NAME })
+    }
 }

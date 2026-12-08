@@ -29,6 +29,21 @@
   hanging clang-format times out, a failed download leaves no partial file, a cancelled clone
   (leaving the screen) cleans up, and the console survives display size, font size and language
   changes.
+* **Second audit: lost edits, stuck states and torn files.** Renaming a file open in the split
+  editor, a git pull or discard, and a delete that failed half way no longer throw away unsaved
+  edits; rename symbol edits background tabs in memory instead of overwriting them from disk.
+  Go to definition, search results and build errors move the caret once the file is really open.
+  A build or git operation that fails unexpectedly no longer leaves the Build button or the
+  Changes panel locked, a second tap no longer starts a second export or git operation, and a
+  quick double back no longer leaves a blank screen. Incremental builds rebuild after a failed
+  step with new flags; CMake without a target and a program path that names a folder are
+  reported instead of "run". Project settings, linked paths, the installed-packages list (now
+  shared safely with the `pkg` command), the signing key index and remote saves are written
+  atomically and synced; a failed export keeps the previous APK and a failed reinstall no longer
+  counts as installed. Large icons are decoded at a reduced size, a cut-short runtime template
+  copy no longer breaks every later export, a runaway search regex stops when cancelled, and
+  Stop during remote access start-up really stops the server. Git never creates real links,
+  even in a repository another tool set up with `core.symlinks=true`.
 
 ## 0.15.3 — library updates, new examples, tablets, export code as .zip
 

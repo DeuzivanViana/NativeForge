@@ -1,6 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.project.search.ProjectSearch
 import io.nativeforge.core.project.search.SearchMatch
 import io.nativeforge.core.project.search.SearchQuery
@@ -70,11 +71,10 @@ internal class WorkspaceSearch(private val host: WorkspaceHost) {
             controller.focus()
             return
         }
-        host.openFile(file, inSplit = controller === host.splitEditor)
         host.scope.launch {
-            delay(OPEN_SETTLE_MS)
-            host.focusedEditor.select(match.line, match.column, length)
-            host.focusedEditor.focus()
+            val shown = host.showFile(file, inSplit = controller === host.splitEditor) ?: return@launch
+            shown.select(match.line, match.column, length)
+            shown.focus()
         }
     }
 
@@ -131,7 +131,7 @@ internal class WorkspaceSearch(private val host: WorkspaceHost) {
                 val written = withContext(host.io) {
                     runCatching {
                         val (text, count) = ProjectSearch.replace(file.readText(), search.query, search.replacement)
-                        if (count > 0) file.writeText(text)
+                        if (count > 0) SafeFiles.writeTextAtomically(file, text)
                         text to count
                     }
                 }.getOrNull() ?: return null
@@ -149,8 +149,5 @@ internal class WorkspaceSearch(private val host: WorkspaceHost) {
 
     private companion object {
         const val DEBOUNCE_MS = 250L
-
-        /** Time for a newly opened file to reach the editor before the match is selected. */
-        const val OPEN_SETTLE_MS = 150L
     }
 }

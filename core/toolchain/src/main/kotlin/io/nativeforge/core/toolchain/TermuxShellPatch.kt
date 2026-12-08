@@ -96,14 +96,15 @@ object TermuxShellPatch {
         if (patch(bytes) == 0) return false
         // Write next to the original and rename, so a half-written binary is never left behind.
         val temp = File(file.parentFile, ".${file.name}.nfpatch")
-        temp.writeBytes(bytes)
-        temp.setExecutable(true, false)
-        temp.setReadable(true, false)
-        if (!temp.renameTo(file)) {
+        try {
+            temp.writeBytes(bytes)
+            temp.setExecutable(true, false)
+            temp.setReadable(true, false)
+            return temp.renameTo(file)
+        } finally {
+            // A full disk fails the write half-way: never leave a copy of cmake (15 MB) behind.
             temp.delete()
-            return false
         }
-        return true
     }
 
     /**

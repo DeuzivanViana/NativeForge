@@ -2,6 +2,8 @@ package io.nativeforge.app.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,38 +40,47 @@ fun NativeForgeNavHost(openRemote: Boolean = false, onRemoteOpened: () -> Unit =
     val projectArgument = listOf(navArgument("project") { type = NavType.StringType })
 
     NavHost(navController = navController, startDestination = Routes.HOME) {
-        composable(Routes.HOME) {
+        composable(Routes.HOME) { entry ->
             HomeScreen(
-                onOpenProject = { navController.navigate(Routes.workspace(it)) },
-                onOpenPackages = { navController.navigate(Routes.PACKAGES) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                onOpenRemote = { navController.navigate(Routes.REMOTE) },
+                onOpenProject = { entry.ifResumed { navController.navigate(Routes.workspace(it)) } },
+                onOpenPackages = { entry.ifResumed { navController.navigate(Routes.PACKAGES) } },
+                onOpenSettings = { entry.ifResumed { navController.navigate(Routes.SETTINGS) } },
+                onOpenRemote = { entry.ifResumed { navController.navigate(Routes.REMOTE) } },
             )
         }
-        composable(Routes.REMOTE) {
-            io.nativeforge.app.ui.remote.RemoteAccessScreen(onBack = navController::popBackStack)
+        composable(Routes.REMOTE) { entry ->
+            io.nativeforge.app.ui.remote.RemoteAccessScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
-        composable(Routes.PACKAGES) {
-            PackagesScreen(onBack = navController::popBackStack)
+        composable(Routes.PACKAGES) { entry ->
+            PackagesScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
-        composable(Routes.SETTINGS) {
-            SettingsScreen(onBack = navController::popBackStack)
+        composable(Routes.SETTINGS) { entry ->
+            SettingsScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
         composable(Routes.WORKSPACE, arguments = projectArgument) { entry ->
             val project = entry.arguments?.getString("project").orEmpty()
             WorkspaceScreen(
                 projectName = project,
-                onBack = { navController.popBackStack() },
-                onOpenPackages = { navController.navigate(Routes.PACKAGES) },
-                onExport = { navController.navigate(Routes.export(project)) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onOpenPackages = { entry.ifResumed { navController.navigate(Routes.PACKAGES) } },
+                onExport = { entry.ifResumed { navController.navigate(Routes.export(project)) } },
+                onOpenSettings = { entry.ifResumed { navController.navigate(Routes.SETTINGS) } },
             )
         }
         composable(Routes.EXPORT, arguments = projectArgument) { entry ->
             ExportScreen(
                 projectName = entry.arguments?.getString("project").orEmpty(),
-                onBack = { navController.popBackStack() },
+                onBack = { entry.ifResumed { navController.popBackStack() } },
             )
         }
     }
+}
+
+/**
+ * Runs [action] only while this screen is the one on top. A quick second tap lands while the
+ * first navigation is still animating: a second "back" would pop the home screen too and leave
+ * a blank window, a second "open" would stack the same screen twice.
+ */
+private inline fun NavBackStackEntry.ifResumed(action: () -> Unit) {
+    if (lifecycle.currentState == Lifecycle.State.RESUMED) action()
 }

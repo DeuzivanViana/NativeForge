@@ -106,7 +106,9 @@ class BuildExecutor(
 
         success = success && diagnostics.none { it.severity == Severity.ERROR }
         var artifact = plan.artifact
-        if (success && !artifact.file.exists()) {
+        // isFile, not exists(): a configured path that names a folder (a CMake build without a
+        // target named the build folder itself) is no program, so the newest program is looked for.
+        if (success && !artifact.file.isFile) {
             val found = plan.artifactSearchRoot?.let { ArtifactLocator.newest(it, artifact.kind, start) }
             if (found != null) {
                 artifact = artifact.copy(file = found)

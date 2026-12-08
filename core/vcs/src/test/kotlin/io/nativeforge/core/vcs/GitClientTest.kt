@@ -167,4 +167,16 @@ class GitClientTest {
         assertEquals("build/\n", File(dir, ".gitignore").readText())
         assertTrue(Git.open(dir).use { it.repository.branch } == "main")
     }
+
+    @Test
+    fun `a repository made by another git tool never gets real links from a checkout`() {
+        // upstream() is a stock repository: no core.symlinks=false in its config.
+        val dir = upstream()
+        val link = File(dir, "escape")
+        Files.delete(link.toPath())
+        client.discard(dir, "escape")
+        assertTrue(link.exists() && !Files.isSymbolicLink(link.toPath()), "restored as a plain file")
+        assertEquals("/etc/hostname", link.readText())
+        assertFalse(File(dir, ".git/config").readText().contains("symlinks = false"), "the repository's config is left as it was")
+    }
 }

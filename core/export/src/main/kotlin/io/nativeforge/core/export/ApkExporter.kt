@@ -18,6 +18,8 @@ import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.runtime.LaunchSpec
 import io.nativeforge.core.toolchain.Abi
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -92,14 +94,19 @@ class ApkExporter(
         return outcomeOf(errorFactory = { NfError.Io("Export failed: ${it.message}", it) }) {
             request.outputApk.parentFile?.mkdirs()
             val unsigned = File(request.outputApk.path + ".unsigned")
+            // Signed next to the output and moved over it at the end: a failed export (a full
+            // disk, a signer error) leaves the APK of the previous export as it was.
+            val signed = File(request.outputApk.path + ".signing")
             try {
                 if (bundle) assembleBundle(trimmed, unsigned) else assemble(trimmed, unsigned)
                 signingEngine.sign(
-                    unsigned, request.outputApk, request.signingKey, MIN_SDK,
+                    unsigned, signed, request.signingKey, MIN_SDK,
                     if (bundle) SignatureScheme.JAR else SignatureScheme.APK,
                 )
+                Files.move(signed.toPath(), request.outputApk.toPath(), StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 unsigned.delete()
+                signed.delete()
             }
             request.outputApk
         }
@@ -223,7 +230,7 @@ class ApkExporter(
             // Links are skipped: a link could pull private app files into a shared APK.
             SafeFiles.regularFiles(root).forEach { file ->
                 val relative = file.relativeTo(root).invariantSeparatorsPath
-                out.putBytes("$assetsPrefix$BUNDLED_ASSETS_DIR/$relative", file.readBytes(), false, written)
+                out.putFile("$assetsPrefix$BUNDLED_ASSETS_DIR/$relative", file, false, written)
             }
         }
         out.putBytes(
@@ -267,8 +274,33 @@ class ApkExporter(
             upper.endsWith(".DSA") || upper.endsWith(".EC")
     }
 
-    private fun ZipOutputStream.putFile(name: String, file: File, stored: Boolean, written: MutableSet<String>) =
-        putBytes(name, file.readBytes(), stored, written)
+    /**
+     * Streams [file] into the archive. Never read whole: a project's assets (videos, sound
+     * banks) or a debug build of a big library can take hundreds of MB, more than the app's heap.
+     */
+    private fun ZipOutputStream.putFile(name: String, file: File, stored: Boolean, written: MutableSet<String>) {
+        if (!written.add(name)) return
+        val entry = ZipEntry(name)
+        if (stored) {
+            // A stored entry needs its size and CRC before its data: one pass to compute them.
+            val crc = CRC32()
+            file.inputStream().use { input ->
+                val buffer = ByteArray(COPY_BUFFER)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    crc.update(buffer, 0, count)
+                }
+            }
+            entry.method = ZipEntry.STORED
+            entry.size = file.length()
+            entry.compressedSize = file.length()
+            entry.crc = crc.value
+        }
+        putNextEntry(entry)
+        file.inputStream().use { it.copyTo(this, COPY_BUFFER) }
+        closeEntry()
+    }
 
     /** Writes an entry unless one with that name was already written (first one wins). */
     private fun ZipOutputStream.putBytes(name: String, bytes: ByteArray, stored: Boolean, written: MutableSet<String>) {
@@ -307,5 +339,7 @@ class ApkExporter(
         const val BUNDLE_NATIVE_TARGETING = "base/native.pb"
 
         private val DEX_FILE = Regex("classes\\d*\\.dex")
+
+        private const val COPY_BUFFER = 64 * 1024
     }
 }
