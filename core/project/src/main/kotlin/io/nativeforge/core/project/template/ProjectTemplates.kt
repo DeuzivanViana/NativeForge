@@ -470,7 +470,7 @@ object ProjectTemplates {
         SimpleTemplate(
             id = "sdl3-tagshell",
             displayName = "NFC toolkit (TagShell)",
-            description = "SDL3 + JNI: read, write, edit, copy, lock and password-protect NFC tags, hacker style.",
+            description = "SDL3 + JNI: read, write, edit, copy, lock and password-protect NFC tags, read bank cards (EMV), hacker style.",
             details = "A full NFC tool with a green terminal look, animations and synthesized sound effects. READ shows " +
                 "the tag type, technologies, serial number, ATQA/SAK, the NXP originality signature (checked with " +
                 "ECDSA), password protection, memory, NDEF size and every record (open, details with hex, copy). " +
@@ -487,7 +487,7 @@ object ProjectTemplates {
             packages = listOf("sdl3", "stb"),
             exportPermissions = AppPermission.NFC.androidNames,
             sources = {
-                listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
+                listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc", "emv").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
                     ("include/tagshell.h" to TemplateResources.read("sdl3-tagshell/tagshell.h"))
             },
         ),

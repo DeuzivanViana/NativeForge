@@ -55,7 +55,7 @@ typedef struct {
 
 /* Menus */
 enum { MENU_ROW, MENU_RECORD, MENU_OPTIONS, MENU_ITEM, MENU_ERASE, MENU_VIRTUAL_RESET };
-enum { M_COPY, M_OPEN, M_DETAILS, M_EDIT, M_EDIT_ALL, M_UP, M_DOWN, M_DUPLICATE, M_DELETE, M_LOAD, M_CLEAR, M_PASSWORD, M_NO_PASSWORD, M_YES, M_CANCEL };
+enum { M_COPY, M_REVEAL, M_OPEN, M_DETAILS, M_EDIT, M_EDIT_ALL, M_UP, M_DOWN, M_DUPLICATE, M_DELETE, M_LOAD, M_CLEAR, M_PASSWORD, M_NO_PASSWORD, M_YES, M_CANCEL };
 
 typedef struct {
     int code, icon;
@@ -782,6 +782,12 @@ static void menu_choose(int code)
                 toast("copied");
             }
             if (code == M_DETAILS && arg < app.view.row_count) show_details(app.view.rows[arg].key, app.view.rows[arg].value);
+            if (code == M_REVEAL && arg == app.view.card_row) {
+                /* Masked by default, so a screenshot or someone looking over a shoulder gets nothing. */
+                InfoRow *r = &app.view.rows[arg];
+                bool shown = SDL_strcmp(r->value, app.view.card_number) == 0;
+                SDL_strlcpy(r->value, shown ? app.view.card_masked : app.view.card_number, sizeof r->value);
+            }
             break;
         case MENU_RECORD: {
             if (arg >= app.view.record_count) break;
@@ -2047,6 +2053,10 @@ static void do_action(int action, int arg)
         case A_ROW:
             if (arg < app.view.row_count) {
                 menu_begin(MENU_ROW, arg, app.view.rows[arg].key);
+                if (arg == app.view.card_row && app.view.card_number[0]) {
+                    bool shown = SDL_strcmp(app.view.rows[arg].value, app.view.card_number) == 0;
+                    menu_add(M_REVEAL, ICON_EYE, shown ? "Hide the card number" : "Show the full card number", COL_AMBER);
+                }
                 menu_add(M_COPY, ICON_COPY, "Copy to clipboard", COL_GREEN);
                 menu_add(M_DETAILS, ICON_EYE, "View in full", COL_GREEN);
                 menu_add(M_CANCEL, ICON_CROSS, "Cancel", COL_DIM);

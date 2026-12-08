@@ -1,5 +1,14 @@
 # Roadmap
 
+## Unreleased
+
+* **TagShell** reads contactless bank cards (EMV): the payment applications (PPSE, or the
+  well-known AIDs on older cards), card number (masked until asked), expiry and start dates,
+  cardholder name, issuer country, PIN tries left, the card's transaction counter and, when the
+  card keeps one, its log of recent purchases (date, amount, currency, merchant). Only public
+  data: no PIN, CVV or keys. Also fixes a crash on the first real tag (a JNI array used after
+  it was deleted).
+
 ## 0.15.3 — library updates, new examples, tablets, export code as .zip
 
 * New **NFC toolkit (TagShell)** example in C (SDL3 + JNI + stb_image), split into seven files:

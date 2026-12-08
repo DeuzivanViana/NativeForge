@@ -925,6 +925,79 @@ static void read_type2(const Uint8 *password)
 }
 
 #ifdef __ANDROID__
+/* emv.c talks to the card through this: every APDU shows in the trace. */
+static int emv_send(void *user, const Uint8 *command, int length, Uint8 *answer, int max)
+{
+    (void)user;
+    if (link.lost || quit_requested()) return -1;
+    return exchange(TECH_ISODEP, NULL, command, length, answer, max);
+}
+
+/* Bank cards: the payment application's public data (emv.c), as rows. */
+static void read_payment_card(void)
+{
+    TagInfo *in = &scratch;
+    static EmvCard card;
+    /* A card computes during GET PROCESSING OPTIONS: give it more than Android's default time. */
+    jmethodID set_timeout = link_connect(TECH_ISODEP) ? tech_method(TECH_ISODEP, "setTimeout", "(I)V") : NULL;
+    if (set_timeout) {
+        (*link.env)->CallVoidMethod(link.env, link.tech[TECH_ISODEP], set_timeout, 3000);
+        caught();
+    }
+    set_step(0.3f, "payment card? SELECT 2PAY.SYS.DDF01");
+    trace(INK_HEAD, "##", "EMV: looking for a payment application");
+    if (!emv_read(emv_send, NULL, &card)) {
+        row(ICON_WARN, INK_WARN, "Payment card", "The card left before the end: hold it flat and still");
+        return;
+    }
+    if (!card.answered) {
+        trace(INK_DIM, "EMV", "%s", card.note);
+        return;
+    }
+    set_step(0.9f, "payment card read");
+    SDL_snprintf(in->chip, sizeof in->chip, "Payment card (%s)", card.brand);
+    char apps[200] = "";
+    for (int i = 0; i < card.app_count; i++) {
+        char one[96];
+        SDL_snprintf(one, sizeof one, "%s%s (%s)", i ? ", " : "", card.apps[i].label, card.apps[i].aid);
+        SDL_strlcat(apps, one, sizeof apps);
+    }
+    row(ICON_CARD, INK_HEAD, "Payment application", "%s", apps);
+    if (card.pan[0]) {
+        emv_group_pan(card.pan, false, in->card_number, sizeof in->card_number);
+        emv_group_pan(card.pan, true, in->card_masked, sizeof in->card_masked);
+        in->card_row = in->row_count;
+        row(ICON_CARD, INK_HEAD, "Card number", "%s", in->card_masked);
+        trace(INK_OK, "PAN", "%s (tap the row in READ to show it)", in->card_masked);
+    }
+    if (SDL_strlen(card.expiry) == 4) {
+        int yy = (card.expiry[0] - '0') * 10 + (card.expiry[1] - '0'), mm = (card.expiry[2] - '0') * 10 + (card.expiry[3] - '0');
+        SDL_Time now_ns = 0;
+        SDL_DateTime now;
+        bool expired = false;
+        if (SDL_GetCurrentTime(&now_ns) && SDL_TimeToDateTime(now_ns, &now, true)) expired = 2000 + yy < now.year || (2000 + yy == now.year && mm < now.month);
+        row(ICON_INFO, expired ? INK_WARN : INK_TEXT, "Expires", "%02d/20%02d%s", mm, yy, expired ? " (expired)" : "");
+    }
+    if (SDL_strlen(card.effective) == 4) row(ICON_INFO, INK_DIM, "Valid from", "%.2s/20%.2s", card.effective + 2, card.effective);
+    if (card.name[0]) row(ICON_CONTACT, INK_TEXT, "Cardholder", "%s", card.name);
+    if (card.country >= 0) {
+        const char *country = emv_country(card.country);
+        row(ICON_GEO, INK_TEXT, "Issuer country", "%s (%03d)", country ? country : "code", card.country);
+    }
+    if (card.pin_tries >= 0) row(ICON_LOCK, card.pin_tries == 0 ? INK_ERR : INK_TEXT, "PIN tries left", "%d%s", card.pin_tries, card.pin_tries == 0 ? ": PIN blocked, ask the bank" : "");
+    if (card.atc >= 0) row(ICON_INFO, INK_TEXT, "Transactions made", "%d (the card's own counter)", card.atc);
+    if (card.log_offered > 0) row(ICON_MEMORY, INK_TEXT, "Transaction log", "%d recent of %d slots", card.log_count, card.log_offered);
+    else row(ICON_MEMORY, INK_DIM, "Transaction log", "Not kept by this card");
+    for (int i = 0; i < card.log_count; i++) {
+        char key[24];
+        SDL_snprintf(key, sizeof key, "Purchase %d", i + 1);
+        row(ICON_RAW, INK_TEXT, key, "%s", card.log[i]);
+        trace(INK_TEXT, "LOG", "%s", card.log[i]);
+    }
+    if (card.note[0]) row(ICON_INFO, INK_DIM, "Note", "%s", card.note);
+    row(ICON_SHIELD, INK_DIM, "Safety", "No PIN, CVV or keys here: this data cannot pay");
+}
+
 /* Other tags: what Android's classes tell, NDEF through the Ndef class. */
 static void read_android_other(void)
 {
@@ -939,6 +1012,7 @@ static void read_android_other(void)
         int max = tech_int(TECH_ISODEP, "getMaxTransceiveLength", "()I");
         if (max > 0) row(ICON_INFO, INK_DIM, "Max frame", "%d bytes%s", max, tech_int(TECH_ISODEP, "isExtendedLengthApduSupported", "()Z") == 1 ? ", extended APDUs" : "");
         if (in->chip[0] == '\0') SDL_strlcpy(in->chip, "ISO 14443-4 smart card", sizeof in->chip);
+        read_payment_card();
     }
     if (link.techs[TECH_NFCV]) {
         row(ICON_INFO, INK_TEXT, "DSFID", "0x%02X", tech_int(TECH_NFCV, "getDsfId", "()B"));
@@ -1059,6 +1133,7 @@ static bool read_tag(const Uint8 *password)
 {
     TagInfo *in = &scratch;
     SDL_zerop(in);
+    in->card_row = -1;
     in->is_virtual = link.is_virtual;
     char hex[64];
     set_step(0.05f, "identifying the tag");
