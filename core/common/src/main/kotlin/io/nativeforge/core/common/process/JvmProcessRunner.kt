@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import java.io.InputStream
+import java.util.concurrent.TimeUnit
 
 /**
  * [ProcessRunner] backed by [ProcessBuilder]; works on both the JVM and Android.
@@ -21,6 +22,8 @@ import java.io.InputStream
 class JvmProcessRunner(
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val priority: () -> Int = { Thread.NORM_PRIORITY },
+    /** How long a cancelled process gets to end after SIGTERM before it is killed. */
+    private val stopGraceMillis: Long = STOP_GRACE_MILLIS,
 ) : ProcessRunner {
 
     override fun run(spec: ProcessSpec): Flow<ProcessEvent> = channelFlow {
@@ -43,9 +46,7 @@ class JvmProcessRunner(
             channel.close()
         }
 
-        awaitClose {
-            if (process.isAlive) process.destroyForcibly()
-        }
+        awaitClose { stop(process, stopGraceMillis) }
     }.flowOn(dispatcher)
 
     /** Starts the process from a thread of [priority] (a short-lived one, so pool threads keep theirs). */
@@ -62,10 +63,28 @@ class JvmProcessRunner(
     }
 
     private suspend fun pump(stream: InputStream, emit: suspend (String) -> Unit) {
-        val reader = stream.bufferedReader()
+        val reader = BoundedLineReader(stream.bufferedReader())
         while (true) {
             val line = runInterruptible { reader.readLine() } ?: break
             emit(line)
+        }
+    }
+
+    companion object {
+        const val STOP_GRACE_MILLIS = 2_000L
+
+        /**
+         * Ends a process that is no longer wanted. SIGTERM first: make, ninja and cmake catch it
+         * and stop the compilers they started, which a SIGKILL of the parent alone would leave
+         * running (orphaned clang processes kept the CPU busy after "Stop"). Whatever still runs
+         * after [graceMillis] is killed. Returns at once; the wait happens on a daemon thread.
+         */
+        fun stop(process: Process, graceMillis: Long = STOP_GRACE_MILLIS) {
+            if (!process.isAlive) return
+            process.destroy()
+            BackgroundThreads.start("nf-process-stop") {
+                if (!process.waitFor(graceMillis, TimeUnit.MILLISECONDS)) process.destroyForcibly()
+            }
         }
     }
 }

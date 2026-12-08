@@ -88,4 +88,20 @@ class ProjectFilesTest {
         File(src, "game/main.cpp").writeText("")
         assertEquals("main.cpp", ProjectFiles.defaultSourceFile(src)?.name)
     }
+
+    @Test
+    fun `default file search does not loop through linked folders`() {
+        val src = File(root, "looped").apply { mkdirs() }
+        // Two links back to the folder itself: following them is 2^depth paths.
+        val linked = runCatching {
+            Files.createSymbolicLink(File(src, "a").toPath(), src.toPath())
+            Files.createSymbolicLink(File(src, "b").toPath(), src.toPath())
+        }.isSuccess
+        if (!linked) return
+        val started = System.nanoTime()
+        assertNull(ProjectFiles.defaultSourceFile(src))
+        File(src, "main.c").writeText("")
+        assertEquals(File(src, "main.c"), ProjectFiles.defaultSourceFile(src))
+        assertTrue(System.nanoTime() - started < 5_000_000_000L)
+    }
 }

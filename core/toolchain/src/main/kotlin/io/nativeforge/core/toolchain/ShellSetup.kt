@@ -65,6 +65,7 @@ class ShellSetup(private val layout: ToolchainLayout) {
     private fun relocateTermuxFiles(dir: File) {
         val needle = ToolchainLayout.TERMUX_FILES
         dir.walkTopDown()
+            .onEnter { it == dir || !java.nio.file.Files.isSymbolicLink(it.toPath()) }
             .filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) && it.length() <= MAX_SCRIPT_SIZE }
             .forEach { file ->
                 val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@forEach

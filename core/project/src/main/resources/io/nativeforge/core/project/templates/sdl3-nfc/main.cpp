@@ -1020,7 +1020,7 @@ static void probeUltralight(Scan& s, const Tech& t) {
         const Bytes& v = *version;
         emit(Dim, "", format("vendor %02X %s, type %02X, subtype %02X, v%d.%d, storage %02X, protocol %02X", v[1], manufacturer(v[1]), v[2], v[3],
                              v[4], v[5], v[6], v[7]));
-        emit(Dim, "", format("user memory %s%d B", (v[6] & 1) ? "between " : "", 1 << (v[6] >> 1)));
+        emit(Dim, "", format("user memory %s%d B", (v[6] & 1) ? "between " : "", 1 << std::min(v[6] >> 1, 30)));
         for (const Type2Product& product : type2Products) {
             if (product.type == v[2] && product.storage == v[6]) {
                 name = product.name;
@@ -1123,7 +1123,7 @@ static void probeClassic(Scan& s, const Tech& t) {
             emit(Dim, "", format("block 0: UID %02X%02X%02X%02X BCC %02X (%s), maker data %02X %02X %02X..", data[0], data[1], data[2], data[3],
                                  data[4], bcc == data[4] ? "ok" : "bad", data[5], data[6], data[7]));
         }
-        if (data.size() == static_cast<size_t>(count) * 16) classicAccess(data.data() + data.size() - 16, sector);
+        if (data.size() >= 16 && data.size() == static_cast<size_t>(count) * 16) classicAccess(data.data() + data.size() - 16, sector);
     }
     emit(opened == sectors ? Ok : Text, "SUM", format("%d of %d sectors open with default keys", opened, sectors));
     if (opened > 0) emit(Dim, "", "key A always reads back as 00; so does key B unless the access bits allow");
@@ -1191,7 +1191,7 @@ static void desfireVersion(Scan& s, const Tech& t) {
     const char* family = h[1] == 0x01 ? "MIFARE DESFire" : h[1] == 0x02 ? "MIFARE Plus" : h[1] == 0x04 ? "NTAG (424 DNA?)" : h[1] == 0x08 ? "MIFARE DESFire Light" : "?";
     const char* version = h[1] != 0x01 ? "" : h[3] == 0x00 ? " EV0" : h[3] == 0x01 ? " EV1" : h[3] == 0x12 ? " EV2" : h[3] == 0x33 ? " EV3" : "";
     emit(Ok, "CHIP", format("%s%s, vendor %02X %s", family, version, h[0], manufacturer(h[0])));
-    emit(Dim, "", format("hw %d.%d, sw %d.%d, storage %s%d B, protocol %02X", h[3], h[4], (*sw2)[3], (*sw2)[4], (h[5] & 1) ? "> " : "", 1 << (h[5] >> 1), h[6]));
+    emit(Dim, "", format("hw %d.%d, sw %d.%d, storage %s%d B, protocol %02X", h[3], h[4], (*sw2)[3], (*sw2)[4], (h[5] & 1) ? "> " : "", 1 << std::min(h[5] >> 1, 30), h[6]));
     if (last && last->size() == 16 && sw == 0x9100) {
         const Bytes& l = *last;
         emit(Dim, "", format("produced week %02X of 20%02X (BCD), batch ", l[12], l[13]) + hex(l.data() + 7, 5, 0));

@@ -270,7 +270,7 @@ class PackageManager(
             val pkg = database.get(name) ?: return@withLock Outcome.Failure(NfError.NotFound("$name is not installed"))
             val root = File(pkg.root)
             pkg.files.sortedByDescending { it.length }.forEach { File(root, it).delete() }
-            if (pkg.info.target == InstallTarget.ISOLATED) root.deleteRecursively()
+            if (pkg.info.target == InstallTarget.ISOLATED) SafeFiles.deleteTree(root) // packages hold links: never follow them out
             database.remove(name)
             _installed.value = database.all()
             Outcome.Success(Unit)
@@ -321,7 +321,7 @@ class PackageManager(
     private fun extract(pkg: PackageInfo, archive: File) {
         val root = installRoot(pkg)
         // A reinstall of an isolated package starts from an empty directory.
-        if (pkg.target == InstallTarget.ISOLATED && database.get(pkg.name) != null) root.deleteRecursively()
+        if (pkg.target == InstallTarget.ISOLATED && database.get(pkg.name) != null) SafeFiles.deleteTree(root)
         val strip = pkg.stripPrefix.trim('/').let { if (it.isEmpty()) "" else "$it/" }
         val files = extractor.extract(archive, pkg.format, root) { path ->
             when {

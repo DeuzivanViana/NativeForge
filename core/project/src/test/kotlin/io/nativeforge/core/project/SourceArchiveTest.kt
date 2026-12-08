@@ -94,4 +94,20 @@ class SourceArchiveTest {
         assertTrue(names.all { it.startsWith("_evil/") }, names.toString())
         assertFalse(names.any { ".." in it })
     }
+
+    @Test
+    fun `backslashes and control characters in file names cannot climb out on Windows`() {
+        file("""..\..\evil.bat""", "x")
+        file("ok/a\u0007b.c", "y")
+        file("a_b", "1")
+        file("a\\b", "2")
+        val out = ByteArrayOutputStream()
+        SourceArchive.write(root, "P", out)
+        val names = unzip(out.toByteArray()).keys
+        assertTrue(names.none { '\\' in it || it.any { c -> c < ' ' } }, names.toString())
+        assertTrue("P/.._.._evil.bat" in names, names.toString())
+        assertTrue("P/ok/a_b.c" in names, names.toString())
+        // "a\\b" and "a_b" clean to the same name: both stay in the archive.
+        assertEquals(2, names.count { it.startsWith("P/a_b") })
+    }
 }

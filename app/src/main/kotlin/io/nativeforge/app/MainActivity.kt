@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openRemote.value = savedInstanceState == null && intent?.getBooleanExtra(EXTRA_OPEN_REMOTE, false) == true
+        openRemote.value = savedInstanceState == null && wantsRemote(intent)
         val settingsRepository = (application as NativeForgeApplication).container.settings
         applySystemBars(settingsRepository.settings.value.appTheme.palette.isDark)
         setContent {
@@ -39,8 +39,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_REMOTE, false)) openRemote.value = true
+        if (wantsRemote(intent)) openRemote.value = true
     }
+
+    /**
+     * True when the remote access notification opened the app. This activity is exported (it is
+     * the launcher entry), so any app can start it with any extras: one that cannot be
+     * unparcelled (a class this app does not have) throws from getBooleanExtra and would crash
+     * the IDE. Such an intent simply opens the app.
+     */
+    private fun wantsRemote(intent: android.content.Intent?): Boolean =
+        try {
+            intent?.getBooleanExtra(EXTRA_OPEN_REMOTE, false) == true
+        } catch (e: RuntimeException) {
+            android.util.Log.w("MainActivity", "Ignoring unreadable intent extras", e)
+            false
+        }
 
     /** Physical keyboard shortcuts (Ctrl+S, F5...) reach the workspace before the editor view. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =

@@ -282,9 +282,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val dir = File(container.exportsDirectory, "source")
-                    SafeFiles.deleteTree(dir)
-                    dir.mkdirs()
+                    // Each share gets its own folder: the app that receives a zip may read it minutes
+                    // later (a mail draft), and a second share must not delete it under its feet.
+                    val parent = File(container.exportsDirectory, "source")
+                    val now = System.currentTimeMillis()
+                    parent.listFiles().orEmpty()
+                        .filter { now - it.lastModified() > SHARED_ZIP_LIFETIME_MS }
+                        .forEach { SafeFiles.deleteTree(it) }
+                    val dir = File(parent, "$now-${java.util.UUID.randomUUID().toString().take(8)}").apply { mkdirs() }
                     File(dir, SourceArchive.fileName(project)).also { zip -> zip.outputStream().use { SourceArchive.write(project, it) } }
                 }
             }
@@ -343,4 +348,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     fun showMessage(text: String) = _state.update { it.copy(message = text) }
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    private companion object {
+        /** Shared source archives older than this are removed at the next share. */
+        const val SHARED_ZIP_LIFETIME_MS = 60L * 60 * 1000
+    }
 }

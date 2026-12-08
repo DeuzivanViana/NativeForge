@@ -141,4 +141,20 @@ class PackageManagerInstalledTest {
         assertEquals(listOf("liba"), manager.installed.value.map { it.info.name })
         assertEquals(listOf("liba"), manager.nativeDependencies(listOf("liba", "libb")).map { it.name })
     }
+
+    @Test
+    fun `uninstalling a package removes its links without emptying what they point to`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("liba")).toList().last())
+        val outside = File(root, "shared-prefix/include").apply { mkdirs() }
+        val kept = File(outside, "other-package.h").apply { writeText("keep me") }
+        val packageRoot = File(root, "android-libs/liba")
+        // Termux packages ship folder links like this one (into the shared prefix).
+        val linked = runCatching { Files.createSymbolicLink(File(packageRoot, "share").toPath(), outside.toPath()) }.isSuccess
+        if (!linked) return@runBlocking
+
+        assertIs<io.nativeforge.core.common.Outcome.Success<Unit>>(manager.uninstall("liba"))
+        assertTrue(!packageRoot.exists())
+        assertTrue(kept.isFile, "the link was followed and the shared prefix emptied")
+    }
 }
