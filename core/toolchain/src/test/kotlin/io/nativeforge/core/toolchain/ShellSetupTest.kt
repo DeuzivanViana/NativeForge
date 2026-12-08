@@ -37,6 +37,17 @@ class ShellSetupTest {
     }
 
     @Test
+    fun `prepare stops bash from reading Termux's bashrc`() {
+        val termuxBashrc = "/data/data/com.termux/files/usr/etc/bash.bashrc"
+        setup.bash.parentFile.mkdirs()
+        setup.bash.writeBytes(byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()) + "$termuxBashrc\u0000".toByteArray())
+        setup.prepare()
+        val text = setup.bash.readBytes().decodeToString()
+        assertFalse(termuxBashrc in text)
+        assertTrue(TermuxShellPatch.bashrcReplacement in text)
+    }
+
+    @Test
     fun `pkg replaces a script or symlink installed by a Termux package`() {
         layout.binDir.mkdirs()
         File(layout.binDir, "termux-pkg").writeText("#!/bin/sh\napt \"\$@\"\n")

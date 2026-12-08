@@ -9,7 +9,10 @@ import java.io.File
  * system-wide files (`etc/profile`, `etc/bash.bashrc`, `etc/inputrc`, `share/terminfo`)
  * would never be found here. Bash is started with `--rcfile` pointing at [bashrc], which
  * sources the relocated copies of those files, and [ClangToolchain.environment] points
- * readline and ncurses at theirs (`INPUTRC`, `TERMINFO`).
+ * readline and ncurses at theirs (`INPUTRC`, `TERMINFO`). Bash also reads Termux's
+ * `etc/bash.bashrc` path on its own, even with `--rcfile`; [prepare] rewrites that path in the
+ * binary (see [TermuxShellPatch]), because it fails with "Permission denied" when Termux is
+ * installed on the device.
  *
  * Termux's own `pkg` and `apt` need dpkg and Termux's prefix; [pkgScript] replaces them
  * with a front end to NativeForge's package manager, run with `app_process` from the app's
@@ -38,6 +41,8 @@ class ShellSetup(private val layout: ToolchainLayout) {
         writeIfChanged(shrc, SHRC, executable = false)
         writeIfChanged(pkgScript, PKG_SCRIPT, executable = true)
         writeIfChanged(aptScript, APT_SCRIPT, executable = true)
+        // Only reads bash again after a package update changed it.
+        if (bash.isFile) runCatching { TermuxShellPatch.patchFiles(listOf(bash), bashPatchStamp) }
         // Only scripts from 0.11.0 need it (installs relocate everything since 0.11.1): walk
         // `etc` once, not every time a terminal opens.
         if (!relocatedMarker.isFile) {
@@ -45,6 +50,8 @@ class ShellSetup(private val layout: ToolchainLayout) {
             runCatching { relocatedMarker.writeText("1\n") }
         }
     }
+
+    private val bashPatchStamp: File get() = File(layout.prefix, "libexec/nativeforge/bash-patch.txt")
 
     /** Written after [relocateTermuxFiles] went through `etc` once. */
     private val relocatedMarker: File get() = File(layout.prefix, "etc/nativeforge/termux-files-relocated")
