@@ -79,10 +79,13 @@ class ProjectFiles(root: File, private val hiddenDirectories: Set<File> = emptyS
         }
         val parent = file.parentFile
         if (!parent.isDirectory && !parent.mkdirs()) throw FileAccessException(500, "Could not create the folder")
-        val tmp = File(parent, ".${file.name}.${System.nanoTime()}.nf-tmp")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(file)) {
-            tmp.copyTo(file, overwrite = true)
+        // The suffix the explorer's watcher ignores (ProjectWatcher.SAVE_SUFFIX).
+        val tmp = File(parent, ".${file.name}.${System.nanoTime()}.nf-save")
+        try {
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
+        } finally {
+            // A full disk fails the write half-way: the partial copy must not stay in the project.
             tmp.delete()
         }
         file.lastModified()

@@ -226,6 +226,11 @@ class GitClient(private val homeDir: File) {
             .setWorkTree(dir)
             .setMustExist(true)
             .build()
+        // Repositories the IDE created say core.symlinks=false, but one made by another tool (git
+        // in the terminal, a copied folder) usually says nothing, which JGit reads as true: a pull
+        // or a discard would then create real links, pointing anywhere (the app's signing keys).
+        // Set for this use only, never written to the repository's config.
+        repository.config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null, ConfigConstants.CONFIG_KEY_SYMLINKS, false)
         Git(repository).use(block)
     }
 
