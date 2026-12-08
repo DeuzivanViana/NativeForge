@@ -92,8 +92,9 @@ class ProjectWatcher(private val root: File, private val maxDirectories: Int = M
         fun isIgnored(root: Path, path: Path): Boolean {
             if (path == root) return false
             val relative = runCatching { root.relativize(path) }.getOrNull() ?: return true
-            if (relative.toString().startsWith("..")) return true
             val parts = relative.map { it.toString() }
+            // Outside the root; a file named "..notes" inside it is not.
+            if (parts.first() == "..") return true
             if (parts.first() == Project.BUILD_DIR) return true
             if (parts.any { it in ProjectTree.HIDDEN_NAMES }) return true
             return parts.last().endsWith(SAVE_SUFFIX)

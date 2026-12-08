@@ -294,4 +294,37 @@ class BuildSystemsTest {
         val single = project(ProjectConfig(name = "esc2", sourceDir = "../esc"), "src/main.c" to "int main(){}")
         kotlin.test.assertFailsWith<IllegalArgumentException> { SingleSourceBuildSystem().plan(BuildRequest(single, toolchain)) }
     }
+
+    @Test
+    fun `a step that failed after a flag change is not taken for up to date`() {
+        val project = project(ProjectConfig(name = "flags", language = Language.C), "src/main.c" to "int main(){}")
+        val system = SingleSourceBuildSystem()
+        val first = system.plan(BuildRequest(project, toolchain))
+        val objectFile = File(project.buildDirectory, "debug/obj/main.c.o").apply { writeText("obj") }
+        File(project.buildDirectory, "debug/obj/main.c.d").writeText("${objectFile.path}: ${project.root}/src/main.c\n")
+        first.artifact.file.writeText("elf")
+        val past = System.currentTimeMillis() - 10_000
+        File(project.root, "src/main.c").setLastModified(past)
+        objectFile.setLastModified(past + 1000)
+
+        // A new flag: everything is planned again, and the old outputs are gone before the steps run.
+        val changed = project.copy(config = project.config.copy(compilerFlags = listOf("-Werror")))
+        val second = system.plan(BuildRequest(changed, toolchain))
+        assertEquals(2, second.steps.size)
+        assertTrue(!objectFile.exists() && !first.artifact.file.exists(), "old outputs would pass for up to date")
+
+        // The compile failed (no output written): the next build tries again instead of linking old objects.
+        assertEquals(2, system.plan(BuildRequest(changed, toolchain)).steps.size)
+    }
+
+    @Test
+    fun `cmake without a target never names the build folder as the program`() {
+        val project = project(
+            ProjectConfig(name = "third", buildSystem = BuildSystemKind.CMAKE, cmakeTarget = ""),
+            "CMakeLists.txt" to "project(third)",
+        )
+        val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain))
+        assertEquals("third", plan.artifact.file.name)
+        assertEquals(project.buildDirectory(io.nativeforge.core.project.model.BuildType.DEBUG), plan.artifactSearchRoot)
+    }
 }

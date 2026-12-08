@@ -15,20 +15,32 @@ data class ElfDynamicInfo(val soname: String?, val needed: List<String>) {
         private const val DT_STRTAB = 5L
         private const val DT_SONAME = 14L
 
-        /** Reads a little-endian 32- or 64-bit ELF file; null when it is not one or is malformed. */
-        fun read(file: File): ElfDynamicInfo? = runCatching { parse(file.readBytes()) }.getOrNull()
+        /**
+         * Reads a little-endian 32- or 64-bit ELF file; null when it is not one or is malformed.
+         * The file is mapped, not read: only the headers and the dynamic section are touched, so
+         * a debug build of tens of MB (read when a program starts, on the main thread) costs
+         * neither the time nor the memory of a copy.
+         */
+        fun read(file: File): ElfDynamicInfo? = runCatching {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                parse(raf.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, raf.length()))
+            }
+        }.getOrNull()
 
-        fun parse(bytes: ByteArray): ElfDynamicInfo? {
-            if (bytes.size < 52 || bytes[0] != 0x7f.toByte() || bytes[1] != 'E'.code.toByte() ||
-                bytes[2] != 'L'.code.toByte() || bytes[3] != 'F'.code.toByte()
+        fun parse(bytes: ByteArray): ElfDynamicInfo? = parse(ByteBuffer.wrap(bytes))
+
+        private fun parse(data: ByteBuffer): ElfDynamicInfo? {
+            val size = data.limit()
+            if (size < 52 || data.get(0) != 0x7f.toByte() || data.get(1) != 'E'.code.toByte() ||
+                data.get(2) != 'L'.code.toByte() || data.get(3) != 'F'.code.toByte()
             ) return null
-            val is64 = when (bytes[4].toInt()) {
+            val is64 = when (data.get(4).toInt()) {
                 1 -> false
                 2 -> true
                 else -> return null
             }
-            if (bytes[5].toInt() != 1) return null // Android is little-endian only.
-            val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            if (data.get(5).toInt() != 1) return null // Android is little-endian only.
+            val buffer = data.order(ByteOrder.LITTLE_ENDIAN)
             fun word(offset: Long): Long = if (is64) buffer.getLong(offset.toInt()) else buffer.getInt(offset.toInt()).toLong() and 0xffffffffL
 
             val phoff = if (is64) buffer.getLong(0x20) else buffer.getInt(0x1C).toLong() and 0xffffffffL
@@ -71,8 +83,10 @@ data class ElfDynamicInfo(val soname: String?, val needed: List<String>) {
             fun string(index: Long): String {
                 val start = (strings + index).toInt()
                 var end = start
-                while (bytes[end] != 0.toByte()) end++
-                return String(bytes, start, end - start, Charsets.UTF_8)
+                while (buffer.get(end) != 0.toByte()) end++
+                val text = ByteArray(end - start)
+                for (i in text.indices) text[i] = buffer.get(start + i)
+                return String(text, Charsets.UTF_8)
             }
             return ElfDynamicInfo(soname?.let(::string), needed.map(::string))
         }

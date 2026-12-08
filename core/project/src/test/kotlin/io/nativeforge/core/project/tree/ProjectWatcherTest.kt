@@ -78,5 +78,7 @@ class ProjectWatcherTest {
         assertTrue(ProjectWatcher.isIgnored(base, base.resolve("src/.main.c.nf-save")))
         assertFalse(ProjectWatcher.isIgnored(base, base.resolve("src/build")))
         assertFalse(ProjectWatcher.isIgnored(base, base))
+        assertFalse(ProjectWatcher.isIgnored(base, base.resolve("..notes")), "a name starting with two dots is inside")
+        assertTrue(ProjectWatcher.isIgnored(base, base.resolve("../elsewhere")))
     }
 }

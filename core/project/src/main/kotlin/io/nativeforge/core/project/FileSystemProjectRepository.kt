@@ -92,6 +92,8 @@ class FileSystemProjectRepository(
                 trust?.trust(dir)
                 Project(dir, generated.config)
             }
+            // A half-written project (a full disk) would block its name without being listed.
+            if (created is Outcome.Failure) SafeFiles.deleteTree(dir)
             if (parent == null || created !is Outcome.Success) return@withContext created
             remember(dir.canonicalFile)
             readProject(dir.canonicalFile, ProjectLocation.EXTERNAL)
@@ -212,14 +214,9 @@ class FileSystemProjectRepository(
         ProjectJson.decodeFromString(LinkedProjects.serializer(), linkedProjectsFile.readText()).paths
     }.getOrDefault(emptyList())
 
+    /** Atomic: a torn list reads as empty, which would forget every opened folder. */
     private fun writeLinkedPaths(paths: List<String>) {
-        linkedProjectsFile.parentFile?.mkdirs()
-        val temp = File(linkedProjectsFile.path + ".tmp")
-        temp.writeText(ProjectJson.encodeToString(LinkedProjects.serializer(), LinkedProjects(paths.distinct())))
-        if (!temp.renameTo(linkedProjectsFile)) {
-            linkedProjectsFile.writeText(temp.readText())
-            temp.delete()
-        }
+        SafeFiles.writeTextAtomically(linkedProjectsFile, ProjectJson.encodeToString(LinkedProjects.serializer(), LinkedProjects(paths.distinct())))
     }
 
     /** Private build folder of an external project: readable name plus a hash of the path, so equal names never clash. */
@@ -243,15 +240,14 @@ class FileSystemProjectRepository(
             }
         }
 
+    /**
+     * Atomic, with a temporary file of its own per write: the export screen and the workspace
+     * can save the file at the same moment, and with one shared `.tmp` name the second rename
+     * failed and its fallback read a file that was already gone.
+     */
     private fun writeConfig(dir: File, config: ProjectConfig) {
         dir.mkdirs()
-        val target = File(dir, ProjectConfig.FILE_NAME)
-        val temp = File(dir, ProjectConfig.FILE_NAME + ".tmp")
-        temp.writeText(ProjectJson.encodeToString(ProjectConfig.serializer(), config))
-        if (!temp.renameTo(target)) {
-            target.writeText(temp.readText())
-            temp.delete()
-        }
+        SafeFiles.writeTextAtomically(File(dir, ProjectConfig.FILE_NAME), ProjectJson.encodeToString(ProjectConfig.serializer(), config))
     }
 }
 

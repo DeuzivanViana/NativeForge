@@ -157,4 +157,50 @@ class PackageManagerInstalledTest {
         assertTrue(!packageRoot.exists())
         assertTrue(kept.isFile, "the link was followed and the shared prefix emptied")
     }
+
+    @Test
+    fun `a reinstall whose archive cannot be unpacked no longer counts as installed`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("liba")).toList().last())
+
+        // Version 2 passes its checksum but is not the format it claims to be.
+        val broken = "not an xz archive".toByteArray()
+        val brokenHttp = object : HttpClient {
+            override suspend fun getBytes(url: String): ByteArray = throw IOException("not used")
+            override suspend fun download(url: String, destination: File, onProgress: (Long, Long?) -> Unit) {
+                destination.parentFile?.mkdirs()
+                destination.writeBytes(broken)
+            }
+        }
+        val newer = object : PackageSource {
+            override val id = "bundled"
+            override val displayName = "Bundled"
+            override suspend fun fetchIndex(abi: Abi) =
+                listOf(library("liba", sha256(broken)).copy(version = "2", format = ArchiveFormat.TAR_XZ))
+        }
+        val layout = ToolchainLayout(root)
+        val updater = PackageManager(listOf(newer), brokenHttp, layout, InstalledPackageDatabase(File(root, "installed.json")), Abi.ARM64_V8A)
+        updater.loadInstalled()
+        updater.refreshSource("bundled")
+        assertIs<InstallEvent.Failed>(updater.update(listOf("liba")).toList().last())
+
+        // Its folder is gone, so it must not look installed (and up to date) any more.
+        assertEquals(emptyList(), updater.installed.value.map { it.info.name })
+        assertTrue(!File(layout.androidLibrariesDir, "liba").exists())
+        assertEquals(emptyList(), File(layout.filesDir, "cache/packages").list().orEmpty().toList(), "no archive is left in the cache")
+    }
+
+    @Test
+    fun `two databases on one file keep each other's packages`() = runBlocking {
+        manager.refreshSource("bundled")
+        val file = File(root, "shared.json")
+        val app = InstalledPackageDatabase(file)
+        val terminal = InstalledPackageDatabase(file)
+        val pkg = manager.catalog.value.first { it.name == "liba" }
+        app.all()
+        terminal.put(io.nativeforge.core.packages.model.InstalledPackage(pkg, "/a", emptyList(), 1))
+        app.put(io.nativeforge.core.packages.model.InstalledPackage(pkg.copy(name = "other"), "/b", emptyList(), 2))
+        assertEquals(listOf("liba", "other"), InstalledPackageDatabase(file).all().map { it.info.name })
+        assertTrue(root.list()!!.none { it.endsWith(".tmp") || it.endsWith(".nf-save") }, "no temporary file is left")
+    }
 }

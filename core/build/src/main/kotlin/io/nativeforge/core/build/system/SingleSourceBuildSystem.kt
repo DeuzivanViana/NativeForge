@@ -230,10 +230,16 @@ class IncrementalChecker {
         return objects.all { it.isFile && it.lastModified() <= artifact.lastModified() }
     }
 
-    /** Stores [command] so the next build can compare it. Written before the step runs. */
+    /**
+     * Stores [command] so the next build can compare it, and removes the old [output]. Called
+     * before the step runs. The old output has to go: the command file already names the new
+     * command, so when the step fails (a new flag the compiler refuses, a library the linker
+     * cannot find), an old output left in place would pass for up to date on the next build,
+     * which would then link old objects or run the old program without a word.
+     */
     fun recordPending(output: File, command: List<String>) {
         output.parentFile?.mkdirs()
-        // A missing or stale output is detected by timestamp, so writing early is safe.
+        output.delete()
         commandFile(output).writeText(command.joinToString("\n"))
     }
 

@@ -88,7 +88,12 @@ object SafeFiles {
         // and an explicit save) must not write into the same temporary file.
         val temp = File(dir, ".${file.name}.${Thread.currentThread().id}-${System.nanoTime()}.nf-save")
         try {
-            temp.writeText(text)
+            // Synced before the rename: on f2fs and ext4 without auto_da_alloc, a power cut right
+            // after a rename of unsynced data can leave an empty file in place of both versions.
+            java.io.FileOutputStream(temp).use { out ->
+                out.write(text.toByteArray(Charsets.UTF_8))
+                out.fd.sync()
+            }
             if (file.canExecute()) temp.setExecutable(true, false)
             try {
                 Files.move(temp.toPath(), path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)

@@ -92,7 +92,7 @@ object ProjectSearch {
         for (file in searchableFiles(root)) {
             checkCancelled()
             val text = textOf(file) ?: runCatching { file.readText() }.getOrNull() ?: continue
-            val matches = find(text, regex, maxMatches - total)
+            val matches = find(text, regex, maxMatches - total, checkCancelled)
             if (matches.isEmpty()) continue
             files += FileMatches(file, file.relativeTo(root).path, matches)
             total += matches.size
@@ -101,12 +101,16 @@ object ProjectSearch {
         return SearchResult(files, total, truncated = false)
     }
 
-    /** Matches of [regex] in [text], at most [limit]. Empty matches are skipped. */
-    fun find(text: String, regex: Regex, limit: Int = MAX_MATCHES): List<SearchMatch> {
+    /**
+     * Matches of [regex] in [text], at most [limit]. Empty matches are skipped. [checkCancelled]
+     * is also called while the regex runs: a pattern such as `(a+)+$` can take exponential time
+     * on one line, and the search as you type starts a new search for every key.
+     */
+    fun find(text: String, regex: Regex, limit: Int = MAX_MATCHES, checkCancelled: () -> Unit = {}): List<SearchMatch> {
         if (limit <= 0) return emptyList()
         val lineStarts = lineStarts(text)
         val result = mutableListOf<SearchMatch>()
-        for (match in regex.findAll(text)) {
+        for (match in regex.findAll(CancellableText(text, checkCancelled))) {
             if (match.range.isEmpty()) continue
             val start = match.range.first
             val end = match.range.last + 1
@@ -204,6 +208,22 @@ object ProjectSearch {
             previewStart = hitStart,
             previewEnd = maxOf(hitStart, hitEnd),
         )
+    }
+
+    /** [text] for the regex engine, calling [check] every few thousand characters it reads. */
+    private class CancellableText(private val text: String, private val check: () -> Unit) : CharSequence {
+        private var reads = 0
+        override val length: Int get() = text.length
+        override fun get(index: Int): Char {
+            if (++reads and CHECK_EVERY == 0) check()
+            return text[index]
+        }
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = text.subSequence(startIndex, endIndex)
+        override fun toString(): String = text
+
+        private companion object {
+            const val CHECK_EVERY = 0xFFF
+        }
     }
 
     private fun lineStarts(text: String): IntArray {

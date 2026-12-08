@@ -84,4 +84,17 @@ class ProjectSearchTest {
         assertEquals("needle", match.preview.substring(match.previewStart, match.previewEnd))
         assertEquals(301, match.column)
     }
+
+    @Test
+    fun `a runaway regex stops when the search is cancelled`() {
+        // Backtracks for far longer than anyone waits on a line of a's that does not end the pattern.
+        val regex = ProjectSearch.compile(SearchQuery("(.*a){20}$", regex = true)).getOrThrow()!!
+        val text = "a".repeat(60) + "!"
+        var checks = 0
+        val started = System.nanoTime()
+        kotlin.test.assertFailsWith<IllegalStateException> {
+            ProjectSearch.find(text, regex, checkCancelled = { if (++checks > 3) error("cancelled") })
+        }
+        assertTrue(System.nanoTime() - started < 5_000_000_000L, "the regex was stopped, not run to the end")
+    }
 }
