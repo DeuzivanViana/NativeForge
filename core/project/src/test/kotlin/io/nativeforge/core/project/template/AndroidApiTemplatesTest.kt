@@ -124,6 +124,57 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `network scanner is split into C++ files on raylib, exports network permissions and reaches Android through JNI`() {
+        val project = generate("raylib-netscan", Language.CPP)
+        assertEquals(RuntimeKind.NATIVE_ACTIVITY, project.config.runtime)
+        assertEquals(listOf("raylib"), project.config.packages)
+        assertEquals(listOf("-landroid", "-llog"), project.config.linkerFlags)
+        assertTrue(AppPermission.INTERNET.isIn(project.config.export.permissions))
+        assertTrue("android.permission.ACCESS_WIFI_STATE" in project.config.export.permissions)
+        val sources = listOf("main", "ui", "sound", "net", "discovery", "fingerprint", "ports", "speedtest", "platform", "oui")
+        val expected = sources.map { "src/$it.cpp" } + "include/netspecter.h" + "include/ui.h"
+        assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
+        val all = project.files.values.joinToString("\n")
+        assertTrue("@PROJECT_NAME@" !in all && "InitWindow(0, 0, \"demo\")" in project.files.getValue("src/main.cpp"))
+
+        // Android through JNI: Wi-Fi details, the active network, traffic counters, HTTPS for the speed test.
+        val platform = project.files.getValue("src/platform.cpp")
+        listOf(
+            "\"getConnectionInfo\", \"()Landroid/net/wifi/WifiInfo;\"",
+            "\"getLinkProperties\", \"(Landroid/net/Network;)Landroid/net/LinkProperties;\"",
+            "\"getTotalRxBytes\", \"()J\"",
+            "\"setPrimaryClip\", \"(Landroid/content/ClipData;)V\"",
+            "env->FindClass(\"java/net/URL\")",
+            "\"setFixedLengthStreamingMode\", \"(J)V\"",
+        ).forEach { call -> assertTrue(call in platform, "missing $call") }
+        assertTrue("DetachCurrentThread" in platform && "PushLocalFrame" in platform)
+
+        // Discovery: unprivileged ping sockets, NetBIOS, mDNS and SSDP by unicast reply, the ARP table with its fallback.
+        val net = project.files.getValue("src/net.cpp")
+        assertTrue("SOCK_DGRAM | SOCK_CLOEXEC, IPPROTO_ICMP" in net && "\"/proc/net/arp\"" in net && "RTM_GETNEIGH" in net)
+        val discovery = project.files.getValue("src/discovery.cpp")
+        assertTrue("0xE00000FBu" in discovery && "M-SEARCH * HTTP/1.1" in discovery && "put16(out, 0x21);  // NBSTAT" in discovery)
+        assertTrue("\"_googlecast._tcp\"" in discovery && "unicastResponse ? 0x8001 : 0x0001" in discovery)
+        // Reverse lookups of LAN addresses never go to public resolvers.
+        assertTrue("if (isPrivate(server)) resolvers.push_back(server);" in discovery)
+        // Every guess keeps its evidence, so the details screen can say why.
+        val fingerprint = project.files.getValue("src/fingerprint.cpp")
+        assertTrue("62078" in fingerprint && "AppleTV11,1" in fingerprint && "d.evidence = std::move(s.evidence);" in fingerprint)
+        // The vendor table is IEEE data: Apple's first prefix is 00:03:93.
+        val oui = project.files.getValue("src/oui.cpp")
+        assertTrue("{\"Apple\"," in oui && "\"000393" in oui && "IEEE MA-L registry" in oui)
+
+        // Looks and sound: the CRT shader for GLES 2 and desktop GL, synthesized effects, the tablet rule.
+        val ui = project.files.getValue("src/ui.cpp")
+        assertTrue("#version 100" in ui && "#version 330" in ui && "LoadShaderFromMemory(nullptr" in ui)
+        assertTrue("480.0f * density" in ui)
+        assertTrue("SetAudioStreamCallback(stream, fill)" in project.files.getValue("src/sound.cpp"))
+        // Speed test: Cloudflare's endpoints, several streams, bufferbloat graded from loaded latency.
+        val speed = project.files.getValue("src/speedtest.cpp")
+        assertTrue("speed.cloudflare.com" in speed && "__down?bytes=" in speed && "/__up" in speed && "bufferbloatGrade" in speed)
+    }
+
+    @Test
     fun `Documents example writes with plain file APIs, asks for storage and exports the Shared storage permission`() {
         val c = generate("sdl3-documents", Language.C)
         val cpp = generate("sdl3-documents", Language.CPP)

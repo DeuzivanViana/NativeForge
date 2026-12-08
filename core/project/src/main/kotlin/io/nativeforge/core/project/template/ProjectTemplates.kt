@@ -492,6 +492,42 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "raylib-netscan",
+            displayName = "Network scanner (NetSpecter)",
+            description = "raylib + JNI: find and identify every device on your Wi-Fi, port scan, speed test, hacker style.",
+            details = "A LAN recon tool with a CRT terminal look (a fragment shader adds scanlines, glow, colour " +
+                "fringes and glitches), a radar, digital rain and synthesized sound effects. SCAN finds the devices on " +
+                "the network with a ping sweep, TCP probes, NetBIOS, mDNS, SSDP/UPnP, the ARP table and reverse DNS, " +
+                "then guesses each one's type, model and OS (router, iPhone, Chromecast, printer, NAS...) from MAC " +
+                "vendors, service records, open ports and TTLs, and shows why. NET has the Wi-Fi signal, band and " +
+                "channel, subnet maths, gateway latency, DNS and the public IP. SPEED measures latency, jitter, " +
+                "download, upload and bufferbloat against Cloudflare. PORTS scans TCP ports with banners; NERD and " +
+                "LOG show traffic counters, scan telemetry and every probe. Split into ten C++ files. Exported apps " +
+                "get the Internet and Wi-Fi state permissions. Only scan networks you own.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            exportPermissions = AppPermission.INTERNET.androidNames + "android.permission.ACCESS_WIFI_STATE",
+            sources = {
+                mapOf(
+                    "include/netspecter.h" to TemplateResources.read("raylib-netscan/netspecter.h"),
+                    "include/ui.h" to TemplateResources.read("raylib-netscan/ui.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-netscan/main.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-netscan/ui.cpp"),
+                    "src/sound.cpp" to TemplateResources.read("raylib-netscan/sound.cpp"),
+                    "src/net.cpp" to TemplateResources.read("raylib-netscan/net.cpp"),
+                    "src/discovery.cpp" to TemplateResources.read("raylib-netscan/discovery.cpp"),
+                    "src/fingerprint.cpp" to TemplateResources.read("raylib-netscan/fingerprint.cpp"),
+                    "src/ports.cpp" to TemplateResources.read("raylib-netscan/ports.cpp"),
+                    "src/speedtest.cpp" to TemplateResources.read("raylib-netscan/speedtest.cpp"),
+                    "src/platform.cpp" to TemplateResources.read("raylib-netscan/platform.cpp"),
+                    "src/oui.cpp" to TemplateResources.read("raylib-netscan/oui.cpp"),
+                )
+            },
+        ),
+        SimpleTemplate(
             id = "sdl3-documents",
             displayName = "Save text to Documents",
             description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",
