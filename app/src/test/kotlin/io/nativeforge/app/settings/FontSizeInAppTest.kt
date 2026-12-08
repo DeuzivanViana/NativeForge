@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -98,6 +99,9 @@ class FontSizeInAppTest {
         assertTrue(created is Outcome.Success, "$created")
         ActivityScenario.launch(MainActivity::class.java).onActivity { activity = it }
         settle()
+        // Home lists projects on background threads (file walk, Git status), which the test clock
+        // doesn't drive: on a busy CI runner the list can show up after settle(). Wait for it.
+        compose.waitUntil(timeoutMillis = 30_000) { compose.onAllNodesWithText("demo").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("demo").performClick()
         settle()
         assertEquals(13f, renderedSp(), 0.01f)
