@@ -139,7 +139,8 @@ found by name through the activity's class loader (`FindClass` on a native
 thread only sees system classes) and kept whole by R8:
 `io.nativeforge.feature.runner.NfcReader` turns on NFC reader mode and queues
 each `android.nfc.Tag` for the program to `poll()` (see the "NFC tag reader"
-example). Their names and JNI signatures are an API that user programs and
+and "NFC toolkit" examples; the toolkit also writes, locks and sets passwords
+with the regular `android.nfc.tech` classes). Their names and JNI signatures are an API that user programs and
 exported apps rely on, so change them only compatibly.
 
 Shared storage (Documents, Download...) is reached with ordinary paths in both

@@ -468,6 +468,30 @@ object ProjectTemplates {
             sources = { language -> resourceSources(language, "sdl3-nfc") },
         ),
         SimpleTemplate(
+            id = "sdl3-tagshell",
+            displayName = "NFC toolkit (TagShell)",
+            description = "SDL3 + JNI: read, write, edit, copy, lock and password-protect NFC tags, hacker style.",
+            details = "A full NFC tool with a green terminal look, animations and synthesized sound effects. READ shows " +
+                "the tag type, technologies, serial number, ATQA/SAK, the NXP originality signature (checked with " +
+                "ECDSA), password protection, memory, NDEF size and every record (open, details with hex, copy). " +
+                "WRITE builds records: text, URL, phone, e-mail, SMS, location, Wi-Fi, contact, app, custom MIME, " +
+                "Bluetooth and small images (drawn in a pixel editor or imported from a picture and dithered into a " +
+                "tiny PNG); batch mode writes many tags. MEM is the colour-coded memory map, where user pages can be " +
+                "edited. TASKS: copy, erase, format, lock read-only, set or remove a password (NTAG21x, Ultralight " +
+                "EV1), unlock and read, and raw commands in hex; irreversible actions need a button held for 3 s. " +
+                "LOG traces every command. A virtual NTAG215 lets phones without NFC try everything. Split into " +
+                "several files: UI, drawing, sound, NDEF, PNG, tags, signature. Exported apps get the NFC permission.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "stb"),
+            exportPermissions = AppPermission.NFC.androidNames,
+            sources = {
+                listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
+                    ("include/tagshell.h" to TemplateResources.read("sdl3-tagshell/tagshell.h"))
+            },
+        ),
+        SimpleTemplate(
             id = "sdl3-documents",
             displayName = "Save text to Documents",
             description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+* New **NFC toolkit (TagShell)** example in C (SDL3 + JNI + stb_image), split into seven files:
+  a hacker-style NFC tool with animations (hex rain, scanlines, glitches, radar, scrambled
+  reveals) and sound effects synthesized on the fly. READ shows tag type, technologies, serial,
+  ATQA/SAK, the NXP originality signature checked with ECDSA on secp128r1, password protection,
+  memory, NDEF size and every record (open, details with hex, copy). WRITE builds text, URL,
+  phone, e-mail, SMS, location, Wi-Fi, contact, app, custom MIME, Bluetooth and image records
+  (pixel editor or imported picture, dithered into a tiny indexed PNG) and writes them, with
+  batch mode and optional lock after writing. MEM is a colour-coded memory map with page
+  editing; TASKS has copy, erase, format, lock read-only, set/remove password (NTAG21x,
+  Ultralight EV1), unlock + read and raw hex commands; LOG traces every command. Irreversible
+  actions need a button held for 3 s. A virtual NTAG215 (saved to a file) lets phones without
+  NFC, the emulator and the desktop try every feature.
+
 * The **NFC tag reader** example is now a low-level dump in a green-on-black terminal (C and
   C++). Besides UID, technologies and ATQA/SAK, it decodes the SAK and ATQA bits with a chip
   guess, the UID maker (ISO/IEC 7816-6), NFC-B frame limits, FeliCa PMm and system code, and
