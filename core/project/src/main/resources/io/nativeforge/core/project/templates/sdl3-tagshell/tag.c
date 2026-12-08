@@ -411,7 +411,8 @@ static int tech_int(int tech, const char *name, const char *signature)
 static int copy_array(jbyteArray array, Uint8 *out, int max)
 {
     if (array == NULL) return -1;
-    jsize count = SDL_min((*link.env)->GetArrayLength(link.env, array), (jsize)max);
+    jsize length = (*link.env)->GetArrayLength(link.env, array);
+    jsize count = SDL_min(length, (jsize)max);
     (*link.env)->GetByteArrayRegion(link.env, array, 0, count, (jbyte *)out);
     (*link.env)->DeleteLocalRef(link.env, array);
     return (int)count;
@@ -977,7 +978,9 @@ static void read_android_other(void)
             int opened = 0;
             for (int s = 0; s < sectors && !link.lost && !quit_requested(); s++) {
                 set_step(0.2f + 0.7f * (float)s / (float)sectors, "sector %d / %d", s, sectors);
+                /* No JNI call while an exception is pending: check after each one. */
                 int first = (*env)->CallIntMethod(env, link.tech[TECH_CLASSIC], first_block, s);
+                if (caught()) break;
                 int count = (*env)->CallIntMethod(env, link.tech[TECH_CLASSIC], count_blocks, s);
                 if (caught()) break;
                 bool ok = false;
@@ -1071,7 +1074,12 @@ static bool read_tag(const Uint8 *password)
         jclass tag_class = (*link.env)->GetObjectClass(link.env, link.tag);
         jmethodID get_id = (*link.env)->GetMethodID(link.env, tag_class, "getId", "()[B");
         jbyteArray id = (jbyteArray)(*link.env)->CallObjectMethod(link.env, link.tag, get_id);
-        if (!caught()) in->uid_length = SDL_max(0, copy_array(id, in->uid_bytes, sizeof in->uid_bytes));
+        /* Never inside SDL_max: the macro evaluates its arguments twice, so copy_array would run
+         * twice and the second run would use the array the first one deleted (a crash inside ART). */
+        if (!caught()) {
+            int copied = copy_array(id, in->uid_bytes, sizeof in->uid_bytes);
+            in->uid_length = copied > 0 ? copied : 0;
+        }
         (*link.env)->DeleteLocalRef(link.env, tag_class);
     }
 #endif

@@ -109,6 +109,14 @@ class AndroidApiTemplatesTest {
         // Tablet rule: the short side counts as at most 480 dp, text-heavy pages keep a 540-unit column.
         val gfx = project.files.getValue("src/gfx.c")
         assertTrue("480.0f * SDL_max(1.0f, SDL_GetWindowDisplayScale" in gfx && "U(540)" in main)
+        // SDL_min/SDL_max evaluate an argument twice: a JNI call inside one ran twice and the second
+        // used a byte[] the first had deleted, crashing ART on the first real tag.
+        val twice = Regex("""SDL_(min|max|clamp)\([^;]*(->\w+\(|copy_array\(|tech_\w+\(|message_bytes\()""")
+        project.files.filterKeys { it.endsWith(".c") }.forEach { (path, source) ->
+            source.lineSequence().forEachIndexed { index, line ->
+                assertTrue(!twice.containsMatchIn(line), "$path:${index + 1} calls JNI inside SDL_min/SDL_max: $line")
+            }
+        }
     }
 
     @Test
