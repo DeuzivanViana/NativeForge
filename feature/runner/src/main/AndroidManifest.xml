@@ -43,5 +43,18 @@
             android:autoRemoveFromRecents="true"
             android:screenOrientation="unspecified"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+
+        <!-- FileOpener: hands files to other apps ("Open with", "Share") as content:// URIs.
+             Not exported; another app reads only the file it was granted. The authority starts
+             with the package name, which the exporter renames for every exported app. -->
+        <provider
+            android:name="io.nativeforge.feature.runner.ProgramFileProvider"
+            android:authorities="${applicationId}.programfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/nativeforge_program_files" />
+        </provider>
     </application>
 </manifest>

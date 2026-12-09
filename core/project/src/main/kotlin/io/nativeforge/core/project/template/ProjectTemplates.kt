@@ -18,6 +18,12 @@ object ProjectTemplates {
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
+    /** Files of the Inode example: headers go to include/, sources to src/. */
+    private val INODE_HEADERS = listOf("common", "inflate", "archive", "fileops", "jobs", "platform", "ui", "app")
+    private val INODE_SOURCES = listOf(
+        "common", "inflate", "archive", "zip", "tar", "fileops", "jobs", "platform", "ui", "app", "dialogs", "viewers", "main",
+    )
+
     val all: List<ProjectTemplate> = listOf(
         SimpleTemplate(
             id = "console",
@@ -559,6 +565,29 @@ object ProjectTemplates {
             packages = listOf("sdl3"),
             exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
             sources = { language -> resourceSources(language, "sdl3-file-explorer") },
+        ),
+        SimpleTemplate(
+            id = "sdl3-inode",
+            displayName = "Expert file manager (Inode)",
+            description = "SDL3: two panes, copy/move/rename/delete, archives (zip, APK, tar, gz), viewers.",
+            details = "A file manager for people who know their way around a file system, in black with an amber " +
+                "accent. Two side-by-side panes (one on narrow screens) with multi-select, copy and move between " +
+                "them with conflict handling, rename, delete, new file or folder, properties with permissions and " +
+                "owners, sorting and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
+                "with its own DEFLATE decoder (no zlib), and extracts them safely (no '..' paths, no symlinks). " +
+                "Viewers for images (pinch to zoom, swipe between pictures), text and hex; Open with and Share " +
+                "hand files to other apps. Long jobs run on a worker thread with progress and Cancel. Split into " +
+                "thirteen C++ files. Exported apps ask for All files access on Android 11 and newer.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                INODE_HEADERS.associate { "include/$it.h" to TemplateResources.read("sdl3-inode/$it.h") } +
+                    INODE_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("sdl3-inode/$it.cpp") }
+            },
         ),
         SimpleTemplate(
             id = "slint-dashboard",
