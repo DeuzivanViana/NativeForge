@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Projects unpacked from a zip made in another time zone build again.** A zip stores local
+  times without a zone, so its files could land hours in the future, and CMake + Ninja stopped
+  with "manifest 'build.ninja' still dirty after 100 tries" (Make rebuilt everything every time).
+  Builds now set project files dated in the future to the current time first and say so in the
+  log.
 * New bundled library: **flecs 4.2.0** (`flecs`, static), the entity-component-system with
   queries, systems, pipelines, prefabs and relationships, from C and C++17. Built from the
   release's single-file source like the other libraries; desktop builds of generated CMake files
