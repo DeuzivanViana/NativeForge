@@ -2,6 +2,7 @@ package io.nativeforge.core.project.template
 
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
+import io.nativeforge.core.project.model.RuntimeKind
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -103,6 +104,15 @@ class PortableBuildFilesTest {
         assertFalse("PKGS :=" in console)
         assertTrue("LDLIBS += -lm" in console)
         assertTrue("\t\$(CC) \$(OBJS) -o \$@ \$(LDFLAGS) \$(LDLIBS)" in console)
+    }
+
+    @Test
+    fun `flecs is found with its CMake package or linked by name`() {
+        val cmake = TemplateSources.cmakeLists(Language.CPP, "c++20", RuntimeKind.SDL3, listOf("sdl3", "flecs"))
+        assertTrue("    find_package(flecs REQUIRED CONFIG)\n" in cmake)
+        assertTrue("\$<IF:\$<TARGET_EXISTS:flecs::flecs_static>,flecs::flecs_static,flecs::flecs>" in cmake)
+        val makefile = TemplateSources.makefile(Language.CPP, "c++20", RuntimeKind.CONSOLE, listOf("flecs"))
+        assertTrue("LDLIBS += -lflecs -lpthread -lm" in makefile)
     }
 
     @Test

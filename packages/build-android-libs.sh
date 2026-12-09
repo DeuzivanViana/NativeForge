@@ -58,6 +58,7 @@ GLM_COMMIT=8d1fd52e5ab5590e2c81768ace50c72bae28f2ed
 JSON_VERSION=3.12.0
 RAYGUI_VERSION=5.0
 ENTT_VERSION=4.0.0
+FLECS_VERSION=4.2.0
 STB_COMMIT=6b5799bae8a1fe3792691ef4b72ae26434c3e799
 MINIAUDIO_VERSION=0.11.26
 SDL2_VERSION=2.32.10
@@ -142,6 +143,11 @@ fetch_new_sources() {
   clone_tag https://github.com/ocornut/imgui "v$IMGUI_VERSION" "imgui-$IMGUI_VERSION" "$IMGUI_COMMIT"
   # SQLite's canonical source tree (the official GitHub mirror carries manifest and manifest.uuid).
   clone_tag https://github.com/sqlite/sqlite "version-$SQLITE_VERSION" "sqlite3-$SQLITE_VERSION" "$SQLITE_COMMIT"
+  # flecs' single-file distribution (distr/flecs.c and flecs.h) at the release tag.
+  local f
+  for f in distr/flecs.c distr/flecs.h LICENSE; do
+    download "$RAW/SanderMertens/flecs/v$FLECS_VERSION/$f" "headers/flecs-$(basename "$f")"
+  done
   fetch "$UBUNTU/main/n/ncurses/ncurses_${NCURSES_VERSION}.orig.tar.gz" "ncurses-${NCURSES_VERSION/+/-}"
   # minimp3 (CC0), removed from the Debian SDL2_mixer tarball.
   local mp3=$SRC/SDL2_mixer-$SDL2_MIXER_VERSION/src/codecs/minimp3
@@ -822,6 +828,21 @@ build_sqlite() { # abi
   cp "$SRC/sqlite3-$SQLITE_VERSION/LICENSE.md" "$S/share/licenses/sqlite3/LICENSE.md"
 }
 
+# flecs as a static library: the C core with every default addon (systems, pipelines, prefabs,
+# timers, reflection, JSON, scripts, the REST explorer...) and its header-only C++ API.
+# Built optimised; asserts stay on, so mistakes in user code stop with a message instead of
+# corrupting the world.
+build_flecs() { # abi
+  local abi=$1 B=$WORK/build/$1/flecs S=$WORK/stage/$1/flecs H=$SRC/headers
+  [ -f "$S/lib/libflecs.a" ] && return
+  rm -rf "$B" "$S"; mkdir -p "$B" "$S/include" "$S/lib" "$S/share/licenses/flecs"
+  cp "$H/flecs-flecs.h" "$S/include/flecs.h"
+  "$LLVM/clang" --target=$(triple $abi)$API -fPIC -O2 -I"$S/include" -c "$H/flecs-flecs.c" -o "$B/flecs.o"
+  "$LLVM/llvm-ar" rcs "$S/lib/libflecs.a" "$B/flecs.o"
+  "$LLVM/llvm-strip" --strip-debug "$S/lib/libflecs.a"
+  cp "$H/flecs-LICENSE" "$S/share/licenses/flecs/LICENSE"
+}
+
 # Vulkan headers and the NDK's libvulkan.so link stub (the library itself is part of Android).
 stage_vulkan() { # abi
   local S=$WORK/stage/$1/vulkan sys=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr
@@ -915,7 +936,7 @@ package() {
   SDL2_MIXER_VERSION=$SDL2_MIXER_VERSION IMGUI_VERSION=$IMGUI_VERSION LVGL_VERSION=$LVGL_VERSION \
   SDL3_IMAGE_VERSION=$SDL3_IMAGE_VERSION SDL3_TTF_VERSION=$SDL3_TTF_VERSION SDL3_MIXER_VERSION=$SDL3_MIXER_VERSION \
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
-  RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
+  RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
   ALLEGRO_VERSION=$ALLEGRO_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
@@ -990,6 +1011,9 @@ specs = {
                     description="Allegro 5: 2D graphics, fonts, images, sound and input for games (C), on SDL2",
                     build=dict(linkLibraries=list(reversed(allegro_libs)),
                                runtimeLibraries=["lib/lib%s.so" % m for m in allegro_libs])),
+    "flecs": dict(version=v["FLECS_VERSION"],
+                  description="flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
+                  build=dict(linkLibraries=["flecs", "dl", "m"])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -1060,6 +1084,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
       fi
     fi
     if wanted sqlite3; then build_sqlite "$abi"; fi
+    if wanted flecs; then build_flecs "$abi"; fi
     if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi
     if wanted allegro; then

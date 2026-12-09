@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* New bundled library: **flecs 4.2.0** (`flecs`, static), the entity-component-system with
+  queries, systems, pipelines, prefabs and relationships, from C and C++17. Built from the
+  release's single-file source like the other libraries; desktop builds of generated CMake files
+  find it with `find_package(flecs CONFIG)`.
 * **TagShell** reads contactless bank cards (EMV): the payment applications (PPSE, or the
   well-known AIDs on older cards), card number (masked until asked), expiry and start dates,
   cardholder name, issuer country, PIN tries left, the card's transaction counter and, when the
