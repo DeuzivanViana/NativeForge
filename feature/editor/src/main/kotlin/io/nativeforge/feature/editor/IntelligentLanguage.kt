@@ -34,6 +34,10 @@ interface EditorIntelligence {
     fun completion(path: String, text: String, position: Position): CompletionResult?
 }
 
+/** Quiet time after the last key before clangd is asked for completions. */
+private const val TYPING_PAUSE_MS = 150L
+private const val PAUSE_STEP_MS = 25L
+
 /**
  * Wraps the TextMate language (highlighting, brackets, indentation) and replaces its
  * word-based completion with [intelligence] when it is available for the file.
@@ -153,10 +157,6 @@ internal class LspEditorCompletionItem(
     }
 
     private companion object {
-        /** Quiet time after the last key before clangd is asked for completions. */
-        const val TYPING_PAUSE_MS = 150L
-        const val PAUSE_STEP_MS = 25L
-
         fun kindOf(kind: CompletionKind): CompletionItemKind = when (kind) {
             CompletionKind.METHOD -> CompletionItemKind.Method
             CompletionKind.FUNCTION -> CompletionItemKind.Function
