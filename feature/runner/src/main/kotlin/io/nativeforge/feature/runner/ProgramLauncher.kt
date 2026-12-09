@@ -34,7 +34,9 @@ object ProgramLauncher {
      *
      * Every run uses the same task (the hosts share the `:runner` task affinity), which
      * leaves the recent apps when the program ends (autoRemoveFromRecents). A streamed run
-     * never shows there: the program is in the browser.
+     * never shows there: the program is in the browser. Exported apps drop that affinity in
+     * their manifest (runtime-template), so there the host replaces the launcher in the
+     * app's own task and the app has a single entry in the recent apps.
      */
     fun launch(context: Context, spec: LaunchSpec, remote: RemoteRun? = null): LaunchResult {
         val host = hostFor(spec.runtime)

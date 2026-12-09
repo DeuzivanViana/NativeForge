@@ -18,6 +18,11 @@
   ConnectivityManager, TrafficStats, HttpURLConnection). Hacker look: CRT shader with
   scanlines, glow and glitches, digital rain, and synthesized sound effects.
 
+* **Exported graphical apps have one entry in the recent apps.** Opening an exported NativeActivity,
+  SDL3 or SDL2 app no longer leaves a second, empty "app" next to the program in the recent
+  apps: the program now replaces the launcher in the app's own task, and tapping the app icon
+  while it runs brings it back instead of restarting it. The IDE keeps running programs in their
+  own task next to it.
 * **Security and stability audit.** Git no longer runs `filter` commands from a project's own
   `.git/config` (they ran on status, commit and discard, so a folder from shared storage could
   run code just by being listed), and pull never fetches submodules. A failed save (full disk,
