@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -50,6 +53,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.R
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.core.ui.component.CompactTopBar
+import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.centringPadding
 import io.nativeforge.core.ui.component.Tag
 import io.nativeforge.core.ui.component.ToolbarIconButton
@@ -60,6 +64,8 @@ fun PackagesScreen(onBack: () -> Unit) {
     val container = appContainer()
     val viewModel: PackagesViewModel = viewModel(factory = viewModelFactory { initializer { PackagesViewModel(container) } })
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Package waiting for the user to confirm its removal, so a stray tap on Remove does nothing.
+    var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
@@ -142,7 +148,7 @@ fun PackagesScreen(onBack: () -> Unit) {
                             }
                             when {
                                 state.busyPackage == row.info.name -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                row.installed -> TextButton(onClick = { viewModel.uninstall(row.info.name) }) {
+                                row.installed -> TextButton(onClick = { pendingRemoval = row.info.name }, enabled = state.busyPackage == null) {
                                     Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false)
                                 }
                                 else -> TextButton(onClick = { viewModel.install(row.info.name) }, enabled = state.busyPackage == null) {
@@ -154,6 +160,16 @@ fun PackagesScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+    pendingRemoval?.let { name ->
+        NfConfirmDialog(
+            title = stringResource(R.string.packages_remove_title, name),
+            message = stringResource(R.string.packages_remove_message),
+            confirmLabel = stringResource(R.string.action_remove),
+            destructive = true,
+            onConfirm = { viewModel.uninstall(name); pendingRemoval = null },
+            onDismiss = { pendingRemoval = null },
+        )
     }
 }
 

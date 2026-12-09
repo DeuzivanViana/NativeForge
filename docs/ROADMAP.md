@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* **Removing a package asks first.** Remove on the Packages screen opens a confirmation
+  dialog, so a stray tap no longer deletes an installed library or tool.
 * **Projects unpacked from a zip made in another time zone build again.** A zip stores local
   times without a zone, so its files could land hours in the future, and CMake + Ninja stopped
   with "manifest 'build.ninja' still dirty after 100 tries" (Make rebuilt everything every time).

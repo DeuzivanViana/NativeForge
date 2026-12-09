@@ -9,6 +9,8 @@
     <string name="packages_extracting">Extracting %1$s…</string>
     <string name="packages_installed">%1$s installed</string>
     <string name="packages_removed">%1$s removed</string>
+    <string name="packages_remove_title">Remove %1$s?</string>
+    <string name="packages_remove_message">Its files are deleted from this device. Projects that use it install it again on their next build.</string>
     <string name="packages_subtitle">Libraries for your projects</string>
     <string name="packages_search_placeholder">Search (sdl3, raylib, sfml, zlib, ncurses…)</string>
 </resources>
