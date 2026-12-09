@@ -26,6 +26,15 @@
   queries, systems, pipelines, prefabs and relationships, from C and C++17. Built from the
   release's single-file source like the other libraries; desktop builds of generated CMake files
   find it with `find_package(flecs CONFIG)`.
+* New example **Expert file manager (Inode)** (C++20, SDL3 + SDL3_image + SDL3_ttf): a
+  two-pane file manager in black with an amber accent. Multi-select, copy and move with
+  conflict choices (overwrite, skip, keep both), rename, delete, new file or folder,
+  properties (permissions, owner, inode, totals), sorting, hidden files and go to folder.
+  Browses zip, APK/JAR (with the APK Signing Block listed), tar, tar.gz and gz like folders
+  and extracts them with its own DEFLATE decoder (no zlib), refusing `..` paths and links.
+  Image viewer with pinch zoom and swipe, text and hex viewers, and Open with / Share, which
+  use the new host helper `io.nativeforge.feature.runner.FileOpener` and its FileProvider.
+  Copies, moves, deletes and extractions run on a worker thread with progress and Cancel.
 * **TagShell** reads contactless bank cards (EMV): the payment applications (PPSE, or the
   well-known AIDs on older cards), card number (masked until asked), expiry and start dates,
   cardholder name, issuer country, PIN tries left, the card's transaction counter and, when the

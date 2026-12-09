@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files a program may hand to other apps through FileOpener: anything it can read itself
+     (shared storage, its own folders, files it extracted). Access is granted per file. -->
+<paths>
+    <root-path name="root" path="." />
+</paths>

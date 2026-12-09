@@ -220,6 +220,42 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `expert file manager is split into C++ files, reads archives itself and hands files to the host's FileOpener`() {
+        val project = generate("sdl3-inode", Language.CPP)
+        assertEquals(RuntimeKind.SDL3, project.config.runtime)
+        assertEquals(listOf("sdl3", "sdl3-image", "sdl3-ttf"), project.config.packages)
+        assertTrue(AppPermission.STORAGE.isIn(project.config.export.permissions))
+        assertTrue(AppPermission.ALL_FILES.isIn(project.config.export.permissions))
+        val headers = listOf("common", "inflate", "archive", "fileops", "jobs", "platform", "ui", "app")
+        val sources = listOf("common", "inflate", "archive", "zip", "tar", "fileops", "jobs", "platform", "ui", "app", "dialogs", "viewers", "main")
+        val expected = headers.map { "include/$it.h" } + sources.map { "src/$it.cpp" }
+        assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
+        val all = project.files.values.joinToString("\n")
+        assertTrue("@PROJECT_NAME@" !in all && "\"demo\"" in project.files.getValue("src/main.cpp"))
+
+        // Open with and Share go through feature/runner's FileOpener, found by name through JNI.
+        val platform = project.files.getValue("src/platform.cpp")
+        assertTrue("\"io.nativeforge.feature.runner.FileOpener\"" in platform)
+        assertTrue("\"(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I\"" in platform)
+        assertTrue("callFileOpener(\"open\"" in platform && "callFileOpener(\"share\"" in platform)
+        assertTrue("\"isExternalStorageManager\", \"()Z\"" in platform)
+        assertTrue("\"android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION\"" in platform)
+
+        // Archives: no zlib (desktop builds need nothing more), APKs are zips with a signing block.
+        assertTrue("zlib" !in project.files.filterKeys { it.startsWith("src/") }.values.joinToString("\n").lowercase().let { text ->
+            text.lineSequence().filter { it.startsWith("#include") }.joinToString("\n")
+        })
+        assertTrue("\"APK Sig Block 42\"" in project.files.getValue("src/zip.cpp"))
+        // Extraction never leaves the destination and never creates links.
+        assertTrue("if (part == \"..\") return false;" in project.files.getValue("src/archive.cpp"))
+        listOf("src/archive.cpp", "src/zip.cpp", "src/tar.cpp").forEach { path ->
+            assertTrue("symlink(" !in project.files.getValue(path), "$path must not create symlinks")
+        }
+        // Black with one amber accent.
+        assertTrue("accent{255, 176, 0, 255}" in project.files.getValue("include/ui.h"))
+    }
+
+    @Test
     fun `templates without permissions export none`() {
         assertEquals(emptyList(), generate("sdl3-snake", Language.C).config.export.permissions)
     }
