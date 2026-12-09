@@ -282,6 +282,7 @@ fun HomeScreen(
                     showNewProject = false
                     viewModel.createProject(name, template, options, parent, onOpenProject)
                 },
+                io = container.dispatchers.io,
             )
         }
         NfSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

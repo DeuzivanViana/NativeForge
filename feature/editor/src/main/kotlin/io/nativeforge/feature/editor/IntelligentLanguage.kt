@@ -58,8 +58,13 @@ internal class IntelligentLanguage(
         val line = content.getLine(position.line)
         // Typing `;`, `)` or a space asks too: show nothing then, or Enter would insert the
         // first suggestion (issue #51).
-        if (!requestedAt(caret) && !CompletionTriggers.shouldComplete(line, position.column)) return
+        val requested = requestedAt(caret)
+        if (!requested && !CompletionTriggers.shouldComplete(line, position.column)) return
         val provider = intelligence()
+        // clangd parses the file again for every request, on the same CPU cores as the UI: wait
+        // for a short pause in typing, so a fast word costs one request instead of one per letter.
+        // A new key cancels this thread (see sora's CompletionThread) and starts another one.
+        if (provider != null && !requested && !waitForTypingPause(publisher)) return
         val result = provider?.let {
             runCatching { it.completion(path, content.reference.toString(), caret) }.getOrNull()
         }
@@ -71,6 +76,23 @@ internal class IntelligentLanguage(
         val prefix = line.substring(CompletionTriggers.wordStart(line, position.column), position.column)
         publisher.setComparator(compareBy<CompletionItem> { it.sortText ?: "" }.thenBy { it.label.toString() })
         publisher.addItems(result.items.map { LspEditorCompletionItem(it, prefix.length) })
+    }
+
+    /** Sleeps [TYPING_PAUSE_MS]; false (or a cancellation from [publisher]) when the user typed on. */
+    private fun waitForTypingPause(publisher: CompletionPublisher): Boolean {
+        var waited = 0L
+        while (waited < TYPING_PAUSE_MS) {
+            try {
+                Thread.sleep(PAUSE_STEP_MS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
+            }
+            // Throws sora's CompletionCancelledException once a newer request replaced this one.
+            publisher.checkCancelled()
+            waited += PAUSE_STEP_MS
+        }
+        return true
     }
 
     override fun getAnalyzeManager(): AnalyzeManager = analyzer ?: base.analyzeManager
@@ -131,6 +153,10 @@ internal class LspEditorCompletionItem(
     }
 
     private companion object {
+        /** Quiet time after the last key before clangd is asked for completions. */
+        const val TYPING_PAUSE_MS = 150L
+        const val PAUSE_STEP_MS = 25L
+
         fun kindOf(kind: CompletionKind): CompletionItemKind = when (kind) {
             CompletionKind.METHOD -> CompletionItemKind.Method
             CompletionKind.FUNCTION -> CompletionItemKind.Function

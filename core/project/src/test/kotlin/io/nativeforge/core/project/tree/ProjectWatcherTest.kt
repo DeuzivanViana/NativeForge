@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import io.nativeforge.core.common.SafeFiles
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -37,6 +38,39 @@ class ProjectWatcherTest {
         delay(300)
         File(root, "src/game").mkdirs()
         change.await()
+    }
+
+    @Test
+    fun `a file replaced by an atomic save is not reported`() = runBlocking {
+        val file = File(root, "src/main.c").apply { writeText("int main(void) { return 0; }") }
+        val change = async { withTimeoutOrNull(1_500) { ProjectWatcher(root).changes(quietMillis = 50).first() } }
+        delay(300)
+        // An auto save: a temporary file renamed over the existing one.
+        SafeFiles.writeTextAtomically(file, "int main(void) { return 1; }")
+        assertNull(change.await())
+    }
+
+    @Test
+    fun `a deleted file is reported`() = runBlocking {
+        val file = File(root, "src/old.c").apply { writeText("") }
+        val change = async { withTimeout(10_000) { ProjectWatcher(root).changes(quietMillis = 50).first() } }
+        delay(300)
+        file.delete()
+        change.await()
+    }
+
+    @Test
+    fun `a file deleted and created again is reported`() = runBlocking {
+        val file = File(root, "src/again.c").apply { writeText("") }
+        val watcher = ProjectWatcher(root)
+        val changes = java.util.concurrent.atomic.AtomicInteger()
+        val job = launch(Dispatchers.IO) { watcher.changes(quietMillis = 50).collect { changes.incrementAndGet() } }
+        delay(300)
+        file.delete()
+        delay(300)
+        file.writeText("")
+        withTimeout(10_000) { while (changes.get() < 2) delay(20) }
+        job.cancelAndJoin()
     }
 
     @Test

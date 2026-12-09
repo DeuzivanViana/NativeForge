@@ -26,6 +26,12 @@ internal interface WorkspaceHost {
 
     /** Dispatcher for file and git I/O. */
     val io: CoroutineDispatcher
+
+    /**
+     * Dispatcher for heavy work the user isn't waiting on (the git status after a save or a
+     * change in the tree), below the UI's priority on a phone. [io] unless the host has one.
+     */
+    val background: CoroutineDispatcher get() = io
     val strings: AppStrings
     val state: MutableStateFlow<WorkspaceUiState>
 

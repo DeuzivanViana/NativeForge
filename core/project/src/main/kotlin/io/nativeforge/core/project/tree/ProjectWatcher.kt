@@ -29,7 +29,10 @@ import kotlin.concurrent.thread
  */
 class ProjectWatcher(private val root: File, private val maxDirectories: Int = MAX_DIRECTORIES) {
 
-    /** Emits once after each burst of files created or deleted, [quietMillis] after the last one. */
+    /**
+     * Emits once after each burst of files created or deleted, [quietMillis] after the last one.
+     * A file written in place, or replaced by a rename over it (an atomic save), is not a change.
+     */
     @OptIn(FlowPreview::class)
     fun changes(quietMillis: Long = 400): Flow<Unit> = rawChanges().debounce(quietMillis)
 
@@ -37,6 +40,11 @@ class ProjectWatcher(private val root: File, private val maxDirectories: Int = M
         val rootPath = root.toPath()
         val service: WatchService = rootPath.fileSystem.newWatchService()
         val keys = HashMap<WatchKey, Path>()
+        // Names in each watched folder. A save replaces the file by renaming a temporary one
+        // over it, which inotify reports as a new file: when the name was already there, the
+        // tree did not change and nothing is emitted (else every auto save re-read the tree and
+        // the git status while the user typed).
+        val names = HashMap<Path, MutableSet<String>>()
 
         fun register(start: Path) {
             if (!Files.isDirectory(start, LinkOption.NOFOLLOW_LINKS) || isIgnored(rootPath, start)) return
@@ -44,7 +52,9 @@ class ProjectWatcher(private val root: File, private val maxDirectories: Int = M
             while (pending.isNotEmpty() && keys.size < maxDirectories) {
                 val dir = pending.removeFirst()
                 runCatching { keys[dir.register(service, ENTRY_CREATE, ENTRY_DELETE)] = dir }
-                dir.toFile().listFiles().orEmpty()
+                val children = dir.toFile().listFiles().orEmpty()
+                names[dir] = children.mapTo(HashSet()) { it.name }
+                children
                     .map { it.toPath() }
                     .filter { Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) && !isIgnored(rootPath, it) }
                     .forEach(pending::addLast)
@@ -62,12 +72,23 @@ class ProjectWatcher(private val root: File, private val maxDirectories: Int = M
                     var changed = false
                     for (event in key.pollEvents()) {
                         if (event.kind() == OVERFLOW) { changed = true; continue }
-                        val child = dir?.resolve(event.context() as Path) ?: continue
+                        val name = event.context() as Path
+                        val child = dir?.resolve(name) ?: continue
                         if (isIgnored(rootPath, child)) continue
+                        val known = names.getOrPut(dir) { HashSet() }
+                        if (event.kind() == ENTRY_CREATE) {
+                            val replaced = !known.add(name.toString()) && !Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)
+                            if (replaced) continue
+                            register(child)
+                        } else {
+                            known.remove(name.toString())
+                        }
                         changed = true
-                        if (event.kind() == ENTRY_CREATE) register(child)
                     }
-                    if (!key.reset()) keys.remove(key)
+                    if (!key.reset()) {
+                        keys.remove(key)
+                        dir?.let(names::remove)
+                    }
                     if (changed) trySend(Unit)
                 }
             } catch (_: ClosedWatchServiceException) {
