@@ -25,6 +25,21 @@
             </intent-filter>
         </activity>
 
+        <!-- In the IDE the graphical hosts get their own ":runner" task, so a program shows up next
+             to the IDE in the recent apps. An exported app is the program: the hosts keep the app's
+             default task affinity, so ProgramLauncher's NEW_TASK | CLEAR_TASK replaces this
+             launcher inside the app's one task and the recent apps show a single entry. Tapping
+             the app icon again then brings the running program back instead of restarting it. -->
+        <activity
+            android:name="io.nativeforge.feature.runner.NativeProgramActivity"
+            tools:remove="android:taskAffinity" />
+        <activity
+            android:name="io.nativeforge.feature.runner.SdlProgramActivity"
+            tools:remove="android:taskAffinity" />
+        <activity
+            android:name="io.nativeforge.feature.runner.Sdl2ProgramActivity"
+            tools:remove="android:taskAffinity" />
+
         <!-- Exported programs run in ConsoleActivity; the IDE's shell tabs are not needed here. -->
         <activity
             android:name="io.nativeforge.feature.terminal.TerminalSessionsActivity"
