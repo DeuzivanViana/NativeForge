@@ -36,7 +36,6 @@ import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,7 +127,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     fun importIcon(open: () -> InputStream?) {
         val project = _state.value.project ?: return
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
+            val saved = withContext(container.dispatchers.io) {
                 runCatching {
                     val source = decodeSampled(open, ICON_SOURCE_MAX.toInt()) ?: error(container.strings.get(R.string.export_not_an_image))
                     val scale = minOf(1f, ICON_SOURCE_MAX / maxOf(source.width, source.height).toFloat())
@@ -175,7 +174,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             reportingErrors({ message -> _state.update { it.copy(status = ExportStatus.Failed(message)) } }) {
                 // Open the key first, so a wrong password does not cost a build.
                 val signingKey = try {
-                    withContext(Dispatchers.IO) {
+                    withContext(container.dispatchers.io) {
                         val id = settings.signingKeyId
                         if (id == null) {
                             container.signingKeyStore.loadOrCreate()
@@ -226,7 +225,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 }
 
                 _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) container.strings.get(R.string.export_packaging_bundle) else container.strings.get(R.string.export_packaging))) }
-                val result = withContext(Dispatchers.IO) {
+                val result = withContext(container.dispatchers.io) {
                     val icon = iconFile()?.let { iconForeground(it, settings.iconFill) }
                     val assets = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory }
                     val bundle = settings.format == ExportSettings.Format.AAB
@@ -319,7 +318,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                     ),
                 )
                 _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_compiling))) }
-                val dependencies = withContext(Dispatchers.IO) {
+                val dependencies = withContext(container.dispatchers.io) {
                     val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
                     runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
                 }
@@ -347,7 +346,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
 
                 _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_packaging))) }
                 val name = WebExporter.fileName(current.name)
-                val result = withContext(Dispatchers.IO) {
+                val result = withContext(container.dispatchers.io) {
                     container.webExporter.export(
                         WebExportRequest(
                             wasm = artifact.file,
@@ -474,12 +473,12 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     /** Copies the exported file to a document the user picked (Downloads, Drive...). */
     fun saveCopy(file: File, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(container.strings.get(R.string.common_write_failed)) } }
+            val result = withContext(container.dispatchers.io) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(container.strings.get(R.string.common_write_failed)) } }
             _state.update { it.copy(keyMessage = if (result.isSuccess) container.strings.get(R.string.export_saved_file, file.name) else container.strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message)) }
         }
     }
 
-    private suspend fun keyAction(block: () -> Unit): String? = withContext(Dispatchers.IO) {
+    private suspend fun keyAction(block: () -> Unit): String? = withContext(container.dispatchers.io) {
         try {
             block()
             null

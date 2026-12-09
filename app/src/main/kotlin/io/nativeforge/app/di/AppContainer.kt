@@ -11,6 +11,7 @@ import io.nativeforge.core.build.BuildExecutor
 import io.nativeforge.core.build.BuildService
 import io.nativeforge.core.build.system.BuildSystemRegistry
 import io.nativeforge.core.common.Logger
+import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.export.ApkExporter
 import io.nativeforge.core.export.web.WebExporter
@@ -44,6 +45,9 @@ class AppContainer(context: Context) {
 
     /** User-visible text for view models and services (see `res/values/strings*.xml`). */
     val strings = AppStrings(appContext)
+
+    /** Dispatchers for every screen and service; heavy work nobody waits for goes to `background`. */
+    val dispatchers: DispatcherProvider = AppDispatchers
     val settings = SettingsRepository(appContext)
     /** The architecture this APK was built for (one APK per ABI, see `IdeAbi` in build-logic). */
     val abi: Abi = bundledAbi()
@@ -62,6 +66,7 @@ class AppContainer(context: Context) {
         linkedProjectsFile = File(appContext.filesDir, "linked-projects.json"),
         externalBuildRoot = File(appContext.filesDir, "external-builds"),
         trust = projectTrust,
+        dispatchers = dispatchers,
     )
 
     private val http = AssetAwareHttpClient(
@@ -93,6 +98,7 @@ class AppContainer(context: Context) {
         database = InstalledPackageDatabase(File(appContext.filesDir, "packages/installed.json")),
         abi = abi,
         logger = logger,
+        dispatchers = dispatchers,
     )
 
     /** How hot the phone is: builds start at a lower CPU priority and streams cap their frame rate when it is hot. */
@@ -102,6 +108,7 @@ class AppContainer(context: Context) {
         BuildSystemRegistry.default(),
         BuildExecutor(JvmProcessRunner(priority = { thermal.level.value.buildThreadPriority })),
         isTrusted = { projectTrust.isTrusted(it.root) },
+        dispatchers = dispatchers,
     )
 
     // Only the Export screen needs these: created on first use, which keeps the app's start short.

@@ -476,7 +476,13 @@ strings. When a file passes ~500 lines, split it along features before adding mo
   build step descriptions) and output of the compiler, Git and other tools are not resources yet.
 * Errors crossing module boundaries use `Outcome<T>` with a typed `NfError`.
 * Long-running work exposes cold `Flow`s of events (`BuildEvent`, `InstallEvent`).
-* Blocking I/O runs on injected dispatchers (`DispatcherProvider`).
+* Blocking I/O runs on injected dispatchers (`DispatcherProvider`, `AppContainer.dispatchers`).
+  Heavy work nobody waits for (project summaries, git status, starting clangd) goes to
+  `background`: in the app a small pool at nice 5 (`AppDispatchers`), below the UI thread but
+  still in the foreground CPU group, so it never takes frames; clangd inherits that priority.
+  The main thread does no file access: not on a keystroke, not while a screen opens.
+* State that changes with every key (the editor's caret, undo) is read only by the small
+  composables that show it, never at the top of a screen.
 * Gradle configuration lives in `build-logic` convention plugins; module build
   files only declare their namespace and dependencies.
 * Every pure module ships unit tests next to its sources.

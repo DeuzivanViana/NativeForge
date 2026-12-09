@@ -67,6 +67,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -99,10 +100,17 @@ import io.nativeforge.core.ui.component.PrimaryActionButton
 import io.nativeforge.core.ui.component.SegmentedChoice
 import io.nativeforge.core.ui.component.Tag
 import io.nativeforge.core.ui.component.ToolbarIconButton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Width from which the screen shows templates and options side by side (tablets, foldables, landscape). */
 private val TwoPaneWidth = 840.dp
+
+/** Pause in typing before the name is checked against the chosen folder of the device. */
+private const val NAME_CHECK_DELAY_MS = 150L
 
 /**
  * "New project", full screen in the style of Export: name and location, a filterable gallery of
@@ -118,6 +126,8 @@ fun NewProjectScreen(
     onResetLocation: () -> Unit,
     onBack: () -> Unit,
     onCreate: (String, ProjectTemplate, ProjectOptions, File?) -> Unit,
+    /** Where disk checks and the template preview run: never on the main thread. */
+    io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     BackHandler(onBack = onBack)
 
@@ -133,16 +143,29 @@ fun NewProjectScreen(
     // picking a template and pressing Create is enough.
     var typedName by rememberSaveable { mutableStateOf("") }
     var nameTyped by rememberSaveable { mutableStateOf(false) }
-    val isTaken: (String) -> Boolean = { candidate ->
-        if (location == null) candidate in existingNames else File(location, candidate).exists()
+    // Names in NativeForge's storage are checked against the list in memory. In a folder of the
+    // device they are checked on disk, which is a call into shared storage that now and then
+    // takes long: off the main thread, so typing or deleting the name never waits for it.
+    val workspaceSuggestion = remember(templateId, existingNames) { ProjectNameValidator.suggest(templateId) { it in existingNames } }
+    val folderSuggestion by produceState<String?>(null, templateId, location) {
+        value = location?.let { parent -> withContext(io) { ProjectNameValidator.suggest(templateId) { File(parent, it).exists() } } }
     }
-    val suggestion = remember(templateId, location, existingNames) { ProjectNameValidator.suggest(templateId, isTaken) }
+    val suggestion = if (location == null) workspaceSuggestion else folderSuggestion ?: workspaceSuggestion
     val name = if (nameTyped) typedName else suggestion
     val trimmed = name.trim()
+    // The folder the check last answered for, and whether it exists. Creating stays possible
+    // while a check runs: the repository refuses an existing folder anyway.
+    val target = location?.let { File(it, trimmed) }
+    val folderCheck by produceState<Pair<File, Boolean>?>(null, target) {
+        if (target == null || trimmed.isEmpty()) return@produceState
+        delay(NAME_CHECK_DELAY_MS)
+        value = target to withContext(io) { target.exists() }
+    }
+    val folderExists = target != null && folderCheck?.let { (checked, exists) -> checked == target && exists } == true
     val nameError = when {
         trimmed.isEmpty() -> if (nameTyped) stringResource(R.string.new_project_error_empty_name) else null
         location == null && trimmed in existingNames -> stringResource(R.string.new_project_error_exists)
-        location != null && File(location, trimmed).exists() -> stringResource(R.string.new_project_error_folder_exists, trimmed)
+        folderExists -> stringResource(R.string.new_project_error_folder_exists, trimmed)
         else -> ProjectNameValidator.validate(trimmed)
     }
 
@@ -152,7 +175,10 @@ fun NewProjectScreen(
         buildSystem = BuildSystemKind.valueOf(buildSystemName),
         orientation = ExportSettings.Orientation.valueOf(orientationName),
     )
-    val files = remember(template, options) { template.generate(trimmed.ifEmpty { "project" }, options).files.keys.sorted() }
+    // Generating a template reads its sources from the APK: in the background, only for the names.
+    val files by produceState(emptyList<String>(), template, options) {
+        value = withContext(io) { template.generate(trimmed.ifEmpty { "project" }, options).files.keys.sorted() }
+    }
     val canCreate = trimmed.isNotEmpty() && nameError == null
 
     Column(

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* **Smoother typing and project opening.** Completion asks clangd after a 150 ms pause in
+  typing instead of on every letter, and clangd, project summaries and git status run below
+  the UI's CPU priority. An auto save no longer re-reads the file tree and the git status. Typing
+  recomposes only the caret position and undo buttons, not the whole workspace. Opening a
+  project shows the first file before clangd starts and no longer lists folders on the main
+  thread, and New project checks names in a device folder in the background.
 * **Removing a package asks first.** Remove on the Packages screen opens a confirmation
   dialog, so a stray tap no longer deletes an installed library or tool.
 * **Projects unpacked from a zip made in another time zone build again.** A zip stores local

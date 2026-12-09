@@ -17,7 +17,6 @@ import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.SourceFiles
 import io.nativeforge.core.vcs.GitCredentials
 import io.nativeforge.core.vcs.GitException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -75,13 +74,17 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * Declared before `init`: [refresh] runs from there, and when the toolchain check returns at
      * once its coroutine reaches `async(summaryDispatcher)` inside the constructor, before later
      * properties are set (a NullPointerException that could crash the home screen).
+     *
+     * Summaries walk every project and read its git status: heavy, and nobody waits on them, so
+     * they run below the UI's priority and don't stutter the list or the New project screen.
      */
-    private val summaryDispatcher = Dispatchers.IO.limitedParallelism(4)
+    private val io = container.dispatchers.io
+    private val summaryDispatcher = container.dispatchers.background
 
     init {
         refresh()
         // Write the terminal's start-up files now, so opening the terminal later only starts bash.
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(io) {
             val shell = ShellSetup(container.layout)
             if (shell.bash.isFile) runCatching { shell.prepare() }
         }
@@ -94,7 +97,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun refresh() {
         viewModelScope.launch {
-            val missing = withContext(Dispatchers.IO) { container.toolchain.missingComponents() }
+            val missing = withContext(io) { container.toolchain.missingComponents() }
             val projects = container.projectRepository.listProjects()
             // Each summary walks the project's files and reads its Git status: do several at once.
             val summaries = coroutineScope {
@@ -145,7 +148,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     return@launch
                 }
             }
-            val error = withContext(Dispatchers.IO) {
+            val error = withContext(io) {
                 try {
                     container.git.clone(
                         url = url,
@@ -229,8 +232,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
             _state.update { it.copy(message = container.strings.get(R.string.home_copying, name)) }
-            val copied = withContext(Dispatchers.IO) {
-                runCatching { copyInto(target) }.onFailure { io.nativeforge.core.common.SafeFiles.deleteTree(target) }
+            val copied = withContext(io) {
+                runCatching { copyInto(target) }.onFailure { SafeFiles.deleteTree(target) }
             }
             copied.exceptionOrNull()?.let { error ->
                 _state.update { it.copy(message = container.strings.get(R.string.home_copy_failed, error.message)) }
@@ -262,7 +265,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun saveSourceZip(project: Project, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(io) {
                 runCatching {
                     val out = open() ?: error(container.strings.get(R.string.common_write_failed))
                     SourceArchive.write(project, out)
@@ -282,7 +285,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun shareSourceZip(project: Project, onReady: (File) -> Unit) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(io) {
                 runCatching {
                     // Each share gets its own folder: the app that receives a zip may read it minutes
                     // later (a mail draft), and a second share must not delete it under its feet.

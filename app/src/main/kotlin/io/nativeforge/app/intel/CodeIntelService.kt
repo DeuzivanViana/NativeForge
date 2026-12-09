@@ -4,6 +4,8 @@ import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.codeintel.ClangdFiles
 import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.codeintel.CodeIntelOptions
+import io.nativeforge.core.common.coroutines.DefaultDispatcherProvider
+import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.lsp.CompletionResult
 import io.nativeforge.core.lsp.Location
 import io.nativeforge.core.lsp.LspDiagnostic
@@ -11,7 +13,6 @@ import io.nativeforge.core.lsp.Position
 import io.nativeforge.core.lsp.WorkspaceEdit
 import io.nativeforge.feature.editor.EditorIntelligence
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +41,15 @@ sealed interface IntelStatus {
 /**
  * Runs clangd for one open project and exposes it to the editor. All calls are safe
  * when clangd is missing or crashed: the editor then falls back to word completion.
+ *
+ * clangd starts from [DispatcherProvider.background], so the process (and its worker threads)
+ * runs below the UI's priority: parsing headers while the user types or a screen animates
+ * no longer takes frames from the UI.
  */
-class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
+class CodeIntelService(
+    private val scope: CoroutineScope,
+    private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
+) : EditorIntelligence {
 
     @Volatile private var session: ClangdSession? = null
     private var request: BuildRequest? = null
@@ -69,7 +77,7 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
         }
         _status.value = IntelStatus.Starting
         val myGeneration = generation.incrementAndGet()
-        scope.launch(Dispatchers.IO) {
+        scope.launch(dispatchers.background) {
             val started = runCatching { ClangdSession.start(request, options) }
             started.onSuccess { s ->
                 // Stopped (or restarted) while clangd was starting, or the screen went away.
@@ -92,7 +100,7 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
     /** Rewrites the compilation database, e.g. after CMake configured the project. */
     fun refreshDatabase() {
         val request = request ?: return
-        scope.launch(Dispatchers.IO) { runCatching { ClangdFiles.writeDatabase(request) } }
+        scope.launch(dispatchers.io) { runCatching { ClangdFiles.writeDatabase(request) } }
     }
 
     private var hiddenStop: Job? = null
@@ -187,7 +195,7 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
             delay(SYNC_DELAY_MS)
             val current = text()
             texts[path] = current
-            withContext(Dispatchers.IO) { withSession { it.sync(File(path), current) } }
+            withContext(dispatchers.io) { withSession { it.sync(File(path), current) } }
         }
         pendingSync[path] = job
         // Finished jobs would otherwise keep the last text of every edited file alive.
@@ -201,18 +209,18 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
         if (!ClangdSession.supports(File(path))) return
         val text = text()
         texts[path] = text
-        scope.launch(Dispatchers.IO) { withSession { it.sync(File(path), text) } }
+        scope.launch(dispatchers.io) { withSession { it.sync(File(path), text) } }
     }
 
     fun saved(path: String) {
-        scope.launch(Dispatchers.IO) { withSession { it.saved(File(path)) } }
+        scope.launch(dispatchers.io) { withSession { it.saved(File(path)) } }
     }
 
     fun closed(path: String) {
         texts.remove(path)
         pendingSync.remove(path)?.cancel()
         _diagnostics.update { it - path }
-        scope.launch(Dispatchers.IO) { withSession { it.close(File(path)) } }
+        scope.launch(dispatchers.io) { withSession { it.close(File(path)) } }
     }
 
     override fun completion(path: String, text: String, position: Position): CompletionResult? {
@@ -247,7 +255,7 @@ class CodeIntelService(private val scope: CoroutineScope) : EditorIntelligence {
         s.hover(File(path), text, position).await()
     }
 
-    private suspend fun <T> call(block: suspend (ClangdSession) -> T): T? = withContext(Dispatchers.IO) {
+    private suspend fun <T> call(block: suspend (ClangdSession) -> T): T? = withContext(dispatchers.io) {
         val s = liveSession() ?: return@withContext null
         withTimeoutOrNull(REQUEST_TIMEOUT_MS) { runCatching { block(s) }.getOrNull() }
     }

@@ -30,7 +30,7 @@ internal class WorkspaceGit(
     fun refresh() {
         val project = host.project ?: return
         host.scope.launch {
-            val status = withContext(host.io) {
+            val status = withContext(host.background) {
                 val client = git()
                 if (client.isRepository(project.root)) runCatching { client.status(project.root) }.getOrNull() else null
             }

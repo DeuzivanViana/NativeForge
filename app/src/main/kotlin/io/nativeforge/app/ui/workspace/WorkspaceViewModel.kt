@@ -23,7 +23,6 @@ import io.nativeforge.feature.editor.highlight.HighlightMode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +46,7 @@ import java.io.File
 class WorkspaceViewModel(
     private val container: AppContainer,
     private val projectName: String,
-    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val io: CoroutineDispatcher = container.dispatchers.io,
 ) : ViewModel() {
 
     /**
@@ -68,7 +67,7 @@ class WorkspaceViewModel(
     /** Right-hand editor of the split view. */
     val splitEditor = CodeEditorController()
     private val documents = LinkedHashMap<String, EditorDocument>()
-    val intel = CodeIntelService(viewModelScope)
+    val intel = CodeIntelService(viewModelScope, container.dispatchers)
 
     /** The editor that has the focus: commands such as format or rename act on it. */
     val focusedEditor: CodeEditorController
@@ -82,6 +81,7 @@ class WorkspaceViewModel(
     private val host: WorkspaceHost = object : WorkspaceHost {
         override val scope get() = safeScope
         override val io get() = this@WorkspaceViewModel.io
+        override val background get() = container.dispatchers.background
         override val strings get() = container.strings
         override val state get() = _state
         override val documents get() = this@WorkspaceViewModel.documents
@@ -158,9 +158,22 @@ class WorkspaceViewModel(
                 is Outcome.Success -> {
                     _state.update { it.copy(project = result.value) }
                     explorer.refresh()
+                    // The first file is found and read off the main thread (a project in shared
+                    // storage can take a while to list) and shown before clangd starts, so the
+                    // editor appears first and clangd's start-up parse doesn't compete with it.
+                    val first = withContext(io) { ProjectFiles.defaultSourceFile(result.value.sourceDirectory) }
+                    first?.let { file ->
+                        // A file that can't be read must not keep clangd and the watcher from starting.
+                        try {
+                            showFile(file, inSplit = false)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            container.logger.warn(TAG, "Could not open ${file.path}", e)
+                        }
+                    }
                     codeIntel.start()
                     codeIntel.watchInstalledPackages()
-                    ProjectFiles.defaultSourceFile(result.value.sourceDirectory)?.let(::openFile)
                     explorer.watch()
                 }
                 is Outcome.Failure -> showMessage(result.error.message)

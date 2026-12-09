@@ -95,6 +95,7 @@ import io.nativeforge.app.ui.workspace.commands.WorkspaceCommand
 import io.nativeforge.feature.assets.AssetViewerDialog
 import io.nativeforge.feature.editor.CodeActions
 import io.nativeforge.feature.editor.CodeEditor
+import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorAccessoryBar
 import io.nativeforge.feature.editor.EditorFontSize
 import io.nativeforge.feature.editor.FindReplaceBar
@@ -119,7 +120,6 @@ fun WorkspaceScreen(
     // projectName is the project's key: a folder name, or a path for folders opened from the device.
     val displayName = state.project?.name ?: File(projectName).name
     val settings by container.settings.settings.collectAsStateWithLifecycle()
-    val editorState by viewModel.editor.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -142,8 +142,9 @@ fun WorkspaceScreen(
     var projectSearchOpen by rememberSaveable { mutableStateOf(false) }
     var renameFrom by remember { mutableStateOf<String?>(null) }
     var toggleExplorerRequest by remember { mutableStateOf(0) }
+    // The caret position and undo state change with every key: only the small composables that
+    // show them (UndoRedoButtons, CaretPosition) read them, so typing doesn't recompose this screen.
     val focusedEditor = if (state.splitOpen && state.splitFocused) viewModel.splitEditor else viewModel.editor
-    val focusedState by focusedEditor.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(settings.codeIntelligence, settings.clangTidy) {
         viewModel.applyIntelSettings(settings.codeIntelligence, settings.clangTidy)
@@ -306,8 +307,7 @@ fun WorkspaceScreen(
                     },
                     actions = {
                         val accent = MaterialTheme.colorScheme.primary
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.workspace_undo), focusedEditor::undo, enabled = focusedState.canUndo, tint = accent)
-                        ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.workspace_redo), focusedEditor::redo, enabled = focusedState.canRedo, tint = accent)
+                        UndoRedoButtons(focusedEditor, tint = accent)
                         ToolbarIconButton(Icons.Filled.Save, stringResource(R.string.workspace_save_all), viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
                         if (state.buildStatus == BuildStatus.RUNNING) {
                             ToolbarIconButton(Icons.Filled.Stop, stringResource(R.string.workspace_cancel_build), viewModel::cancelBuild, tint = LocalDiagnosticColors.current.error)
@@ -414,8 +414,7 @@ fun WorkspaceScreen(
                 }
                 StatusBar(
                     state = state,
-                    line = focusedState.line,
-                    column = focusedState.column,
+                    editor = focusedEditor,
                     tabWidth = settings.editor.tabWidth,
                     onTogglePanel = viewModel::togglePanel,
                 )
@@ -622,7 +621,7 @@ private fun EditorTabs(
 
 /** VS Code-style status bar: build state and problem counts on the left, caret and file info on the right. */
 @Composable
-private fun StatusBar(state: WorkspaceUiState, line: Int, column: Int, tabWidth: Int, onTogglePanel: () -> Unit) {
+private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tabWidth: Int, onTogglePanel: () -> Unit) {
     val diagnostics = LocalDiagnosticColors.current
     // Live clangd results for the open file when available, otherwise the last build's.
     val live = state.intelStatus == IntelStatus.Ready
@@ -665,13 +664,28 @@ private fun StatusBar(state: WorkspaceUiState, line: Int, column: Int, tabWidth:
                 },
             )
             Spacer(Modifier.weight(1f))
-            StatusText(stringResource(R.string.workspace_status_position, line, column))
+            CaretPosition(editor)
             Spacer(Modifier.width(12.dp))
             StatusText(stringResource(R.string.workspace_status_spaces, tabWidth))
             Spacer(Modifier.width(12.dp))
             StatusText(languageOf(state.activeFile))
         }
     }
+}
+
+/** Undo and redo for [editor]; reads the editor's state here so a key press recomposes only these. */
+@Composable
+private fun UndoRedoButtons(editor: CodeEditorController, tint: Color) {
+    val editorState by editor.state.collectAsStateWithLifecycle()
+    ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.workspace_undo), editor::undo, enabled = editorState.canUndo, tint = tint)
+    ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.workspace_redo), editor::redo, enabled = editorState.canRedo, tint = tint)
+}
+
+/** "Ln 12, Col 4" of [editor]: the caret moves with every key, so only this text follows it. */
+@Composable
+private fun CaretPosition(editor: CodeEditorController) {
+    val editorState by editor.state.collectAsStateWithLifecycle()
+    StatusText(stringResource(R.string.workspace_status_position, editorState.line, editorState.column))
 }
 
 @Composable
