@@ -68,7 +68,11 @@ class CodeIntelService(
     private val _diagnostics = MutableStateFlow<Map<String, List<LspDiagnostic>>>(emptyMap())
     val diagnostics: StateFlow<Map<String, List<LspDiagnostic>>> = _diagnostics.asStateFlow()
 
-    fun start(request: BuildRequest, options: CodeIntelOptions) {
+    /**
+     * Starts clangd for [request]. With [clearIndex], the project's background index is deleted
+     * first (after the previous clangd exited), so every file is indexed again.
+     */
+    fun start(request: BuildRequest, options: CodeIntelOptions, clearIndex: Boolean = false) {
         this.request = request
         this.options = options
         if (!request.toolchain.clangd.isFile) {
@@ -77,7 +81,14 @@ class CodeIntelService(
         }
         _status.value = IntelStatus.Starting
         val myGeneration = generation.incrementAndGet()
+        val previous = lastStop
         scope.launch(dispatchers.background) {
+            if (clearIndex) {
+                // The old clangd may still be writing index shards while it shuts down.
+                previous?.join(STOP_WAIT_MS)
+                if (generation.get() != myGeneration) return@launch
+                ClangdFiles.clearIndex(request)
+            }
             val started = runCatching { ClangdSession.start(request, options) }
             started.onSuccess { s ->
                 // Stopped (or restarted) while clangd was starting, or the screen went away.
@@ -85,7 +96,11 @@ class CodeIntelService(
                     stopInBackground(s)
                     return@launch
                 }
-                s.onDiagnostics = { file, list -> _diagnostics.update { it + (file.path to list) } }
+                // Only this clangd's diagnostics: a stopped one can still publish while it exits,
+                // and its stale "file not found" errors would come back after a reanalysis.
+                s.onDiagnostics = { file, list ->
+                    if (generation.get() == myGeneration) _diagnostics.update { it + (file.path to list) }
+                }
                 session = s
                 _status.value = IntelStatus.Ready
                 // Re-open documents the editor already showed.
@@ -106,22 +121,32 @@ class CodeIntelService(
     private var hiddenStop: Job? = null
     private var stoppedWhileHidden = false
 
+    /** [restart] asked for a fresh index while hidden: [appShown] clears it before starting. */
+    private var clearIndexWhenShown = false
+
+    /** The thread stopping the last clangd, so a fresh index is not written over by it. */
+    @Volatile private var lastStop: Thread? = null
+
     /** Between [appHidden] and [appShown]: another screen or app is in front. */
     private var hidden = false
 
     /**
-     * Starts clangd again with new build inputs, e.g. libraries that were just installed.
-     * The open documents are sent to the new clangd, which replaces their diagnostics. While
-     * [hidden], clangd is only stopped and [appShown] starts it with [request].
+     * Starts clangd again with new build inputs, e.g. libraries that were just installed: it
+     * rereads the compilation database and parses every open document (and the headers they
+     * include) from scratch. Diagnostics of the old clangd are dropped; the new one publishes
+     * them again for every open document. With [clearIndex] the background index is rebuilt too.
+     * While [hidden], clangd is only stopped and [appShown] starts it with [request].
      */
-    fun restart(request: BuildRequest, options: CodeIntelOptions) {
+    fun restart(request: BuildRequest, options: CodeIntelOptions, clearIndex: Boolean = false) {
+        _diagnostics.value = emptyMap()
         if (!hidden) {
             stop()
-            start(request, options)
+            start(request, options, clearIndex)
             return
         }
         this.request = request
         this.options = options
+        clearIndexWhenShown = clearIndexWhenShown || clearIndex
         hiddenStop?.cancel()
         hiddenStop = null
         shutdown()
@@ -152,7 +177,9 @@ class CodeIntelService(
         hiddenStop = null
         if (!stoppedWhileHidden) return
         stoppedWhileHidden = false
-        if (session == null && _status.value != IntelStatus.Starting) request?.let { start(it, options) }
+        val clearIndex = clearIndexWhenShown
+        clearIndexWhenShown = false
+        if (session == null && _status.value != IntelStatus.Starting) request?.let { start(it, options, clearIndex) }
     }
 
     fun stop() {
@@ -178,7 +205,7 @@ class CodeIntelService(
      * would never run, leaving a clangd process alive for every project that was opened.
      */
     private fun stopInBackground(session: ClangdSession) {
-        thread(name = "clangd-stop", isDaemon = true) { runCatching { session.stop() } }
+        lastStop = thread(name = "clangd-stop", isDaemon = true) { runCatching { session.stop() } }
     }
 
     /** The editor text of [path] changed: tell clangd after a short pause (diagnostics follow). */
@@ -285,5 +312,8 @@ class CodeIntelService(
         const val REQUEST_TIMEOUT_MS = 10_000L
         const val MAX_RESTARTS = 3
         const val HIDDEN_STOP_DELAY_MS = 30_000L
+
+        /** How long a reanalysis waits for the old clangd to exit (it is killed after 1 s). */
+        const val STOP_WAIT_MS = 3_000L
     }
 }

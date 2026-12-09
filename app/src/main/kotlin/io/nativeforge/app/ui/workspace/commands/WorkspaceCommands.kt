@@ -59,6 +59,7 @@ enum class WorkspaceCommand(@StringRes val titleRes: Int, val chords: List<KeyCh
     RENAME(R.string.command_rename, listOf(KeyChord(KeyEvent.KEYCODE_F2))),
     SHOW_HOVER(R.string.command_show_hover, listOf(KeyChord(KeyEvent.KEYCODE_I, ctrl = true, shift = true))),
     FORMAT(R.string.command_format, listOf(KeyChord(KeyEvent.KEYCODE_F, shift = true, alt = true))),
+    REANALYZE(R.string.command_reanalyze, emptyList()),
     TOGGLE_COMMENT(R.string.command_toggle_comment, listOf(KeyChord(KeyEvent.KEYCODE_SLASH, ctrl = true))),
     DUPLICATE_LINE(R.string.command_duplicate_line, listOf(KeyChord(KeyEvent.KEYCODE_DPAD_DOWN, shift = true, alt = true), KeyChord(KeyEvent.KEYCODE_D, ctrl = true, shift = true))),
     MOVE_LINE_UP(R.string.command_move_line_up, listOf(KeyChord(KeyEvent.KEYCODE_DPAD_UP, alt = true))),

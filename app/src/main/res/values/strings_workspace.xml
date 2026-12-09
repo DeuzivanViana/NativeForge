@@ -76,6 +76,8 @@
     <string name="workspace_menu_format">Format document</string>
     <string name="workspace_menu_go_to_definition">Go to definition</string>
     <string name="workspace_menu_rename_symbol">Rename symbol</string>
+    <string name="workspace_menu_reanalyze">Reanalyze project</string>
+    <string name="workspace_reanalyzing">Reanalyzing the project with the installed libraries…</string>
     <string name="workspace_close_split">Close split editor</string>
     <string name="workspace_menu_split">Split editor</string>
     <string name="workspace_menu_libraries">Libraries…</string>

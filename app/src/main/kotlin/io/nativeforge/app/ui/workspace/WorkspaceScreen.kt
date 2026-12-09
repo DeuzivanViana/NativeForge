@@ -210,6 +210,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.RENAME -> renameFrom = editor.wordAtCaret()
             WorkspaceCommand.SHOW_HOVER -> viewModel.showHover()
             WorkspaceCommand.FORMAT -> viewModel.formatDocument()
+            WorkspaceCommand.REANALYZE -> viewModel.reanalyzeProject()
             WorkspaceCommand.TOGGLE_COMMENT -> editor.toggleComment()
             WorkspaceCommand.DUPLICATE_LINE -> editor.duplicateLine()
             WorkspaceCommand.MOVE_LINE_UP -> editor.moveLines(down = false)
@@ -328,6 +329,7 @@ fun WorkspaceScreen(
                                 item(stringResource(R.string.workspace_menu_format)) { viewModel.formatDocument() }
                                 item(stringResource(R.string.workspace_menu_go_to_definition)) { viewModel.goToDefinition() }
                                 item(stringResource(R.string.workspace_menu_rename_symbol)) { renameFrom = viewModel.focusedEditor.wordAtCaret() }
+                                item(stringResource(R.string.workspace_menu_reanalyze)) { viewModel.reanalyzeProject() }
                                 item(if (state.splitOpen) stringResource(R.string.workspace_close_split) else stringResource(R.string.workspace_menu_split)) { viewModel.toggleSplit() }
                                 item(stringResource(R.string.workspace_menu_libraries)) { viewModel.refreshConfig { librariesOpen = true } }
                                 item(stringResource(R.string.workspace_menu_build_settings)) { viewModel.refreshConfig { buildSettingsOpen = true } }
