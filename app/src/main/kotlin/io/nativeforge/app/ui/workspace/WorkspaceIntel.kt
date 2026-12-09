@@ -49,10 +49,23 @@ internal class WorkspaceIntel(
     /** Last code intelligence and clang-tidy switches seen in Settings. */
     private var switches: Pair<Boolean, Boolean>? = null
 
+    /**
+     * The libraries or flags changed while a build ran (it installed missing libraries): clangd
+     * restarts once the build ended ([buildFinished]), with the compilation database the build
+     * left (CMake writes its own while configuring), instead of in the middle of it.
+     */
+    private var restartAfterBuild = false
+
+    /** The deferred restart also rebuilds the index (the libraries changed, not only flags). */
+    private var clearIndexAfterBuild = false
+
     // ---- clangd lifecycle ----
 
-    /** Starts clangd for the project when enabled in Settings and installed. */
-    fun start() {
+    /**
+     * Starts clangd for the project when enabled in Settings and installed. With [clearIndex],
+     * the project's background index is rebuilt as well.
+     */
+    fun start(clearIndex: Boolean = false) {
         val project = host.project ?: return
         val current = settings.value
         inputs = null
@@ -65,7 +78,26 @@ internal class WorkspaceIntel(
         val request = BuildRequest(project, toolchain, dependencies = dependencies)
         // Threads and the background index follow the cores and the free memory. In the
         // background (Settings or Packages on top) clangd starts when the workspace is back.
-        intel.restart(request, CodeIntelOptions.forDevice(clangTidy = current.clangTidy))
+        intel.restart(request, CodeIntelOptions.forDevice(clangTidy = current.clangTidy), clearIndex)
+    }
+
+    /**
+     * "Reanalyze project": clangd starts over with the installed libraries and the current
+     * flags, parses every open file and the project headers they include again, and rebuilds
+     * the project index. Fixes stale "file not found" errors in files other than the one being
+     * edited, e.g. after a library was installed.
+     */
+    fun reanalyze() {
+        if (host.project == null) return
+        if (!settings.value.codeIntelligence) return host.showMessage(strings.get(R.string.editor_intel_off))
+        restartAfterBuild = false
+        clearIndexAfterBuild = false
+        start(clearIndex = true)
+        val status = intel.status.value
+        host.showMessage(
+            if (status is IntelStatus.Unavailable) strings.get(R.string.editor_clangd_unavailable, status.reason)
+            else strings.get(R.string.workspace_reanalyzing),
+        )
     }
 
     /**
@@ -79,7 +111,31 @@ internal class WorkspaceIntel(
         val current = project.config to packageManager.nativeDependencies(project.config.packages)
         // clangd itself comes with the clang package: retry once it was installed.
         val clangdArrived = intel.status.value is IntelStatus.Unavailable && toolchain.clangd.isFile
-        if (current != started || clangdArrived) start()
+        if (current == started && !clangdArrived) return
+        // New libraries: their symbols belong in the index too, not only in the open files.
+        val librariesChanged = current.second != started.second
+        if (state.value.buildStatus == BuildStatus.RUNNING) {
+            restartAfterBuild = true
+            clearIndexAfterBuild = clearIndexAfterBuild || librariesChanged
+            return
+        }
+        start(clearIndex = librariesChanged)
+    }
+
+    /**
+     * A build ended (succeeded, failed or was cancelled). Restarts clangd when libraries were
+     * installed during it; otherwise only rewrites the compilation database (CMake may have
+     * written a more exact one).
+     */
+    fun buildFinished() {
+        if (restartAfterBuild) {
+            val clearIndex = clearIndexAfterBuild
+            restartAfterBuild = false
+            clearIndexAfterBuild = false
+            start(clearIndex)
+        } else {
+            intel.refreshDatabase()
+        }
     }
 
     /**

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Reanalyze project.** A new item in the workspace menu (and the command palette) restarts
+  clangd with the installed libraries and the current flags, parses every open file again and
+  rebuilds the project index, so headers of the project stop reporting a library as missing
+  after it was installed. The same happens on its own when libraries are installed; when a
+  build installs them, clangd waits until the build ends and reads the compilation database it
+  left (CMake's own one). A clangd that is shutting down can no longer bring back its stale
+  diagnostics.
 * **Smoother typing and project opening.** Completion asks clangd after a 150 ms pause in
   typing instead of on every letter, and clangd, project summaries and git status run below
   the UI's CPU priority. An auto save no longer re-reads the file tree and the git status. Typing

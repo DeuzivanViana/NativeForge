@@ -22,14 +22,17 @@ internal class WorkspaceConfig(
 ) {
     private val state get() = host.state
 
-    /** Reads nativeforge.json again and publishes it as the open project. */
-    suspend fun reload(): Outcome<Project> {
+    /**
+     * Reads nativeforge.json again and publishes it as the open project. With [refreshIntel]
+     * false, the caller restarts clangd itself (a reanalysis would otherwise start it twice).
+     */
+    suspend fun reload(refreshIntel: Boolean = true): Outcome<Project> {
         val project = host.project ?: return Outcome.Failure(NfError.NotFound(host.strings.get(R.string.workspace_no_project_open)))
         val fresh = repository.reload(project)
         if (fresh is Outcome.Success && fresh.value != project) {
             state.update { it.copy(project = fresh.value) }
             // Restarts clangd only when flags or libraries really changed.
-            intel.refresh()
+            if (refreshIntel) intel.refresh()
         }
         return fresh
     }

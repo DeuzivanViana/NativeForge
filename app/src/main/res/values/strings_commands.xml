@@ -18,6 +18,7 @@
     <string name="command_rename">Rename symbol</string>
     <string name="command_show_hover">Show type and documentation</string>
     <string name="command_format">Format document</string>
+    <string name="command_reanalyze">Reanalyze project</string>
     <string name="command_toggle_comment">Toggle line comment</string>
     <string name="command_duplicate_line">Duplicate line</string>
     <string name="command_move_line_up">Move line up</string>

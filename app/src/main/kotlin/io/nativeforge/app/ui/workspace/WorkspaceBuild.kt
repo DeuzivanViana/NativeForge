@@ -71,6 +71,9 @@ internal class WorkspaceBuild(
                 output.flush()
                 state.update { it.copy(buildStatus = BuildStatus.FAILED) }
                 return@launch
+            } finally {
+                // Also after a failure or cancel: libraries installed by this build still count.
+                intel.buildFinished()
             }
             // The build flow ended without a result: never leave the status at RUNNING.
             if (state.value.buildStatus == BuildStatus.RUNNING) state.update { it.copy(buildStatus = BuildStatus.FAILED) }
@@ -147,8 +150,7 @@ internal class WorkspaceBuild(
                 output.append(if (event.result.success) strings.get(R.string.build_log_succeeded, seconds) else strings.get(R.string.build_log_failed), !event.result.success)
                 output.flush()
                 state.update { it.copy(buildStatus = if (event.result.success) BuildStatus.SUCCEEDED else BuildStatus.FAILED) }
-                // CMake writes a more exact compilation database while configuring.
-                host.intel.refreshDatabase()
+                // clangd follows in build() once the build is over (see WorkspaceIntel.buildFinished).
             }
         }
     }
