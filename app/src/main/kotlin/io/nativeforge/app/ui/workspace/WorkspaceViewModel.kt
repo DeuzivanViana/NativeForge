@@ -507,6 +507,17 @@ class WorkspaceViewModel(
     /** Shift+Alt+F: formats the focused file with clang-format. */
     fun formatDocument(quiet: Boolean = false) = codeIntel.formatDocument(quiet)
 
+    /**
+     * "Reanalyze project": re-reads nativeforge.json, then restarts clangd with the installed
+     * libraries so every open file and the project headers it includes are parsed again.
+     */
+    fun reanalyzeProject() {
+        safeScope.launch {
+            config.reload(refreshIntel = false)
+            codeIntel.reanalyze()
+        }
+    }
+
     /** The app left the screen (home button, a running program): clangd stops if it stays away. */
     fun onAppHidden() = intel.appHidden()
 

@@ -11,6 +11,7 @@ import io.nativeforge.core.lsp.LspDiagnostic
 import io.nativeforge.core.lsp.Position
 import io.nativeforge.core.lsp.TextEdit
 import io.nativeforge.core.lsp.WorkspaceEdit
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.process.BackgroundThreads
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.toolchain.BuildParallelism
@@ -228,6 +229,19 @@ object ClangdFiles {
 
     /** Folder holding the project's compile_commands.json for clangd. */
     fun databaseDirectory(request: BuildRequest): File = File(request.project.buildDirectory, ".nativeforge")
+
+    /**
+     * clangd's background index of the project. clangd keeps it next to the compilation
+     * database it was given (`--compile-commands-dir`), so it is NativeForge's own folder.
+     */
+    fun indexDirectory(request: BuildRequest): File = File(databaseDirectory(request), ".cache/clangd")
+
+    /**
+     * Deletes the background index, so the next clangd indexes every project file again with
+     * the current flags and libraries (symbols of a library installed since the last index).
+     * Links inside are removed, never followed. False when something could not be deleted.
+     */
+    fun clearIndex(request: BuildRequest): Boolean = SafeFiles.deleteTree(indexDirectory(request))
 
     /**
      * Writes compile_commands.json: CMake's own database when CMake already configured the

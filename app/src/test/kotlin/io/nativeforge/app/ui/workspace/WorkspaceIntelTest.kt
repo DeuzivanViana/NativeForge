@@ -8,6 +8,7 @@ import io.nativeforge.app.testing.UncaughtErrors
 import io.nativeforge.feature.editor.EditorDocument
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -80,6 +81,62 @@ class WorkspaceIntelTest {
 
         // A real change restarts clangd (here: finds it missing).
         intel.applySettings(enabled = true, clangTidy = true)
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+    }
+
+    @Test
+    fun `reanalyzing with code intelligence off explains why`() = runTest {
+        val (host, intel) = setUp()
+        settings.value = AppSettings(codeIntelligence = false)
+        intel.reanalyze()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+        assertEquals(IntelStatus.Off, host.intel.status.value)
+    }
+
+    @Test
+    fun `reanalyzing restarts clangd and reports a missing one`() = runTest {
+        val (host, intel) = setUp()
+        intel.reanalyze()
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+        assertEquals(1, host.messages.size)
+    }
+
+    @Test
+    fun `a change during a build restarts clangd only when the build is over`() = runTest {
+        val (host, intel) = setUp()
+        intel.start()
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+
+        // Turned off without telling WorkspaceIntel: a restart would now stop clangd (Off),
+        // which shows whether and when it happened.
+        settings.value = AppSettings(codeIntelligence = false)
+        host.state.update {
+            it.copy(
+                buildStatus = BuildStatus.RUNNING,
+                project = it.project!!.copy(config = it.project!!.config.copy(compilerFlags = listOf("-DNEW_LIBRARY"))),
+            )
+        }
+        intel.refresh()
+        advanceUntilIdle()
+        assertIs<IntelStatus.Unavailable>(host.intel.status.value)
+
+        host.state.update { it.copy(buildStatus = BuildStatus.SUCCEEDED) }
+        intel.buildFinished()
+        advanceUntilIdle()
+        assertEquals(IntelStatus.Off, host.intel.status.value)
+    }
+
+    @Test
+    fun `a build without changes does not restart clangd`() = runTest {
+        val (host, intel) = setUp()
+        intel.start()
+        advanceUntilIdle()
+        settings.value = AppSettings(codeIntelligence = false)
+        intel.buildFinished()
         advanceUntilIdle()
         assertIs<IntelStatus.Unavailable>(host.intel.status.value)
     }
