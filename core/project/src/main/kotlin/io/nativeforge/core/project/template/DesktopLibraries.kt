@@ -157,6 +157,13 @@ internal object DesktopLibraries {
             cmakeLink = listOf("EnTT::EnTT"),
             pkgConfig = listOf("entt"),
         ),
+        "flecs" to DesktopLibrary(
+            cmakeFind = listOf("find_package(flecs REQUIRED CONFIG)"),
+            // flecs' own install exports both targets; vcpkg and others export only one of them.
+            cmakeLink = listOf("${'$'}<IF:${'$'}<TARGET_EXISTS:flecs::flecs_static>,flecs::flecs_static,flecs::flecs>"),
+            makeLibs = listOf("-lflecs", "-lpthread"),
+            note = "flecs 4 (https://github.com/SanderMertens/flecs): your package manager's, or build its CMake project.",
+        ),
         "imgui" to DesktopLibrary(
             cmakeFind = listOf("find_package(imgui CONFIG REQUIRED)"),
             cmakeLink = listOf("imgui::imgui"),

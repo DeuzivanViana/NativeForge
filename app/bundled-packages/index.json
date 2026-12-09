@@ -2046,6 +2046,81 @@
           "lib"
         ]
       }
+    },
+    {
+      "name": "flecs",
+      "version": "4.2.0",
+      "description": "flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/flecs-4.2.0.tar.xz",
+      "sha256": "a3c2471357e403aa8bae583d8965f5918ff1457d6c7fa8ef75e9555e27d1940c",
+      "sizeBytes": 1066140,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "flecs",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "flecs",
+      "version": "4.2.0",
+      "description": "flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/flecs-4.2.0.tar.xz",
+      "sha256": "35d90fda359aca7c104f25f3ead50bea7564544faa91bd577d09f29d35976d61",
+      "sizeBytes": 1257032,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "flecs",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "flecs",
+      "version": "4.2.0",
+      "description": "flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
+      "architecture": "x86_64",
+      "depends": [],
+      "downloadUrl": "asset:packages/x86_64/flecs-4.2.0.tar.xz",
+      "sha256": "4bf6fefeea778e706cb9cdf7966d2669577c089984b7e1d9f3f7b53502146b47",
+      "sizeBytes": 1162260,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "flecs",
+          "dl",
+          "m"
+        ]
+      }
     }
   ]
 }

@@ -44,6 +44,7 @@
 | [GLM](https://github.com/g-truc/glm) 1.0.3 | Bundled header-only library | MIT (or the Happy Bunny License) |
 | [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 | Bundled header-only library | MIT |
 | [EnTT](https://github.com/skypjack/entt) 4.0.0 | Bundled header-only library | MIT |
+| [flecs](https://github.com/SanderMertens/flecs) 4.2.0 | Bundled Android library | MIT |
 | [stb](https://github.com/nothings/stb) and [miniaudio](https://miniaud.io/) 0.11.26 | Bundled header-only libraries | Public domain / MIT(-0) |
 | EGL, OpenGL ES and KHR headers from the Android NDK r27c (Khronos Group) | Bundled `opengles` package | Khronos (MIT-style) / Apache-2.0 |
 | clangd, clang-format and clang-tidy ([LLVM](https://llvm.org/), from the Termux `clang` package, downloaded at run time) | Code intelligence and formatting | Apache-2.0 WITH LLVM-exception |

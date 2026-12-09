@@ -13,7 +13,7 @@
 <li>Quatro sistemas de build: um build interno incremental, CMake (Ninja ou Makefiles), Make e Ninja</li>
 <li>Makefiles de desktop funcionam sem mudanças: gcc, g++ e cc viram clang para Android</li>
 <li>Programas de console rodam num terminal com PTY; programas gráficos rodam em tela cheia</li>
-<li>Bibliotecas incluídas: SDL3 e SDL2 (image, ttf, mixer), Dear ImGui, LVGL, Slint, raylib e raygui, SFML, Allegro 5, OpenGL ES, Box2D, Box3D, Lua, SQLite, GLM, EnTT, nlohmann/json, stb e miniaudio</li>
+<li>Bibliotecas incluídas: SDL3 e SDL2 (image, ttf, mixer), Dear ImGui, LVGL, Slint, raylib e raygui, SFML, Allegro 5, OpenGL ES, Box2D, Box3D, Lua, SQLite, GLM, EnTT, flecs, nlohmann/json, stb e miniaudio</li>
 </ul>
 
 <p><b>Projetos</b></p>
