@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+* **One way to build.** The Build button, clangd, the remote web IDE and the APK, AAB and
+  web exports now go through the same steps (`core/usecases`), tested on their own, instead
+  of four copies. The Home, Packages and Export screens get only the services they use.
+* **Builds always end.** A compiler that cannot start (missing or not executable) fails its
+  step with a line saying why instead of stopping the build with an error, and a toolchain
+  that could not be prepared is reported in the log. The whole build, planning included, runs
+  off the main thread.
+* **Editing a script in the browser keeps it executable.** Saving from the remote web IDE kept
+  replacing the file without its executable bit; it now keeps the file's permissions, like a
+  save in the app. Generated files (compiler configs, wrappers, clangd's files) are written
+  atomically and only when they change.
+* **Safer package lists.** A package index larger than 64 MiB, downloaded or unpacked, is
+  refused with a message instead of running the app out of memory, and the next mirror is
+  tried.
+* **Remote IDE fixes.** A finished build is no longer shown as still running, programs run in
+  the browser's terminal with the same environment as in the app's terminal, and clangd's
+  threads follow the device's memory there too.
+* **Signing keys are not lost to a damaged index.** If the list of saved keys cannot be read,
+  it is kept aside as `keystores.json.corrupt-<time>` instead of being overwritten by the next
+  key.
 * **Reanalyze project.** A new item in the workspace menu (and the command palette) restarts
   clangd with the installed libraries and the current flags, parses every open file again and
   rebuilds the project index, so headers of the project stop reporting a library as missing
