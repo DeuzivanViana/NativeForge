@@ -174,8 +174,20 @@ class SigningKeyRepository(
 
     private fun file(entry: SavedKeystore) = File(directory, "${entry.id}.keystore")
 
-    private fun readIndex(): List<SavedKeystore> =
-        runCatching { json.decodeFromString<List<SavedKeystore>>(indexFile.readText()) }.getOrDefault(emptyList())
+    /**
+     * The saved index. An index that cannot be read (damaged by a crash or an edit) is moved aside
+     * as `keystores.json.corrupt-<time>` instead of being overwritten by the next save: the key
+     * files stay next to it, so the user's keys can still be recovered by hand.
+     */
+    private fun readIndex(): List<SavedKeystore> {
+        if (!indexFile.isFile) return emptyList()
+        return try {
+            json.decodeFromString<List<SavedKeystore>>(indexFile.readText())
+        } catch (_: Exception) {
+            indexFile.renameTo(File(directory, "${indexFile.name}.corrupt-${System.currentTimeMillis()}"))
+            emptyList()
+        }
+    }
 
     private fun writeIndex(entries: List<SavedKeystore>) {
         directory.mkdirs()

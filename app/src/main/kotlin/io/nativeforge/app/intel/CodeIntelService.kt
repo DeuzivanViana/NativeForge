@@ -291,7 +291,14 @@ class CodeIntelService(
         liveSession()?.let { runCatching { block(it) } }
     }
 
-    /** The session, restarting clangd (a few times) when it crashed. */
+    /**
+     * The session, restarting clangd (a few times) when it crashed.
+     *
+     * Synchronized: completion runs on the editor's thread and the other requests on IO. Two
+     * callers that both saw the crashed clangd would both restart it, and the second could clear
+     * the session the first restart had just set, leaving that clangd running with no owner.
+     */
+    @Synchronized
     private fun liveSession(): ClangdSession? {
         val current = session ?: return null
         if (current.isAlive) return current

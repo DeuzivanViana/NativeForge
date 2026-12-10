@@ -104,6 +104,13 @@ class RemoteServer(
     private var previousOnChanged: () -> Unit = {}
 
     @Volatile private var buildJob: Job? = null
+
+    /**
+     * True from the start of a build until its `build.done` was sent. Not `buildJob.isActive`:
+     * the job goes on after `build.done` (it refreshes clangd and may start the program), and
+     * the status sent with `build.done` would still say a build is running.
+     */
+    @Volatile private var building = false
     @Volatile private var buildProject: String? = null
     private val buildLog = ArrayDeque<JsonObject>()
     private val buildDiagnostics = ArrayList<JsonObject>()
@@ -117,7 +124,7 @@ class RemoteServer(
     @Volatile var onStatusChanged: () -> Unit = {}
 
     val status: RemoteServerStatus
-        get() = RemoteServerStatus(http?.port ?: 0, mainSockets.size, buildJob?.isActive == true, lastActivity.get())
+        get() = RemoteServerStatus(http?.port ?: 0, mainSockets.size, building, lastActivity.get())
 
     /** Starts serving on [serverSocket] (an SSLServerSocket from [io.nativeforge.core.remote.security.TlsIdentity]). */
     fun start(serverSocket: ServerSocket, options: HttpServerOptions = HttpServerOptions()) {
@@ -170,7 +177,7 @@ class RemoteServer(
         mainSockets.forEach { socket -> runCatching { socket.ping() }.onFailure { mainSockets.remove(socket) } }
         terminals.list().forEach { session -> session.clients.forEach { runCatching { it.ping() } } }
         screenSockets.forEach { runCatching { it.ping() } }
-        if (buildJob?.isActive == true) touch()
+        if (building) touch()
         // Watching a program counts as activity, even without input.
         if ((screen.session?.viewerCount ?: 0) > 0) touch()
         val idle = config.idleTimeoutMillis
@@ -659,7 +666,7 @@ class RemoteServer(
 
     private fun buildStateJson() = synchronized(buildLog) {
         Json.obj(
-            "running" to (buildJob?.isActive == true),
+            "running" to building,
             "project" to buildProject,
             "log" to buildLog.toList(),
             "diagnostics" to buildDiagnostics.toList(),
@@ -677,13 +684,14 @@ class RemoteServer(
     private val buildStartLock = Any()
 
     private fun startBuild(project: Project, run: RunTarget?) = synchronized(buildStartLock) {
-        if (buildJob?.isActive == true) throw IllegalStateException("A build is already running")
+        if (building) throw IllegalStateException("A build is already running")
         synchronized(buildLog) {
             buildLog.clear()
             buildDiagnostics.clear()
         }
         buildProject = project.key
         broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
+        building = true
         onStatusChanged()
         buildJob = scope.launch {
             var finished: BuildEvent.Finished? = null
@@ -715,12 +723,16 @@ class RemoteServer(
                 "artifact" to result?.artifact?.file?.name,
             )
             lastBuild = summary
+            building = false
             broadcast(Json.obj("t" to "build.done").merge(summary))
             intel.refreshDatabase(project)
             onStatusChanged()
             if (success && run != null) {
                 runCatching { runLast(project, run) }.onFailure { log("Could not run: ${it.message}", true) }
             }
+        }.also { job ->
+            // A job cancelled before it ran (the server stopping) never reaches build.done.
+            job.invokeOnCompletion { building = false }
         }
     }
 

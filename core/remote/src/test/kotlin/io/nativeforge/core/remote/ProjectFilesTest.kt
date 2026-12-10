@@ -49,6 +49,15 @@ class ProjectFilesTest {
     }
 
     @Test
+    fun `writing a script from the browser keeps it executable`() {
+        val script = File(root, "build.sh").apply { writeText("#!/bin/sh\necho old\n"); setExecutable(true) }
+        files.write("build.sh", "#!/bin/sh\necho new\n".toByteArray())
+        assertEquals("#!/bin/sh\necho new\n", script.readText())
+        assertTrue(script.canExecute())
+        assertEquals(listOf("build.sh"), root.list()!!.toList())
+    }
+
+    @Test
     fun `copy duplicates files and folders but never escapes or nests`() {
         files.write("src/main.c", "int main(){}".toByteArray())
         files.write("src/lib/util.h", "#pragma once".toByteArray())

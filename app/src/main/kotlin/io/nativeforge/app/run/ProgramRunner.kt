@@ -25,7 +25,6 @@ object ProgramRunner {
     fun run(context: Context, container: AppContainer, project: Project, builtArtifact: BuildArtifact): String? {
         val artifact = stageIfOutside(context, builtArtifact)
             ?: return context.getString(R.string.run_copy_failed, builtArtifact.file.name)
-        val environment = container.toolchain.environment()
         return when (project.config.runtime) {
             RuntimeKind.CONSOLE -> {
                 artifact.file.setExecutable(true, false)
@@ -37,11 +36,7 @@ object ProgramRunner {
                         workingDirectory = project.root.path,
                         executable = artifact.file.path,
                         arguments = project.config.runArguments,
-                        environment = ProgramEnvironment.console(
-                            environment,
-                            container.abi,
-                            needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty(),
-                        ),
+                        environment = consoleEnvironment(container, artifact),
                         fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
                         performanceOverlay = project.config.performanceOverlay,
                     ),
@@ -51,6 +46,18 @@ object ProgramRunner {
             else -> (ProgramLauncher.launch(context, launchSpec(context, container, project, artifact)) as? LaunchResult.Unsupported)?.reason
         }
     }
+
+    /**
+     * The environment a console program runs with, in the terminal or the remote IDE's: the
+     * toolchain's, with system libraries that share a name with Termux's preloaded (see
+     * [ProgramEnvironment.console]).
+     */
+    fun consoleEnvironment(container: AppContainer, artifact: BuildArtifact): Map<String, String> =
+        ProgramEnvironment.console(
+            container.toolchain.environment(),
+            container.abi,
+            needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty(),
+        )
 
     /** What a runner host needs to start a graphical program (an already staged [artifact]); clears the last start error. */
     fun launchSpec(context: Context, container: AppContainer, project: Project, artifact: BuildArtifact): LaunchSpec {

@@ -252,7 +252,7 @@ object ClangdFiles {
         val target = File(dir, "compile_commands.json")
         val cmake = if (request.project.config.buildSystem == BuildSystemKind.CMAKE) CompileDatabase.cmakeDatabase(request) else null
         val json = cmake?.readText() ?: CompileDatabase.toJson(CompileDatabase.commands(request))
-        if (!target.isFile || target.readText() != json) target.writeText(json)
+        SafeFiles.writeTextIfChanged(target, json)
         return dir
     }
 
@@ -279,8 +279,7 @@ object ClangdFiles {
                 appendLine("    Remove: ['*']")
             }
         }
-        file.parentFile?.mkdirs()
-        if (!file.isFile || file.readText() != yaml) file.writeText(yaml)
+        SafeFiles.writeTextIfChanged(file, yaml)
     }
 
     /** A useful, low-noise default set of clang-tidy checks. */

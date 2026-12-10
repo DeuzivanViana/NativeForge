@@ -68,7 +68,8 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
             executable = staged.file.path,
             arguments = project.config.runArguments,
             workingDirectory = project.root.path,
-            environment = container.toolchain.environment() + ("TERM" to "xterm-256color"),
+            // Same as a run in the app's terminal, so a program behaves the same in both.
+            environment = ProgramRunner.consoleEnvironment(container, staged) + ("TERM" to "xterm-256color"),
         )
     }
 

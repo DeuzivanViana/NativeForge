@@ -2,7 +2,9 @@ package io.nativeforge.core.common
 
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -86,5 +88,55 @@ class SafeFilesTest {
         SafeFiles.writeTextAtomically(link, "new")
         kotlin.test.assertTrue(java.nio.file.Files.isSymbolicLink(link.toPath()))
         kotlin.test.assertEquals("new", target.readText())
+    }
+
+    @Test
+    fun `atomic byte writes keep the executable bit and the other permissions`() {
+        val dir = Files.createTempDirectory("nf-atomic-perm").toFile()
+        val script = File(dir, "build.sh").apply { writeText("#!/bin/sh\necho old\n") }
+        val mode = PosixFilePermissions.fromString("rwxr-x---")
+        val posix = runCatching { Files.setPosixFilePermissions(script.toPath(), mode) }.isSuccess
+        if (!posix) script.setExecutable(true)
+
+        val bytes = "#!/bin/sh\necho new\n".toByteArray()
+        SafeFiles.writeBytesAtomically(script, bytes)
+        assertContentEquals(bytes, script.readBytes())
+        assertTrue(script.canExecute())
+        if (posix) assertEquals(mode, Files.getPosixFilePermissions(script.toPath()))
+
+        SafeFiles.writeTextAtomically(script, "#!/bin/sh\necho text\n")
+        assertEquals("#!/bin/sh\necho text\n", script.readText())
+        assertTrue(script.canExecute())
+        if (posix) assertEquals(mode, Files.getPosixFilePermissions(script.toPath()))
+
+        val plain = File(dir, "notes.txt").apply { writeText("old") }
+        SafeFiles.writeBytesAtomically(plain, "new".toByteArray())
+        assertFalse(plain.canExecute())
+
+        val created = File(dir, "sub/new.bin")
+        SafeFiles.writeBytesAtomically(created, byteArrayOf(0, 1, 2))
+        assertContentEquals(byteArrayOf(0, 1, 2), created.readBytes())
+        assertEquals(listOf("build.sh", "notes.txt", "sub"), dir.list()!!.sorted())
+    }
+
+    @Test
+    fun `writeTextIfChanged leaves an unchanged file alone and rewrites a changed one`() {
+        val dir = Files.createTempDirectory("nf-if-changed").toFile()
+        val file = File(dir, "gen/clang.cfg")
+        assertTrue(SafeFiles.writeTextIfChanged(file, "--sysroot=/a\n"), "a missing file is written")
+        assertEquals("--sysroot=/a\n", file.readText())
+
+        val stamp = file.lastModified() - 10_000
+        file.setLastModified(stamp)
+        assertFalse(SafeFiles.writeTextIfChanged(file, "--sysroot=/a\n"))
+        assertEquals(stamp, file.lastModified())
+
+        assertTrue(SafeFiles.writeTextIfChanged(file, "--sysroot=/b\n"))
+        assertEquals("--sysroot=/b\n", file.readText())
+        assertTrue(file.lastModified() > stamp)
+        // Same length, different bytes.
+        assertTrue(SafeFiles.writeTextIfChanged(file, "--sysroot=/c\n"))
+        assertEquals("--sysroot=/c\n", file.readText())
+        assertEquals(listOf("clang.cfg"), file.parentFile.list()!!.toList())
     }
 }

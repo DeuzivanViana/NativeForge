@@ -6,19 +6,25 @@ import io.nativeforge.core.build.model.BuildEvent
 import io.nativeforge.core.build.model.BuildPlan
 import io.nativeforge.core.build.model.BuildStep
 import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.common.process.ProcessEvent
 import io.nativeforge.core.common.process.ProcessRunner
 import io.nativeforge.core.common.process.ProcessSpec
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class BuildExecutorTest {
@@ -106,5 +112,73 @@ class BuildExecutorTest {
         val result = (BuildExecutor(FakeRunner()).execute(plan).toList().last() as BuildEvent.Finished).result
         assertTrue(result.success)
         assertEquals(program, result.artifact?.file)
+    }
+
+    /** Like [FakeRunner], but programs named in [missing] cannot start, as when clang is not installed. */
+    private class MissingProgramRunner(private val missing: Set<String>) : ProcessRunner {
+        val inner = FakeRunner()
+        override fun run(spec: ProcessSpec) =
+            if (spec.command[0] in missing) {
+                flow<ProcessEvent> { throw IOException("Cannot run program \"${spec.command[0]}\": error=2, No such file or directory") }
+            } else {
+                inner.run(spec)
+            }
+    }
+
+    @Test
+    fun `a step whose program cannot start fails the build instead of throwing`() = runTest {
+        val runner = MissingProgramRunner(setOf("cc2"))
+        val steps = listOf(step("cc1", false), step("cc2", false), step("link", false))
+        val events = BuildExecutor(runner).execute(plan(steps, jobs = 1)).toList()
+
+        assertFalse("link" in runner.inner.started, "nothing runs after the failed step")
+        val error = events.filterIsInstance<BuildEvent.Output>().single { it.line.startsWith("Could not start") }
+        assertEquals(OutputStream.STDERR, error.stream)
+        assertTrue("cc2" in error.line && "No such file or directory" in error.line, error.line)
+        val finishedSteps = events.filterIsInstance<BuildEvent.StepFinished>()
+        assertEquals(listOf("cc1" to 0, "cc2" to -1), finishedSteps.map { it.step.description to it.exitCode })
+        // The line comes between the step's start and its end.
+        val started = events.indexOfFirst { it is BuildEvent.StepStarted && it.step.description == "cc2" }
+        assertTrue(started < events.indexOf(error) && events.indexOf(error) < events.indexOf(finishedSteps.last()))
+        val finished = assertIs<BuildEvent.Finished>(events.last())
+        assertFalse(finished.result.success)
+        assertTrue(finished.result.diagnostics.isEmpty(), "the line is not taken for a compiler diagnostic")
+    }
+
+    @Test
+    fun `a parallel step whose program cannot start fails the build`() = runTest {
+        val runner = MissingProgramRunner(setOf("cc2"))
+        val steps = (1..3).map { step("cc$it", parallel = true) } + step("link", parallel = false)
+        val events = BuildExecutor(runner).execute(plan(steps, jobs = 3)).toList()
+
+        assertFalse("link" in runner.inner.started)
+        assertTrue(events.any { it is BuildEvent.Output && it.stream == OutputStream.STDERR && it.line.startsWith("Could not start cc2") })
+        assertTrue(events.any { it is BuildEvent.StepFinished && it.step.description == "cc2" && it.exitCode == -1 })
+        assertFalse(assertIs<BuildEvent.Finished>(events.last()).result.success)
+    }
+
+    @Test
+    fun `a missing program on the real process runner ends with a failed build`() = runTest {
+        val missing = File(root, "no-such-compiler").path
+        val plan = plan(listOf(BuildStep("compile", ProcessSpec(listOf(missing, "-c", "main.c"), root))), jobs = 1)
+        val events = BuildExecutor(JvmProcessRunner()).execute(plan).toList()
+
+        assertTrue(events.any { it is BuildEvent.Output && it.line.startsWith("Could not start $missing") }, events.toString())
+        assertTrue(events.any { it is BuildEvent.StepFinished && it.exitCode == -1 })
+        assertFalse(assertIs<BuildEvent.Finished>(events.last()).result.success)
+    }
+
+    @Test
+    fun `cancelling a build still cancels it and reports no result`() = runTest {
+        val hanging = ProcessRunner { flow { awaitCancellation() } }
+        val events = mutableListOf<BuildEvent>()
+        val job = launch { BuildExecutor(hanging).execute(plan(listOf(step("cc1", false)), jobs = 1)).collect { events += it } }
+        advanceTimeBy(1_000)
+        job.cancel()
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertTrue(events.none { it is BuildEvent.Finished || it is BuildEvent.StepFinished }, events.toString())
+        assertTrue(events.none { it is BuildEvent.Output }, "no error line for a cancelled step")
     }
 }
