@@ -36,7 +36,7 @@ class WorkspaceIntelTest {
     private fun TestScope.setUp(): Pair<FakeWorkspaceHost, WorkspaceIntel> {
         val host = FakeWorkspaceHost.inTest(this)
         val container = ApplicationProvider.getApplicationContext<NativeForgeApplication>().container
-        return host to WorkspaceIntel(host, settings, container.toolchain, container.packageManager)
+        return host to WorkspaceIntel(host, settings, container.toolchain, container.buildProject, container.packageManager)
     }
 
     @Test

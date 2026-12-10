@@ -203,4 +203,27 @@ class PackageManagerInstalledTest {
         assertEquals(listOf("liba", "other"), InstalledPackageDatabase(file).all().map { it.info.name })
         assertTrue(root.list()!!.none { it.endsWith(".tmp") || it.endsWith(".nf-save") }, "no temporary file is left")
     }
+
+    @Test
+    fun `an outdated bundled library is reinstalled and named`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("liba")).toList().last())
+        // Nothing changed in the index: nothing to update.
+        assertEquals(emptyList(), manager.updateOutdated("bundled"))
+
+        // An app update ships version 2 of the same library.
+        val newer = object : PackageSource {
+            override val id = "bundled"
+            override val displayName = "Bundled"
+            override suspend fun fetchIndex(abi: Abi) =
+                listOf(library("liba", sha256(archives.getValue("https://example.invalid/liba.zip"))).copy(version = "2"))
+        }
+        val updater = PackageManager(listOf(newer), http, ToolchainLayout(root), InstalledPackageDatabase(File(root, "installed.json")), Abi.ARM64_V8A)
+        updater.loadInstalled()
+
+        assertEquals(listOf("liba"), updater.updateOutdated("bundled"))
+        assertEquals(listOf("2"), updater.installed.value.map { it.info.version })
+        assertEquals(emptyList(), updater.updateOutdated("bundled"), "once updated, it is up to date")
+    }
+
 }

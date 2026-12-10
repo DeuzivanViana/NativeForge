@@ -12,7 +12,7 @@ import io.nativeforge.core.project.model.Project
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Entry point used by the UI: picks the project's build system, plans and executes.
@@ -23,6 +23,9 @@ import kotlinx.coroutines.withContext
  *
  * Before planning, project files dated in the future are set to now ([FutureTimestamps]),
  * so Make and Ninja do not rebuild or regenerate forever.
+ *
+ * The whole flow runs on [DispatcherProvider.io]: preparing the toolchain, fixing dates and
+ * planning touch files, and collectors are often on the main thread.
  */
 class BuildService(
     private val registry: BuildSystemRegistry,
@@ -44,11 +47,12 @@ class BuildService(
             emit(BuildEvent.Finished(BuildResult(false, null, emptyList(), 0)))
             return@flow
         }
-        runCatching { request.toolchain.prepare() }
-        val project = request.project
-        val dated = withContext(dispatchers.io) {
-            FutureTimestamps.clamp(project.root, clock(), skipped = setOf(project.buildDirectory))
+        // Not fatal: the build may still work, and if it fails this line explains why.
+        runCatching { request.toolchain.prepare() }.onFailure { e ->
+            emit(BuildEvent.Output(OutputStream.STDERR, "Warning: could not prepare the toolchain: ${e.message ?: e.javaClass.simpleName}"))
         }
+        val project = request.project
+        val dated = FutureTimestamps.clamp(project.root, clock(), skipped = setOf(project.buildDirectory))
         FutureTimestamps.report(dated, project.root).forEach { emit(BuildEvent.Output(OutputStream.STDOUT, it)) }
         val plan = try {
             registry.get(request.project.config.buildSystem).plan(request)
@@ -61,5 +65,5 @@ class BuildService(
             emit(BuildEvent.Output(OutputStream.STDOUT, "Everything is up to date."))
         }
         emitAll(executor.execute(plan))
-    }
+    }.flowOn(dispatchers.io)
 }

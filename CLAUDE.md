@@ -25,6 +25,7 @@ Read only what the task needs. Deeper docs:
 | `core/vcs` | JVM | JGit wrapper `GitClient` |
 | `core/lsp`, `core/codeintel` | JVM | LSP client; clangd session, compile DB, clang-format |
 | `core/assets` | JVM | OBJ/STL/PLY/glTF/TGA parsers |
+| `core/usecases` | JVM | operations that combine modules: `BuildProjectUseCase` (update libs, install packages, build; used by the Build button, clangd, remote IDE, exports), `ExportAppUseCase`, `ExportWebUseCase` |
 | `core/remote` | JVM | remote web IDE: HTTPS/WebSocket server, pairing, file API, terminals, clangd bridge; web UI in `src/main/resources/.../web/` (vendored JS via `web/vendor.sh`) |
 | `core/ui` | Android | Compose theme, shared components |
 | `feature/editor` | Android | Sora editor + TextMate (`src/main/assets/textmate/`) |
@@ -121,6 +122,6 @@ Requirements: JDK 17, Android SDK 35, NDK `27.2.12479018`; CMake 3.22.1 for the 
 | New template/example | `ProjectTemplates.all` + sources (inline or `resources/.../templates/<id>/`); C and C++ variants when the libs allow; packages by name from `index.json` |
 | New/updated bundled library | `packages/build-android-libs.sh`, `packages/sources.sha256`, regenerated `app/bundled-packages/`, `THIRD_PARTY_NOTICES.md`; CI `libs-from-source.yml` checks it |
 | New build system / runtime / package source | extension-point table in `docs/ARCHITECTURE.md` |
-| New screen | Composable + ViewModel, `Routes`, `di/ViewModelFactories.kt` |
+| New screen | Composable + ViewModel taking only what it uses (factory in `di/ViewModelFactories.kt`), `Routes` |
 | Remote web IDE | `core/remote` (`RemoteServer` routes, `web/js/*.js`); new web files go in `web/MANIFEST`; app side in `app/.../remote/` |
 | Release | bump `versionCode`/`versionName` in `app/build.gradle.kts`; add `fastlane/metadata/android/{en-US,pt-BR}/changelogs/<versionCode>.txt` (≤500 chars); add a section to `docs/ROADMAP.md`; update the status line in `README.md`; after merge push tag `vX.Y.Z` (`release.yml` builds, signs, publishes) |

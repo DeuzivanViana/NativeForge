@@ -87,6 +87,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
+import io.nativeforge.app.di.homeViewModel
 import io.nativeforge.app.run.ProgramRunner
 import io.nativeforge.app.storage.DeviceFolders
 import io.nativeforge.core.project.SourceArchive
@@ -107,7 +108,7 @@ fun HomeScreen(
 ) {
     val container = appContainer()
     val remote by container.remoteAccess.state.collectAsStateWithLifecycle()
-    val viewModel: HomeViewModel = viewModel(factory = viewModelFactory { initializer { HomeViewModel(container) } })
+    val viewModel: HomeViewModel = viewModel(factory = viewModelFactory { initializer { container.homeViewModel() } })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }

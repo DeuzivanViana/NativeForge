@@ -1,5 +1,6 @@
 package io.nativeforge.core.build.system
 
+import io.nativeforge.core.common.SafeFiles
 import java.io.File
 
 /**
@@ -40,9 +41,7 @@ internal object CMakeInitialCache {
 
     /** Writes [definitions] to [file] (only when they changed) and returns it. */
     fun write(file: File, definitions: Map<String, String>): File {
-        val text = render(definitions)
-        file.parentFile?.mkdirs()
-        if (!file.isFile || file.readText() != text) file.writeText(text)
+        SafeFiles.writeTextIfChanged(file, render(definitions))
         return file
     }
 

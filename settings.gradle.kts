@@ -40,6 +40,7 @@ include(":core:lsp")
 include(":core:codeintel")
 include(":core:assets")
 include(":core:remote")
+include(":core:usecases")
 
 // Android core modules
 include(":core:ui")

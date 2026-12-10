@@ -5,11 +5,13 @@ import io.nativeforge.core.packages.model.InstallTarget
 import io.nativeforge.core.packages.model.PackageInfo
 import io.nativeforge.core.packages.net.HttpClient
 import io.nativeforge.core.packages.net.HttpException
+import io.nativeforge.core.packages.net.SizeLimitException
+import io.nativeforge.core.packages.net.readAtMost
 import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.ToolchainLayout
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import kotlinx.coroutines.CancellationException
+import org.tukaani.xz.SingleXZInputStream
 import java.io.ByteArrayInputStream
 
 /**
@@ -26,6 +28,8 @@ class TermuxAptSource(
     private val mirrors: List<String> = DEFAULT_MIRRORS,
     private val distribution: String = "stable",
     private val component: String = "main",
+    /** Largest unpacked index read into memory; a larger one fails like a broken file. */
+    private val maxIndexBytes: Long = MAX_INDEX_BYTES,
 ) : PackageSource {
 
     constructor(http: HttpClient, baseUrl: String) : this(http, listOf(baseUrl))
@@ -58,7 +62,7 @@ class TermuxAptSource(
         val base = "$mirror/dists/$distribution/$component/binary-${abi.debianArch}/Packages"
         // Prefer compressed indexes; fall back to the plain file.
         val candidates: List<Pair<String, (ByteArray) -> ByteArray>> =
-            listOf(".xz" to ::unxz, ".gz" to ::gunzip, "" to { bytes -> bytes })
+            listOf(".xz" to ::unxz, ".gz" to ::gunzip, "" to ::plain)
         var lastError: Exception? = null
         for ((suffix, decode) in candidates) {
             try {
@@ -91,8 +95,18 @@ class TermuxAptSource(
         )
     }
 
-    private fun unxz(bytes: ByteArray) = XZCompressorInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
-    private fun gunzip(bytes: ByteArray) = GzipCompressorInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+    // A few kilobytes of compressed data can unpack to gigabytes, so the output is capped, and
+    // the xz decoder's memory too (an xz header can ask for a dictionary of up to 4 GiB).
+    private fun unxz(bytes: ByteArray) =
+        SingleXZInputStream(ByteArrayInputStream(bytes), XZ_MEMORY_LIMIT_KIB).use { it.readAtMost(maxIndexBytes, INDEX) }
+
+    private fun gunzip(bytes: ByteArray) =
+        GzipCompressorInputStream(ByteArrayInputStream(bytes)).use { it.readAtMost(maxIndexBytes, INDEX) }
+
+    private fun plain(bytes: ByteArray): ByteArray {
+        if (bytes.size > maxIndexBytes) throw SizeLimitException(INDEX, maxIndexBytes)
+        return bytes
+    }
 
     companion object {
         /** Termux's Cloudflare front, the address Termux itself uses by default. */
@@ -102,5 +116,17 @@ class TermuxAptSource(
         const val PRIMARY_SERVER = "https://packages.termux.dev/apt/termux-main"
 
         val DEFAULT_MIRRORS = listOf(DEFAULT_MIRROR, PRIMARY_SERVER)
+
+        /**
+         * Limit for an unpacked `Packages` index. Termux's are 10-30 MB; the text is held in
+         * memory as bytes and then as a string, so a larger limit would itself risk running
+         * the IDE out of memory.
+         */
+        const val MAX_INDEX_BYTES: Long = 64L * 1024 * 1024
+
+        /** Memory for the xz decoder: enough for every xz preset (`-9` uses a 64 MiB dictionary). */
+        private const val XZ_MEMORY_LIMIT_KIB = 72 * 1024
+
+        private const val INDEX = "The unpacked package index"
     }
 }

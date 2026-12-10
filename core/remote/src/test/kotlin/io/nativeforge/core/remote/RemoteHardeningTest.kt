@@ -120,6 +120,49 @@ class RemoteHardeningTest {
         }
     }
 
+    @Test
+    fun `a finished build is no longer reported as running`() {
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"done","template":"console","language":"C"}""".toByteArray()))
+        // What the app is told each time the status changes.
+        val reported = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        server.onStatusChanged = { reported += server.status.buildRunning }
+
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            sendText(socket, """{"t":"build","project":"done"}""")
+            val done = readUntil(input) { "build.done" in it }
+            assertTrue("\"ok\":true" in done, done)
+
+            // The build's last status change comes after build.done: it must not say "running",
+            // or the app would show a build in progress until something else changes.
+            val deadline = System.currentTimeMillis() + 5_000
+            fun afterStart() = reported.drop(reported.indexOf(true) + 1)
+            while (afterStart().isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertEquals(listOf(false), afterStart(), reported.toString())
+
+            // A second build right after is accepted, not refused as "already running".
+            sendText(socket, """{"t":"build","project":"done"}""")
+            val again = readUntil(input) { "build.start" in it || "already running" in it }
+            assertTrue("build.start" in again, again)
+            readUntil(input) { "build.done" in it }
+        }
+    }
+
+    /** Upgrades [socket] to the main WebSocket and skips the response head. */
+    private fun openSocket(socket: SSLSocket, cookie: String): DataInputStream {
+        val key = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+        socket.outputStream.write(
+            ("GET /ws HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\nCookie: $cookie\r\nUpgrade: websocket\r\n" +
+                "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $key\r\n\r\n").toByteArray(),
+        )
+        val input = DataInputStream(BufferedInputStream(socket.inputStream))
+        assertTrue(readLine(input).contains("101"))
+        while (readLine(input).isNotEmpty()) Unit
+        return input
+    }
+
     private fun sendText(socket: SSLSocket, text: String) {
         val payload = text.toByteArray()
         require(payload.size < 126)

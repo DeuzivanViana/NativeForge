@@ -18,12 +18,14 @@ import kotlin.coroutines.coroutineContext
 class UrlConnectionHttpClient(
     private val userAgent: String = "NativeForge-IDE",
     private val timeoutMillis: Int = 30_000,
+    /** Largest body [getBytes] reads into memory; larger ones fail with [SizeLimitException]. */
+    private val maxBodyBytes: Long = MAX_BODY_BYTES,
 ) : HttpClient {
 
     override suspend fun getBytes(url: String): ByteArray = withContext(Dispatchers.IO) {
         open(url).let { connection ->
             try {
-                connection.inputStream.use { it.readBytes() }
+                connection.inputStream.use { readBody(it, connection.contentLengthLong, url, maxBodyBytes) }
             } finally {
                 connection.disconnect()
             }
@@ -63,6 +65,25 @@ class UrlConnectionHttpClient(
     }
 
     companion object {
+        /**
+         * Limit for [getBytes], which only reads package indexes (archives go through [download]
+         * to a file). Termux's compressed indexes are a few MB and its plain `Packages` file
+         * 10-30 MB, the bundled `index.json` under 1 MB, so 64 MiB leaves room to grow while a
+         * broken or hostile server cannot fill the memory.
+         */
+        const val MAX_BODY_BYTES: Long = 64L * 1024 * 1024
+
+        /**
+         * Reads a response body of at most [limit] bytes. A declared `Content-Length` over the
+         * limit fails before reading; the count is still checked while reading, since a server
+         * can send no length or a false one.
+         */
+        internal fun readBody(input: InputStream, declaredLength: Long, url: String, limit: Long): ByteArray {
+            val what = "The response from $url"
+            if (declaredLength > limit) throw SizeLimitException(what, limit)
+            return input.readAtMost(limit, what)
+        }
+
         /**
          * Copies [input] to [destination] through a `.part` file, so [destination] only ever
          * holds a complete download. A failed or cancelled download leaves nothing behind

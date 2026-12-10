@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -29,6 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * of them. Their output is held until each one finishes, so the lines of one compile (an error
  * and its notes) stay together in the log. After a failure no new step starts; the ones
  * already running finish and report their errors too.
+ *
+ * A step whose process cannot start (its program is missing) fails with exit code -1 and a
+ * line saying why, so the flow always ends with [BuildEvent.Finished].
  */
 class BuildExecutor(
     private val processRunner: ProcessRunner,
@@ -59,15 +63,28 @@ class BuildExecutor(
             if (!buffered) reporting.withLock { send(BuildEvent.StepStarted(index, total, step)) }
             val held = mutableListOf<ProcessEvent.Output>()
             var exitCode = -1
-            processRunner.run(step.process).collect { event ->
-                when (event) {
-                    is ProcessEvent.Output -> if (buffered) held += event else reporting.withLock { sendLines(listOf(event)) }
-                    is ProcessEvent.Exited -> exitCode = event.exitCode
+            var startError: String? = null
+            var started = false
+            try {
+                processRunner.run(step.process).collect { event ->
+                    started = true
+                    when (event) {
+                        is ProcessEvent.Output -> if (buffered) held += event else reporting.withLock { sendLines(listOf(event)) }
+                        is ProcessEvent.Exited -> exitCode = event.exitCode
+                    }
                 }
+            } catch (e: IOException) {
+                // Usually ProcessBuilder.start() failing: the program is missing or not executable.
+                exitCode = -1
+                val program = step.process.command.first()
+                val reason = e.message ?: e.javaClass.simpleName
+                startError = if (started) "$program stopped: $reason" else "Could not start $program: $reason"
             }
             reporting.withLock {
                 if (buffered) send(BuildEvent.StepStarted(index, total, step))
                 sendLines(held)
+                // Sent as is: not a compiler line, so the diagnostic parser does not see it.
+                startError?.let { send(BuildEvent.Output(OutputStream.STDERR, it)) }
                 send(BuildEvent.StepFinished(step, exitCode))
             }
             return exitCode

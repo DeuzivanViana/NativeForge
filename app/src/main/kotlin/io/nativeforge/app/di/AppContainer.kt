@@ -25,11 +25,17 @@ import io.nativeforge.core.packages.source.PackageSource
 import io.nativeforge.core.packages.source.TermuxAptSource
 import io.nativeforge.core.project.FileSystemProjectRepository
 import io.nativeforge.core.project.ProjectRepository
+import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.Toolchain
 import io.nativeforge.core.toolchain.ToolchainLayout
 import io.nativeforge.core.toolchain.WasiToolchain
+import io.nativeforge.core.usecases.BuildProjectUseCase
+import io.nativeforge.core.usecases.ExportAppUseCase
+import io.nativeforge.core.usecases.ExportWebUseCase
+import io.nativeforge.core.usecases.ManagedProjectPackages
+import io.nativeforge.core.usecases.ProjectPackages
 import io.nativeforge.core.vcs.GitClient
 import java.io.File
 
@@ -112,28 +118,30 @@ class AppContainer(context: Context) {
     )
 
     // Only the Export screen needs these: created on first use, which keeps the app's start short.
-    val apkExporter by lazy { ApkExporter(ApksigSigningEngine()) }
-    val webExporter by lazy { WebExporter() }
+    private val apkExporter by lazy { ApkExporter(ApksigSigningEngine()) }
+    private val webExporter by lazy { WebExporter() }
+
+    /** The installed packages as the use cases see them (bundled libraries come from the APK's index). */
+    val projectPackages: ProjectPackages = ManagedProjectPackages(packageManager, BUNDLED_SOURCE_ID)
+
+    private val isTrusted: (Project) -> Boolean = { projectTrust.isTrusted(it.root) }
+
+    /** Updates libraries, installs missing packages and builds: the Build button, the remote IDE and exports. */
+    val buildProject = BuildProjectUseCase(projectPackages, toolchain, buildService::build)
+
+    /** Export as an APK or app bundle (Export screen). */
+    val exportApp by lazy { ExportAppUseCase(buildProject, isTrusted, { apkExporter.export(it) }, dispatchers) }
+
+    /** Export a console program as a web page (Export screen). */
+    val exportWeb by lazy {
+        ExportWebUseCase(toolchain, { wasiToolchain }, projectPackages, isTrusted, buildService::build, { webExporter.export(it) }, dispatchers)
+    }
 
     /** The remote web IDE (Remote access screen): trusted browsers, TLS key and server. */
     val remoteAccess: io.nativeforge.app.remote.RemoteAccessManager by lazy { io.nativeforge.app.remote.RemoteAccessManager(appContext, this) }
 
     /** Git without a git binary; its config files live in the toolchain's home folder. */
     val git: GitClient by lazy { GitClient(layout.homeDir) }
-
-    /**
-     * Reinstalls bundled libraries whose archive changed since they were installed
-     * (an app update can ship fixed builds or new link flags).
-     * @return the names of the updated packages.
-     */
-    suspend fun updateBundledPackages(): List<String> {
-        packageManager.refreshSource(BUNDLED_SOURCE_ID)
-        val outdated = packageManager.outdatedPackages(BUNDLED_SOURCE_ID)
-        if (outdated.isEmpty()) return emptyList()
-        var failed = false
-        packageManager.update(outdated).collect { if (it is io.nativeforge.core.packages.model.InstallEvent.Failed) failed = true }
-        return if (failed) emptyList() else outdated
-    }
 
     companion object {
         /** Source id of the Android-targeted libraries bundled in the APK. */

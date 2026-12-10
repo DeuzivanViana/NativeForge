@@ -22,6 +22,7 @@ import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.CodeGenerator
 import io.nativeforge.core.toolchain.NativeDependency
 import io.nativeforge.core.toolchain.ToolchainLayout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,6 +109,9 @@ class PackageManager(
             try {
                 source.fetchIndex(abi).forEach { merged.putIfAbsent(it.name, it) }
                 loaded += source.id
+            } catch (e: CancellationException) {
+                // Cancelled (the screen closed): not a failed source, and the catalog stays as it was.
+                throw e
             } catch (e: Exception) {
                 logger.warn(TAG, "Index refresh failed for ${source.id}", e)
                 failures += "${source.displayName}: ${e.message ?: e.javaClass.simpleName}"
@@ -136,6 +140,8 @@ class PackageManager(
         val source = sources.firstOrNull { it.id == sourceId } ?: return@withContext
         val fresh = try {
             source.fetchIndex(abi)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.warn(TAG, "Index refresh failed for $sourceId", e)
             return@withContext
@@ -165,6 +171,21 @@ class PackageManager(
                 (sourceId == null || info.sourceId == sourceId) &&
                 (available.version != info.version || (available.sha256 != null && !available.sha256.equals(info.sha256, ignoreCase = true)))
         }.map { it.info.name }
+    }
+
+    /**
+     * Reinstalls the installed packages of [sourceId] whose source now publishes another build
+     * (see [outdatedPackages]), e.g. the libraries bundled in the app after an app update.
+     *
+     * @return the names of the updated packages; empty when none was outdated or the update failed.
+     */
+    suspend fun updateOutdated(sourceId: String): List<String> {
+        refreshSource(sourceId)
+        val outdated = outdatedPackages(sourceId)
+        if (outdated.isEmpty()) return emptyList()
+        var failed = false
+        update(outdated).collect { if (it is InstallEvent.Failed) failed = true }
+        return if (failed) emptyList() else outdated
     }
 
     fun isInstalled(name: String): Boolean = _installed.value.any { it.info.name == name }

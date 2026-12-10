@@ -60,6 +60,26 @@ class ClangdFilesTest {
         assertTrue(kept.isFile)
     }
 
+    @Test
+    fun `unchanged clangd files keep their modification time`() {
+        val home = File(root, "home")
+        ClangdFiles.writeUserConfig(home, listOf("--target=aarch64-linux-android24"), CodeIntelOptions())
+        val config = File(home, ".config/clangd/config.yaml")
+        val database = File(ClangdFiles.writeDatabase(request), "compile_commands.json")
+        val stamp = System.currentTimeMillis() - 10_000
+        config.setLastModified(stamp)
+        database.setLastModified(stamp)
+
+        ClangdFiles.writeUserConfig(home, listOf("--target=aarch64-linux-android24"), CodeIntelOptions())
+        ClangdFiles.writeDatabase(request)
+        assertEquals(stamp, config.lastModified())
+        assertEquals(stamp, database.lastModified())
+
+        ClangdFiles.writeUserConfig(home, listOf("--target=aarch64-linux-android24"), CodeIntelOptions(clangTidy = true))
+        assertTrue("bugprone-*" in config.readText())
+        assertTrue(config.lastModified() > stamp)
+    }
+
     /** Only paths matter here: nothing is compiled. */
     private class NoToolchain(dir: File) : Toolchain {
         override val abi = Abi.ARM64_V8A

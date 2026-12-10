@@ -37,6 +37,19 @@ class SigningKeyRepositoryTest {
     }
 
     @Test
+    fun `a damaged index is kept aside instead of being overwritten`() {
+        java.io.File(dir, "keystores.json").writeText("{ not json")
+        val repo = SigningKeyRepository(dir, vault = null)
+        assertTrue(repo.keystores.value.isEmpty())
+        repo.create("New key", "upload", "hunter22".toCharArray(), DistinguishedName("Ana"), 30, rememberPassword = false)
+
+        val kept = dir.listFiles().orEmpty().filter { it.name.startsWith("keystores.json.corrupt-") }
+        assertEquals(1, kept.size)
+        assertEquals("{ not json", kept.single().readText())
+        assertEquals(1, SigningKeyRepository(dir, vault = null).keystores.value.size)
+    }
+
+    @Test
     fun `weak passwords and bad aliases are refused`() {
         val repo = SigningKeyRepository(dir, vault = null)
         assertFailsWith<KeystoreException> { repo.create("k", "upload", "123".toCharArray(), DistinguishedName("A"), 30, false) }

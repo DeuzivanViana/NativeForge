@@ -71,30 +71,39 @@ object SafeFiles {
     }
 
     /**
-     * Writes [text] so that [file] holds either the old or the new content, never half of it
-     * (a crash, a full disk or the process being killed mid-save): the text goes to a temporary
-     * file in the same folder, which then replaces [file] with an atomic rename. The executable
-     * bit is kept. A symbolic link is written through, so the link itself stays.
+     * Writes [text] as UTF-8 so that [file] holds either the old or the new content, never half of
+     * it. See [writeBytesAtomically].
      */
-    fun writeTextAtomically(file: File, text: String) {
+    fun writeTextAtomically(file: File, text: String) = writeBytesAtomically(file, text.toByteArray(Charsets.UTF_8))
+
+    /**
+     * Writes [bytes] so that [file] holds either the old or the new content, never half of it
+     * (a crash, a full disk or the process being killed mid-save): the bytes go to a temporary
+     * file in the same folder, which then replaces [file] with an atomic rename. The permissions
+     * of an existing [file] are kept (all POSIX permissions where the file system has them, the
+     * executable bit at least), so an edited build script stays executable. A symbolic link is
+     * written through, so the link itself stays. Missing parent folders are created.
+     */
+    fun writeBytesAtomically(file: File, bytes: ByteArray) {
         val path = file.toPath()
         if (Files.isSymbolicLink(path)) {
-            file.writeText(text)
+            file.writeBytes(bytes)
             return
         }
         val dir = file.absoluteFile.parentFile ?: throw IOException("No parent folder: $file")
         dir.mkdirs()
         // A name of its own per write: two saves of one file at the same time (an auto save
-        // and an explicit save) must not write into the same temporary file.
+        // and an explicit save) must not write into the same temporary file. The ".nf-save"
+        // suffix is the one the project explorer's watcher ignores.
         val temp = File(dir, ".${file.name}.${Thread.currentThread().id}-${System.nanoTime()}.nf-save")
         try {
             // Synced before the rename: on f2fs and ext4 without auto_da_alloc, a power cut right
             // after a rename of unsynced data can leave an empty file in place of both versions.
             java.io.FileOutputStream(temp).use { out ->
-                out.write(text.toByteArray(Charsets.UTF_8))
+                out.write(bytes)
                 out.fd.sync()
             }
-            if (file.canExecute()) temp.setExecutable(true, false)
+            copyPermissions(file, temp)
             try {
                 Files.move(temp.toPath(), path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (e: AtomicMoveNotSupportedException) {
@@ -103,5 +112,39 @@ object SafeFiles {
         } finally {
             temp.delete()
         }
+    }
+
+    /**
+     * Writes [text] (UTF-8, atomically, see [writeTextAtomically]) only when [file] does not
+     * already hold exactly that content, so an unchanged generated file keeps its modification
+     * time and nothing that watches it rebuilds or reindexes. True when the file was written.
+     */
+    fun writeTextIfChanged(file: File, text: String): Boolean {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        val unchanged = file.isFile && file.length() == bytes.size.toLong() &&
+            try {
+                file.readBytes().contentEquals(bytes)
+            } catch (_: IOException) {
+                false
+            }
+        if (unchanged) return false
+        writeBytesAtomically(file, bytes)
+        return true
+    }
+
+    /** Gives [target] the permissions of the existing regular file [source], if there is one. */
+    private fun copyPermissions(source: File, target: File) {
+        if (!source.isFile) return
+        val copied = try {
+            Files.setPosixFilePermissions(target.toPath(), Files.getPosixFilePermissions(source.toPath()))
+            true
+        } catch (_: UnsupportedOperationException) {
+            false
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        if (!copied && source.canExecute()) target.setExecutable(true, false)
     }
 }

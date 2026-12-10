@@ -1,6 +1,5 @@
 package io.nativeforge.app.ui.export
 
-import io.nativeforge.app.R
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -8,33 +7,33 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.nativeforge.app.di.AppContainer
-import io.nativeforge.core.build.model.BuildEvent
-import io.nativeforge.core.build.model.BuildRequest
-import io.nativeforge.core.common.Outcome
+import io.nativeforge.app.R
+import io.nativeforge.app.i18n.AppStrings
 import io.nativeforge.app.signing.KeystorePasswords
 import io.nativeforge.app.signing.PasswordRequiredException
 import io.nativeforge.app.signing.SavedKeystore
-import io.nativeforge.core.export.AbiBinaries
+import io.nativeforge.app.signing.SigningKeyRepository
+import io.nativeforge.core.common.coroutines.DispatcherProvider
+import io.nativeforge.core.common.Logger
 import io.nativeforge.core.export.ApkExporter
+import io.nativeforge.core.export.ExportValidator
 import io.nativeforge.core.export.signing.DistinguishedName
 import io.nativeforge.core.export.signing.KeystoreAlias
 import io.nativeforge.core.export.signing.KeystoreException
 import io.nativeforge.core.export.signing.Keystores
-import io.nativeforge.core.export.ExportRequest
-import io.nativeforge.core.export.ExportValidator
-import io.nativeforge.core.build.diagnostics.BuildFailureLog
-import io.nativeforge.core.export.web.WebExportRequest
-import io.nativeforge.core.export.web.WebExporter
-import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.export.signing.SigningKeyStore
+import io.nativeforge.core.project.ProjectRepository
 import io.nativeforge.core.project.ProjectTrust
-import io.nativeforge.core.project.model.BuildSystemKind
-import io.nativeforge.core.project.model.BuildType
-import io.nativeforge.core.project.model.RuntimeKind
-import io.nativeforge.core.project.model.SourceFiles
-import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.toolchain.Abi
+import io.nativeforge.core.usecases.AppExportEvent
+import io.nativeforge.core.usecases.AppExportFailure
+import io.nativeforge.core.usecases.ExportAppUseCase
+import io.nativeforge.core.usecases.ExportWebUseCase
+import io.nativeforge.core.usecases.WebExportCheck
+import io.nativeforge.core.usecases.WebExportEvent
+import io.nativeforge.core.usecases.WebExportFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -86,20 +85,49 @@ data class ExportUiState(
 
 class WebDownloadPrompt(val sizeBytes: Long?)
 
+/**
+ * What an app export takes from the IDE itself: the ABI its programs are built for, the runtime
+ * template (copied out of the IDE's APK when first needed) and the folder exports are written to.
+ */
+class ExportRuntime(
+    val abi: Abi,
+    val templateApk: () -> File,
+    val bundleSkeleton: () -> File,
+    val outputDirectory: () -> File,
+)
+
 /** A picked keystore file waiting for its password and alias. */
 class PendingImport(val bytes: ByteArray, val fileName: String, val aliases: List<KeystoreAlias>? = null)
 
-class ExportViewModel(private val container: AppContainer, projectName: String) : ViewModel() {
-    private val _state = MutableStateFlow(ExportUiState(abi = container.abi.androidName))
+/**
+ * The Export screen: export settings, signing keys, and the APK/AAB and web exports, whose
+ * steps are [ExportAppUseCase]'s and [ExportWebUseCase]'s ([appExport], [webExport]).
+ *
+ * Gets only what it uses (see `exportViewModel` in `di/ViewModelFactories.kt`).
+ *
+ * @param keys keystores saved in the IDE; [defaultKey] signs when the project names none.
+ * @param runtime where the exported app's template and the exports go.
+ */
+class ExportViewModel(
+    projectName: String,
+    private val projects: ProjectRepository,
+    private val keys: SigningKeyRepository,
+    private val defaultKey: SigningKeyStore,
+    private val appExport: ExportAppUseCase,
+    private val webExport: ExportWebUseCase,
+    private val runtime: ExportRuntime,
+    private val strings: AppStrings,
+    private val logger: Logger,
+    private val dispatchers: DispatcherProvider,
+) : ViewModel() {
+    private val _state = MutableStateFlow(ExportUiState(abi = runtime.abi.androidName))
     val state: StateFlow<ExportUiState> = _state.asStateFlow()
     private var saveJob: Job? = null
-
-    private val keys = container.signingKeys
 
     init {
         viewModelScope.launch { keys.keystores.collect { list -> _state.update { it.copy(keystores = list) } } }
         viewModelScope.launch {
-            val project = container.projectRepository.open(projectName).getOrNull()
+            val project = projects.open(projectName).getOrNull()
             val assets = project?.let { assetCount(it) } ?: 0
             _state.update {
                 it.copy(
@@ -127,9 +155,9 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     fun importIcon(open: () -> InputStream?) {
         val project = _state.value.project ?: return
         viewModelScope.launch {
-            val saved = withContext(container.dispatchers.io) {
+            val saved = withContext(dispatchers.io) {
                 runCatching {
-                    val source = decodeSampled(open, ICON_SOURCE_MAX.toInt()) ?: error(container.strings.get(R.string.export_not_an_image))
+                    val source = decodeSampled(open, ICON_SOURCE_MAX.toInt()) ?: error(strings.get(R.string.export_not_an_image))
                     val scale = minOf(1f, ICON_SOURCE_MAX / maxOf(source.width, source.height).toFloat())
                     val bitmap = if (scale < 1f) {
                         Bitmap.createScaledBitmap(source, (source.width * scale).toInt(), (source.height * scale).toInt(), true)
@@ -143,7 +171,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                 update { it.copy(iconPath = ICON_FILE) }
                 _state.update { it.copy(iconVersion = it.iconVersion + 1) }
             } else {
-                _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_icon_failed, saved.exceptionOrNull()?.message))) }
+                _state.update { it.copy(status = ExportStatus.Failed(strings.get(R.string.export_icon_failed, saved.exceptionOrNull()?.message))) }
             }
         }
     }
@@ -174,10 +202,10 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
             reportingErrors({ message -> _state.update { it.copy(status = ExportStatus.Failed(message)) } }) {
                 // Open the key first, so a wrong password does not cost a build.
                 val signingKey = try {
-                    withContext(container.dispatchers.io) {
+                    withContext(dispatchers.io) {
                         val id = settings.signingKeyId
                         if (id == null) {
-                            container.signingKeyStore.loadOrCreate()
+                            defaultKey.loadOrCreate()
                         } else {
                             keys.load(id, passwords).also { if (passwords != null && remember) keys.rememberPasswords(id, passwords) }
                         }
@@ -191,69 +219,43 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
                     _state.update {
                         it.copy(
                             passwordPrompt = entry,
-                            status = ExportStatus.Failed(e.message ?: container.strings.get(R.string.export_key_open_failed)),
+                            status = ExportStatus.Failed(e.message ?: strings.get(R.string.export_key_open_failed)),
                         )
                     }
                     return@launch
                 }
                 _state.update { it.copy(passwordPrompt = null) }
-                if (!container.projectTrust.isTrusted(project.root)) {
-                    _state.update { it.copy(status = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
-                    return@launch
-                }
                 saveJob?.cancel()
                 val current = save() ?: project
-                val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
-
-                // Like a build from the editor: without the project's packages, clang would quietly
-                // use Termux's copies of the headers and libraries, which the app does not contain.
-                if (!installProjectPackages(current.config.packages)) return@launch
-
-                _state.update { it.copy(status = ExportStatus.Working(if (settings.releaseBuild) container.strings.get(R.string.export_building_release) else container.strings.get(R.string.export_building_debug))) }
-                val request = BuildRequest(
+                val input = ExportAppUseCase.Input(
                     project = current,
-                    toolchain = container.toolchain,
-                    buildType = buildType,
-                    dependencies = container.packageManager.nativeDependencies(current.config.packages),
+                    settings = settings,
+                    signingKey = signingKey,
+                    abi = runtime.abi,
+                    templateApk = runtime.templateApk,
+                    bundleSkeleton = runtime.bundleSkeleton,
+                    outputDirectory = runtime.outputDirectory(),
+                    iconForeground = { iconFile()?.let { iconForeground(it, settings.iconFill) } },
                 )
-                var finished: BuildEvent.Finished? = null
-                container.buildService.build(request).collect { if (it is BuildEvent.Finished) finished = it }
-                val artifact = finished?.result?.artifact
-                if (artifact == null) {
-                    _state.update { it.copy(status = ExportStatus.Failed(container.strings.get(R.string.export_build_failed))) }
-                    return@launch
-                }
-
-                _state.update { it.copy(status = ExportStatus.Working(if (settings.format == ExportSettings.Format.AAB) container.strings.get(R.string.export_packaging_bundle) else container.strings.get(R.string.export_packaging))) }
-                val result = withContext(container.dispatchers.io) {
-                    val icon = iconFile()?.let { iconForeground(it, settings.iconFill) }
-                    val assets = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory }
-                    val bundle = settings.format == ExportSettings.Format.AAB
-                    container.apkExporter.export(
-                        ExportRequest(
-                            templateApk = container.runtimeTemplateApk(),
-                            bundleSkeleton = if (bundle) container.runtimeBundleSkeleton() else null,
-                            outputApk = File(container.exportsDirectory, "${settings.packageId}-${settings.versionName}.${settings.format.extension}"),
-                            settings = settings,
-                            binaries = listOf(AbiBinaries(container.abi, artifact.file, artifact.runtimeLibraries)),
-                            runtime = current.config.runtime,
-                            arguments = current.config.runArguments,
-                            signingKey = signingKey,
-                            iconForegroundPng = icon,
-                            assetsDirectory = assets,
-                        ),
-                    )
-                }
-                _state.update {
-                    it.copy(
-                        status = when (result) {
-                            is Outcome.Success -> ExportStatus.Done(result.value)
-                            is Outcome.Failure -> ExportStatus.Failed(result.error.message)
-                        },
-                    )
-                }
+                appExport.export(input).collect { event -> _state.update { it.copy(status = statusOf(event, settings)) } }
             }
         }
+    }
+
+    /** What the screen shows for one step of an app export. */
+    private fun statusOf(event: AppExportEvent, settings: ExportSettings): ExportStatus = when (event) {
+        is AppExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
+        AppExportEvent.Building -> ExportStatus.Working(strings.get(if (settings.releaseBuild) R.string.export_building_release else R.string.export_building_debug))
+        is AppExportEvent.Packaging -> ExportStatus.Working(strings.get(if (event.bundle) R.string.export_packaging_bundle else R.string.export_packaging))
+        is AppExportEvent.Done -> ExportStatus.Done(event.file)
+        is AppExportEvent.Failed -> ExportStatus.Failed(
+            when (val reason = event.reason) {
+                AppExportFailure.Untrusted -> ProjectTrust.UNTRUSTED_MESSAGE
+                is AppExportFailure.Packages -> reason.error.message
+                AppExportFailure.Build -> strings.get(R.string.export_build_failed)
+                is AppExportFailure.Packaging -> reason.error.message
+            },
+        )
     }
 
     private var exportJob: Job? = null
@@ -268,7 +270,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            container.logger.error(TAG, "Export failed", e)
+            logger.error(TAG, "Export failed", e)
             fail(e.message ?: e.javaClass.simpleName)
         }
     }
@@ -284,123 +286,55 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val project = _state.value.project ?: return
         val settings = _state.value.settings ?: return
         if (webJob?.isActive == true) return
-        if (project.config.runtime != RuntimeKind.CONSOLE) {
-            return _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.web_console_only))) }
-        }
-        if (!container.projectTrust.isTrusted(project.root)) {
-            return _state.update { it.copy(webStatus = ExportStatus.Failed(ProjectTrust.UNTRUSTED_MESSAGE)) }
-        }
-        val wasi = container.wasiToolchain
-        if (!container.toolchain.cCompiler.exists()) {
-            return _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_needs_toolchain))) }
-        }
-        val packages = buildList {
-            if (!java.io.File(wasi.sysroot, "lib/${WasiToolchain.TARGET}/libc.a").isFile) add(WasiToolchain.PACKAGE)
-            if (!wasi.linker.exists()) add("lld")
-        }
-        if (packages.isNotEmpty() && !downloadAccepted) {
-            val size = container.packageManager.catalog.value.firstOrNull { it.name == WasiToolchain.PACKAGE }?.sizeBytes
-            return _state.update { it.copy(webDownloadPrompt = WebDownloadPrompt(size)) }
+        when (val check = webExport.check(project)) {
+            WebExportCheck.NotConsole -> return webFailed(strings.get(R.string.web_console_only))
+            WebExportCheck.Untrusted -> return webFailed(ProjectTrust.UNTRUSTED_MESSAGE)
+            WebExportCheck.NoToolchain -> return webFailed(strings.get(R.string.export_web_needs_toolchain))
+            is WebExportCheck.NeedsDownload -> if (!downloadAccepted) {
+                return _state.update { it.copy(webDownloadPrompt = WebDownloadPrompt(check.sizeBytes)) }
+            }
+            WebExportCheck.Ready -> Unit
         }
         _state.update { it.copy(webDownloadPrompt = null, webPage = null) }
         webJob = viewModelScope.launch {
-            reportingErrors({ message -> _state.update { it.copy(webStatus = ExportStatus.Failed(message)) } }) {
-                if (packages.isNotEmpty() && !installWebPackages(packages)) return@launch
+            reportingErrors(::webFailed) {
                 saveJob?.cancel()
                 val current = save() ?: project
-                // A separate build folder, so web and Android objects never overwrite each other.
-                // Android's curses libraries give way to the web curses (WasiToolchain.webCurses).
-                val webProject = current.copy(
-                    buildRoot = File(current.buildDirectory, WebExporter.OUTPUT_FOLDER),
-                    config = current.config.copy(
-                        buildSystem = BuildSystemKind.SINGLE,
-                        linkerFlags = wasi.webLinkerFlags(current.config.linkerFlags),
-                    ),
-                )
-                _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_compiling))) }
-                val dependencies = withContext(container.dispatchers.io) {
-                    val sources = runCatching { SourceFiles.collectSources(current.sourceDirectory) }.getOrDefault(emptyList())
-                    runCatching { wasi.webDependencies(container.packageManager.nativeDependencies(current.config.packages), sources) }
-                }
-                val request = BuildRequest(
-                    project = webProject,
-                    toolchain = wasi,
-                    buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG,
-                    dependencies = dependencies.getOrElse { error ->
-                        _state.update { it.copy(webStatus = ExportStatus.Failed(container.strings.get(R.string.export_web_prepare_failed, error.message))) }
-                        return@launch
-                    },
-                )
-                var finished: BuildEvent.Finished? = null
-                val log = BuildFailureLog()
-                container.buildService.build(request).collect { event ->
-                    if (event is BuildEvent.Finished) finished = event
-                    log.add(event)
-                }
-                val artifact = finished?.result?.takeIf { it.success }?.artifact
-                if (artifact == null) {
-                    val hint = if (log.undefinedSymbols.isNotEmpty()) "\n\n" + container.strings.get(R.string.web_missing_library) else ""
-                    _state.update { it.copy(webStatus = ExportStatus.Failed((container.strings.get(R.string.export_web_build_failed) + "\n" + log.summary()).trim() + hint)) }
-                    return@launch
-                }
-
-                _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_packaging))) }
-                val name = WebExporter.fileName(current.name)
-                val result = withContext(container.dispatchers.io) {
-                    container.webExporter.export(
-                        WebExportRequest(
-                            wasm = artifact.file,
-                            title = settings.appName,
-                            programName = name,
-                            arguments = current.config.runArguments,
-                            assetsDirectory = File(current.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
-                            outputDirectory = File(container.exportsDirectory, "${WebExporter.OUTPUT_FOLDER}/$name"),
-                            outputZip = File(container.exportsDirectory, "$name-web.zip"),
-                        ),
-                    )
-                }
-                _state.update {
-                    when (result) {
-                        is Outcome.Success -> it.copy(webStatus = ExportStatus.Done(result.value.zip), webPage = result.value.page)
-                        is Outcome.Failure -> it.copy(webStatus = ExportStatus.Failed(result.error.message))
+                webExport.export(current, settings, runtime.outputDirectory()).collect { event ->
+                    _state.update {
+                        when (event) {
+                            is WebExportEvent.Done -> it.copy(webStatus = ExportStatus.Done(event.export.zip), webPage = event.export.page)
+                            else -> it.copy(webStatus = webStatusOf(event))
+                        }
                     }
                 }
             }
         }
     }
 
+    private fun webFailed(message: String) = _state.update { it.copy(webStatus = ExportStatus.Failed(message)) }
+
+    /** What the screen shows for one step of a web export, apart from [WebExportEvent.Done]. */
+    private fun webStatusOf(event: WebExportEvent): ExportStatus = when (event) {
+        WebExportEvent.Downloading -> ExportStatus.Working(strings.get(R.string.export_web_downloading))
+        is WebExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
+        WebExportEvent.Compiling -> ExportStatus.Working(strings.get(R.string.export_web_compiling))
+        WebExportEvent.Packaging -> ExportStatus.Working(strings.get(R.string.export_web_packaging))
+        is WebExportEvent.Done -> ExportStatus.Done(event.export.zip)
+        is WebExportEvent.Failed -> ExportStatus.Failed(
+            when (val reason = event.reason) {
+                is WebExportFailure.Packages -> reason.error.message
+                is WebExportFailure.Prepare -> strings.get(R.string.export_web_prepare_failed, reason.message)
+                is WebExportFailure.Build -> {
+                    val hint = if (reason.missingLibrary) "\n\n" + strings.get(R.string.web_missing_library) else ""
+                    (strings.get(R.string.export_web_build_failed) + "\n" + reason.summary).trim() + hint
+                }
+                is WebExportFailure.Packaging -> reason.error.message
+            },
+        )
+    }
+
     fun dismissWebDownload() = _state.update { it.copy(webDownloadPrompt = null) }
-
-    /** Updates outdated bundled libraries and installs the project's missing packages; false (with a message) on failure. */
-    private suspend fun installProjectPackages(names: List<String>): Boolean {
-        container.updateBundledPackages()
-        val missing = names.filterNot(container.packageManager::isInstalled)
-        if (missing.isEmpty()) return true
-        var ok = false
-        container.packageManager.install(missing).collect { event ->
-            when (event) {
-                is InstallEvent.Extracting -> _state.update { it.copy(status = ExportStatus.Working(container.strings.get(R.string.build_log_installing, event.pkg.name))) }
-                is InstallEvent.Failed -> _state.update { it.copy(status = ExportStatus.Failed(event.error.message)) }
-                InstallEvent.Completed -> ok = true
-                else -> Unit
-            }
-        }
-        return ok
-    }
-
-    private suspend fun installWebPackages(names: List<String>): Boolean {
-        var ok = false
-        _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.export_web_downloading))) }
-        container.packageManager.install(names).collect { event ->
-            when (event) {
-                is InstallEvent.Extracting -> _state.update { it.copy(webStatus = ExportStatus.Working(container.strings.get(R.string.build_log_installing, event.pkg.name))) }
-                is InstallEvent.Failed -> _state.update { it.copy(webStatus = ExportStatus.Failed(event.error.message)) }
-                InstallEvent.Completed -> ok = true
-                else -> Unit
-            }
-        }
-        return ok
-    }
 
     fun dismissPasswordPrompt() = _state.update { it.copy(passwordPrompt = null) }
 
@@ -419,13 +353,13 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     ): String? = keyAction {
         val entry = keys.create(name, alias, password, owner, validityYears, remember)
         selectKey(entry.id)
-        _state.update { it.copy(keyMessage = container.strings.get(R.string.export_key_created, entry.name)) }
+        _state.update { it.copy(keyMessage = strings.get(R.string.export_key_created, entry.name)) }
     }
 
     fun startImport(bytes: ByteArray, fileName: String) {
         val type = runCatching { Keystores.detectType(bytes) }
         if (type.getOrNull() == null) {
-            val message = type.exceptionOrNull()?.message ?: container.strings.get(R.string.export_not_a_keystore)
+            val message = type.exceptionOrNull()?.message ?: strings.get(R.string.export_not_a_keystore)
             _state.update { it.copy(keyMessage = message) }
             return
         }
@@ -439,7 +373,7 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val pending = _state.value.pendingImport ?: return null
         return keyAction {
             val aliases = keys.aliases(pending.bytes, storePassword)
-            if (aliases.isEmpty()) throw KeystoreException(container.strings.get(R.string.export_keystore_no_keys))
+            if (aliases.isEmpty()) throw KeystoreException(strings.get(R.string.export_keystore_no_keys))
             _state.update { it.copy(pendingImport = PendingImport(pending.bytes, pending.fileName, aliases)) }
         }
     }
@@ -450,14 +384,14 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         return keyAction {
             val entry = keys.import(name, pending.bytes, alias, passwords, remember)
             selectKey(entry.id)
-            _state.update { it.copy(pendingImport = null, keyMessage = container.strings.get(R.string.export_key_imported, entry.name)) }
+            _state.update { it.copy(pendingImport = null, keyMessage = strings.get(R.string.export_key_imported, entry.name)) }
         }
     }
 
     fun backUpKey(id: String, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val error = keyAction { open()?.use { keys.backUp(id, it) } ?: error(container.strings.get(R.string.common_write_failed)) }
-            _state.update { it.copy(keyMessage = error ?: container.strings.get(R.string.export_key_saved)) }
+            val error = keyAction { open()?.use { keys.backUp(id, it) } ?: error(strings.get(R.string.common_write_failed)) }
+            _state.update { it.copy(keyMessage = error ?: strings.get(R.string.export_key_saved)) }
         }
     }
 
@@ -473,12 +407,12 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
     /** Copies the exported file to a document the user picked (Downloads, Drive...). */
     fun saveCopy(file: File, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val result = withContext(container.dispatchers.io) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(container.strings.get(R.string.common_write_failed)) } }
-            _state.update { it.copy(keyMessage = if (result.isSuccess) container.strings.get(R.string.export_saved_file, file.name) else container.strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message)) }
+            val result = withContext(dispatchers.io) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(strings.get(R.string.common_write_failed)) } }
+            _state.update { it.copy(keyMessage = if (result.isSuccess) strings.get(R.string.export_saved_file, file.name) else strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message)) }
         }
     }
 
-    private suspend fun keyAction(block: () -> Unit): String? = withContext(container.dispatchers.io) {
+    private suspend fun keyAction(block: () -> Unit): String? = withContext(dispatchers.io) {
         try {
             block()
             null
@@ -504,8 +438,8 @@ class ExportViewModel(private val container: AppContainer, projectName: String) 
         val settings = state.settings ?: return null
         val arguments = state.arguments.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         // On top of nativeforge.json as it is now: fields edited by hand meanwhile are kept.
-        val base = container.projectRepository.reload(project).getOrNull() ?: project
-        val saved = container.projectRepository.saveConfig(base, base.config.copy(export = settings, runArguments = arguments))
+        val base = projects.reload(project).getOrNull() ?: project
+        val saved = projects.saveConfig(base, base.config.copy(export = settings, runArguments = arguments))
         return saved.getOrNull()?.also { updated -> _state.update { it.copy(project = updated) } }
     }
 

@@ -47,4 +47,24 @@ class ClangToolchainTest {
         assertTrue("-fuse-ld=lld" in clang.baseLinkFlags())
         assertEquals(File(local.homeDir, ".cache/ccache").path, clang.environment()["CCACHE_DIR"])
     }
+
+    @Test
+    fun `prepare writes the driver config files once and keeps them while unchanged`() {
+        val files = java.nio.file.Files.createTempDirectory("nf-clang-cfg").toFile()
+        val local = ToolchainLayout(files)
+        local.binDir.mkdirs()
+        File(local.binDir, "clang").writeText("")
+        val clang = ClangToolchain(local, Abi.ARM64_V8A, apiLevel = 24)
+        clang.prepare()
+        val cfg = File(local.binDir, "clang++.cfg")
+        assertTrue("--target=aarch64-linux-android24" in cfg.readText())
+
+        val stamp = cfg.lastModified() - 10_000
+        cfg.setLastModified(stamp)
+        clang.prepare()
+        assertEquals(stamp, cfg.lastModified())
+
+        ClangToolchain(local, Abi.ARM64_V8A, apiLevel = 26).prepare()
+        assertTrue("--target=aarch64-linux-android26" in cfg.readText())
+    }
 }

@@ -136,6 +136,7 @@ dependencies {
     implementation(projects.core.codeintel)
     implementation(projects.core.assets)
     implementation(projects.core.remote)
+    implementation(projects.core.usecases)
     implementation(projects.core.ui)
     implementation(projects.feature.editor)
     implementation(projects.feature.terminal)

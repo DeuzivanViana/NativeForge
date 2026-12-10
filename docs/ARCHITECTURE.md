@@ -22,6 +22,7 @@ feature/runner   ──► core/project, feature/metrics (+ NDK shim in src/main
 feature/metrics  ──► core/common          (performance overlay, plain Views)
 feature/assets   ──► core/ui, core/assets
 
+core/usecases  ──► core/build, core/packages, core/export (and what they use)
 core/codeintel ──► core/lsp, core/build
 core/build     ──► core/toolchain, core/project, core/common
 core/export    ──► core/toolchain, core/project, core/common
@@ -36,6 +37,12 @@ core/lsp, core/assets: no project dependencies
   dependency and are covered by JUnit tests that run on any machine.
 * `feature/*` modules are Android libraries with UI or platform code.
 * `app` is the only place that chooses implementations (`di/AppContainer.kt`).
+* `core/usecases` holds the operations that combine modules which stay independent of each
+  other: `BuildProjectUseCase` (update bundled libraries, install the project's missing
+  packages, build), `ExportAppUseCase` and `ExportWebUseCase`. The Build button, clangd, the
+  remote IDE and the Export screen all go through them, so they cannot drift apart. Each takes
+  its collaborators as small interfaces or functions (`ProjectPackages`, `runBuild`,
+  `packageApp`) and is tested with fakes; the screens only turn their events into text.
 
 ## Key decisions
 
@@ -456,6 +463,7 @@ and never create symlinks; clones are HTTPS-only without submodules. See
 | A screen | Composable + ViewModel | `Routes` / `NativeForgeNavHost` |
 | A workspace feature (panel, command) | a `Workspace<Feature>` part taking `WorkspaceHost` | `WorkspaceViewModel` (one delegating function per screen action) |
 | A remote (browser) API | route in `RemoteServer.authenticated` + UI in `web/js/` | `RemoteBackend` when it needs the app |
+| A step before or around every build | `BuildProjectUseCase` (`core/usecases`) | nothing: every caller builds through it |
 
 ### Keeping screens small
 
@@ -464,6 +472,9 @@ file. The workspace is the model: `WorkspaceViewModel` owns the screen state, op
 and editors and implements `WorkspaceHost`; `WorkspaceFiles`, `WorkspaceGit`, `WorkspaceSearch`,
 `WorkspaceIntel`, `WorkspaceConfig` and `WorkspaceBuild` each take the host plus only the
 services they use (never the whole `AppContainer`), and are tested with `FakeWorkspaceHost`.
+Other view models get only what they use too, built by the factories in
+`di/ViewModelFactories.kt` (`homeViewModel()`, `exportViewModel(name)`...); steps that are
+not about showing things (building, exporting) live in a use case in `core/usecases`.
 Rules that do not need Android (paths, parsing, file formats) go to a `core/*` module instead,
 like `ProjectFiles` in `core/project`. Large template sources are resource files, not Kotlin
 strings. When a file passes ~500 lines, split it along features before adding more.

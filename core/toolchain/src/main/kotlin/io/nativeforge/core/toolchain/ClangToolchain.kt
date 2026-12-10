@@ -1,5 +1,6 @@
 package io.nativeforge.core.toolchain
 
+import io.nativeforge.core.common.SafeFiles
 import java.io.File
 
 /**
@@ -51,8 +52,7 @@ class ClangToolchain(
         }
         val config = (driverFlags() + "-Wno-unused-command-line-argument").joinToString("\n", postfix = "\n")
         listOf("clang.cfg", "clang++.cfg", "cc.cfg", "c++.cfg").forEach { name ->
-            val file = File(layout.binDir, name)
-            if (!file.isFile || file.readText() != config) file.writeText(config)
+            SafeFiles.writeTextIfChanged(File(layout.binDir, name), config)
         }
     }
 

@@ -2,6 +2,7 @@ package io.nativeforge.core.build.system
 
 import io.nativeforge.core.build.model.ArtifactKind
 import io.nativeforge.core.build.model.BuildRequest
+import io.nativeforge.core.common.SafeFiles
 import java.io.File
 
 /**
@@ -17,7 +18,8 @@ import java.io.File
  *   packages, whatever the output is called (`app.elf` works);
  * * runs compile-only calls through ccache when it is installed.
  *
- * The scripts only depend on the build request, so they are rewritten on every build.
+ * The scripts only depend on the build request, so they are regenerated on every build (and
+ * written only when they changed, so their modification time stays).
  */
 internal object CompilerWrappers {
 
@@ -43,8 +45,7 @@ internal object CompilerWrappers {
         val dir = directory(request).apply { mkdirs() }
         WRAPPED.forEach { (name, cxx) ->
             val file = File(dir, name)
-            val script = script(request, cxx)
-            if (!file.isFile || file.readText() != script) file.writeText(script)
+            SafeFiles.writeTextIfChanged(file, script(request, cxx))
             file.setExecutable(true, false)
         }
         return dir
