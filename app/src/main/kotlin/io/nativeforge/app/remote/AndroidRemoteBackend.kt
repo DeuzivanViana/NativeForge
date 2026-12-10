@@ -9,12 +9,8 @@ import io.nativeforge.app.di.AppContainer
 import io.nativeforge.app.run.ProgramRunner
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
-import io.nativeforge.core.build.model.BuildRequest
-import io.nativeforge.core.build.model.BuildResult
 import io.nativeforge.core.codeintel.CodeIntelOptions
 import io.nativeforge.core.common.Outcome
-import io.nativeforge.core.common.process.OutputStream
-import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
@@ -26,12 +22,11 @@ import io.nativeforge.core.remote.RemoteTheme
 import io.nativeforge.core.remote.screen.ProgramStream
 import io.nativeforge.core.remote.screen.StreamSink
 import io.nativeforge.core.toolchain.ShellSetup
+import io.nativeforge.core.usecases.asBuildEvents
 import io.nativeforge.feature.runner.LaunchResult
 import io.nativeforge.feature.runner.ProgramLauncher
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 
 /** The remote server's view of the app: the same repository, packages, builds and settings as the screens use. */
 class AndroidRemoteBackend(private val context: Context, private val container: AppContainer) : RemoteBackend {
@@ -57,40 +52,12 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
     override fun trust(project: Project) = container.projectTrust.trust(project.root)
 
     /** Same steps as the workspace's Build button: update bundled libraries, install missing packages, build. */
-    override fun build(project: Project): Flow<BuildEvent> = flow {
-        container.updateBundledPackages().takeIf { it.isNotEmpty() }?.let {
-            emit(BuildEvent.Output(OutputStream.STDOUT, "Updated libraries: ${it.joinToString()}"))
-        }
-        val missing = project.config.packages.filterNot(container.packageManager::isInstalled)
-        if (missing.isNotEmpty()) {
-            emit(BuildEvent.Output(OutputStream.STDOUT, "Installing packages: ${missing.joinToString()}"))
-            var failed = false
-            container.packageManager.install(missing).collect { event ->
-                when (event) {
-                    is InstallEvent.Preparing -> emit(BuildEvent.Output(OutputStream.STDOUT, "  ${event.message}"))
-                    is InstallEvent.Downloading -> if (event.bytesRead == 0L) emit(BuildEvent.Output(OutputStream.STDOUT, "  downloading ${event.pkg.name} ${event.pkg.version}"))
-                    is InstallEvent.Failed -> { emit(BuildEvent.Output(OutputStream.STDERR, event.error.message)); failed = true }
-                    else -> Unit
-                }
-            }
-            if (failed) {
-                emit(BuildEvent.Finished(BuildResult(false, null, emptyList(), 0)))
-                return@flow
-            }
-        }
-        emitAll(container.buildService.build(buildRequest(project)))
-    }
+    override fun build(project: Project): Flow<BuildEvent> = container.buildProject.build(project).asBuildEvents()
 
-    override fun buildRequest(project: Project) = BuildRequest(
-        project = project,
-        toolchain = container.toolchain,
-        dependencies = container.packageManager.nativeDependencies(project.config.packages),
-    )
+    override fun buildRequest(project: Project) = container.buildProject.request(project)
 
-    override fun codeIntelOptions() = CodeIntelOptions(
-        clangTidy = container.settings.settings.value.clangTidy,
-        threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4),
-    )
+    /** The same threads and background index as the workspace's clangd, which follow the device's cores and memory. */
+    override fun codeIntelOptions() = CodeIntelOptions.forDevice(clangTidy = container.settings.settings.value.clangTidy)
 
     override fun codeIntelEnabled() = container.settings.settings.value.codeIntelligence
 

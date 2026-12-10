@@ -3,9 +3,16 @@ package io.nativeforge.app.ui.home
 import io.nativeforge.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.nativeforge.app.di.AppContainer
+import io.nativeforge.app.i18n.AppStrings
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.coroutines.DispatcherProvider
+import io.nativeforge.core.packages.PackageManager
+import io.nativeforge.core.project.ProjectRepository
+import io.nativeforge.core.toolchain.Toolchain
+import io.nativeforge.core.toolchain.ToolchainLayout
+import io.nativeforge.core.usecases.ProjectPackages
+import io.nativeforge.core.vcs.GitClient
 import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.Project
@@ -66,7 +73,24 @@ data class HomeUiState(
     val clone: CloneState? = null,
 )
 
-class HomeViewModel(private val container: AppContainer) : ViewModel() {
+/**
+ * The home screen: project list, new and cloned projects, archives, and the toolchain install.
+ * Gets only what it uses (see `homeViewModel` in `di/ViewModelFactories.kt`).
+ *
+ * @param git created when first used, so the home screen does not load JGit for nothing.
+ * @param exportsDirectory where source archives are written; created when asked for.
+ */
+class HomeViewModel(
+    private val repository: ProjectRepository,
+    private val packageManager: PackageManager,
+    private val projectPackages: ProjectPackages,
+    private val toolchain: Toolchain,
+    private val layout: ToolchainLayout,
+    private val git: () -> GitClient,
+    private val exportsDirectory: () -> File,
+    private val strings: AppStrings,
+    dispatchers: DispatcherProvider,
+) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
@@ -78,27 +102,27 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      * Summaries walk every project and read its git status: heavy, and nobody waits on them, so
      * they run below the UI's priority and don't stutter the list or the New project screen.
      */
-    private val io = container.dispatchers.io
-    private val summaryDispatcher = container.dispatchers.background
+    private val io = dispatchers.io
+    private val summaryDispatcher = dispatchers.background
 
     init {
         refresh()
         // Write the terminal's start-up files now, so opening the terminal later only starts bash.
         viewModelScope.launch(io) {
-            val shell = ShellSetup(container.layout)
+            val shell = ShellSetup(layout)
             if (shell.bash.isFile) runCatching { shell.prepare() }
         }
         viewModelScope.launch {
-            container.packageManager.loadInstalled()
-            val updated = container.updateBundledPackages()
-            if (updated.isNotEmpty()) _state.update { it.copy(message = container.strings.get(R.string.home_updated_libraries, updated.joinToString())) }
+            packageManager.loadInstalled()
+            val updated = projectPackages.updateBundled()
+            if (updated.isNotEmpty()) _state.update { it.copy(message = strings.get(R.string.home_updated_libraries, updated.joinToString())) }
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
-            val missing = withContext(io) { container.toolchain.missingComponents() }
-            val projects = container.projectRepository.listProjects()
+            val missing = withContext(io) { toolchain.missingComponents() }
+            val projects = repository.listProjects()
             // Each summary walks the project's files and reads its Git status: do several at once.
             val summaries = coroutineScope {
                 projects.map { project -> async(summaryDispatcher) { summarize(project) } }.awaitAll()
@@ -124,8 +148,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 if (SourceFiles.isCompilable(file) || SourceFiles.isHeader(file)) sources++
                 newest = maxOf(newest, file.lastModified())
             }
-        val git = if (container.git.isRepository(project.root)) runCatching { container.git.status(project.root) }.getOrNull() else null
-        return ProjectSummary(project, newest, sources, git?.let { it.branch ?: "main" }, git?.changes?.size ?: 0)
+        val status = if (git().isRepository(project.root)) runCatching { git().status(project.root) }.getOrNull() else null
+        return ProjectSummary(project, newest, sources, status?.let { it.branch ?: "main" }, status?.changes?.size ?: 0)
     }
 
     private var cloneJob: Job? = null
@@ -140,8 +164,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         if (cloneJob?.isActive == true) return
         cloneCancelled = false
         cloneJob = viewModelScope.launch {
-            _state.update { it.copy(clone = CloneState(container.strings.get(R.string.clone_connecting))) }
-            val target = when (val dir = container.projectRepository.directoryFor(name.trim())) {
+            _state.update { it.copy(clone = CloneState(strings.get(R.string.clone_connecting))) }
+            val target = when (val dir = repository.directoryFor(name.trim())) {
                 is Outcome.Success -> dir.value
                 is Outcome.Failure -> {
                     _state.update { it.copy(clone = CloneState("", error = dir.error.message)) }
@@ -150,7 +174,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             }
             val error = withContext(io) {
                 try {
-                    container.git.clone(
+                    git().clone(
                         url = url,
                         target = target,
                         branch = branch.ifBlank { null },
@@ -162,14 +186,14 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                     )
                     null
                 } catch (e: GitException) {
-                    if (cloneCancelled) container.strings.get(R.string.clone_cancelled) else e.message
+                    if (cloneCancelled) strings.get(R.string.clone_cancelled) else e.message
                 }
             }
             if (error != null) {
                 _state.update { it.copy(clone = CloneState("", error = error)) }
                 return@launch
             }
-            when (val imported = container.projectRepository.importDirectory(target)) {
+            when (val imported = repository.importDirectory(target)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(clone = null) }
                     refresh()
@@ -195,7 +219,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun createProject(name: String, template: ProjectTemplate, options: ProjectOptions, parent: File?, onCreated: (String) -> Unit) {
         viewModelScope.launch {
-            when (val result = container.projectRepository.create(name.trim(), template, options, parent)) {
+            when (val result = repository.create(name.trim(), template, options, parent)) {
                 is Outcome.Success -> {
                     refresh()
                     onCreated(result.value.key)
@@ -208,7 +232,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Opens a folder of the device as a project, in place. [onOpened] receives the project's key. */
     fun openFolder(directory: File, onOpened: (String) -> Unit) {
         viewModelScope.launch {
-            when (val result = container.projectRepository.openFolder(directory)) {
+            when (val result = repository.openFolder(directory)) {
                 is Outcome.Success -> {
                     refresh()
                     onOpened(result.value.key)
@@ -224,25 +248,25 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun importCopy(copyInto: (File) -> Int, name: String, onOpened: (String) -> Unit) {
         viewModelScope.launch {
-            val target = when (val dir = container.projectRepository.directoryFor(name)) {
+            val target = when (val dir = repository.directoryFor(name)) {
                 is Outcome.Success -> dir.value
                 is Outcome.Failure -> {
                     _state.update { it.copy(message = dir.error.message) }
                     return@launch
                 }
             }
-            _state.update { it.copy(message = container.strings.get(R.string.home_copying, name)) }
+            _state.update { it.copy(message = strings.get(R.string.home_copying, name)) }
             val copied = withContext(io) {
                 runCatching { copyInto(target) }.onFailure { SafeFiles.deleteTree(target) }
             }
             copied.exceptionOrNull()?.let { error ->
-                _state.update { it.copy(message = container.strings.get(R.string.home_copy_failed, error.message)) }
+                _state.update { it.copy(message = strings.get(R.string.home_copy_failed, error.message)) }
                 return@launch
             }
-            when (val imported = container.projectRepository.importDirectory(target)) {
+            when (val imported = repository.importDirectory(target)) {
                 is Outcome.Success -> {
                     refresh()
-                    _state.update { it.copy(message = container.strings.plural(R.plurals.home_copied_files, copied.getOrDefault(0), copied.getOrDefault(0))) }
+                    _state.update { it.copy(message = strings.plural(R.plurals.home_copied_files, copied.getOrDefault(0), copied.getOrDefault(0))) }
                     onOpened(imported.value.key)
                 }
                 is Outcome.Failure -> _state.update { it.copy(message = imported.error.message) }
@@ -253,7 +277,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Deletes a workspace project, or forgets an opened folder (its files stay on the device). */
     fun deleteProject(project: Project) {
         viewModelScope.launch {
-            val result = if (project.isExternal) container.projectRepository.forget(project) else container.projectRepository.delete(project)
+            val result = if (project.isExternal) repository.forget(project) else repository.delete(project)
             (result as? Outcome.Failure)?.let { failure -> _state.update { it.copy(message = failure.error.message) } }
             refresh()
         }
@@ -267,13 +291,13 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val result = withContext(io) {
                 runCatching {
-                    val out = open() ?: error(container.strings.get(R.string.common_write_failed))
+                    val out = open() ?: error(strings.get(R.string.common_write_failed))
                     SourceArchive.write(project, out)
                 }
             }
             val message = result.fold(
-                onSuccess = { container.strings.plural(R.plurals.home_zip_saved, it.files, project.name, it.files) },
-                onFailure = { container.strings.get(R.string.home_zip_failed, project.name, it.message ?: it.javaClass.simpleName) },
+                onSuccess = { strings.plural(R.plurals.home_zip_saved, it.files, project.name, it.files) },
+                onFailure = { strings.get(R.string.home_zip_failed, project.name, it.message ?: it.javaClass.simpleName) },
             )
             _state.update { it.copy(message = message) }
         }
@@ -289,7 +313,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 runCatching {
                     // Each share gets its own folder: the app that receives a zip may read it minutes
                     // later (a mail draft), and a second share must not delete it under its feet.
-                    val parent = File(container.exportsDirectory, "source")
+                    val parent = File(exportsDirectory(), "source")
                     val now = System.currentTimeMillis()
                     parent.listFiles().orEmpty()
                         .filter { now - it.lastModified() > SHARED_ZIP_LIFETIME_MS }
@@ -300,7 +324,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             }
             result.fold(
                 onSuccess = onReady,
-                onFailure = { error -> _state.update { it.copy(message = container.strings.get(R.string.home_zip_failed, project.name, error.message ?: error.javaClass.simpleName)) } },
+                onFailure = { error -> _state.update { it.copy(message = strings.get(R.string.home_zip_failed, project.name, error.message ?: error.javaClass.simpleName)) } },
             )
         }
     }
@@ -311,7 +335,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         // A second tap while installing would start a parallel install into the same prefix.
         if (installJob?.isActive == true) return
         // Show at once that the tap did something: the plan can take a while (package lists, another install).
-        _state.update { it.copy(toolchain = ToolchainStatus.Installing(container.strings.get(R.string.toolchain_starting), null)) }
+        _state.update { it.copy(toolchain = ToolchainStatus.Installing(strings.get(R.string.toolchain_starting), null)) }
         installJob = viewModelScope.launch {
             try {
                 collectToolchainInstall()
@@ -319,7 +343,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
                 throw e
             } catch (e: Throwable) {
                 // Never leave the banner on "Starting…": show what went wrong and offer Retry.
-                _state.update { it.copy(toolchain = ToolchainStatus.Failed(container.strings.get(R.string.toolchain_install_stopped, e.message ?: e.javaClass.simpleName))) }
+                _state.update { it.copy(toolchain = ToolchainStatus.Failed(strings.get(R.string.toolchain_install_stopped, e.message ?: e.javaClass.simpleName))) }
             }
         }
     }
@@ -327,17 +351,17 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     private suspend fun collectToolchainInstall() {
         var total = 0
         var installed = 0
-        container.packageManager.install(ClangToolchain.REQUIRED_PACKAGES + ShellSetup.ESSENTIAL_PACKAGES).collect { event ->
+        packageManager.install(ClangToolchain.REQUIRED_PACKAGES + ShellSetup.ESSENTIAL_PACKAGES).collect { event ->
             // Several archives download at once, so progress counts installed packages.
             val progress = if (total > 0) installed.toFloat() / total else null
             val status = when (event) {
                 is InstallEvent.Preparing -> ToolchainStatus.Installing(event.message, null)
                 is InstallEvent.Resolved -> {
                     total = event.packages.size
-                    ToolchainStatus.Installing(container.strings.plural(R.plurals.toolchain_installing_packages, total, total), 0f)
+                    ToolchainStatus.Installing(strings.plural(R.plurals.toolchain_installing_packages, total, total), 0f)
                 }
                 is InstallEvent.Downloading -> null
-                is InstallEvent.Extracting -> ToolchainStatus.Installing(container.strings.get(R.string.toolchain_installing_package, event.pkg.name, installed + 1, total), progress)
+                is InstallEvent.Extracting -> ToolchainStatus.Installing(strings.get(R.string.toolchain_installing_package, event.pkg.name, installed + 1, total), progress)
                 is InstallEvent.Installed -> {
                     installed++
                     null

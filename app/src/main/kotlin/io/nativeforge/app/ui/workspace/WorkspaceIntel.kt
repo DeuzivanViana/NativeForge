@@ -3,7 +3,6 @@ package io.nativeforge.app.ui.workspace
 import io.nativeforge.app.R
 import io.nativeforge.app.intel.IntelStatus
 import io.nativeforge.app.settings.AppSettings
-import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.codeintel.ClangFormatter
 import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.codeintel.CodeIntelOptions
@@ -16,6 +15,7 @@ import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.tree.ProjectFiles
 import io.nativeforge.core.toolchain.NativeDependency
 import io.nativeforge.core.toolchain.Toolchain
+import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +33,7 @@ internal class WorkspaceIntel(
     private val host: WorkspaceHost,
     private val settings: StateFlow<AppSettings>,
     private val toolchain: Toolchain,
+    private val buildProject: BuildProjectUseCase,
     private val packageManager: PackageManager,
 ) {
     private val state get() = host.state
@@ -73,9 +74,9 @@ internal class WorkspaceIntel(
             intel.stop()
             return
         }
-        val dependencies = packageManager.nativeDependencies(project.config.packages)
-        inputs = project.config to dependencies
-        val request = BuildRequest(project, toolchain, dependencies = dependencies)
+        // The request a build would use, so clangd sees the same flags and headers.
+        val request = buildProject.request(project)
+        inputs = project.config to request.dependencies
         // Threads and the background index follow the cores and the free memory. In the
         // background (Settings or Packages on top) clangd starts when the workspace is back.
         intel.restart(request, CodeIntelOptions.forDevice(clangTidy = current.clangTidy), clearIndex)
@@ -108,7 +109,7 @@ internal class WorkspaceIntel(
     fun refresh() {
         val started = inputs ?: return
         val project = host.project ?: return
-        val current = project.config to packageManager.nativeDependencies(project.config.packages)
+        val current = project.config to buildProject.request(project).dependencies
         // clangd itself comes with the clang package: retry once it was installed.
         val clangdArrived = intel.status.value is IntelStatus.Unavailable && toolchain.clangd.isFile
         if (current == started && !clangdArrived) return

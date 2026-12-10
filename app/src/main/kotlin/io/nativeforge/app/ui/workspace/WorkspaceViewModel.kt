@@ -107,12 +107,9 @@ class WorkspaceViewModel(
         identity = { container.settings.settings.value.let { WorkspaceGit.identityOf(it.gitName, it.gitEmail) } },
     )
     private val projectSearch = WorkspaceSearch(host)
-    private val codeIntel = WorkspaceIntel(host, container.settings.settings, container.toolchain, container.packageManager)
+    private val codeIntel = WorkspaceIntel(host, container.settings.settings, container.toolchain, container.buildProject, container.packageManager)
     private val config = WorkspaceConfig(host, container.projectRepository, codeIntel)
-    private val builds = WorkspaceBuild(
-        host, config, codeIntel, container.buildService, container.packageManager, container.toolchain,
-        updateBundledPackages = container::updateBundledPackages,
-    )
+    private val builds = WorkspaceBuild(host, config, codeIntel, container.buildProject, container.packageManager)
 
     /** Pending auto saves by path. */
     private val autoSaves = HashMap<String, Job>()

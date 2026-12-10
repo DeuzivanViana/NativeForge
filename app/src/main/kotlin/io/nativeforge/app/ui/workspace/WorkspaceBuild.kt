@@ -2,18 +2,17 @@ package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
-import io.nativeforge.core.build.BuildService
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
-import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
-import io.nativeforge.core.toolchain.Toolchain
+import io.nativeforge.core.usecases.BuildProjectUseCase
+import io.nativeforge.core.usecases.ProjectBuildEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -27,16 +26,17 @@ import java.io.File
  * diagnostics list, and reports why a program stopped. Also the Libraries dialog, which edits
  * the project's packages and installs them.
  *
- * @param updateBundledPackages updates outdated bundled libraries; returns their names.
+ * The steps themselves are [BuildProjectUseCase]'s (shared with the remote IDE and exports);
+ * this class only shows them.
+ *
+ * @param packageManager the package lists and installed packages, for the Libraries dialog.
  */
 internal class WorkspaceBuild(
     private val host: WorkspaceHost,
     private val config: WorkspaceConfig,
     private val intel: WorkspaceIntel,
-    private val buildService: BuildService,
+    private val buildProject: BuildProjectUseCase,
     private val packageManager: PackageManager,
-    private val toolchain: Toolchain,
-    private val updateBundledPackages: suspend () -> List<String>,
 ) {
     private val state get() = host.state
     private val strings get() = host.strings
@@ -98,17 +98,15 @@ internal class WorkspaceBuild(
             }
         }
 
-        if (!installMissingPackages(project)) {
+        var packagesFailed = false
+        buildProject.build(project).collect { event ->
+            if (event is ProjectBuildEvent.PackagesFailed) packagesFailed = true
+            onPrepareEvent(event)
+        }
+        if (packagesFailed) {
             state.update { it.copy(buildStatus = BuildStatus.FAILED) }
             return null
         }
-
-        val request = BuildRequest(
-            project = project,
-            toolchain = toolchain,
-            dependencies = packageManager.nativeDependencies(project.config.packages),
-        )
-        buildService.build(request).collect(::onBuildEvent)
         return project
     }
 
@@ -119,21 +117,21 @@ internal class WorkspaceBuild(
         output.append(strings.get(R.string.build_log_cancelled), true)
     }
 
-    private suspend fun installMissingPackages(project: Project): Boolean {
-        updateBundledPackages().takeIf { it.isNotEmpty() }?.let { output.append(strings.get(R.string.home_updated_libraries, it.joinToString()), false) }
-        val missing = project.config.packages.filterNot(packageManager::isInstalled)
-        if (missing.isEmpty()) return true
-        output.append(strings.get(R.string.build_log_installing_packages, missing.joinToString()), isError = false)
-        var success = true
-        packageManager.install(missing).collect { event ->
-            when (event) {
-                is InstallEvent.Preparing -> output.append("  ${event.message}", false)
-                is InstallEvent.Downloading -> if (event.bytesRead == 0L) output.append(strings.get(R.string.build_log_downloading, event.pkg.name, event.pkg.version), false)
-                is InstallEvent.Failed -> { output.append(event.error.message, true); success = false }
+    /** Shows one step of [BuildProjectUseCase]: updated libraries, the install of missing packages, the build. */
+    private fun onPrepareEvent(event: ProjectBuildEvent) {
+        when (event) {
+            is ProjectBuildEvent.LibrariesUpdated -> output.append(strings.get(R.string.home_updated_libraries, event.names.joinToString()), false)
+            is ProjectBuildEvent.InstallingPackages -> output.append(strings.get(R.string.build_log_installing_packages, event.names.joinToString()), isError = false)
+            is ProjectBuildEvent.Install -> when (val install = event.event) {
+                is InstallEvent.Preparing -> output.append("  ${install.message}", false)
+                is InstallEvent.Downloading -> if (install.bytesRead == 0L) output.append(strings.get(R.string.build_log_downloading, install.pkg.name, install.pkg.version), false)
+                is InstallEvent.Failed -> output.append(install.error.message, true)
                 else -> Unit
             }
+            // Already shown by its InstallEvent.Failed; the build decides what it means.
+            is ProjectBuildEvent.PackagesFailed -> Unit
+            is ProjectBuildEvent.Build -> onBuildEvent(event.event)
         }
-        return success
     }
 
     private fun onBuildEvent(event: BuildEvent) {
@@ -216,7 +214,7 @@ internal class WorkspaceBuild(
             if (missing.isNotEmpty()) {
                 output.append(strings.get(R.string.build_log_installing, missing.joinToString()), false)
                 state.update { it.copy(panelVisible = true) }
-                installMissingPackages(saved)
+                buildProject.preparePackages(saved.config.packages).collect(::onPrepareEvent)
                 output.append(strings.get(R.string.build_log_libraries_ready), false)
             }
             // Once, with the libraries that are installed now (not again for the install).

@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.R
 import io.nativeforge.app.di.appContainer
+import io.nativeforge.app.di.packagesViewModel
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.centringPadding
@@ -62,7 +63,7 @@ import io.nativeforge.core.ui.theme.LocalDiagnosticColors
 @Composable
 fun PackagesScreen(onBack: () -> Unit) {
     val container = appContainer()
-    val viewModel: PackagesViewModel = viewModel(factory = viewModelFactory { initializer { PackagesViewModel(container) } })
+    val viewModel: PackagesViewModel = viewModel(factory = viewModelFactory { initializer { container.packagesViewModel() } })
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Package waiting for the user to confirm its removal, so a stray tap on Remove does nothing.
     var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }

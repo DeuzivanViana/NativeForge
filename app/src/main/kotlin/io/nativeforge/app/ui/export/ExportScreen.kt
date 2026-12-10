@@ -77,6 +77,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
+import io.nativeforge.app.di.exportViewModel
 import io.nativeforge.core.export.ExportValidator
 import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.ExportSettings
@@ -99,7 +100,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
     val container = appContainer()
     val viewModel: ExportViewModel = viewModel(
         key = "export-$projectName",
-        factory = viewModelFactory { initializer { ExportViewModel(container, projectName) } },
+        factory = viewModelFactory { initializer { container.exportViewModel(projectName) } },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current

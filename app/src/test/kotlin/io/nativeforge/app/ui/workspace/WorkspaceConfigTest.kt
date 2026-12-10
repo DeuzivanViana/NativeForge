@@ -46,7 +46,7 @@ class WorkspaceConfigTest {
         })
         host.state.value = host.state.value.copy(project = project)
         val container = ApplicationProvider.getApplicationContext<NativeForgeApplication>().container
-        val intel = WorkspaceIntel(host, MutableStateFlow(AppSettings(codeIntelligence = false)), container.toolchain, container.packageManager)
+        val intel = WorkspaceIntel(host, MutableStateFlow(AppSettings(codeIntelligence = false)), container.toolchain, container.buildProject, container.packageManager)
         return host to WorkspaceConfig(host, repository, intel)
     }
 

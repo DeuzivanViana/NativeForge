@@ -4,7 +4,8 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.R
-import io.nativeforge.app.di.AppContainer
+import io.nativeforge.app.i18n.AppStrings
+import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.packages.model.PackageInfo
@@ -37,8 +38,8 @@ data class PackagesUiState(
     val status: String? = null,
 )
 
-class PackagesViewModel(private val container: AppContainer) : ViewModel() {
-    private val manager = container.packageManager
+/** The Packages screen: browse, install and remove packages. */
+class PackagesViewModel(private val manager: PackageManager, private val strings: AppStrings) : ViewModel() {
     private val ui = MutableStateFlow(PackagesUiState())
 
     val state: StateFlow<PackagesUiState> = combine(ui, manager.catalog, manager.installed) { uiState, catalog, installed ->
@@ -84,10 +85,10 @@ class PackagesViewModel(private val container: AppContainer) : ViewModel() {
             manager.install(listOf(name)).collect { event ->
                 val status = when (event) {
                     is InstallEvent.Preparing -> event.message
-                    is InstallEvent.Resolved -> container.strings.get(R.string.packages_installing, event.packages.joinToString { it.name })
-                    is InstallEvent.Extracting -> container.strings.get(R.string.packages_extracting, event.pkg.name)
+                    is InstallEvent.Resolved -> strings.get(R.string.packages_installing, event.packages.joinToString { it.name })
+                    is InstallEvent.Extracting -> strings.get(R.string.packages_extracting, event.pkg.name)
                     is InstallEvent.Failed -> event.error.message
-                    InstallEvent.Completed -> container.strings.get(R.string.packages_installed, name)
+                    InstallEvent.Completed -> strings.get(R.string.packages_installed, name)
                     else -> null
                 }
                 if (status != null) ui.update { it.copy(status = status) }
@@ -100,7 +101,7 @@ class PackagesViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             ui.update { it.copy(busyPackage = name) }
             val result = manager.uninstall(name)
-            ui.update { it.copy(busyPackage = null, status = (result as? Outcome.Failure)?.error?.message ?: container.strings.get(R.string.packages_removed, name)) }
+            ui.update { it.copy(busyPackage = null, status = (result as? Outcome.Failure)?.error?.message ?: strings.get(R.string.packages_removed, name)) }
         }
     }
 
