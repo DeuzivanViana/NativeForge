@@ -227,6 +227,7 @@ class ExportViewModel(
                 _state.update { it.copy(passwordPrompt = null) }
                 saveJob?.cancel()
                 val current = save() ?: project
+                val outputDirectory = withContext(dispatchers.io) { runtime.outputDirectory() }
                 val input = ExportAppUseCase.Input(
                     project = current,
                     settings = settings,
@@ -234,7 +235,7 @@ class ExportViewModel(
                     abi = runtime.abi,
                     templateApk = runtime.templateApk,
                     bundleSkeleton = runtime.bundleSkeleton,
-                    outputDirectory = runtime.outputDirectory(),
+                    outputDirectory = outputDirectory,
                     iconForeground = { iconFile()?.let { iconForeground(it, settings.iconFill) } },
                 )
                 appExport.export(input).collect { event -> _state.update { it.copy(status = statusOf(event, settings)) } }
@@ -300,7 +301,8 @@ class ExportViewModel(
             reportingErrors(::webFailed) {
                 saveJob?.cancel()
                 val current = save() ?: project
-                webExport.export(current, settings, runtime.outputDirectory()).collect { event ->
+                val outputDirectory = withContext(dispatchers.io) { runtime.outputDirectory() }
+                webExport.export(current, settings, outputDirectory).collect { event ->
                     _state.update {
                         when (event) {
                             is WebExportEvent.Done -> it.copy(webStatus = ExportStatus.Done(event.export.zip), webPage = event.export.page)

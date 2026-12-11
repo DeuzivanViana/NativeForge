@@ -111,7 +111,8 @@ class ExportAppUseCase(
             }
         }
         if (packagesFailed) return@flow
-        val artifact = finished?.result?.artifact
+        // A failed build can still leave a program from an earlier build: never export that one.
+        val artifact = finished?.result?.takeIf { it.success }?.artifact
         if (artifact == null) {
             emit(AppExportEvent.Failed(AppExportFailure.Build))
             return@flow

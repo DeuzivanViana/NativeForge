@@ -13,6 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 
@@ -52,6 +53,9 @@ class SigningKeyRepository(
 ) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
     private val indexFile = File(directory, "keystores.json")
+
+    /** The index exists but could not be read (an I/O error, not its content): it must not be overwritten. */
+    private var indexUnreadable = false
     private val _keystores = MutableStateFlow(readIndex())
     val keystores: StateFlow<List<SavedKeystore>> = _keystores.asStateFlow()
 
@@ -156,6 +160,7 @@ class SigningKeyRepository(
             keyPassword = passwords.key?.let { vault?.encrypt(it) },
             backedUp = backedUp,
         )
+        checkIndexWritable() // Before the key file, which would otherwise stay with no entry.
         directory.mkdirs()
         file(entry).writeBytes(bytes)
         writeIndex(_keystores.value + entry)
@@ -175,21 +180,38 @@ class SigningKeyRepository(
     private fun file(entry: SavedKeystore) = File(directory, "${entry.id}.keystore")
 
     /**
-     * The saved index. An index that cannot be read (damaged by a crash or an edit) is moved aside
-     * as `keystores.json.corrupt-<time>` instead of being overwritten by the next save: the key
-     * files stay next to it, so the user's keys can still be recovered by hand.
+     * The saved index. A damaged index (a crash or an edit left text that is not a key list) is
+     * moved aside as `keystores.json.corrupt-<time>` instead of being overwritten by the next
+     * save: the key files stay next to it, so the user's keys can still be recovered by hand.
+     *
+     * An index that cannot be read at all (an I/O error) may be fine, so it stays where it is,
+     * and [writeIndex] refuses to replace it until the app is restarted.
      */
     private fun readIndex(): List<SavedKeystore> {
         if (!indexFile.isFile) return emptyList()
+        val text = try {
+            indexFile.readText()
+        } catch (_: IOException) {
+            indexUnreadable = true
+            return emptyList()
+        }
         return try {
-            json.decodeFromString<List<SavedKeystore>>(indexFile.readText())
-        } catch (_: Exception) {
+            json.decodeFromString<List<SavedKeystore>>(text)
+        } catch (_: IllegalArgumentException) {
+            // SerializationException is an IllegalArgumentException: the text is not a key list.
             indexFile.renameTo(File(directory, "${indexFile.name}.corrupt-${System.currentTimeMillis()}"))
             emptyList()
         }
     }
 
+    private fun checkIndexWritable() {
+        if (indexUnreadable) {
+            throw KeystoreException("The list of saved keys could not be read. Restart the app before adding or changing keys.")
+        }
+    }
+
     private fun writeIndex(entries: List<SavedKeystore>) {
+        checkIndexWritable()
         directory.mkdirs()
         // Synced and renamed into place: a torn index would forget every saved key.
         io.nativeforge.core.common.SafeFiles.writeTextAtomically(indexFile, json.encodeToString(entries))

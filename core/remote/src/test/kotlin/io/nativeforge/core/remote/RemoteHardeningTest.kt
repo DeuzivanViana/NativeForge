@@ -150,6 +150,50 @@ class RemoteHardeningTest {
         }
     }
 
+    @Test
+    fun `an earlier build that ends late does not mark a newer one as finished`() {
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        // A graphical project, so "run on the phone" goes through the backend's runOnDevice.
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"first","template":"sdl3","language":"C"}""".toByteArray()))
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"second","template":"console","language":"C"}""".toByteArray()))
+        val runStarted = java.util.concurrent.CountDownLatch(1)
+        val releaseRun = java.util.concurrent.CountDownLatch(1)
+        val releaseSecond = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // The first build's job stays alive after build.done while it starts the program.
+        backend.onDeviceRun = { project ->
+            if (project.name == "first") {
+                runStarted.countDown()
+                releaseRun.await(10, java.util.concurrent.TimeUnit.SECONDS)
+            }
+        }
+        backend.beforeBuildFinishes = { project -> if (project.name == "second") releaseSecond.await() }
+
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            sendText(socket, """{"t":"build","project":"first","run":true,"on":"phone"}""")
+            readUntil(input) { "build.done" in it }
+            assertTrue(runStarted.await(10, java.util.concurrent.TimeUnit.SECONDS))
+
+            // A second build starts while the first job is still starting the program...
+            sendText(socket, """{"t":"build","project":"second"}""")
+            val started = readUntil(input) { "build.start" in it || "already running" in it }
+            assertTrue("build.start" in started, started)
+
+            // ...and the first job ending must not clear the second build's "running".
+            releaseRun.countDown()
+            readUntil(input) { "run.device" in it }
+            Thread.sleep(200)
+            assertTrue(server.status.buildRunning)
+            sendText(socket, """{"t":"build","project":"second","id":7}""")
+            val refused = readUntil(input) { "already running" in it || "build.start" in it }
+            assertTrue("already running" in refused, refused)
+
+            releaseSecond.complete(Unit)
+            readUntil(input) { "build.done" in it }
+        }
+    }
+
     /** Upgrades [socket] to the main WebSocket and skips the response head. */
     private fun openSocket(socket: SSLSocket, cookie: String): DataInputStream {
         val key = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
