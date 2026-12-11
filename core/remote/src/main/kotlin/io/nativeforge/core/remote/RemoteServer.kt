@@ -683,7 +683,7 @@ class RemoteServer(
     /** Two browsers (or two tabs) can ask for a build at the same moment, each on its own socket thread. */
     private val buildStartLock = Any()
 
-    private fun startBuild(project: Project, run: RunTarget?) = synchronized(buildStartLock) {
+    private fun startBuild(project: Project, run: RunTarget?): Unit = synchronized(buildStartLock) {
         if (building) throw IllegalStateException("A build is already running")
         synchronized(buildLog) {
             buildLog.clear()
@@ -693,7 +693,7 @@ class RemoteServer(
         broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
         building = true
         onStatusChanged()
-        buildJob = scope.launch {
+        val job = scope.launch {
             var finished: BuildEvent.Finished? = null
             try {
                 backend.build(project).collect { event ->
@@ -730,10 +730,13 @@ class RemoteServer(
             if (success && run != null) {
                 runCatching { runLast(project, run) }.onFailure { log("Could not run: ${it.message}", true) }
             }
-        }.also { job ->
-            // A job cancelled before it ran (the server stopping) never reaches build.done.
-            job.invokeOnCompletion { building = false }
         }
+        buildJob = job
+        // A job cancelled before it ran (the server stopping) never reaches build.done. Only the
+        // current build may clear the flag: a job that already sent build.done goes on (clangd,
+        // running the program), and a newer build may have started meanwhile. Set after
+        // [buildJob], since a job that is already complete runs this at once.
+        job.invokeOnCompletion { if (buildJob === job) building = false }
     }
 
     private fun JsonObject.merge(other: JsonObject) = JsonObject(toMap() + other.toMap())

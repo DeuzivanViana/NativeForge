@@ -109,6 +109,14 @@ class ExportAppUseCaseTest {
     }
 
     @Test
+    fun `a failed build that still names a program is not packaged`() = runTest {
+        val events = useCase(FakeBuilds(program, success = false)).export(input()).toList()
+
+        assertEquals(AppExportEvent.Failed(AppExportFailure.Build), events.last())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
     fun `a packaging error is reported`() = runTest {
         val error = NfError.Validation("Package id is not valid")
         val events = useCase(result = Outcome.Failure(error)).export(input()).toList()

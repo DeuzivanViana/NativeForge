@@ -42,8 +42,15 @@ class FakeBackend(root: File) : RemoteBackend {
     override suspend fun createProject(name: String, template: ProjectTemplate, options: ProjectOptions) = repository.create(name, template, options)
     override suspend fun removeProject(project: Project): Outcome<Unit> = repository.delete(project)
 
+    /** Runs before each build finishes; a test can hold a build here to keep it running. */
+    @Volatile var beforeBuildFinishes: suspend (Project) -> Unit = {}
+
+    /** Runs when a program is started on the phone; a test can hold it to keep the build's job alive. */
+    @Volatile var onDeviceRun: (Project) -> Unit = {}
+
     override fun build(project: Project): Flow<BuildEvent> = flow {
         emit(BuildEvent.Output(OutputStream.STDOUT, "compiling ${project.name}"))
+        beforeBuildFinishes(project)
         val program = File(project.buildDirectory, "debug/${project.name}").apply { parentFile.mkdirs() }
         program.writeText("#!/bin/sh\necho hello from ${project.name}\n")
         program.setExecutable(true)
@@ -59,7 +66,11 @@ class FakeBackend(root: File) : RemoteBackend {
     override fun codeIntelOptions() = CodeIntelOptions()
     override fun codeIntelEnabled() = false
     override fun consoleCommand(project: Project, artifact: BuildArtifact) = PtyCommand("/bin/sh", listOf(artifact.file.path), project.root.path, emptyMap())
-    override fun runOnDevice(project: Project, artifact: BuildArtifact): String? { deviceRuns += project.name; return null }
+    override fun runOnDevice(project: Project, artifact: BuildArtifact): String? {
+        deviceRuns += project.name
+        onDeviceRun(project)
+        return null
+    }
     val streams = mutableListOf<FakeStream>()
     /** An H.264 Annex B file the dev server plays as the program's picture (see DevServerTest). */
     var devVideo: File? = null

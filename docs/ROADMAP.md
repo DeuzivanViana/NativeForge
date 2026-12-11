@@ -16,12 +16,15 @@
 * **Safer package lists.** A package index larger than 64 MiB, downloaded or unpacked, is
   refused with a message instead of running the app out of memory, and the next mirror is
   tried.
-* **Remote IDE fixes.** A finished build is no longer shown as still running, programs run in
+* **Remote IDE fixes.** A finished build is no longer shown as still running, and a build that
+  ends while it starts the program no longer marks a newer build as finished. Programs run in
   the browser's terminal with the same environment as in the app's terminal, and clangd's
   threads follow the device's memory there too.
-* **Signing keys are not lost to a damaged index.** If the list of saved keys cannot be read,
-  it is kept aside as `keystores.json.corrupt-<time>` instead of being overwritten by the next
-  key.
+* **Exports only package a successful build.** A failed build that still left an earlier
+  program behind is reported as failed instead of exporting that old program.
+* **Signing keys are not lost to a damaged index.** If the list of saved keys is damaged, it
+  is kept aside as `keystores.json.corrupt-<time>` instead of being overwritten by the next
+  key. If it cannot be read at all, it stays in place and no key can be added until a restart.
 * **Reanalyze project.** A new item in the workspace menu (and the command palette) restarts
   clangd with the installed libraries and the current flags, parses every open file again and
   rebuilds the project index, so headers of the project stop reporting a library as missing

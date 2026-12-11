@@ -50,6 +50,26 @@ class SigningKeyRepositoryTest {
     }
 
     @Test
+    fun `an index that cannot be read is left in place and not overwritten`() {
+        val index = java.io.File(dir, "keystores.json").apply { writeText("[]") }
+        index.setReadable(false, false)
+        // Root (some containers) reads the file anyway: nothing to check there.
+        org.junit.Assume.assumeFalse(index.canRead())
+        try {
+            val repo = SigningKeyRepository(dir, vault = null)
+            assertTrue(repo.keystores.value.isEmpty())
+            assertFailsWith<KeystoreException> {
+                repo.create("New key", "upload", "hunter22".toCharArray(), DistinguishedName("Ana"), 30, rememberPassword = false)
+            }
+            assertTrue(index.isFile)
+            assertEquals(listOf("keystores.json"), dir.listFiles().orEmpty().map { it.name })
+        } finally {
+            index.setReadable(true, false)
+        }
+        assertEquals("[]", index.readText())
+    }
+
+    @Test
     fun `weak passwords and bad aliases are refused`() {
         val repo = SigningKeyRepository(dir, vault = null)
         assertFailsWith<KeystoreException> { repo.create("k", "upload", "123".toCharArray(), DistinguishedName("A"), 30, false) }
