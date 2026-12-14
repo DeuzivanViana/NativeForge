@@ -261,7 +261,7 @@ fun WorkspaceScreen(
     }
     val dialogOpen = paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
         librariesOpen || buildSettingsOpen || runTargetOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
-        state.references != null
+        state.references != null || state.gitSheet != null || state.gitSignIn != null
     DisposableEffect(Unit) { onDispose { KeyboardShortcuts.handler = null } }
     KeyboardShortcuts.handler = handler@{ event ->
         // Dialogs handle their own keys (Enter, Esc, arrows).
@@ -575,6 +575,8 @@ fun WorkspaceScreen(
             onDismiss = viewModel::closeDiff,
         )
     }
+
+    GitDialogs(state, viewModel)
 
     if (librariesOpen) {
         state.project?.let { project ->

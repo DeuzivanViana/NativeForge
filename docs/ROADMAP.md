@@ -22,6 +22,19 @@
   number and the first line of its documentation; it follows the caret and closes when the caret
   leaves the call (or on a tap). Ctrl+Shift+Space and a toolbar button show it any time.
   Setting: Parameter hints.
+* **Complete git workflow on the phone.** The Changes tab now shows the branch with how far
+  it is ahead of or behind its remote, has Pull and Push buttons and a menu with Fetch,
+  Branches, History, Stashes, Remotes, Tags, Undo last commit and Sign in. Branches can be
+  created, switched (a remote branch becomes a local one that follows it), renamed, merged
+  and deleted. History lists commits, what each changed (renames included) with diffs, and
+  can revert a commit. Files can be staged and unstaged one by one, the commit takes only the
+  staged ones, and the last commit can be amended. Remotes can be added (a repository made
+  with Initialize can now be pushed), changed and removed, and the first push of a new branch
+  makes it follow the remote. A merge, pull or revert that stops on conflicts shows a banner
+  with Mark resolved and Abort; a real merge only starts with no uncommitted changes, so
+  aborting it never loses work. Stashes keep new files too, tags can be created and pushed,
+  and the explorer can add a file or folder to `.gitignore`. Sign-in is per server, kept
+  while the app runs, and remembered (encrypted with an Android Keystore key) only when asked.
 * **Choose the CMake program to run, and run CTest.** A CMake project that builds an
   application and its unit tests no longer runs whichever program was linked last: the build
   reads every target's real output file through CMake's File API (programs in subfolders or
@@ -939,4 +952,4 @@ export) has only been checked by unit tests and CI compilation.
 ## Later
 
 lldb debugger integration, project search/replace, more templates
-(bgfx, GLFW-style wrappers), Meson, git branches and history view.
+(bgfx, GLFW-style wrappers), Meson, git blame and cherry-pick.
