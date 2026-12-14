@@ -222,10 +222,10 @@ internal class WorkspaceIntel(
     fun findReferences() {
         val controller = host.focusedEditor
         val document = controller.document ?: return
-        val position = controller.caretPosition() ?: return
         val root = host.project?.root ?: return
         if (!ClangdSession.supports(File(document.path))) return host.showMessage(strings.get(R.string.editor_references_c_only))
         if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        val position = controller.caretPosition() ?: return
         val symbol = controller.wordAtCaret()
         host.scope.launch {
             val locations = intel.references(document.path, document.text(), position)
