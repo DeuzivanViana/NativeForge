@@ -139,7 +139,8 @@ object ProjectSearch {
             if (it > lineStart && text[it - 1] == '\r') it - 1 else it
         }
         val start = (lineStart + column.coerceAtLeast(0)).coerceAtMost(lineEnd)
-        val end = (start + length.coerceAtLeast(0)).coerceAtMost(lineEnd)
+        // Compared, not added: a length of Int.MAX_VALUE ("to the end of the line") would overflow.
+        val end = if (length.coerceAtLeast(0) >= lineEnd - start) lineEnd else start + length.coerceAtLeast(0)
         return preview(text, lineStart, lineEnd, start, end, line + 1)
     }
 
