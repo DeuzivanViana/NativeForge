@@ -92,6 +92,27 @@ class RemoteHardeningTest {
     }
 
     @Test
+    fun `state-changing routes refuse GET and HEAD, which skip the Origin check`() {
+        val cookie = pairedCookie()
+        val noOrigin = mapOf("Cookie" to cookie)
+        val project = """{"name":"sneaky","template":"console","language":"C"}""".toByteArray()
+        // HEAD is a read: it lists, it never creates.
+        assertEquals(200, status("HEAD", "/api/projects", noOrigin, project))
+        assertEquals(405, status("GET", "/api/logout", noOrigin, ByteArray(0)))
+        assertEquals(405, status("GET", "/api/terminals/close", noOrigin, """{"id":"t1"}""".toByteArray()))
+        assertEquals(200, status("HEAD", "/api/terminals", noOrigin, "{}".toByteArray()))
+        assertEquals(0, backend.terminalsStarted, "HEAD must not open a terminal")
+        assertEquals(405, status("GET", "/api/fs", noOrigin, ByteArray(0)))
+        assertEquals(405, status("GET", "/api/projects/remove", noOrigin, ByteArray(0)))
+        assertTrue(File(dir, "projects/sneaky").exists().not(), "HEAD must not create a project")
+        assertEquals(200, status("GET", "/api/bootstrap", noOrigin, ByteArray(0)), "still signed in")
+        assertEquals(200, status("GET", "/api/projects", noOrigin, ByteArray(0)))
+        // Reads keep working, and writes need the same origin as before.
+        assertEquals(403, status("POST", "/api/projects", noOrigin, project))
+        assertEquals(201, status("POST", "/api/projects", noOrigin + ("Origin" to origin), project))
+    }
+
+    @Test
     fun `a project from outside asks before building, then builds once trusted`() {
         val cookie = pairedCookie()
         val auth = mapOf("Cookie" to cookie, "Origin" to origin)

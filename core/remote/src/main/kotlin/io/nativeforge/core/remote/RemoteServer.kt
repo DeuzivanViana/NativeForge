@@ -223,7 +223,9 @@ class RemoteServer(
     }
 
     private fun authenticated(request: HttpRequest, token: String, browser: TrustedBrowser): HttpReply {
-        val get = request.method == "GET"
+        // GET and HEAD skip the Origin check in [route], so only routes that change nothing may answer them.
+        if (request.method !in allowedMethods(request.path)) return Respond(HttpResponse.error(405, "Method not allowed"))
+        val get = request.method == "GET" || request.method == "HEAD"
         return when (request.path) {
             "/ws" -> if (request.isWebSocketUpgrade) Upgrade(MainChannel(token)) else Respond(HttpResponse.error(400, "WebSocket expected"))
             "/ws/terminal" -> {
@@ -239,7 +241,7 @@ class RemoteServer(
             "/api/projects/remove" -> Respond(removeProject(request))
             "/api/tree" -> Respond(HttpResponse.json(treeJson(project(request.query["project"])).toString()))
             "/api/file" -> when (request.method) {
-                "GET" -> Respond(readFile(request))
+                "GET", "HEAD" -> Respond(readFile(request))
                 "PUT" -> Respond(writeFile(request))
                 else -> Respond(HttpResponse.error(405, "Method not allowed"))
             }
@@ -253,6 +255,14 @@ class RemoteServer(
             }
             else -> Respond(HttpResponse.error(404, "Not found"))
         }
+    }
+
+    /** Methods each authenticated route answers; everything that changes state needs POST (or PUT). */
+    private fun allowedMethods(path: String): Set<String> = when (path) {
+        "/api/logout", "/api/projects/remove", "/api/fs", "/api/terminals/close" -> WRITE
+        "/api/projects", "/api/terminals" -> READ + WRITE
+        "/api/file" -> READ + "PUT"
+        else -> READ
     }
 
     private fun securityHeaders(request: HttpRequest?, headers: MutableMap<String, String>) {
@@ -823,6 +833,8 @@ class RemoteServer(
         const val COOKIE = "__Host-nf_session"
         private const val MAX_LOG_LINES = 3000
         private const val MAX_DIAGNOSTICS = 500
+        private val READ = setOf("GET", "HEAD")
+        private val WRITE = setOf("POST")
 
         /** "Chrome on Windows" from a User-Agent, for the list of trusted browsers. */
         fun browserLabel(userAgent: String?): String {

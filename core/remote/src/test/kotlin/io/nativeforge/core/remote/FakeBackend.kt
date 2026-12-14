@@ -77,7 +77,10 @@ class FakeBackend(root: File) : RemoteBackend {
     override fun streamProgram(project: Project, artifact: BuildArtifact, width: Int, height: Int, sink: StreamSink): ProgramStream =
         devVideo?.let { DevVideoStream(it, sink) } ?: FakeStream(width, height, sink).also { streams += it }
     override fun shellCommand() = PtyCommand("/bin/sh", listOf("-i"), System.getProperty("java.io.tmpdir"), mapOf("PS1" to "$ "))
-    override val ptyFactory = PtyFactory { command, _, _ -> ProcessPty(command) }
+    /** Terminals the server opened. */
+    @Volatile var terminalsStarted = 0
+
+    override val ptyFactory = PtyFactory { command, _, _ -> terminalsStarted++; ProcessPty(command) }
     override fun theme() = RemoteTheme(
         isDark = true,
         colors = mapOf("bg" to "#282c34", "panel" to "#21252b", "text" to "#d7dae0", "accent" to "#61afef"),
