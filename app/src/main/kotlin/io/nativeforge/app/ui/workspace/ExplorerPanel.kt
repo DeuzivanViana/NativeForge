@@ -2,7 +2,6 @@ package io.nativeforge.app.ui.workspace
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,18 +16,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.UnfoldLess
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,20 +45,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.nativeforge.app.R
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.NfDialog
 import io.nativeforge.core.ui.component.NfTextField
+import io.nativeforge.core.ui.component.SectionHeader
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.core.ui.theme.LocalAppPalette
-import io.nativeforge.core.vcs.GitCredentials
+import io.nativeforge.core.vcs.FileChange
+import io.nativeforge.core.vcs.GitStatus
+import io.nativeforge.core.vcs.RepoState
 import java.io.File
 
 private enum class ExplorerTab { FILES, CHANGES }
@@ -65,7 +73,8 @@ private sealed interface NamePrompt {
 
 /**
  * Side panel of the workspace: the file tree and, in a second tab, the git changes with
- * commit, pull and push. The Changes tab stays out of the way until it is opened.
+ * staging, commit, pull, push and the git tools (branches, history, stashes, remotes, tags).
+ * The Changes tab stays out of the way until it is opened.
  */
 @Composable
 fun ExplorerPanel(
@@ -111,6 +120,7 @@ fun ExplorerPanel(
                     onRename = { prompt = NamePrompt.Rename(it) },
                     onDelete = { pendingDelete = it },
                     onShowChanges = viewModel::showDiff,
+                    onIgnore = if (git != null) { node -> viewModel.addToGitignore(node.relativePath, node.isDirectory) } else null,
                 ),
                 modifier = Modifier.weight(1f),
             )
@@ -188,14 +198,26 @@ private fun TabLabel(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Changed files, commit box, pull/push. Shows an "Initialize" button when the project has no repository. */
+/**
+ * Branch bar with pull/push and a menu of git tools, the merge banner, the commit box, and the
+ * staged and unstaged changes. Shows an "Initialize" button when the project has no repository.
+ */
 @Composable
 private fun ChangesPanel(state: WorkspaceUiState, viewModel: WorkspaceViewModel, modifier: Modifier) {
     val git = state.git
-    val palette = LocalAppPalette.current
+    val busy = state.gitBusy != null
     var message by rememberSaveable { mutableStateOf("") }
-    var signIn by remember { mutableStateOf<((GitCredentials) -> Unit)?>(null) }
-    var credentials by remember { mutableStateOf<GitCredentials?>(null) }
+    var amend by rememberSaveable { mutableStateOf(false) }
+    var confirmAbort by remember { mutableStateOf(false) }
+    var confirmUndo by remember { mutableStateOf(false) }
+
+    // "Undo last commit" hands its message back to the commit box.
+    LaunchedEffect(state.gitCommitDraft) {
+        state.gitCommitDraft?.let { draft ->
+            if (message.isBlank()) message = draft
+            viewModel.commitDraftShown()
+        }
+    }
 
     Column(modifier.fillMaxWidth()) {
         if (state.gitBusy != null) {
@@ -212,24 +234,44 @@ private fun ChangesPanel(state: WorkspaceUiState, viewModel: WorkspaceViewModel,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                DialogPrimaryButton(stringResource(R.string.git_initialize), viewModel::initGit, enabled = state.gitBusy == null)
+                DialogPrimaryButton(stringResource(R.string.git_initialize), viewModel::initGit, enabled = !busy)
             }
             return@Column
         }
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        BranchBar(git, busy, viewModel, onUndo = { confirmUndo = true })
+        if (git.state != RepoState.NORMAL) MergeBanner(git, busy, onAbort = { confirmAbort = true })
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             NfTextField(value = message, onValueChange = { message = it }, placeholder = stringResource(R.string.git_commit_message))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val canCommit = !busy && (message.isNotBlank() || amend) &&
+                    (git.hasChanges || amend || git.state != RepoState.NORMAL) && git.conflicts.isEmpty()
                 DialogPrimaryButton(
-                    stringResource(R.string.git_commit),
-                    onClick = { viewModel.commit(message); message = "" },
-                    enabled = git.hasChanges && message.isNotBlank() && state.gitBusy == null,
+                    when {
+                        amend -> stringResource(R.string.git_amend_commit)
+                        git.staged.isNotEmpty() -> stringResource(R.string.git_commit_staged, git.staged.size)
+                        else -> stringResource(R.string.git_commit)
+                    },
+                    onClick = {
+                        viewModel.commit(message, amend)
+                        message = ""
+                        amend = false
+                    },
+                    enabled = canCommit,
                 )
-                DialogSecondaryButton(stringResource(R.string.git_pull)) { viewModel.pull(credentials) }
-                DialogSecondaryButton(stringResource(R.string.git_push)) {
-                    val creds = credentials
-                    if (creds != null) viewModel.push(creds) else signIn = { viewModel.push(it) }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.clickable(enabled = !git.isEmpty) { amend = !amend }.padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = amend,
+                        onCheckedChange = { amend = it },
+                        enabled = !git.isEmpty,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.git_amend), style = MaterialTheme.typography.labelMedium)
                 }
-                DialogSecondaryButton(if (credentials == null) stringResource(R.string.clone_sign_in) else stringResource(R.string.git_signed_in)) { signIn = { } }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -242,70 +284,159 @@ private fun ChangesPanel(state: WorkspaceUiState, viewModel: WorkspaceViewModel,
             )
         }
         LazyColumn(Modifier.weight(1f)) {
-            items(git.changes.entries.toList(), key = { it.key }) { (path, change) ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable { viewModel.showDiff(path) }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(File(path).name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val parent = path.substringBeforeLast('/', "")
-                        if (parent.isNotEmpty()) {
-                            Text(parent, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
+            if (git.staged.isNotEmpty()) {
+                item(key = "staged-header") {
+                    SectionHeader(stringResource(R.string.git_staged_count, git.staged.size)) {
+                        ToolbarIconButton(Icons.Filled.Remove, stringResource(R.string.git_unstage_all), { viewModel.unstage(listOf(".")) }, enabled = !busy)
                     }
-                    Text(change.letter.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = changeColor(change, palette))
+                }
+                items(git.staged.entries.toList(), key = { "s:" + it.key }) { (path, change) ->
+                    ChangeRow(path, change, onOpen = { viewModel.showDiff(path) }) {
+                        ToolbarIconButton(Icons.Filled.Remove, stringResource(R.string.git_unstage), { viewModel.unstage(listOf(path)) }, enabled = !busy)
+                    }
+                }
+            }
+            if (git.unstaged.isNotEmpty()) {
+                item(key = "unstaged-header") {
+                    SectionHeader(stringResource(R.string.git_changes_count, git.unstaged.size)) {
+                        ToolbarIconButton(Icons.Filled.Add, stringResource(R.string.git_stage_all), { viewModel.stage(listOf(".")) }, enabled = !busy)
+                    }
+                }
+                items(git.unstaged.entries.toList(), key = { "u:" + it.key }) { (path, change) ->
+                    ChangeRow(path, change, onOpen = { viewModel.showDiff(path) }) {
+                        val label = if (change == FileChange.CONFLICTING) R.string.git_mark_resolved else R.string.git_stage
+                        ToolbarIconButton(
+                            if (change == FileChange.CONFLICTING) Icons.Filled.Check else Icons.Filled.Add,
+                            stringResource(label),
+                            { viewModel.stage(listOf(path)) },
+                            enabled = !busy,
+                        )
+                    }
                 }
             }
         }
     }
 
-    signIn?.let { then ->
-        GitSignInDialog(
-            initial = credentials,
-            onDismiss = { signIn = null },
-            onSignIn = { creds ->
-                credentials = creds
-                signIn = null
-                then(creds)
-            },
+    if (confirmAbort) {
+        NfConfirmDialog(
+            title = stringResource(R.string.git_abort_title),
+            message = stringResource(R.string.git_abort_message),
+            confirmLabel = stringResource(R.string.git_abort),
+            destructive = true,
+            onConfirm = { confirmAbort = false; viewModel.abortMerge() },
+            onDismiss = { confirmAbort = false },
+        )
+    }
+    if (confirmUndo) {
+        NfConfirmDialog(
+            title = stringResource(R.string.git_undo_title),
+            message = stringResource(R.string.git_undo_message),
+            confirmLabel = stringResource(R.string.git_undo),
+            onConfirm = { confirmUndo = false; viewModel.undoLastCommit() },
+            onDismiss = { confirmUndo = false },
         )
     }
 }
 
-/** User name and access token for HTTPS remotes. Kept in memory only while the project is open. */
+/** Current branch (tap for the branch list), ahead/behind, pull, push and the git menu. */
 @Composable
-private fun GitSignInDialog(initial: GitCredentials?, onDismiss: () -> Unit, onSignIn: (GitCredentials) -> Unit) {
-    var user by remember { mutableStateOf(initial?.username.orEmpty()) }
-    var token by remember { mutableStateOf(initial?.password.orEmpty()) }
-    NfDialog(
-        title = stringResource(R.string.git_sign_in_title),
-        subtitle = stringResource(R.string.git_sign_in_subtitle),
-        onDismiss = onDismiss,
-        maxWidth = 440.dp,
-        actions = {
-            DialogSecondaryButton(stringResource(R.string.action_cancel), onDismiss)
-            DialogPrimaryButton(stringResource(R.string.action_continue), { onSignIn(GitCredentials(user.trim(), token.trim())) }, enabled = user.isNotBlank() && token.isNotBlank())
-        },
-    ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            NfTextField(user, { user = it }, label = stringResource(R.string.clone_user_name))
-            NfTextField(
-                token,
-                { token = it },
-                label = stringResource(R.string.clone_access_token),
-                supportingText = stringResource(R.string.git_token_hint),
-                password = true,
+private fun BranchBar(git: GitStatus, busy: Boolean, viewModel: WorkspaceViewModel, onUndo: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clickable(enabled = !busy && !git.isEmpty, onClick = viewModel::openBranches).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "⎇ " + (git.branch ?: "main"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            val sync = buildString {
+                if (git.ahead > 0) append(" ↑").append(git.ahead)
+                if (git.behind > 0) append(" ↓").append(git.behind)
+            }
+            if (sync.isNotEmpty()) {
+                Text(sync, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+            }
         }
+        ToolbarIconButton(Icons.Filled.Download, stringResource(R.string.git_pull), viewModel::pull, enabled = !busy && !git.isEmpty)
+        ToolbarIconButton(Icons.Filled.Upload, stringResource(R.string.git_push), { viewModel.push() }, enabled = !busy && !git.isEmpty)
+        Box {
+            ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.action_more), { menuOpen = true })
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                val item: @Composable (String, Boolean, () -> Unit) -> Unit = { text, enabled, action ->
+                    DropdownMenuItem(
+                        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; action() },
+                        enabled = enabled,
+                        modifier = Modifier.height(36.dp),
+                    )
+                }
+                val ready = !busy && !git.isEmpty
+                item(stringResource(R.string.git_fetch), ready) { viewModel.fetch() }
+                item(stringResource(R.string.git_branches_menu), ready, viewModel::openBranches)
+                item(stringResource(R.string.git_history_menu), !git.isEmpty, viewModel::openHistory)
+                item(stringResource(R.string.git_stashes_menu), ready, viewModel::openStashes)
+                item(stringResource(R.string.git_remotes_menu), !busy, viewModel::openRemotes)
+                item(stringResource(R.string.git_tags_menu), ready, viewModel::openTags)
+                item(stringResource(R.string.git_undo_last_commit), ready && git.state == RepoState.NORMAL, onUndo)
+                item(stringResource(R.string.git_sign_in), !busy, viewModel::requestGitSignIn)
+            }
+        }
+    }
+}
+
+/** Shown while a merge, revert or cherry-pick waits for its conflicts to be resolved. */
+@Composable
+private fun MergeBanner(git: GitStatus, busy: Boolean, onAbort: () -> Unit) {
+    val palette = LocalAppPalette.current
+    Column(
+        Modifier.fillMaxWidth().background(palette.warning.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val what = when (git.state) {
+            RepoState.MERGING -> stringResource(R.string.git_state_merging)
+            RepoState.REVERTING -> stringResource(R.string.git_state_reverting)
+            RepoState.CHERRY_PICKING -> stringResource(R.string.git_state_cherry_picking)
+            RepoState.REBASING -> stringResource(R.string.git_state_rebasing)
+            else -> stringResource(R.string.git_state_other)
+        }
+        Text(what, style = MaterialTheme.typography.labelLarge, color = palette.warning)
+        Text(
+            if (git.conflicts.isEmpty()) stringResource(R.string.git_conflicts_resolved) else stringResource(R.string.git_conflicts_hint, git.conflicts.size),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DialogSecondaryButton(stringResource(R.string.git_abort)) { if (!busy) onAbort() }
+    }
+}
+
+@Composable
+private fun ChangeRow(path: String, change: FileChange, onOpen: () -> Unit, action: @Composable () -> Unit) {
+    val palette = LocalAppPalette.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable(onClick = onOpen).padding(start = 12.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(File(path).name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val parent = path.substringBeforeLast('/', "")
+            if (parent.isNotEmpty()) {
+                Text(parent, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        Text(change.letter.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = changeColor(change, palette))
+        action()
     }
 }
 
 /** Unified diff of one file, coloured like a code review. */
 @Composable
 fun DiffDialog(diff: DiffView, onOpen: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) {
-    val palette = LocalAppPalette.current
-    val lines = remember(diff.text) { diff.text.lines().filterNot { it.startsWith("diff --git") || it.startsWith("index ") } }
     var confirmDiscard by remember { mutableStateOf(false) }
     NfDialog(
         title = File(diff.path).name,
@@ -317,27 +448,7 @@ fun DiffDialog(diff: DiffView, onOpen: () -> Unit, onDiscard: () -> Unit, onDism
             DialogPrimaryButton(stringResource(R.string.git_open_file), onOpen)
         },
     ) {
-        if (lines.all { it.isBlank() }) {
-            Text(stringResource(R.string.git_no_differences), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(14.dp))
-        }
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-            items(lines) { line ->
-                val (background, color) = when {
-                    line.startsWith("+++") || line.startsWith("---") -> Color.Transparent to MaterialTheme.colorScheme.onSurfaceVariant
-                    line.startsWith("+") -> palette.success.copy(alpha = 0.14f) to palette.success
-                    line.startsWith("-") -> palette.error.copy(alpha = 0.14f) to palette.error
-                    line.startsWith("@@") -> palette.accent.copy(alpha = 0.10f) to palette.accent
-                    else -> Color.Transparent to MaterialTheme.colorScheme.onSurface
-                }
-                Text(
-                    line.ifEmpty { " " },
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
-                    color = color,
-                    softWrap = false,
-                    modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 10.dp, vertical = 1.dp),
-                )
-            }
-        }
+        DiffLines(diff.text)
     }
     if (confirmDiscard) {
         NfConfirmDialog(

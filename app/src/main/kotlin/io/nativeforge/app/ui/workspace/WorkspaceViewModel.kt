@@ -17,7 +17,6 @@ import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.search.SearchMatch
 import io.nativeforge.core.project.search.SearchQuery
 import io.nativeforge.core.project.tree.ProjectFiles
-import io.nativeforge.core.vcs.GitCredentials
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
 import io.nativeforge.feature.editor.highlight.HighlightMode
@@ -106,6 +105,7 @@ class WorkspaceViewModel(
         host,
         git = { container.git },
         identity = { container.settings.settings.value.let { WorkspaceGit.identityOf(it.gitName, it.gitEmail) } },
+        credentials = container.gitCredentials,
     )
     private val projectSearch = WorkspaceSearch(host)
     private val codeIntel = WorkspaceIntel(host, container.settings.settings, container.toolchain, container.buildProject, container.packageManager)
@@ -529,17 +529,85 @@ class WorkspaceViewModel(
 
     fun initGit() = git.init()
 
-    fun commit(message: String) = git.commit(message)
+    fun stage(paths: List<String>) = git.stage(paths)
 
-    fun pull(credentials: GitCredentials?) = git.pull(credentials)
+    fun unstage(paths: List<String>) = git.unstage(paths)
 
-    fun push(credentials: GitCredentials?) = git.push(credentials)
+    fun commit(message: String, amend: Boolean = false) = git.commit(message, amend)
+
+    fun undoLastCommit() = git.undoLastCommit()
+
+    fun commitDraftShown() = git.commitDraftShown()
+
+    fun abortMerge() = git.abortMerge()
+
+    fun addToGitignore(relativePath: String, isDirectory: Boolean) = git.ignore(relativePath, isDirectory)
+
+    fun pull() = git.pull()
+
+    fun push(pushTags: Boolean = false) = git.push(pushTags)
+
+    fun fetch(remote: String? = null) = git.fetch(remote)
+
+    fun requestGitSignIn() = git.requestSignIn()
+
+    fun gitSignIn(username: String, token: String, remember: Boolean) = git.signIn(username, token, remember)
+
+    fun forgetGitSignIn() = git.forgetSignIn()
+
+    fun cancelGitSignIn() = git.cancelSignIn()
 
     fun showDiff(relativePath: String) = git.showDiff(relativePath)
 
     fun closeDiff() = git.closeDiff()
 
     fun discard(relativePath: String) = git.discard(relativePath)
+
+    fun openBranches() = git.openBranches()
+
+    fun checkoutBranch(name: String) = git.checkout(name)
+
+    fun createBranch(name: String, startPoint: String?, checkout: Boolean) = git.createBranch(name, startPoint, checkout)
+
+    fun renameBranch(from: String, to: String) = git.renameBranch(from, to)
+
+    fun deleteBranch(name: String, force: Boolean) = git.deleteBranch(name, force)
+
+    fun mergeBranch(name: String) = git.merge(name)
+
+    fun openHistory() = git.openHistory()
+
+    fun loadMoreHistory() = git.loadMoreHistory()
+
+    fun showCommit(id: String) = git.showCommit(id)
+
+    fun showCommitFile(path: String) = git.showCommitFile(path)
+
+    fun historyBack() = git.historyBack()
+
+    fun revertCommit(id: String) = git.revert(id)
+
+    fun openStashes() = git.openStashes()
+
+    fun stash(message: String) = git.stash(message)
+
+    fun applyStash(index: Int, drop: Boolean) = git.applyStash(index, drop)
+
+    fun dropStash(index: Int) = git.dropStash(index)
+
+    fun openRemotes() = git.openRemotes()
+
+    fun setRemote(name: String, url: String) = git.setRemote(name, url)
+
+    fun removeRemote(name: String) = git.removeRemote(name)
+
+    fun openTags() = git.openTags()
+
+    fun createTag(name: String, message: String) = git.createTag(name, message)
+
+    fun deleteTag(name: String) = git.deleteTag(name)
+
+    fun closeGitSheet() = git.closeSheet()
 
     // ---- nativeforge.json (WorkspaceConfig) ----
 
