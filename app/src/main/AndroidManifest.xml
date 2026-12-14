@@ -20,6 +20,17 @@
          granted at install; phones without NFC can still install the IDE. -->
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <!-- Programs run in the IDE's :runner process scan for Bluetooth devices through
+         feature/runner's BluetoothScanner (the "Bluetooth scanner" example). The IDE targets
+         API 28, so the legacy permissions apply (Android 12+ keeps the old rules for such apps);
+         scan results also need location, a runtime permission the program asks for itself
+         when it starts scanning. The IDE never reads the location. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <application
         android:name="io.nativeforge.app.NativeForgeApplication"
