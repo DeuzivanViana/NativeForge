@@ -209,6 +209,13 @@ data class ProjectConfig(
      * executable for [RuntimeKind.CONSOLE] and a SHARED library otherwise.
      */
     val cmakeTarget: String = "main",
+    /**
+     * CMake target whose program runs (CMake projects only), when it is not [cmakeTarget]: a
+     * project that builds an application and its unit tests picks one of them here. It is
+     * built along with [cmakeTarget]. Empty runs [cmakeTarget]'s program; when both are empty,
+     * the build's only program, or the one that is not a test.
+     */
+    val runTarget: String = "",
     /** Target passed to make or ninja; empty builds the default target. */
     val buildTarget: String = "",
     /** Extra arguments for make, ninja or `cmake --build` (for example `-j4` or `VERBOSE=1`). */

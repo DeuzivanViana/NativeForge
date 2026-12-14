@@ -4,6 +4,7 @@ import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.diagnostics.DiagnosticParser
 import io.nativeforge.core.build.diagnostics.Severity
 import io.nativeforge.core.build.diagnostics.ToolchainDiagnosticParser
+import io.nativeforge.core.build.model.ArtifactResolution
 import io.nativeforge.core.build.model.BuildEvent
 import io.nativeforge.core.build.model.BuildPlan
 import io.nativeforge.core.build.model.BuildResult
@@ -123,9 +124,34 @@ class BuildExecutor(
 
         success = success && diagnostics.none { it.severity == Severity.ERROR }
         var artifact = plan.artifact
+        if (success && !plan.requiresArtifact) {
+            send(BuildEvent.Finished(BuildResult(true, null, diagnostics, clock() - start)))
+            return@channelFlow
+        }
+        var resolved = false
+        if (success) {
+            when (val resolution = plan.resolveArtifact?.invoke() ?: ArtifactResolution.Unknown) {
+                is ArtifactResolution.Found -> {
+                    resolution.note?.let { send(BuildEvent.Output(OutputStream.STDOUT, it)) }
+                    if (resolution.file.isFile) {
+                        artifact = artifact.copy(file = resolution.file)
+                        resolved = true
+                        send(BuildEvent.Output(OutputStream.STDOUT, "Program: ${resolution.file.path}"))
+                    } else {
+                        success = false
+                        send(BuildEvent.Output(OutputStream.STDERR, "The build finished but ${resolution.file.path} was not written."))
+                    }
+                }
+                is ArtifactResolution.Failed -> {
+                    success = false
+                    send(BuildEvent.Output(OutputStream.STDERR, resolution.message))
+                }
+                ArtifactResolution.Unknown -> Unit
+            }
+        }
         // isFile, not exists(): a configured path that names a folder (a CMake build without a
         // target named the build folder itself) is no program, so the newest program is looked for.
-        if (success && !artifact.file.isFile) {
+        if (success && !resolved && !artifact.file.isFile) {
             val found = plan.artifactSearchRoot?.let { ArtifactLocator.newest(it, artifact.kind, start) }
             if (found != null) {
                 artifact = artifact.copy(file = found)

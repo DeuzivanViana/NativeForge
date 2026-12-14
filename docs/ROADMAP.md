@@ -12,6 +12,12 @@
   `BluetoothScanner` (feature/runner), and exports get a **Bluetooth** permission switch.
   The IDE now declares the Bluetooth and location permissions; location is only asked for
   when a program starts scanning.
+* **Choose the CMake program to run, and run CTest.** A CMake project that builds an
+  application and its unit tests no longer runs whichever program was linked last: the build
+  reads every target's real output file through CMake's File API (programs in subfolders or
+  renamed with `OUTPUT_NAME` are found), and "Choose program to run…" in the menu picks the
+  target that Build and run starts (`runTarget` in `nativeforge.json`, also in Build settings).
+  "Run tests (CTest)" builds every target and runs `ctest --output-on-failure` in the terminal.
 * **Download progress.** Installing the toolchain shows how many MB are downloaded and moves
   the bar while the archives download, instead of staying at 0% for minutes. The Packages
   screen shows the size downloaded of the archive being fetched.
