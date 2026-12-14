@@ -142,15 +142,15 @@ internal class WorkspaceGit(
 
     // ---- Network: pull, push, fetch, sign-in ----
 
-    fun pull() = network(strings.get(R.string.git_pulling), host::reloadOpenDocuments, ::pull) { root, creds ->
+    fun pull(): Unit = network(strings.get(R.string.git_pulling), host::reloadOpenDocuments, ::pull) { root, creds ->
         outcomeText(R.string.git_pull_result, git().pull(root, creds, identity()))
     }
 
-    fun push(pushTags: Boolean = false) = network(strings.get(R.string.git_pushing), null, { push(pushTags) }) { root, creds ->
+    fun push(pushTags: Boolean = false): Unit = network(strings.get(R.string.git_pushing), null, { push(pushTags) }) { root, creds ->
         strings.get(R.string.git_push_result, git().push(root, creds, pushTags))
     }
 
-    fun fetch(remote: String? = null) = network(strings.get(R.string.git_fetching), null, { fetch(remote) }) { root, creds ->
+    fun fetch(remote: String? = null): Unit = network(strings.get(R.string.git_fetching), null, { fetch(remote) }) { root, creds ->
         strings.get(R.string.git_fetch_result, git().fetch(root, remote, creds))
     }
 
