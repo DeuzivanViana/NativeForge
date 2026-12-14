@@ -63,7 +63,7 @@
 **Files:** `templates/raylib-seismo/{seismo.h,sensors.cpp,dsp.cpp,ui.cpp,views.cpp,main.cpp}`; registry; test.
 
 - [ ] Harness: FFT of a 50 Hz sine at 400 Hz peaks at bin 50/400·N; stats of known data.
-- [ ] NDK check; template test pins `ALooper_prepare`, `ASensorEventQueue_registerSensor`. Commit.
+- [ ] NDK check; template test pins `ALooper_prepare` and `ASensorEventQueue_enableSensor` (registerSensor needs API 26, above the minimum 24). Commit.
 
 ### Task 5: Tracer (LVGL + JNI, C)
 

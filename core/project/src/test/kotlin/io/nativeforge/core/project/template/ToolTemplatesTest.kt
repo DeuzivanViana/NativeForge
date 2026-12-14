@@ -95,4 +95,25 @@ class ToolTemplatesTest {
         assertTrue("SDL_HINT_ANDROID_TRAP_BACK_BUTTON" in main && "SDL_CreateWindowAndRenderer(\"demo\"" in main)
         assertTrue("MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in project.files.getValue("src/platform.c"))
     }
+
+    @Test
+    fun `Seismo reads sensors on its own looper thread and stops them in the background`() {
+        val project = generate("raylib-seismo", Language.CPP)
+        assertEquals(RuntimeKind.NATIVE_ACTIVITY, project.config.runtime)
+        assertEquals(listOf("raylib"), project.config.packages)
+        assertTrue(AppPermission.SENSORS.isIn(project.config.export.permissions))
+        val expected = listOf("main", "sensors", "dsp", "ui", "views").map { "src/$it.cpp" } + "include/seismo.h"
+        assertEquals(expected.toSet(), sourceFiles(project))
+
+        val sensors = project.files.getValue("src/sensors.cpp")
+        assertTrue("ALooper_prepare(ALOOPER_PREPARE_ALLOW_NON_CALLBACKS)" in sensors && "ALooper_wake(looper)" in sensors)
+        assertTrue("ASensorEventQueue_enableSensor" in sensors && "ASensorEventQueue_setEventRate" in sensors)
+        // Only API 24 calls: registerSensor() and getInstanceForPackage() need API 26.
+        assertTrue("ASensorEventQueue_registerSensor" !in sensors && "fdopen(fd" in sensors)
+        val dsp = project.files.getValue("src/dsp.cpp")
+        assertTrue("fftInPlace" in dsp && "0.5 - 0.5 * std::cos" in dsp, "FFT with a Hann window")
+        val main = project.files.getValue("src/main.cpp")
+        assertTrue("kCommandPause" in main && "glue->onAppCmd = onAppCmd" in main, "sensors stop while the app is in the background")
+        assertTrue("io.nativeforge.feature.runner.FileOpener" in main && "InitWindow(0, 0, \"demo\")" in main)
+    }
 }

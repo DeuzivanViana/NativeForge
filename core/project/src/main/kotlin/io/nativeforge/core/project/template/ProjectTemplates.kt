@@ -682,6 +682,31 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "raylib-seismo",
+            displayName = "Sensor lab (Seismo)",
+            description = "raylib + NDK sensors: every sensor's specs, oscilloscope, FFT, jitter stats, CSV, level, compass.",
+            details = "A measuring tool for the phone's sensors in an oscilloscope style, drawn with raylib. SENSORS " +
+                "lists every sensor with its vendor, maximum rate, resolution, FIFO size and reporting mode. SCOPE " +
+                "draws the chosen sensor's channels and their magnitude live (1 to 10 s, 5 Hz up to the sensor's " +
+                "maximum), with hold and CSV recording to the app's folder, then sharing. FFT shows the spectrum " +
+                "(Hann window, resampled to a uniform rate) and the peak frequency in Hz and rpm: put the phone on a " +
+                "washing machine or a fan. STATS gives mean, standard deviation, min, max and RMS per channel, and the " +
+                "real sampling rate, jitter and a histogram of intervals. LEVEL is a bubble level with zeroing and an " +
+                "edge mode; COMPASS a tilt-compensated compass with field strength and dip. The sensors run on their " +
+                "own thread with an ALooper and stop in the background. Split into five C++ files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            // Exported apps target Android 12+, where sensors above 200 Hz need this permission.
+            exportPermissions = AppPermission.SENSORS.androidNames,
+            sources = {
+                mapOf("include/seismo.h" to TemplateResources.read("raylib-seismo/seismo.h")) +
+                    listOf("main", "sensors", "dsp", "ui", "views").associate { "src/$it.cpp" to TemplateResources.read("raylib-seismo/$it.cpp") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",
