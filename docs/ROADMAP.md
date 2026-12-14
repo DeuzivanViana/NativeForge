@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+* **Five new developer tool examples** in New project, each split into several files:
+  * **Crypto and encoding bench (Bitsmith)** (C, ncurses, terminal): hashes, HMAC, Base64/32,
+    JWT with signature checks, TOTP codes, UUIDs, passwords, dates and number bases, every
+    algorithm written from its standard, with 26 known-answer tests from the RFCs built in.
+  * **SQLite workbench (Strata)** (C++, Dear ImGui + SQLite on SDL3): open any `.db` read-only
+    (writes need an explicit switch), browse tables and the schema, run SQL off the UI thread with query plans, export CSV.
+  * **Disk space map (Spacemap)** (C, SDL3 + SDL3_ttf): scans storage on a thread without
+    following links, shows it as a treemap with the largest files, file types and byte-for-byte
+    duplicates, and deletes only after a two-second press.
+  * **Sensor lab (Seismo)** (C++, raylib, NativeActivity): every sensor's specifications, an
+    oscilloscope with CSV recording, FFT with the peak frequency, sampling jitter statistics,
+    a bubble level and a tilt-compensated compass; sensors stop in the background.
+  * **Network diagnostics (Tracer)** (C, LVGL): dig-style DNS with its own query builder and
+    parser (EDNS, TCP fallback), ping with a round-trip chart and traceroute on unprivileged
+    ICMP sockets, parallel TCP port checks, TLS certificate chains and HTTP headers through JNI,
+    and whois with registry referrals.
 * **Download progress.** Installing the toolchain shows how many MB are downloaded and moves
   the bar while the archives download, instead of staying at 0% for minutes. The Packages
   screen shows the size downloaded of the archive being fetched.
