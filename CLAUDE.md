@@ -85,6 +85,14 @@ Requirements: JDK 17, Android SDK 35, NDK `27.2.12479018`; CMake 3.22.1 for the 
 * Tests use `kotlin.test` + JUnit 4 + `kotlinx-coroutines-test`, next to the
   sources in `src/test/kotlin`. Fakes: `core/build/src/test/.../FakeToolchain.kt`.
 
+## Workflow (superpowers)
+
+The repo enables the [superpowers](https://github.com/obra/superpowers) plugin
+in `.claude/settings.json` (`superpowers@claude-plugins-official`). When its
+skills are available, follow them for development work: brainstorming before
+new features, writing plans, test-driven development, systematic debugging,
+and verification before claiming work is done.
+
 ## Conventions
 
 * Code, comments and docs in English. The owner writes in Portuguese; store
