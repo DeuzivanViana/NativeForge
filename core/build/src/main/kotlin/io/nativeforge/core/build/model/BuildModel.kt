@@ -15,6 +15,11 @@ data class BuildRequest(
     val toolchain: Toolchain,
     val buildType: BuildType = BuildType.DEBUG,
     val dependencies: List<NativeDependency> = emptyList(),
+    /**
+     * Build every target instead of the program's, and do not look for a program afterwards:
+     * used before running a CMake project's tests. Build systems without targets ignore it.
+     */
+    val allTargets: Boolean = false,
 )
 
 enum class ArtifactKind { EXECUTABLE, SHARED_LIBRARY }
@@ -26,6 +31,18 @@ data class BuildArtifact(
     /** Shared libraries to load before [file], in order. */
     val runtimeLibraries: List<File>,
 )
+
+/** Which program a build produced, found once the build is over (see [BuildPlan.resolveArtifact]). */
+sealed interface ArtifactResolution {
+    /** Run [file]; [note] is shown in the build output (which other programs there are, for example). */
+    data class Found(val file: File, val note: String? = null) : ArtifactResolution
+
+    /** The configured program does not exist: the build fails with [message]. */
+    data class Failed(val message: String) : ArtifactResolution
+
+    /** Nothing to tell: [BuildPlan.artifact] and [BuildPlan.artifactSearchRoot] decide. */
+    data object Unknown : ArtifactResolution
+}
 
 /** One process invocation of a build. */
 data class BuildStep(
@@ -50,6 +67,13 @@ data class BuildPlan(
     val artifactSearchRoot: File? = null,
     /** How many [BuildStep.parallel] steps may run at the same time. */
     val parallelJobs: Int = 1,
+    /**
+     * Finds the program after a successful build, before [artifact] and [artifactSearchRoot]
+     * are looked at: CMake knows its targets' output files only once it has configured.
+     */
+    val resolveArtifact: (() -> ArtifactResolution)? = null,
+    /** False when the build is not meant to produce a program to run (see [BuildRequest.allTargets]). */
+    val requiresArtifact: Boolean = true,
 )
 
 data class BuildResult(
