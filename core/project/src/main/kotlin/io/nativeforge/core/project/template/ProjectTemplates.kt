@@ -18,10 +18,6 @@ object ProjectTemplates {
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
-    /** Files of the Halo Bluetooth example: headers go to include/, sources to src/. */
-    private val HALO_HEADERS = listOf("halo", "ui", "app")
-    private val HALO_SOURCES = listOf("main", "screens", "detail", "ui", "adv", "names", "oui", "devices", "gatt", "platform", "demo")
-
     /** Files of the Inode example: headers go to include/, sources to src/. */
     private val INODE_HEADERS = listOf("common", "inflate", "archive", "fileops", "jobs", "platform", "ui", "app")
     private val INODE_SOURCES = listOf(
@@ -559,9 +555,24 @@ object ProjectTemplates {
             packages = listOf("raylib"),
             linkerFlags = ANDROID_LIBRARIES,
             exportPermissions = AppPermission.BLUETOOTH.androidNames + AppPermission.LOCATION.androidNames,
+            // Listed one by one: .github/scripts/compile-examples.py finds the files by these literals.
             sources = {
-                HALO_HEADERS.associate { "include/$it.h" to TemplateResources.read("raylib-bluetooth/$it.h") } +
-                    HALO_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("raylib-bluetooth/$it.cpp") }
+                mapOf(
+                    "include/halo.h" to TemplateResources.read("raylib-bluetooth/halo.h"),
+                    "include/ui.h" to TemplateResources.read("raylib-bluetooth/ui.h"),
+                    "include/app.h" to TemplateResources.read("raylib-bluetooth/app.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-bluetooth/main.cpp"),
+                    "src/screens.cpp" to TemplateResources.read("raylib-bluetooth/screens.cpp"),
+                    "src/detail.cpp" to TemplateResources.read("raylib-bluetooth/detail.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-bluetooth/ui.cpp"),
+                    "src/adv.cpp" to TemplateResources.read("raylib-bluetooth/adv.cpp"),
+                    "src/names.cpp" to TemplateResources.read("raylib-bluetooth/names.cpp"),
+                    "src/oui.cpp" to TemplateResources.read("raylib-bluetooth/oui.cpp"),
+                    "src/devices.cpp" to TemplateResources.read("raylib-bluetooth/devices.cpp"),
+                    "src/gatt.cpp" to TemplateResources.read("raylib-bluetooth/gatt.cpp"),
+                    "src/platform.cpp" to TemplateResources.read("raylib-bluetooth/platform.cpp"),
+                    "src/demo.cpp" to TemplateResources.read("raylib-bluetooth/demo.cpp"),
+                )
             },
         ),
         SimpleTemplate(

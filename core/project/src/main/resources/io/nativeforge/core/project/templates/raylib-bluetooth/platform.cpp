@@ -25,7 +25,6 @@ namespace {
 Registry* registry = nullptr;
 std::thread worker;
 std::atomic<bool> quit{false};
-std::atomic<int> radioStatus{static_cast<int>(Radio::Demo)};
 std::atomic<bool> demoMode{false};
 
 std::mutex lock;  // guards everything below
@@ -93,6 +92,7 @@ namespace halo::platform {
 namespace {
 
 constexpr const char* kHelper = "io.nativeforge.feature.runner.BluetoothScanner";
+std::atomic<int> radioStatus{static_cast<int>(Radio::Demo)};  // what BluetoothScanner.status() said
 constexpr int kStatusReady = 4;
 
 JavaVM* vm = nullptr;

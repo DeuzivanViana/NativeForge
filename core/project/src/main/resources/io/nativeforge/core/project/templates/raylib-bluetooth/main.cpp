@@ -244,7 +244,7 @@ void drawNav(App& app, Rectangle area) {
     DrawRectangleRec(area, pal::surface);
     DrawLineEx({area.x, area.y}, {area.x + area.width, area.y}, std::max(1.0f, U(0.6f)), pal::line);
     static const char* const names[] = {"Devices", "Radar", "Adapter"};
-    const float w = area.width / kTabCount;
+    const float w = area.width / static_cast<float>(kTabCount);
     for (int i = 0; i < kTabCount; i++) {
         const Rectangle r{area.x + w * i, area.y, w, area.height};
         const bool active = app.tab == i && !app.detailOpen;
