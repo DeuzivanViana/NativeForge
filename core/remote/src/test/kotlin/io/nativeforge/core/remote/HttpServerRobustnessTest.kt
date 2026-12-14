@@ -127,6 +127,17 @@ class HttpServerRobustnessTest {
     }
 
     @Test
+    fun `an address is forgotten once its connections close`() {
+        // One entry per address that ever connected would grow for as long as the server runs.
+        val port = start()
+        val server = servers.last()
+        repeat(3) { assertTrue("ok" in get(port)) }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (server.trackedPeers != 0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(0, server.trackedPeers)
+    }
+
+    @Test
     fun `one peer cannot hold every connection`() {
         val port = start(options = HttpServerOptions(maxConnections = 8, maxConnectionsPerPeer = 2))
         val idle = List(2) { Socket(InetAddress.getLoopbackAddress(), port) }

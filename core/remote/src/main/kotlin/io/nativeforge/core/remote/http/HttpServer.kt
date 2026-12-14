@@ -89,10 +89,14 @@ class HttpServer(
         Thread(runnable, "nf-http-${threadIds.incrementAndGet()}").apply { isDaemon = true }
     }
     private val openSockets = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Socket, Boolean>())
-    private val perPeer = java.util.concurrent.ConcurrentHashMap<InetAddress, AtomicInteger>()
+    /** Open connections per address; an address leaves the map with its last connection. */
+    private val perPeer = java.util.concurrent.ConcurrentHashMap<InetAddress, Int>()
     @Volatile private var running = false
 
     val port: Int get() = serverSocket.localPort
+
+    /** Addresses with an open connection (for tests). */
+    internal val trackedPeers: Int get() = perPeer.size
 
     fun start() {
         running = true
@@ -121,14 +125,12 @@ class HttpServer(
                 runCatching { socket.close() }
                 continue
             }
-            val count = perPeer.computeIfAbsent(peer) { AtomicInteger() }
-            if (count.incrementAndGet() > options.maxConnectionsPerPeer) {
-                count.decrementAndGet()
+            if (!takePeerSlot(peer)) {
                 runCatching { socket.close() }
                 continue
             }
             if (!slots.tryAcquire()) {
-                count.decrementAndGet()
+                releasePeerSlot(peer)
                 runCatching { socket.close() }
                 continue
             }
@@ -140,7 +142,7 @@ class HttpServer(
                     } finally {
                         openSockets -= socket
                         runCatching { socket.close() }
-                        count.decrementAndGet()
+                        releasePeerSlot(peer)
                         slots.release()
                     }
                 }
@@ -148,10 +150,29 @@ class HttpServer(
                 // Stopping.
                 openSockets -= socket
                 runCatching { socket.close() }
-                count.decrementAndGet()
+                releasePeerSlot(peer)
                 slots.release()
             }
         }
+    }
+
+    /** Counts a connection from [peer]; false when it already holds its share. */
+    private fun takePeerSlot(peer: InetAddress): Boolean {
+        var taken = false
+        perPeer.compute(peer) { _, open ->
+            val count = open ?: 0
+            if (count < options.maxConnectionsPerPeer) {
+                taken = true
+                count + 1
+            } else {
+                count
+            }
+        }
+        return taken
+    }
+
+    private fun releasePeerSlot(peer: InetAddress) {
+        perPeer.computeIfPresent(peer) { _, open -> if (open <= 1) null else open - 1 }
     }
 
     private fun serve(socket: Socket) {
