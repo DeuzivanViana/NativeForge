@@ -44,6 +44,65 @@ object CompletionTriggers {
         }
     }
 
+    /**
+     * True when [inserted] (just typed or inserted by a toolbar key, ending at [column] of
+     * [line]) completes a member access: `.`, `->` or `::`. Not for pasted lines or for text that
+     * only ends after the trigger.
+     */
+    fun opensMemberCompletion(inserted: CharSequence, line: CharSequence, column: Int): Boolean {
+        if (inserted.isEmpty() || inserted.last() !in ".>:" || inserted.any { it == '\n' || it == '\r' }) return false
+        return isMemberAccess(line, column)
+    }
+
+    /**
+     * True when the caret at [column] of [line] just entered a call's argument list: right after
+     * its `(`, or after a `,` between its arguments (spaces after either are fine). Not for
+     * control statements (`if (`), grouping parentheses, strings or comments.
+     */
+    fun opensSignatureHelp(line: CharSequence, column: Int): Boolean {
+        val caret = column.coerceIn(0, line.length)
+        val open = ArrayList<Int>()
+        var quote: Char? = null
+        var i = 0
+        while (i < caret) {
+            val c = line[i]
+            when {
+                quote != null -> when (c) {
+                    '\\' -> i++
+                    quote -> quote = null
+                }
+                c == '"' || c == '\'' -> quote = c
+                c == '/' && i + 1 < caret && line[i + 1] == '/' -> return false
+                c == '(' -> open += i
+                c == ')' -> if (open.isNotEmpty()) open.removeAt(open.lastIndex)
+            }
+            i++
+        }
+        if (quote != null || open.isEmpty()) return false
+        var last = caret - 1
+        while (last >= 0 && line[last].isWhitespace()) last--
+        if (last < 0) return false
+        return when (line[last]) {
+            '(' -> last == open.last() && isCall(line, last)
+            ',' -> isCall(line, open.last())
+            else -> false
+        }
+    }
+
+    /** The `(` at [paren] follows a function name (not a keyword such as `if` or `while`). */
+    private fun isCall(line: CharSequence, paren: Int): Boolean {
+        var end = paren
+        while (end > 0 && line[end - 1].isWhitespace()) end--
+        val start = wordStart(line, end)
+        if (start == end || line[start].isDigit()) return false
+        return line.subSequence(start, end).toString() !in NOT_CALLS
+    }
+
+    private val NOT_CALLS = setOf(
+        "if", "while", "for", "switch", "return", "catch", "sizeof", "alignof", "decltype", "typeof",
+        "defined", "__attribute__", "static_assert", "_Static_assert", "noexcept", "alignas",
+    )
+
     /** Right after `<`, `"` or `/` in the path of an `#include` (or `#import`) line. */
     fun isIncludePath(line: CharSequence, column: Int): Boolean {
         val caret = column.coerceIn(0, line.length)
