@@ -89,4 +89,18 @@
     <string name="toolchain_downloaded">Downloaded %1$s of %2$s</string>
     <string name="folder_access_message_open">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nWithout the permission you can still import a copy of a folder. NativeForge only reads the folders you open.</string>
     <string name="folder_access_message_create">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nNativeForge only reads the folders you open.</string>
+    <!-- Project icon and color: dialog opened from a project card's menu and from the new project screen. -->
+    <string name="home_project_appearance">Icon and color…</string>
+    <string name="project_appearance_title">Icon and color</string>
+    <string name="project_appearance_icon">Icon</string>
+    <string name="project_appearance_color">Color</string>
+    <string name="project_appearance_automatic">Automatic</string>
+    <!-- Short label in the "automatic icon" cell; keep it to about 4 letters. -->
+    <string name="project_appearance_auto_short">AUTO</string>
+    <!-- One letter on the "automatic color" swatch. -->
+    <string name="project_appearance_auto_letter">A</string>
+    <string name="project_appearance_automatic_hint">Automatic: icon and color follow how the program runs</string>
+    <string name="project_appearance_custom_hint">Shown in the project list</string>
+    <string name="project_appearance_reset">Reset</string>
+    <string name="project_appearance_apply">Apply</string>
 </resources>

@@ -115,6 +115,7 @@ fun HomeScreen(
     var showNewProject by rememberSaveable { mutableStateOf(false) }
     var showClone by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Project?>(null) }
+    var pendingAppearance by remember { mutableStateOf<Project?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val workspaceNames = remember(state.projects) { state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet() }
     val listState = rememberLazyGridState()
@@ -233,6 +234,7 @@ fun HomeScreen(
                                     saveZip.launch(SourceArchive.fileName(summary.project))
                                 },
                                 onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
+                                onAppearance = { pendingAppearance = summary.project },
                             )
                         }
                         if (shown.isEmpty()) {
@@ -328,6 +330,18 @@ fun HomeScreen(
         )
     }
 
+    pendingAppearance?.let { project ->
+        ProjectAppearanceDialog(
+            name = project.name,
+            runtime = project.config.runtime,
+            initial = project.config.appearance,
+            onDismiss = { pendingAppearance = null },
+            onConfirm = { appearance ->
+                viewModel.setAppearance(project, appearance)
+                pendingAppearance = null
+            },
+        )
+    }
     pendingDelete?.let { project ->
         NfConfirmDialog(
             title = if (project.isExternal) stringResource(R.string.home_remove_project_title, project.name) else stringResource(R.string.home_delete_project_title, project.name),

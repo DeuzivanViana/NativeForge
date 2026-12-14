@@ -896,6 +896,7 @@ class SimpleTemplate(
             runtime = runtime,
             packages = packages,
             linkerFlags = linkerFlags,
+            appearance = options.appearance,
         ).let { it.copy(export = it.export.copy(orientation = options.orientation, permissions = exportPermissions)) }
         val files = sources(language).toMutableMap()
         var generatedConfig = config

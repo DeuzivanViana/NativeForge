@@ -23,7 +23,12 @@
   together with its dot never opened them. A setting turns them off (Settings > Code
   intelligence > Suggest members after . -> ::).
 * **Suggestions button next to undo.** The toolbar's suggestions button (Ctrl+Space) moved from
-  the end of the row, off screen on a phone, to right after undo/redo; a setting hides it.
+  the end of the row, off screen on a phone, to right after undo/redo; a setting hides it. It
+  shows a plain grey `{…}` like the other text buttons instead of a blue sparkle.
+* **Project icon and color.** The new project screen has an "Icon and color" row that opens a
+  dialog with a live preview, 32 icons (one shows the project's initials) and 13 colors; each
+  project card's menu opens the same dialog later. The choice is saved in `nativeforge.json`
+  (`appearance`); "auto", the default, keeps the icon and color picked from how the program runs.
 * **Find references** (Shift+F12, toolbar, command palette): every place a function, variable or
   type is used, grouped by file with the line, like Search in project; a tap opens the file
   there. References in headers outside the project are counted. Setting: Find references.
