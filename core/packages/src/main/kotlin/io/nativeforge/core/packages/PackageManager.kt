@@ -16,7 +16,9 @@ import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.packages.model.InstallTarget
 import io.nativeforge.core.packages.model.InstalledPackage
 import io.nativeforge.core.packages.model.PackageInfo
+import io.nativeforge.core.packages.net.DownloadLimits
 import io.nativeforge.core.packages.net.HttpClient
+import io.nativeforge.core.packages.net.SizeLimitException
 import io.nativeforge.core.packages.source.PackageSource
 import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.CodeGenerator
@@ -243,7 +245,7 @@ class PackageManager(
                     async {
                         slots.withPermit {
                             outcomeOf(errorFactory = { NfError.Io("Failed to install ${pkg.name}: ${it.message}", it) }) {
-                                download(pkg) { event -> send(event) }.also { downloaded += it }
+                                download(pkg, emit = { event -> send(event) }, progress = { event -> trySend(event) }).also { downloaded += it }
                             }
                         }
                     }
@@ -325,13 +327,29 @@ class PackageManager(
         return ordered.values.filter { it.info.target == InstallTarget.ISOLATED || it.info.name in names }.map { it.toNativeDependency() }
     }
 
-    /** Downloads [pkg]'s archive and checks its SHA-256. */
-    private suspend fun download(pkg: PackageInfo, emit: suspend (InstallEvent) -> Unit): File {
+    /**
+     * Downloads [pkg]'s archive and checks its SHA-256. Progress goes to [progress] (which must
+     * not block: it is called from the download loop), at most about once per percent.
+     */
+    private suspend fun download(pkg: PackageInfo, emit: suspend (InstallEvent) -> Unit, progress: (InstallEvent) -> Unit): File {
         // Names and versions come from an index: keep them from naming a path ("../", "/").
         val safeName = "${pkg.name}_${pkg.version}".replace(Regex("[^A-Za-z0-9._+~-]"), "_").trimStart('.')
         val archive = File(downloadDir, "$safeName.${pkg.format.name.lowercase()}")
         emit(InstallEvent.Downloading(pkg, 0, pkg.sizeBytes))
-        http.download(pkg.downloadUrl, archive)
+        // The archive is only checked once complete, so a server sending more than the index
+        // announced (a broken mirror, a captive portal page that never ends) is cut off here
+        // instead of filling the phone's storage.
+        val limit = DownloadLimits.maxArchiveBytes(pkg.sizeBytes)
+        val throttle = DownloadLimits.ProgressThrottle(pkg.sizeBytes)
+        try {
+            http.download(pkg.downloadUrl, archive) { read, total ->
+                if (read > limit) throw SizeLimitException("The archive of ${pkg.name}", limit)
+                if (throttle.shouldReport(read, total)) progress(InstallEvent.Downloading(pkg, read, total ?: pkg.sizeBytes))
+            }
+        } catch (e: Throwable) {
+            archive.delete()
+            throw e
+        }
         emit(InstallEvent.Downloading(pkg, archive.length(), archive.length()))
 
         // Every source gives a SHA-256 (fetched over HTTPS or from the APK); nothing unchecked is installed.
