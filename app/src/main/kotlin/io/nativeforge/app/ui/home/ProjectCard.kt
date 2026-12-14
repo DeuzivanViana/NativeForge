@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -31,8 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +36,6 @@ import io.nativeforge.app.R
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.CMakeGenerator
 import io.nativeforge.core.project.model.Language
-import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.ui.component.Tag
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.core.ui.theme.LocalAppPalette
@@ -51,9 +45,9 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * One project in the home list: kind icon, name, a few tags (language, build system,
- * libraries) and a muted line with files, last edit and git branch. Its menu opens, exports
- * the source as a .zip (save or share) and deletes or forgets the project.
+ * One project in the home list: its badge (chosen or by runtime), name, a few tags (language, build system,
+ * libraries) and a muted line with files, last edit and git branch. Its menu opens, changes the
+ * icon and colour, exports the source as a .zip (save or share) and deletes or forgets the project.
  */
 @Composable
 fun ProjectCard(
@@ -62,12 +56,12 @@ fun ProjectCard(
     onDelete: () -> Unit,
     onSaveZip: () -> Unit = {},
     onShareZip: () -> Unit = {},
+    onAppearance: () -> Unit = {},
 ) {
     val config = summary.project.config
     val colors = MaterialTheme.colorScheme
     val palette = LocalAppPalette.current
     var menuOpen by remember { mutableStateOf(false) }
-    val (icon, tint) = runtimeIcon(config.runtime, palette.accent, palette.success, palette.secondary)
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = colors.surfaceContainerLow,
@@ -75,11 +69,7 @@ fun ProjectCard(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.14f), modifier = Modifier.size(36.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                }
-            }
+            ProjectBadge(config.appearance, config.runtime, summary.project.name)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,6 +123,11 @@ fun ProjectCard(
                         onClick = { menuOpen = false; onOpen() },
                         modifier = Modifier.height(36.dp),
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_project_appearance), style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; onAppearance() },
+                        modifier = Modifier.height(36.dp),
+                    )
                     // The source only, to keep in a file manager or send to someone.
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.home_save_zip), style = MaterialTheme.typography.bodyMedium) },
@@ -160,13 +155,6 @@ fun ProjectCard(
         }
     }
 }
-
-private fun runtimeIcon(runtime: RuntimeKind, accent: Color, success: Color, secondary: Color): Pair<ImageVector, Color> =
-    when (runtime) {
-        RuntimeKind.CONSOLE -> Icons.Filled.Terminal to success
-        RuntimeKind.SDL3, RuntimeKind.SDL2 -> Icons.Filled.Layers to secondary
-        RuntimeKind.NATIVE_ACTIVITY -> Icons.Filled.SportsEsports to accent
-    }
 
 @Composable
 private fun buildLabel(kind: BuildSystemKind, generator: CMakeGenerator): String = when (kind) {

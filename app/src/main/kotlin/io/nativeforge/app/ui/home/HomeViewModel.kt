@@ -21,6 +21,7 @@ import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.ShellSetup
+import io.nativeforge.core.project.model.ProjectAppearance
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.SourceFiles
 import io.nativeforge.core.vcs.GitCredentials
@@ -271,6 +272,35 @@ class HomeViewModel(
                     onOpened(imported.value.key)
                 }
                 is Outcome.Failure -> _state.update { it.copy(message = imported.error.message) }
+            }
+        }
+    }
+
+    /**
+     * Saves [appearance] (icon and colour in the list) into [project]'s `nativeforge.json`. The
+     * file is read again first so edits made since the list loaded are kept, and its modification
+     * time is put back: a new look is not an edit, so the card keeps its place and "edited" time.
+     */
+    fun setAppearance(project: Project, appearance: ProjectAppearance) {
+        viewModelScope.launch {
+            val configFile = File(project.root, ProjectConfig.FILE_NAME)
+            val modified = withContext(io) { configFile.lastModified() }
+            val result = when (val fresh = repository.reload(project)) {
+                is Outcome.Success -> repository.saveConfig(fresh.value, fresh.value.config.copy(appearance = appearance))
+                is Outcome.Failure -> fresh
+            }
+            when (result) {
+                is Outcome.Success -> {
+                    if (modified > 0) withContext(io) { configFile.setLastModified(modified) }
+                    _state.update { state ->
+                        state.copy(
+                            projects = state.projects.map { summary ->
+                                if (summary.project.key == project.key) summary.copy(project = result.value) else summary
+                            },
+                        )
+                    }
+                }
+                is Outcome.Failure -> _state.update { it.copy(message = result.error.message) }
             }
         }
     }

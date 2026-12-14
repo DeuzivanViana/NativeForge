@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.automirrored.filled.ManageSearch
 import androidx.compose.material.icons.filled.MyLocation
@@ -155,8 +154,9 @@ fun EditorAccessoryBar(
             ) {
                 ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.editor_undo), controller::undo, enabled = state.canUndo, tint = accent, highlighted = state.canUndo)
                 ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.editor_redo), controller::redo, enabled = state.canRedo, tint = accent, highlighted = state.canRedo)
-                // Next to undo, so it is on screen without scrolling the row on a phone.
-                if (showCompletionButton) ToolbarIconButton(Icons.Filled.AutoAwesome, stringResource(R.string.editor_suggestions), controller::requestCompletion, tint = accent)
+                // Next to undo, so it is on screen without scrolling the row on a phone. A plain
+                // "{…}" (fill in code) like the other text buttons, not an assistant-style icon.
+                if (showCompletionButton) TextAction("{…}", stringResource(R.string.editor_suggestions), controller::requestCompletion)
                 BarDivider()
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardTab, stringResource(R.string.editor_tab), controller::insertTab)
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.editor_left), { controller.move(CaretMove.LEFT) })

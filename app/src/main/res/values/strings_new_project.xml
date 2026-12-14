@@ -41,4 +41,6 @@
     <string name="new_project_runs_sdl3">Full screen, in SDL 3\'s activity</string>
     <string name="new_project_runs_native_activity">Full screen, in a NativeActivity</string>
     <string name="new_project_runs_sdl2">Full screen, in SDL 2\'s activity</string>
+    <string name="new_project_appearance_custom">Custom icon and color</string>
+    <string name="new_project_appearance_change">Change</string>
 </resources>

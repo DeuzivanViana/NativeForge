@@ -241,6 +241,8 @@ data class ProjectConfig(
      * programs) over the program when it runs from the IDE. Exported apps never show it.
      */
     val performanceOverlay: Boolean = false,
+    /** Icon and colour of the project in the IDE's project list; automatic by default. */
+    val appearance: ProjectAppearance = ProjectAppearance(),
     val export: ExportSettings = ExportSettings(appName = name, packageId = defaultPackageId(name)),
 ) {
     companion object {

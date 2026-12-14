@@ -3,6 +3,7 @@ package io.nativeforge.core.project.template
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Language
+import io.nativeforge.core.project.model.ProjectAppearance
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.RuntimeKind
 
@@ -27,6 +28,8 @@ data class ProjectOptions(
     val standard: String = language.defaultStandard,
     val buildSystem: BuildSystemKind = BuildSystemKind.SINGLE,
     val orientation: ExportSettings.Orientation = ExportSettings.Orientation.UNSPECIFIED,
+    /** Icon and colour in the project list, picked in the new project screen. */
+    val appearance: ProjectAppearance = ProjectAppearance(),
 ) {
     companion object {
         /** Language standards offered for each language; the first is the oldest. */

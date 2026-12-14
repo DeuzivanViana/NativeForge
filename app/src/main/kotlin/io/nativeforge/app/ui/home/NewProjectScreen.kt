@@ -3,6 +3,7 @@ package io.nativeforge.app.ui.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,6 +86,7 @@ import io.nativeforge.core.project.ProjectNameValidator
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Language
+import io.nativeforge.core.project.model.ProjectAppearance
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
@@ -138,6 +140,11 @@ fun NewProjectScreen(
     var standard by rememberSaveable(templateId, languageName) { mutableStateOf(language.defaultStandard) }
     var buildSystemName by rememberSaveable(templateId) { mutableStateOf(template.buildSystems.first().name) }
     var orientationName by rememberSaveable { mutableStateOf(ExportSettings.Orientation.UNSPECIFIED.name) }
+    // Icon and colour in the project list, chosen in a dialog; automatic until the user picks.
+    var appearanceIcon by rememberSaveable { mutableStateOf(ProjectAppearance.AUTO) }
+    var appearanceColor by rememberSaveable { mutableStateOf(ProjectAppearance.AUTO) }
+    var editingAppearance by rememberSaveable { mutableStateOf(false) }
+    val appearance = ProjectAppearance(icon = appearanceIcon, color = appearanceColor)
 
     // Until the user types a name, the project is named after the template ("my_raylib"), so
     // picking a template and pressing Create is enough.
@@ -174,6 +181,7 @@ fun NewProjectScreen(
         standard = standard,
         buildSystem = BuildSystemKind.valueOf(buildSystemName),
         orientation = ExportSettings.Orientation.valueOf(orientationName),
+        appearance = appearance,
     )
     // Generating a template reads its sources from the APK: in the background, only for the names.
     val files by produceState(emptyList<String>(), template, options) {
@@ -204,6 +212,9 @@ fun NewProjectScreen(
                 location = location,
                 onChooseLocation = onChooseLocation,
                 onResetLocation = onResetLocation,
+                appearance = appearance,
+                runtime = template.runtime,
+                onEditAppearance = { editingAppearance = true },
             )
         }
         val templateSection: @Composable () -> Unit = {
@@ -269,6 +280,19 @@ fun NewProjectScreen(
             }
         }
     }
+    if (editingAppearance) {
+        ProjectAppearanceDialog(
+            name = trimmed.ifEmpty { suggestion },
+            runtime = template.runtime,
+            initial = appearance,
+            onDismiss = { editingAppearance = false },
+            onConfirm = {
+                appearanceIcon = it.icon
+                appearanceColor = it.color
+                editingAppearance = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -287,6 +311,9 @@ private fun ProjectSection(
     location: File?,
     onChooseLocation: () -> Unit,
     onResetLocation: () -> Unit,
+    appearance: ProjectAppearance,
+    runtime: RuntimeKind,
+    onEditAppearance: () -> Unit,
 ) {
     FormSection(stringResource(R.string.new_project_section_project)) {
         NfTextField(
@@ -297,6 +324,7 @@ private fun ProjectSection(
             error = nameError,
             supportingText = stringResource(R.string.new_project_name_hint),
         )
+        AppearanceRow(appearance, runtime, name.trim().ifEmpty { "project" }, onEditAppearance)
         Column {
             FieldLabel(stringResource(R.string.new_project_location))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
@@ -319,6 +347,32 @@ private fun ProjectSection(
             }
             if (location != null) {
                 TextButton(onClick = onChooseLocation, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.new_project_change_folder)) }
+            }
+        }
+    }
+}
+
+/** The project's badge as it will look in the list, with a button to change it. */
+@Composable
+private fun AppearanceRow(appearance: ProjectAppearance, runtime: RuntimeKind, name: String, onEdit: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        FieldLabel(stringResource(R.string.project_appearance_title))
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.new_project_appearance_change), onClick = onEdit),
+        ) {
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProjectBadge(appearance, runtime, name)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (appearance.isAutomatic) stringResource(R.string.project_appearance_automatic) else stringResource(R.string.new_project_appearance_custom),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.new_project_appearance_change)) }
             }
         }
     }
@@ -590,7 +644,8 @@ private fun DisplayOptions(orientation: ExportSettings.Orientation, onOrientatio
 @Composable
 private fun CreateSummary(template: ProjectTemplate, name: String, options: ProjectOptions, location: File?, nameError: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TemplateBadge(template, size = 36)
+        // The template's own icon until the user picks a look for the project.
+        if (options.appearance.isAutomatic) TemplateBadge(template, size = 36) else ProjectBadge(options.appearance, template.runtime, name.ifEmpty { "project" })
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
