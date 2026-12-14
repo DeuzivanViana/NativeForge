@@ -116,4 +116,28 @@ class ToolTemplatesTest {
         assertTrue("kCommandPause" in main && "glue->onAppCmd = onAppCmd" in main, "sensors stop while the app is in the background")
         assertTrue("io.nativeforge.feature.runner.FileOpener" in main && "InitWindow(0, 0, \"demo\")" in main)
     }
+
+    @Test
+    fun `Tracer runs its network tools off the UI thread with unprivileged sockets and validated DNS parsing`() {
+        val project = generate("lvgl-tracer", Language.C)
+        assertEquals(RuntimeKind.SDL2, project.config.runtime)
+        assertEquals(listOf("sdl2", "lvgl"), project.config.packages)
+        assertTrue(AppPermission.INTERNET.isIn(project.config.export.permissions))
+        val expected = listOf("main", "ui", "dns", "probe", "java").map { "src/$it.c" } + "include/tracer.h"
+        assertEquals(expected.toSet(), sourceFiles(project))
+        assertEquals(expected.toSet(), sourceFiles(generate("lvgl-tracer", Language.CPP)))
+
+        // Ping and traceroute need no root: ICMP datagram sockets, router replies from the error queue.
+        val probe = project.files.getValue("src/probe.c")
+        assertTrue("SOCK_DGRAM | SOCK_CLOEXEC" in probe && "IPPROTO_ICMP)" in probe)
+        assertTrue("IP_RECVERR" in probe && "MSG_ERRQUEUE" in probe)
+        assertTrue("arc4random_buf(&id" in probe, "DNS query IDs are random")
+        // Compression pointers may only point backwards, so a hostile answer cannot loop.
+        assertTrue("target >= at" in project.files.getValue("src/dns.c"))
+        val java = project.files.getValue("src/java.c")
+        assertTrue("getPeerCertificates" in java && "(Ljava/net/Socket;Ljava/lang/String;IZ)Ljava/net/Socket;" in java, "TLS with SNI")
+        assertTrue("setInstanceFollowRedirects" in java, "redirects are shown one by one")
+        val main = project.files.getValue("src/main.c")
+        assertTrue("@PROJECT_NAME@" !in main && "lv_nativeforge_data_dir(\"demo\")" in main)
+    }
 }

@@ -707,6 +707,28 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "lvgl-tracer",
+            displayName = "Network diagnostics (Tracer)",
+            description = "LVGL: DNS lookups, ping with a chart, traceroute, port scan, TLS certificates, HTTP headers, whois.",
+            details = "A network toolbox in the style of dig, ping and traceroute, written in C with LVGL. DNS sends its " +
+                "own queries (A, AAAA, MX, TXT, NS, SOA, CAA, SRV, PTR, DS and more) to a chosen resolver over UDP with " +
+                "EDNS, falls back to TCP when the answer is truncated, and prints the sections like dig. Ping uses " +
+                "unprivileged ICMP sockets and draws the round-trip times on a chart. Trace shows each router on the " +
+                "way, with names. Ports checks TCP services in parallel. TLS shows the protocol, cipher and the whole " +
+                "certificate chain with expiry dates; HTTP shows redirects, headers and missing security headers; " +
+                "whois follows the registry referrals. The tools run on their own thread, the log can be copied, and " +
+                "the settings are saved. Split into five C files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL2,
+            languages = listOf(Language.C),
+            packages = listOf("sdl2", "lvgl"),
+            exportPermissions = AppPermission.INTERNET.androidNames,
+            sources = {
+                mapOf("include/tracer.h" to TemplateResources.read("lvgl-tracer/tracer.h")) +
+                    listOf("main", "ui", "dns", "probe", "java").associate { "src/$it.c" to TemplateResources.read("lvgl-tracer/$it.c") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",
