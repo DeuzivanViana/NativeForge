@@ -3,6 +3,7 @@ package io.nativeforge.app.signing
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import io.nativeforge.app.git.SecretCipher
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -10,13 +11,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypts saved keystore passwords with an AES key held by the Android Keystore, so the
- * passwords on disk are useless without this app on this device (the key never leaves the
- * secure hardware where there is one, and is not part of backups).
+ * Encrypts saved secrets (keystore passwords, git tokens; one key alias each) with an AES key
+ * held by the Android Keystore, so the values on disk are useless without this app on this
+ * device (the key never leaves the secure hardware where there is one, and is not part of backups).
  */
-class PasswordVault(private val keyAlias: String = "nativeforge-signing-passwords") {
+class PasswordVault(private val keyAlias: String = "nativeforge-signing-passwords") : SecretCipher {
 
-    fun encrypt(secret: CharArray): String {
+    override fun encrypt(secret: CharArray): String {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val plain = String(secret).toByteArray(Charsets.UTF_8)
         try {
@@ -28,7 +29,7 @@ class PasswordVault(private val keyAlias: String = "nativeforge-signing-password
     }
 
     /** Null when the value cannot be decrypted (for example after the app's keys were reset). */
-    fun decrypt(value: String): CharArray? = runCatching {
+    override fun decrypt(value: String): CharArray? = runCatching {
         val sealed = Base64.decode(value, Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))

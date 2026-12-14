@@ -143,6 +143,14 @@ class AppContainer(context: Context) {
     /** Git without a git binary; its config files live in the toolchain's home folder. */
     val git: GitClient by lazy { GitClient(layout.homeDir) }
 
+    /** Git user names and tokens by host: in memory, and encrypted on disk only when the user asks. */
+    val gitCredentials by lazy {
+        io.nativeforge.app.git.GitCredentialStore(
+            appContext.getSharedPreferences("git_credentials", android.content.Context.MODE_PRIVATE),
+            PasswordVault("nativeforge-git-tokens"),
+        )
+    }
+
     companion object {
         /** Source id of the Android-targeted libraries bundled in the APK. */
         const val BUNDLED_SOURCE_ID = "nativeforge-bundled"
