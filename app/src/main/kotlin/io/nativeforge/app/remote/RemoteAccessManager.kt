@@ -83,6 +83,17 @@ class RemoteAccessManager(private val context: Context, private val container: A
 
     @Volatile private var server: RemoteServer? = null
 
+    /**
+     * Runs the service's start and stop requests one after another, in the order they were
+     * made. The service stops the server off the main thread when it is destroyed; with a
+     * thread of its own per request, Stop then Start tapped quickly could run the new start
+     * first (finding the old server still there, so doing nothing) and then the old stop,
+     * leaving the new service running, holding its locks, with no server and "Starting…".
+     */
+    private val lifecycle = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "nf-remote-lifecycle").apply { isDaemon = true }
+    }
+
     init {
         access.onChanged = ::refresh
     }
@@ -131,9 +142,30 @@ class RemoteAccessManager(private val context: Context, private val container: A
      * serialized: Stop tapped while the key is being made waits for the start to finish and then
      * stops it, instead of finding no server and leaving one listening without its service.
      */
+    /** Queues [startServer]; [onFailed] runs (on the queue's thread) when it throws. */
+    internal fun startServerInOrder(onIdle: () -> Unit, onStatus: () -> Unit, onStarted: () -> Unit, onFailed: () -> Unit) {
+        lifecycle.execute {
+            try {
+                startServer(onIdle, onStatus)
+                onStarted()
+            } catch (e: Exception) {
+                onFailed()
+            }
+        }
+    }
+
+    /** Queues [stopServer] after any start or stop asked before it. */
+    internal fun stopServerInOrder() {
+        lifecycle.execute { runCatching { stopServer() } }
+    }
+
     @Synchronized
     internal fun startServer(onIdle: () -> Unit, onStatus: () -> Unit) {
-        if (server != null) return
+        if (server != null) {
+            // Already running (a second start): say so instead of leaving "Starting…" shown.
+            _state.update { it.copy(running = true, starting = false, error = null) }
+            return
+        }
         var opened: java.net.ServerSocket? = null
         var made: RemoteServer? = null
         try {

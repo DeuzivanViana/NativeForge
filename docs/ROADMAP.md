@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* **Download progress.** Installing the toolchain shows how many MB are downloaded and moves
+  the bar while the archives download, instead of staying at 0% for minutes. The Packages
+  screen shows the size downloaded of the archive being fetched.
+* **Downloads cannot fill the storage.** A package archive that grows past the size its index
+  announced is stopped and deleted, instead of being written until the checksum check at the
+  end.
+* **Remote access Stop then Start.** Starting remote access right after stopping it no longer
+  leaves the service on "Starting…" with no server, holding its wake lock.
 * **One way to build.** The Build button, clangd, the remote web IDE and the APK, AAB and
   web exports now go through the same steps (`core/usecases`), tested on their own, instead
   of four copies. The Home, Packages and Export screens get only the services they use.

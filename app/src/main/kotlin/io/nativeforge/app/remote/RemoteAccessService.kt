@@ -38,6 +38,8 @@ class RemoteAccessService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var started = false
+    /** Set in onDestroy: late callbacks of the server must not post its notification again. */
+    private var destroyed = false
 
     private val manager get() = (application as NativeForgeApplication).container.remoteAccess
 
@@ -52,17 +54,12 @@ class RemoteAccessService : Service() {
         if (started) return START_NOT_STICKY
         started = true
         acquireLocks()
-        scope.launch {
-            try {
-                manager.startServer(
-                    onIdle = { main.post { stopSelf() } },
-                    onStatus = { main.post(::updateNotification) },
-                )
-                main.post(::updateNotification)
-            } catch (e: Exception) {
-                main.post { stopSelf() }
-            }
-        }
+        manager.startServerInOrder(
+            onIdle = { main.post { stopSelf() } },
+            onStatus = { main.post(::updateNotification) },
+            onStarted = { main.post(::updateNotification) },
+            onFailed = { main.post { stopSelf() } },
+        )
         // Browsers follow the app's theme, editor and terminal settings live.
         val container = (application as NativeForgeApplication).container
         scope.launch {
@@ -73,9 +70,11 @@ class RemoteAccessService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         scope.cancel()
-        // Stopping closes sockets and terminals; do it off the main thread.
-        Thread { runCatching { manager.stopServer() } }.start()
+        // Stopping closes sockets and terminals; do it off the main thread, but in order with
+        // the starts, so a Start tapped right after Stop is not undone by this stop.
+        manager.stopServerInOrder()
         releaseLocks()
         super.onDestroy()
     }
@@ -103,6 +102,7 @@ class RemoteAccessService : Service() {
     }
 
     private fun updateNotification() {
+        if (destroyed) return
         (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification())
     }
 

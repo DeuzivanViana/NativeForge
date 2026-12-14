@@ -85,6 +85,8 @@
         <item quantity="other">Installing %1$d packages…</item>
     </plurals>
     <string name="toolchain_installing_package">Installing %1$s (%2$d of %3$d)…</string>
+    <!-- Under the install step while archives download, e.g. "Downloaded 12 MB of 140 MB". -->
+    <string name="toolchain_downloaded">Downloaded %1$s of %2$s</string>
     <string name="folder_access_message_open">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nWithout the permission you can still import a copy of a folder. NativeForge only reads the folders you open.</string>
     <string name="folder_access_message_create">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nNativeForge only reads the folders you open.</string>
 </resources>
