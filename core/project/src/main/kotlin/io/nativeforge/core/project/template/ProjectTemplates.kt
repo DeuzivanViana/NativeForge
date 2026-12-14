@@ -702,8 +702,15 @@ object ProjectTemplates {
             // Exported apps target Android 12+, where sensors above 200 Hz need this permission.
             exportPermissions = AppPermission.SENSORS.androidNames,
             sources = {
-                mapOf("include/seismo.h" to TemplateResources.read("raylib-seismo/seismo.h")) +
-                    listOf("main", "sensors", "dsp", "ui", "views").associate { "src/$it.cpp" to TemplateResources.read("raylib-seismo/$it.cpp") }
+                // Literal paths: .github/scripts/compile-examples.py reads them to build NativeActivity examples.
+                mapOf(
+                    "include/seismo.h" to TemplateResources.read("raylib-seismo/seismo.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-seismo/main.cpp"),
+                    "src/sensors.cpp" to TemplateResources.read("raylib-seismo/sensors.cpp"),
+                    "src/dsp.cpp" to TemplateResources.read("raylib-seismo/dsp.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-seismo/ui.cpp"),
+                    "src/views.cpp" to TemplateResources.read("raylib-seismo/views.cpp"),
+                )
             },
         ),
         SimpleTemplate(
