@@ -34,6 +34,7 @@ class GitRemotesTest {
             listOf(RemoteInfo("origin", "https://example.com/renamed.git"), RemoteInfo("backup", "https://example.org/b.git")),
             strict.remotes(dir),
         )
+        assertEquals("https://example.com/renamed.git", strict.currentRemoteUrl(dir))
         strict.removeRemote(dir, "backup")
         assertEquals(listOf("origin"), strict.remotes(dir).map { it.name })
     }
@@ -41,6 +42,7 @@ class GitRemotesTest {
     @Test
     fun `push without a remote explains what to do`() {
         val dir = repos.repo()
+        assertEquals(null, client.currentRemoteUrl(dir))
         assertTrue(assertFailsWith<GitException> { client.push(dir, null) }.message!!.contains("no remote named origin"))
     }
 

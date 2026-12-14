@@ -68,3 +68,8 @@ fun GitClient.fetch(
 
 private const val REMOTE_SECTION = "remote"
 private val REMOTE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+/** Address of the remote that pull, push and fetch use for the current branch (its own, or origin); null when there is none. */
+fun GitClient.currentRemoteUrl(dir: File): String? = withGit(dir, "Could not read the remote") { git ->
+    git.repository.config.getString(REMOTE_SECTION, pullRemote(git.repository), "url")
+}
