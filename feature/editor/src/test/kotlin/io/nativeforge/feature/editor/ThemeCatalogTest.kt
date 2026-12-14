@@ -3,6 +3,9 @@ package io.nativeforge.feature.editor
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import io.nativeforge.core.common.color.Contrast
+import io.nativeforge.core.common.color.PopupColors
+import io.nativeforge.core.common.color.PopupPalette
 import io.nativeforge.core.ui.theme.AppTheme
 import java.io.File
 import kotlin.math.pow
@@ -76,6 +79,50 @@ class ThemeCatalogTest {
             assertTrue(contrast(p.onAccent, p.accent) >= 3.0, "${theme.name}: text on accent")
             assertTrue(contrast(p.accent, p.background) >= 3.0, "${theme.name}: accent on background")
         }
+    }
+
+    /**
+     * The completion list as sora would colour it for each theme (the theme's
+     * `editorSuggestWidget.*` keys, else sora's defaults for a dark or light theme), after
+     * [ReadableColorScheme] repaired it: text readable on the list and on the highlighted row,
+     * and the highlighted row visible (issue: white first suggestion on dark themes).
+     */
+    @Test
+    fun everyThemeHasReadableCompletionPopups() {
+        EditorTheme.entries.forEach { theme ->
+            val colors = json(theme).getAsJsonObject("colors")
+            fun color(key: String, default: Int): Int = colors.get(key)?.asString?.let(::argb) ?: default
+            val dark = theme.isDark
+            val editorBackground = color("editor.background", if (dark) 0xFF212121.toInt() else Contrast.WHITE)
+            val list = PopupPalette.resolve(
+                editorBackground = editorBackground,
+                editorForeground = color("editor.foreground", if (dark) Contrast.WHITE else Contrast.BLACK),
+                accent = color("editorCursor.foreground", 0xDD536DFE.toInt()),
+                theme = PopupColors(
+                    background = color("editorSuggestWidget.background", if (dark) 0xFF212121.toInt() else Contrast.WHITE),
+                    text = color("editorSuggestWidget.foreground", if (dark) Contrast.WHITE else Contrast.BLACK),
+                    secondaryText = if (dark) Contrast.WHITE else Contrast.BLACK,
+                    currentRow = color("editorSuggestWidget.selectedBackground", 0xFFEEEEEE.toInt()),
+                    matchedText = color("editorSuggestWidget.highlightForeground", 0xFF4DAAFC.toInt()),
+                ),
+                themedBackground = colors.has("editorSuggestWidget.background"),
+            )
+            val bg = Contrast.over(list.background, Contrast.over(editorBackground, Contrast.BLACK))
+            val row = Contrast.over(list.currentRow, bg)
+            val text = Contrast.over(list.text, bg)
+            assertTrue(Contrast.ratio(text, bg) >= PopupPalette.TEXT_CONTRAST, "${theme.id}: suggestion text on the list")
+            assertTrue(Contrast.ratio(text, row) >= PopupPalette.TEXT_CONTRAST, "${theme.id}: text on the highlighted suggestion")
+            assertTrue(Contrast.ratio(row, bg) >= PopupPalette.ROW_CONTRAST, "${theme.id}: highlighted suggestion visible")
+            assertEquals(dark, Contrast.luminance(row) < 0.5, "${theme.id}: highlighted row matches the theme's kind")
+        }
+    }
+
+    /** `#RRGGBB` or `#RRGGBBAA` as ARGB, as sora reads theme colours. */
+    private fun argb(value: String): Int {
+        val hex = value.removePrefix("#")
+        val rgb = hex.take(6).toLong(16)
+        val alpha = if (hex.length == 8) hex.substring(6).toLong(16) else 0xFF
+        return ((alpha shl 24) or rgb).toInt()
     }
 
     private fun strings(element: JsonElement, onString: (String) -> Unit) {

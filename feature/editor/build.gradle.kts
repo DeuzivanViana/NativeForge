@@ -11,6 +11,7 @@ android {
 
 dependencies {
     implementation(projects.core.ui)
+    implementation(projects.core.common)
     api(projects.core.lsp)
     implementation(platform(libs.sora.editor.bom))
     api(libs.sora.editor)

@@ -20,7 +20,6 @@ import io.github.rosemoe.sora.event.TextSizeChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
-import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.text.Content
@@ -215,7 +214,7 @@ class CodeEditorController {
         if (appliedTheme != preferences.theme) {
             appliedTheme = preferences.theme
             TextMateBootstrap.applyTheme(preferences.theme)
-            view.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+            view.colorScheme = ReadableColorScheme(ThemeRegistry.getInstance())
         }
         applyTextSize(view, preferences.fontSizeSp)
         if (view.isWordwrap != preferences.wordWrap) view.isWordwrap = preferences.wordWrap
