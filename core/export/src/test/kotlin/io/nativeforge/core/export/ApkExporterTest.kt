@@ -43,6 +43,22 @@ class ApkExporterTest {
     }
 
     @Test
+    fun `default icon is the foreground the template ships`() {
+        // The Export screen previews these bytes, so the preview is what a default export installs.
+        assertEquals(listOf<Byte>(5), ApkExporter.defaultIconForeground(templateApk())?.toList())
+    }
+
+    @Test
+    fun `default icon is null when the template has none or is unreadable`() {
+        val noIcon = File(temp, "no-icon.apk").also { file ->
+            ZipOutputStream(file.outputStream()).use { zip -> zip.putNextEntry(ZipEntry("classes.dex")); zip.write(1); zip.closeEntry() }
+        }
+        assertEquals(null, ApkExporter.defaultIconForeground(noIcon))
+        assertEquals(null, ApkExporter.defaultIconForeground(File(temp, "missing.apk")))
+        assertEquals(null, ApkExporter.defaultIconForeground(File(temp, "junk.apk").apply { writeText("not a zip") }))
+    }
+
+    @Test
     fun `refuses a program that needs a library the app would not contain`() {
         // Linked against Termux's ncurses (libformw.so.6) instead of the bundled static one.
         val program = File(temp, "tui").apply {

@@ -40,9 +40,26 @@ enum class EditorTheme(val id: String, val displayName: String, val isDark: Bool
     VITESSE_DARK("vitesse-dark", "Vitesse Dark", true),
     VITESSE_BLACK("vitesse-black", "Vitesse Black", true),
     VESPER("vesper", "Vesper", true),
+    MATERIAL("material-theme", "Material Theme", true),
+    MATERIAL_OCEAN("material-theme-ocean", "Material Theme Ocean", true),
+    MATERIAL_DARKER("material-theme-darker", "Material Theme Darker", true),
+    GRUVBOX_DARK_SOFT("gruvbox-dark-soft", "Gruvbox Dark Soft", true),
+    GITHUB_DARK_HIGH_CONTRAST("github-dark-high-contrast", "GitHub Dark High Contrast", true),
+    DRACULA_SOFT("dracula-soft", "Dracula Soft", true),
+    HOUSTON("houston", "Houston", true),
+    ANDROMEDA("andromeeda", "Andromeda", true),
+    LASERWAVE("laserwave", "LaserWave", true),
     GITHUB_LIGHT("github-light", "GitHub Light", false),
     ONE_LIGHT("one-light", "One Light", false),
-    SOLARIZED_LIGHT("solarized-light", "Solarized Light", false);
+    SOLARIZED_LIGHT("solarized-light", "Solarized Light", false),
+    LIGHT_PLUS("light-plus", "Light+ (VS Code)", false),
+    CATPPUCCIN_LATTE("catppuccin-latte", "Catppuccin Latte", false),
+    ROSE_PINE_DAWN("rose-pine-dawn", "Rosé Pine Dawn", false),
+    GRUVBOX_LIGHT("gruvbox-light-medium", "Gruvbox Light", false),
+    EVERFOREST_LIGHT("everforest-light", "Everforest Light", false),
+    VITESSE_LIGHT("vitesse-light", "Vitesse Light", false),
+    NIGHT_OWL_LIGHT("night-owl-light", "Night Owl Light", false),
+    MATERIAL_LIGHTER("material-theme-lighter", "Material Theme Lighter", false);
 
     val assetPath: String get() = "textmate/themes/$id.json"
 

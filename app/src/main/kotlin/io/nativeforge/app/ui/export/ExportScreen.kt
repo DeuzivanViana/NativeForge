@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -444,7 +444,7 @@ private fun AppSection(settings: ExportSettings, viewModel: ExportViewModel) {
 private fun IconSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel, onPick: () -> Unit) {
     FormSection(stringResource(R.string.export_section_icon)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconPreview(viewModel.iconFile(), state.iconVersion, settings.iconFill)
+            IconPreview(state.iconLayer)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (settings.iconPath == null) stringResource(R.string.export_icon_default) else stringResource(R.string.export_icon_custom, settings.iconPath.orEmpty()),
@@ -624,25 +624,33 @@ private fun CompactButton(text: String, outlined: Boolean = false, onClick: () -
 }
 
 /** Approximates the launcher's round mask over the black icon background. */
+/**
+ * The launcher icon as a round launcher shows it: the black background of the template's
+ * adaptive icon with [layer] (the 108 dp foreground the export writes) on top, of which only
+ * the central 72 dp are visible. So the preview is the exported icon, default one included.
+ */
 @Composable
-private fun IconPreview(file: File?, version: Int, fill: Boolean) {
-    val bitmap = remember(file, version) { file?.let { BitmapFactory.decodeFile(it.path) }?.asImageBitmap() }
+private fun IconPreview(layer: ByteArray?) {
+    val bitmap = remember(layer) { layer?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap() }
+    val size = 56.dp
     Box(
-        Modifier.size(56.dp).clip(CircleShape).background(Color.Black),
+        Modifier.size(size).clip(CircleShape).background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
             Image(
                 bitmap,
                 contentDescription = stringResource(R.string.export_app_icon),
-                contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
-                modifier = if (fill) Modifier.fillMaxSize() else Modifier.size(38.dp),
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.requiredSize(size * ADAPTIVE_LAYER_DP / ADAPTIVE_VISIBLE_DP),
             )
-        } else {
-            Icon(Icons.Filled.Code, contentDescription = stringResource(R.string.export_default_icon), tint = Color(0xFF61AFEF), modifier = Modifier.size(28.dp))
         }
     }
 }
+
+/** Adaptive icon layers are 108 dp, of which a launcher mask shows at most the central 72 dp. */
+private const val ADAPTIVE_LAYER_DP = 108f
+private const val ADAPTIVE_VISIBLE_DP = 72f
 
 private fun apkUri(context: Context, apk: File) =
     FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
