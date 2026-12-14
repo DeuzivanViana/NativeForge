@@ -366,6 +366,105 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF8080), warning = Color(0xFFFFC799), success = Color(0xFF99FFE4),
         ),
     ),
+    MATERIAL(
+        "Material", "material-theme",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF263238), panel = Color(0xFF1E272C), raised = Color(0xFF2E3C43), overlay = Color(0xFF37474F),
+            border = Color(0xFF1A2327), text = Color(0xFFEEFFFF), textMuted = Color(0xFF8FA6B0),
+            accent = Color(0xFF80CBC4), onAccent = Color(0xFF263238), accentContainer = Color(0xFF2B4B4A),
+            secondary = Color(0xFFC792EA), tertiary = Color(0xFFC3E88D),
+            error = Color(0xFFF07178), warning = Color(0xFFFFCB6B), success = Color(0xFFC3E88D),
+        ),
+    ),
+    MATERIAL_OCEAN(
+        "Material Ocean", "material-theme-ocean",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF0F111A), panel = Color(0xFF090B10), raised = Color(0xFF1A1C25), overlay = Color(0xFF232634),
+            border = Color(0xFF1F2233), text = Color(0xFFBABED8), textMuted = Color(0xFF7E86B0),
+            accent = Color(0xFF82AAFF), onAccent = Color(0xFF0F111A), accentContainer = Color(0xFF1F2D4F),
+            secondary = Color(0xFFC792EA), tertiary = Color(0xFFC3E88D),
+            error = Color(0xFFF07178), warning = Color(0xFFFFCB6B), success = Color(0xFFC3E88D),
+        ),
+    ),
+    MATERIAL_DARKER(
+        "Material Darker", "material-theme-darker",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF212121), panel = Color(0xFF1A1A1A), raised = Color(0xFF2A2A2A), overlay = Color(0xFF333333),
+            border = Color(0xFF292929), text = Color(0xFFEEFFFF), textMuted = Color(0xFF8F8F8F),
+            accent = Color(0xFFFF9800), onAccent = Color(0xFF212121), accentContainer = Color(0xFF4A3518),
+            secondary = Color(0xFFC792EA), tertiary = Color(0xFFC3E88D),
+            error = Color(0xFFF07178), warning = Color(0xFFFFCB6B), success = Color(0xFFC3E88D),
+        ),
+    ),
+    GRUVBOX_SOFT(
+        "Gruvbox Soft", "gruvbox-dark-soft",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF32302F), panel = Color(0xFF282828), raised = Color(0xFF3C3836), overlay = Color(0xFF504945),
+            border = Color(0xFF1D2021), text = Color(0xFFEBDBB2), textMuted = Color(0xFFA89984),
+            accent = Color(0xFF8EC07C), onAccent = Color(0xFF282828), accentContainer = Color(0xFF3E4A36),
+            secondary = Color(0xFFD3869B), tertiary = Color(0xFFFE8019),
+            error = Color(0xFFFB4934), warning = Color(0xFFFABD2F), success = Color(0xFFB8BB26),
+        ),
+    ),
+    GITHUB_HIGH_CONTRAST(
+        "GitHub High Contrast", "github-dark-high-contrast",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF0A0C10), panel = Color(0xFF010409), raised = Color(0xFF272B33), overlay = Color(0xFF343A45),
+            border = Color(0xFF7A828E), text = Color(0xFFF0F3F6), textMuted = Color(0xFF9EA7B3),
+            accent = Color(0xFF71B7FF), onAccent = Color(0xFF0A0C10), accentContainer = Color(0xFF1B3A5C),
+            secondary = Color(0xFFCB9EFF), tertiary = Color(0xFF26CD4D),
+            error = Color(0xFFFF9492), warning = Color(0xFFF0B72F), success = Color(0xFF26CD4D),
+        ),
+    ),
+    DRACULA_SOFT(
+        "Dracula Soft", "dracula-soft",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF282A36), panel = Color(0xFF222430), raised = Color(0xFF343746), overlay = Color(0xFF424450),
+            border = Color(0xFF191A21), text = Color(0xFFF6F6F4), textMuted = Color(0xFFA3A6BF),
+            accent = Color(0xFFBF9EEE), onAccent = Color(0xFF21222C), accentContainer = Color(0xFF46395F),
+            secondary = Color(0xFFF286C4), tertiary = Color(0xFF62E884),
+            error = Color(0xFFEE6666), warning = Color(0xFFE7EE98), success = Color(0xFF62E884),
+        ),
+    ),
+    HOUSTON(
+        "Houston", "houston",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF17191E), panel = Color(0xFF111317), raised = Color(0xFF23262D), overlay = Color(0xFF343841),
+            border = Color(0xFF0B0C0F), text = Color(0xFFEEF0F9), textMuted = Color(0xFF8B92A6),
+            accent = Color(0xFF4BF3C8), onAccent = Color(0xFF17191E), accentContainer = Color(0xFF1D4740),
+            secondary = Color(0xFFACAFFF), tertiary = Color(0xFF54B9FF),
+            error = Color(0xFFF4587E), warning = Color(0xFFFBC23B), success = Color(0xFF4BF3C8),
+        ),
+    ),
+    ANDROMEDA(
+        "Andromeda", "andromeeda",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF23262E), panel = Color(0xFF1B1D23), raised = Color(0xFF2B2F38), overlay = Color(0xFF363A45),
+            border = Color(0xFF15171C), text = Color(0xFFD5CED9), textMuted = Color(0xFF8F8A99),
+            accent = Color(0xFF00E8C6), onAccent = Color(0xFF1B1D23), accentContainer = Color(0xFF154A45),
+            secondary = Color(0xFFC74DED), tertiary = Color(0xFFFFE66D),
+            error = Color(0xFFEE5D43), warning = Color(0xFFF39C12), success = Color(0xFF96E072),
+        ),
+    ),
+    LASERWAVE(
+        "LaserWave", "laserwave",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF27212E), panel = Color(0xFF1F1A24), raised = Color(0xFF322A3B), overlay = Color(0xFF3D3448),
+            border = Color(0xFF1A161F), text = Color(0xFFFFFFFF), textMuted = Color(0xFF9D93A8),
+            accent = Color(0xFFEB64B9), onAccent = Color(0xFF27212E), accentContainer = Color(0xFF512649),
+            secondary = Color(0xFF40B4C4), tertiary = Color(0xFF74DFC4),
+            error = Color(0xFFFF3E7B), warning = Color(0xFFFFE261), success = Color(0xFF74DFC4),
+        ),
+    ),
     LIGHT(
         "Light", "github-light",
         AppPalette(
@@ -386,6 +485,105 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             accent = Color(0xFF268BD2), onAccent = Color(0xFFFDF6E3), accentContainer = Color(0xFFCFE3F2),
             secondary = Color(0xFFD33682), tertiary = Color(0xFF859900),
             error = Color(0xFFDC322F), warning = Color(0xFFB58900), success = Color(0xFF859900),
+        ),
+    ),
+    ONE_LIGHT(
+        "One Light", "one-light",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFAFAFA), panel = Color(0xFFF0F0F1), raised = Color(0xFFE5E5E6), overlay = Color(0xFFFFFFFF),
+            border = Color(0xFFDBDBDC), text = Color(0xFF383A42), textMuted = Color(0xFF696C77),
+            accent = Color(0xFF4078F2), onAccent = Color(0xFFFFFFFF), accentContainer = Color(0xFFDCE6FD),
+            secondary = Color(0xFFA626A4), tertiary = Color(0xFF50A14F),
+            error = Color(0xFFE45649), warning = Color(0xFF986801), success = Color(0xFF50A14F),
+        ),
+    ),
+    LIGHT_PLUS(
+        "Light+", "light-plus",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFFFFFF), panel = Color(0xFFF3F3F3), raised = Color(0xFFE8E8E8), overlay = Color(0xFFFFFFFF),
+            border = Color(0xFFE5E5E5), text = Color(0xFF1F1F1F), textMuted = Color(0xFF616161),
+            accent = Color(0xFF005FB8), onAccent = Color(0xFFFFFFFF), accentContainer = Color(0xFFDCEBFA),
+            secondary = Color(0xFFAF00DB), tertiary = Color(0xFF098658),
+            error = Color(0xFFE51400), warning = Color(0xFFBF8803), success = Color(0xFF388A34),
+        ),
+    ),
+    CATPPUCCIN_LATTE(
+        "Catppuccin Latte", "catppuccin-latte",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFEFF1F5), panel = Color(0xFFE6E9EF), raised = Color(0xFFDCE0E8), overlay = Color(0xFFEFF1F5),
+            border = Color(0xFFCCD0DA), text = Color(0xFF4C4F69), textMuted = Color(0xFF6C6F85),
+            accent = Color(0xFF8839EF), onAccent = Color(0xFFEFF1F5), accentContainer = Color(0xFFE3D6FA),
+            secondary = Color(0xFFEA76CB), tertiary = Color(0xFF40A02B),
+            error = Color(0xFFD20F39), warning = Color(0xFFDF8E1D), success = Color(0xFF40A02B),
+        ),
+    ),
+    ROSE_PINE_DAWN(
+        "Rosé Pine Dawn", "rose-pine-dawn",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFAF4ED), panel = Color(0xFFFFFAF3), raised = Color(0xFFF2E9E1), overlay = Color(0xFFFFFAF3),
+            border = Color(0xFFDFDAD9), text = Color(0xFF575279), textMuted = Color(0xFF797593),
+            accent = Color(0xFF907AA9), onAccent = Color(0xFFFAF4ED), accentContainer = Color(0xFFEAE2F0),
+            secondary = Color(0xFFD7827E), tertiary = Color(0xFF56949F),
+            error = Color(0xFFB4637A), warning = Color(0xFFEA9D34), success = Color(0xFF286983),
+        ),
+    ),
+    GRUVBOX_LIGHT(
+        "Gruvbox Light", "gruvbox-light-medium",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFBF1C7), panel = Color(0xFFF2E5BC), raised = Color(0xFFEBDBB2), overlay = Color(0xFFFBF1C7),
+            border = Color(0xFFD5C4A1), text = Color(0xFF3C3836), textMuted = Color(0xFF7C6F64),
+            accent = Color(0xFF076678), onAccent = Color(0xFFFBF1C7), accentContainer = Color(0xFFD3E2D4),
+            secondary = Color(0xFF8F3F71), tertiary = Color(0xFF79740E),
+            error = Color(0xFF9D0006), warning = Color(0xFFB57614), success = Color(0xFF79740E),
+        ),
+    ),
+    EVERFOREST_LIGHT(
+        "Everforest Light", "everforest-light",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFDF6E3), panel = Color(0xFFF4F0D9), raised = Color(0xFFEFEBD4), overlay = Color(0xFFFDF6E3),
+            border = Color(0xFFE0DCC7), text = Color(0xFF5C6A72), textMuted = Color(0xFF7A8478),
+            accent = Color(0xFF3A94C5), onAccent = Color(0xFFFDF6E3), accentContainer = Color(0xFFDCE9EF),
+            secondary = Color(0xFFDF69BA), tertiary = Color(0xFF35A77C),
+            error = Color(0xFFF85552), warning = Color(0xFFDFA000), success = Color(0xFF8DA101),
+        ),
+    ),
+    VITESSE_LIGHT(
+        "Vitesse Light", "vitesse-light",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFFFFFF), panel = Color(0xFFF7F7F7), raised = Color(0xFFF0F0F0), overlay = Color(0xFFFFFFFF),
+            border = Color(0xFFE8E8E8), text = Color(0xFF393A34), textMuted = Color(0xFF727269),
+            accent = Color(0xFF1C6B48), onAccent = Color(0xFFFFFFFF), accentContainer = Color(0xFFDDEEE5),
+            secondary = Color(0xFFAB5E3F), tertiary = Color(0xFF2F798A),
+            error = Color(0xFFAB5959), warning = Color(0xFFA65E2B), success = Color(0xFF1E754F),
+        ),
+    ),
+    NIGHT_OWL_LIGHT(
+        "Night Owl Light", "night-owl-light",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFBFBFB), panel = Color(0xFFF0F0F0), raised = Color(0xFFE6E9EC), overlay = Color(0xFFFFFFFF),
+            border = Color(0xFFD9D9D9), text = Color(0xFF403F53), textMuted = Color(0xFF6A6A78),
+            accent = Color(0xFF4876D6), onAccent = Color(0xFFFFFFFF), accentContainer = Color(0xFFDDE6F7),
+            secondary = Color(0xFF994CC3), tertiary = Color(0xFF0C969B),
+            error = Color(0xFFDE3D3B), warning = Color(0xFFC96765), success = Color(0xFF08916A),
+        ),
+    ),
+    MATERIAL_LIGHTER(
+        "Material Lighter", "material-theme-lighter",
+        AppPalette(
+            isDark = false,
+            background = Color(0xFFFAFAFA), panel = Color(0xFFF2F2F2), raised = Color(0xFFEAEAEA), overlay = Color(0xFFFFFFFF),
+            border = Color(0xFFD3E1E8), text = Color(0xFF37474F), textMuted = Color(0xFF6E828C),
+            accent = Color(0xFF00838F), onAccent = Color(0xFFFFFFFF), accentContainer = Color(0xFFD5EEF0),
+            secondary = Color(0xFF7C4DFF), tertiary = Color(0xFF91B859),
+            error = Color(0xFFE53935), warning = Color(0xFFF76D47), success = Color(0xFF6A9A35),
         ),
     );
 
