@@ -168,6 +168,15 @@ class RemoteHardeningTest {
             }
         }
         backend.beforeBuildFinishes = { project -> if (project.name == "second") releaseSecond.await() }
+        // The first job ends in the middle of the second build's start: the status callback runs
+        // inside startBuild, once the second build counts as running.
+        val secondRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+        server.onStatusChanged = {
+            if (server.status.buildRunning && secondRequested.compareAndSet(true, false)) {
+                releaseRun.countDown()
+                Thread.sleep(300)
+            }
+        }
 
         connect().use { socket ->
             val input = openSocket(socket, cookie)
@@ -176,12 +185,12 @@ class RemoteHardeningTest {
             assertTrue(runStarted.await(10, java.util.concurrent.TimeUnit.SECONDS))
 
             // A second build starts while the first job is still starting the program...
+            secondRequested.set(true)
             sendText(socket, """{"t":"build","project":"second"}""")
             val started = readUntil(input) { "build.start" in it || "already running" in it }
             assertTrue("build.start" in started, started)
 
             // ...and the first job ending must not clear the second build's "running".
-            releaseRun.countDown()
             readUntil(input) { "run.device" in it }
             Thread.sleep(200)
             assertTrue(server.status.buildRunning)

@@ -32,6 +32,7 @@ import io.nativeforge.core.remote.screen.ScreenHub
 import io.nativeforge.core.remote.screen.ScreenViewer
 import io.nativeforge.core.remote.screen.StreamSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -690,10 +691,9 @@ class RemoteServer(
             buildDiagnostics.clear()
         }
         buildProject = project.key
-        broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
-        building = true
-        onStatusChanged()
-        val job = scope.launch {
+        // Created stopped and registered as [buildJob] before the build counts as running, so an
+        // earlier job that ends meanwhile sees it is no longer current and leaves the flag alone.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             var finished: BuildEvent.Finished? = null
             try {
                 backend.build(project).collect { event ->
@@ -732,11 +732,15 @@ class RemoteServer(
             }
         }
         buildJob = job
+        building = true
         // A job cancelled before it ran (the server stopping) never reaches build.done. Only the
         // current build may clear the flag: a job that already sent build.done goes on (clangd,
         // running the program), and a newer build may have started meanwhile. Set after
         // [buildJob], since a job that is already complete runs this at once.
         job.invokeOnCompletion { if (buildJob === job) building = false }
+        broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
+        onStatusChanged()
+        job.start()
     }
 
     private fun JsonObject.merge(other: JsonObject) = JsonObject(toMap() + other.toMap())
