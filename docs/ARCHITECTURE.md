@@ -449,6 +449,17 @@ See `docs/SECURITY.md` for the security model.
 and never create symlinks; clones are HTTPS-only without submodules. See
 [SECURITY.md](SECURITY.md).
 
+`GitClient.kt` holds the repository plumbing (`withGit`, status, clone, pull,
+push, the shared merge); each topic is a file of extension functions on
+`GitClient`: `GitIndex.kt` (stage, commit, amend, .gitignore), `GitBranches.kt`,
+`GitHistory.kt` (log, commit details, revert, undo, abort), `GitRemotes.kt`
+(remotes, fetch), `GitStash.kt`, `GitTags.kt`. Every operation opens the
+repository through `withGit`, which applies the safety settings and the commit
+identity in memory only. Tests use the internal constructor that accepts local
+remotes (a bare repository in a temporary folder). In the app, `WorkspaceGit`
+runs them one at a time for the Changes tab and its dialogs (`GitDialogs.kt`),
+and `GitCredentialStore` keeps sign-ins by host.
+
 ## Extension points
 
 | To add… | Implement | Register in |

@@ -62,7 +62,7 @@ Gaps found:
 
 SSH remotes (no key management), submodules, LFS, interactive rebase, cherry-pick UI, blame,
 signed commits, hooks, filters, a 3-way merge editor (conflicts are edited as text with the
-markers). Rebase-on-pull stays as configured by the repository (JGit reads `pull.rebase`).
+markers), rebase on pull (pull is fetch + merge, so merge commits get the identity from Settings).
 
 ## Anti-goals (would be a failure even if it works)
 
