@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "android" (Apache-2.0), the same shape the project list draws for "android". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="m17.6 9.48 1.84 -3.18 c.16 -.31 .04 -.69 -.26 -.85 a.637 .637 0 0 0 -.83 .22 l-1.88 3.24 a11.463 11.463 0 0 0 -8.94 0 L5.65 5.67 a.643 .643 0 0 0 -.87 -.2 c-.28 .18 -.37 .54 -.22 .83 L6.4 9.48 A10.78 10.78 0 0 0 1 18 h22 a10.78 10.78 0 0 0 -5.4 -8.52zM7 15.25 a1.25 1.25 0 1 1 0 -2.5 1.25 1.25 0 0 1 0 2.5zm10 0 a1.25 1.25 0 1 1 0 -2.5 1.25 1.25 0 0 1 0 2.5z" />
+</vector>

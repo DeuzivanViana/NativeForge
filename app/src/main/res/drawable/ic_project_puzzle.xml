@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "extension" (Apache-2.0), the same shape the project list draws for "puzzle". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20.5 11 H19 V7 c0 -1.1 -.9 -2 -2 -2 h-4 V3.5 a2.5 2.5 0 0 0 -5 0 V5 H4 c-1.1 0 -1.99 .9 -1.99 2 v3.8 H3.5 c1.49 0 2.7 1.21 2.7 2.7 s-1.21 2.7 -2.7 2.7 H2 V20 c0 1.1 .9 2 2 2 h3.8 v-1.5 c0 -1.49 1.21 -2.7 2.7 -2.7 1.49 0 2.7 1.21 2.7 2.7 V22 H17 c1.1 0 2 -.9 2 -2 v-4 h1.5 a2.5 2.5 0 0 0 0 -5z" />
+</vector>

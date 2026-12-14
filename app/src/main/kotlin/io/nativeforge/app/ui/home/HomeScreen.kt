@@ -97,6 +97,8 @@ import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.ProgressBar
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.ToolbarIconButton
+import io.nativeforge.app.widget.ProjectWidgetPinning
+import io.nativeforge.app.widget.WidgetImages
 import java.io.File
 
 @Composable
@@ -116,6 +118,15 @@ fun HomeScreen(
     var showClone by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Project?>(null) }
     var pendingAppearance by remember { mutableStateOf<Project?>(null) }
+    // Key of the project whose widget settings are open; the project itself is read from the
+    // list, so the dialog shows a newly picked image.
+    var widgetProjectKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickWidgetImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val project = state.projects.firstOrNull { it.project.key == widgetProjectKey }?.project
+        if (uri != null && project != null) {
+            viewModel.setWidgetImage(project) { target -> WidgetImages.import({ context.contentResolver.openInputStream(uri) }, target) }
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     val workspaceNames = remember(state.projects) { state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet() }
     val listState = rememberLazyGridState()
@@ -235,6 +246,7 @@ fun HomeScreen(
                                 },
                                 onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
                                 onAppearance = { pendingAppearance = summary.project },
+                                onWidget = { widgetProjectKey = summary.project.key },
                             )
                         }
                         if (shown.isEmpty()) {
@@ -340,6 +352,20 @@ fun HomeScreen(
                 viewModel.setAppearance(project, appearance)
                 pendingAppearance = null
             },
+        )
+    }
+    widgetProjectKey?.let { key -> state.projects.firstOrNull { it.project.key == key }?.project }?.let { project ->
+        ProjectWidgetDialog(
+            project = project,
+            imageVersion = state.widgetImageVersion,
+            canPin = remember { ProjectWidgetPinning.isSupported(context) },
+            onPickImage = { pickWidgetImage.launch("image/*") },
+            onUseIcon = { viewModel.clearWidgetImage(project) },
+            onAddToHomeScreen = {
+                if (!ProjectWidgetPinning.request(context, project)) viewModel.showMessage(context.getString(R.string.widget_pin_refused))
+                widgetProjectKey = null
+            },
+            onDismiss = { widgetProjectKey = null },
         )
     }
     pendingDelete?.let { project ->

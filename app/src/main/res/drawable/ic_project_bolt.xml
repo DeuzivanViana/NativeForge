@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "bolt" (Apache-2.0), the same shape the project list draws for "bolt". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M11 21 h-1 l1 -7 H7.5 c-.58 0 -.57 -.32 -.38 -.66 .19 -.34 .05 -.08 .07 -.12 C8.48 10.94 10.42 7.54 13 3 h1 l-1 7 h3.5 c.49 0 .56 .33 .47 .51 l-.07 .15 C12.96 17.55 11 21 11 21z" />
+</vector>

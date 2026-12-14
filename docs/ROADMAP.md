@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Home screen widgets for projects.** A 1x1 widget builds what changed and runs a project with
+  a tap, like the Run button, for projects in NativeForge and folders opened from the phone or an
+  SD card. It shows the project's icon and colour, or an image picked in the project's new
+  "Home screen widget…" menu, which can also place it on the home screen. Missing projects show
+  "Not found"; untrusted projects and failed builds offer to open the IDE.
 * **Export icon preview matches the app.** The Export screen showed a blue `<>` as the default
   icon while exported apps got a coloured `</>`. The default is now a plain, generic icon (four
   grey tiles on black), and the preview draws the exact foreground layer the export writes (the

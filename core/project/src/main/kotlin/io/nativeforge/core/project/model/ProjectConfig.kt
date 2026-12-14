@@ -243,6 +243,8 @@ data class ProjectConfig(
     val performanceOverlay: Boolean = false,
     /** Icon and colour of the project in the IDE's project list; automatic by default. */
     val appearance: ProjectAppearance = ProjectAppearance(),
+    /** The project's home screen widget (see [io.nativeforge.core.project.widget]). */
+    val widget: WidgetSettings = WidgetSettings(),
     val export: ExportSettings = ExportSettings(appName = name, packageId = defaultPackageId(name)),
 ) {
     companion object {

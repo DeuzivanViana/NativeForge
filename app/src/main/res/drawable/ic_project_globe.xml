@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "public" (Apache-2.0), the same shape the project list draws for "globe". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M12 2 C6.48 2 2 6.48 2 12 s4.48 10 10 10 10 -4.48 10 -10 S17.52 2 12 2zm-1 17.93 c-3.95 -.49 -7 -3.85 -7 -7.93 0 -.62 .08 -1.21 .21 -1.79 L9 15 v1 c0 1.1 .9 2 2 2 v1.93zm6.9 -2.54 c-.26 -.81 -1 -1.39 -1.9 -1.39 h-1 v-3 c0 -.55 -.45 -1 -1 -1 H8 v-2 h2 c.55 0 1 -.45 1 -1 V7 h2 c1.1 0 2 -.9 2 -2 v-.41 c2.93 1.19 5 4.06 5 7.41 0 2.08 -.8 3.97 -2.1 5.39z" />
+</vector>

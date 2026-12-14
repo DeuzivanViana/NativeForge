@@ -62,6 +62,46 @@
             android:exported="false"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
+        <!-- Home screen widgets that build and run a project (app/.../widget). The provider must be
+             exported for the system's widget broadcasts; it only redraws widgets. -->
+        <receiver
+            android:name="io.nativeforge.app.widget.ProjectWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/project_widget_info" />
+        </receiver>
+
+        <!-- Binds a widget placed from "Add to home screen"; reached only by the app's own PendingIntent. -->
+        <receiver
+            android:name="io.nativeforge.app.widget.WidgetPinnedReceiver"
+            android:exported="false" />
+
+        <!-- Launchers start it when the widget is placed; it checks the widget id is this app's. -->
+        <activity
+            android:name="io.nativeforge.app.widget.ProjectWidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- What a tap on a widget opens: builds and runs the project. Only the widget's own
+             PendingIntent starts it. Its own task, so the IDE's screens stay where they were. -->
+        <activity
+            android:name="io.nativeforge.app.widget.ProjectWidgetLaunchActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.NativeForge.Overlay" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

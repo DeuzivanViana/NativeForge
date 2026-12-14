@@ -75,6 +75,12 @@ class AppContainer(context: Context) {
         dispatchers = dispatchers,
     )
 
+    /** Home screen widgets that run projects (app/.../widget); the list lives in private storage. */
+    val projectWidgets = io.nativeforge.core.project.widget.ProjectWidgets(
+        io.nativeforge.core.project.widget.WidgetBindings(File(appContext.filesDir, "widgets.json")),
+        projectRepository,
+    )
+
     private val http = AssetAwareHttpClient(
         appContext.assets::open,
         UrlConnectionHttpClient(userAgent = "NativeForge/${BuildConfig.VERSION_NAME}"),

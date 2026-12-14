@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "memory" (Apache-2.0), the same shape the project list draws for "chip". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M15 9 H9 v6 h6 V9zm-2 4 h-2 v-2 h2 v2zm8 -2 V9 h-2 V7 c0 -1.1 -.9 -2 -2 -2 h-2 V3 h-2 v2 h-2 V3 H9 v2 H7 c-1.1 0 -2 .9 -2 2 v2 H3 v2 h2 v2 H3 v2 h2 v2 c0 1.1 .9 2 2 2 h2 v2 h2 v-2 h2 v2 h2 v-2 h2 c1.1 0 2 -.9 2 -2 v-2 h2 v-2 h-2 v-2 h2zm-4 6 H7 V7 h10 v10z" />
+</vector>
