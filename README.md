@@ -103,7 +103,7 @@ traceroute, ports, TLS certificates, HTTP headers and whois).
 | Git | Clone over HTTPS (no submodules, hooks or symlinks), status, diff, commit, discard, pull/push with an in-memory token | `core/vcs` (JGit) |
 | Settings | App theme (11 palettes), editor theme, font size, tab width, wrap, line numbers, terminal font, auto save, explorer swipe, git author | `app/.../settings` |
 | Toolchain | clang/lld/cmake/ninja/make from the Termux repository, installed into the app | `core/toolchain`, `core/packages` |
-| Builds | Four independent build systems: built-in (incremental, single folder), CMake (Ninja or Unix Makefiles generator), Make and Ninja. Imported projects are detected automatically; the program file is found or set in Build settings | `core/build` |
+| Builds | Four independent build systems: built-in (incremental, single folder), CMake (Ninja or Unix Makefiles generator), Make and Ninja. Imported projects are detected automatically; the program file is found or set in Build settings; CMake projects pick which target runs (app or unit tests) and run CTest | `core/build` |
 | Packages | 28 bundled Android libraries (SDL3 and SDL2 + image/ttf/mixer, Dear ImGui, LVGL, Slint (with its compiler running on the phone), raylib + raygui, SFML, Allegro 5, Box2D, Box3D, Lua, SQLite, GLM, EnTT, flecs, JSON, stb, miniaudio, GLES, Vulkan), your own HTTPS package repositories (Settings), plus Termux libraries for console programs; any number per project | `core/packages`, `packages/` |
 | Terminal | Termux terminal emulator with a PTY, extra keys bar | `feature/terminal` |
 | Graphics | NativeActivity host + native shim (raylib, SFML, OpenGL ES) and SDLActivity hosts for SDL3 and SDL2 | `feature/runner` |

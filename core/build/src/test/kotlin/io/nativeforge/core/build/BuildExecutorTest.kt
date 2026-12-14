@@ -1,6 +1,7 @@
 package io.nativeforge.core.build
 
 import io.nativeforge.core.build.model.ArtifactKind
+import io.nativeforge.core.build.model.ArtifactResolution
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
 import io.nativeforge.core.build.model.BuildPlan
@@ -180,5 +181,45 @@ class BuildExecutorTest {
         assertTrue(job.isCancelled)
         assertTrue(events.none { it is BuildEvent.Finished || it is BuildEvent.StepFinished }, events.toString())
         assertTrue(events.none { it is BuildEvent.Output }, "no error line for a cancelled step")
+    }
+
+    @Test
+    fun `a resolved program replaces the planned one and its note is shown`() = runTest {
+        val chosen = File(root, "app/demo").apply { parentFile.mkdirs(); writeText("") }
+        val plan = plan(listOf(step("cmake", parallel = false)), jobs = 1)
+            .copy(resolveArtifact = { ArtifactResolution.Found(chosen, "Programs: demo, demo_tests (test).") })
+        val events = BuildExecutor(FakeRunner()).execute(plan).toList()
+        val result = (events.last() as BuildEvent.Finished).result
+        assertEquals(chosen, result.artifact?.file)
+        assertTrue(events.any { it is BuildEvent.Output && it.line == "Programs: demo, demo_tests (test)." })
+    }
+
+    @Test
+    fun `a failed resolution fails the build with its message`() = runTest {
+        val plan = plan(listOf(step("cmake", parallel = false)), jobs = 1)
+            .copy(resolveArtifact = { ArtifactResolution.Failed("No CMake target 'server'.") })
+        val events = BuildExecutor(FakeRunner()).execute(plan).toList()
+        assertFalse((events.last() as BuildEvent.Finished).result.success)
+        assertTrue(events.any { it is BuildEvent.Output && it.stream == OutputStream.STDERR && it.line == "No CMake target 'server'." })
+    }
+
+    @Test
+    fun `a resolved program that the build did not write fails the build`() = runTest {
+        val plan = plan(listOf(step("cmake", parallel = false)), jobs = 1)
+            .copy(resolveArtifact = { ArtifactResolution.Found(File(root, "missing/app"), null) })
+        val result = (BuildExecutor(FakeRunner()).execute(plan).toList().last() as BuildEvent.Finished).result
+        assertFalse(result.success)
+    }
+
+    @Test
+    fun `a build that needs no program succeeds without one`() = runTest {
+        val plan = BuildPlan(
+            listOf(step("cmake", parallel = false)),
+            BuildArtifact(File(root, "nothing"), ArtifactKind.EXECUTABLE, emptyList()),
+            requiresArtifact = false,
+        )
+        val result = (BuildExecutor(FakeRunner()).execute(plan).toList().last() as BuildEvent.Finished).result
+        assertTrue(result.success)
+        assertEquals(null, result.artifact)
     }
 }
