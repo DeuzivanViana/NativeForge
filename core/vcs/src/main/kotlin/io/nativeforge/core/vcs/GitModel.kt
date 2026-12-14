@@ -78,6 +78,8 @@ data class BranchInfo(
     val ahead: Int = 0,
     val behind: Int = 0,
     val lastCommit: CommitInfo? = null,
+    /** True when the current branch already contains every commit of this one (safe to delete). */
+    val isMerged: Boolean = true,
 )
 
 enum class MergeStatus { UP_TO_DATE, FAST_FORWARD, MERGED, CONFLICTS }
