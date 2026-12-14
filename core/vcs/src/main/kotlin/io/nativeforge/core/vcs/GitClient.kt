@@ -25,7 +25,7 @@ import org.eclipse.jgit.transport.CredentialsProvider
 import org.eclipse.jgit.transport.FetchResult
 import org.eclipse.jgit.transport.RefSpec
 import org.eclipse.jgit.transport.RemoteConfig
-import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
+import org.eclipse.jgit.transport.URIish
 import org.eclipse.jgit.treewalk.AbstractTreeIterator
 import org.eclipse.jgit.treewalk.CanonicalTreeParser
 import org.eclipse.jgit.treewalk.EmptyTreeIterator
@@ -94,7 +94,7 @@ class GitClient internal constructor(
                 .setCloneSubmodules(false)
                 .setTimeout(TIMEOUT_SECONDS)
                 .setProgressMonitor(Monitor(onProgress, isCancelled))
-                .setCredentialsProvider(credentials.provider())
+                .setCredentialsProvider(credentials?.let { HostBoundCredentials(hostOf(URIish(uri)), it) })
                 .apply { if (!branch.isNullOrBlank()) setBranch(branch.trim()) }
                 .call()
             git.use { excludeLocally(it.repository, listOf("build/", "nativeforge.json")) }
@@ -190,12 +190,13 @@ class GitClient internal constructor(
         val config = BranchConfig(repository.config, branch)
         val remote = config.remote ?: Constants.DEFAULT_REMOTE_NAME
         requireHttpsRemote(repository, remote)
+        val provider = scopedCredentials(repository, remote, credentials)
         val destination = config.merge ?: (Constants.R_HEADS + branch)
         val command = git.push()
             .setRemote(remote)
             .setRefSpecs(RefSpec(Constants.R_HEADS + branch + ":" + destination))
             .setTimeout(TIMEOUT_SECONDS)
-            .setCredentialsProvider(credentials.provider())
+            .setCredentialsProvider(provider)
             .setProgressMonitor(Monitor(onProgress) { false })
         if (pushTags) command.setPushTags()
         val updates = command.call().flatMap { it.remoteUpdates }
@@ -288,16 +289,39 @@ class GitClient internal constructor(
         }
     }
 
+    /**
+     * Credentials for talking to [remoteName], bound to the host they were looked up by
+     * ([remoteHost]): every address of the remote (push URLs and `insteadOf` rewrites included)
+     * must be on that host, or the operation stops before anything is sent; JGit is also only
+     * given them for that host, so a redirect to another server gets nothing either.
+     */
+    internal fun scopedCredentials(repository: Repository, remoteName: String, credentials: GitCredentials?): CredentialsProvider? {
+        credentials ?: return null
+        val remote = RemoteConfig(repository.config, remoteName)
+        val first = remote.urIs.firstOrNull()
+            ?: throw GitException("This repository has no remote named $remoteName. Add one under Remotes.")
+        val host = hostOf(first)
+        (remote.urIs + remote.pushURIs).firstOrNull { hostOf(it) != host }?.let { other ->
+            throw GitException(
+                "The $remoteName remote also sends to ${hostOf(other) ?: other.toString()}, not only to $host. " +
+                    "NativeForge will not send your $host sign-in there; check the remote's addresses under Remotes.",
+            )
+        }
+        return HostBoundCredentials(host, credentials)
+    }
+
     /** Fetch without submodules (their remotes are not checked by [requireHttpsRemote]); prunes deleted branches. */
-    internal fun fetchFrom(git: Git, remote: String, credentials: GitCredentials?, onProgress: (GitProgress) -> Unit): FetchResult =
-        git.fetch()
+    internal fun fetchFrom(git: Git, remote: String, credentials: GitCredentials?, onProgress: (GitProgress) -> Unit): FetchResult {
+        val provider = scopedCredentials(git.repository, remote, credentials)
+        return git.fetch()
             .setRemote(remote)
             .setRemoveDeletedRefs(true)
             .setRecurseSubmodules(SubmoduleConfig.FetchRecurseSubmodulesMode.NO)
             .setTimeout(TIMEOUT_SECONDS)
-            .setCredentialsProvider(credentials.provider())
+            .setCredentialsProvider(provider)
             .setProgressMonitor(Monitor(onProgress) { false })
             .call()
+    }
 
     /**
      * Merges [other] into HEAD. Already merged: nothing happens. Fast-forward: allowed with local
@@ -421,9 +445,6 @@ class GitClient internal constructor(
         val text = e.message.orEmpty()
         listOf("not authorized", "authentication", "401").any { text.contains(it, ignoreCase = true) }
     }
-
-    private fun GitCredentials?.provider(): CredentialsProvider? =
-        this?.let { UsernamePasswordCredentialsProvider(it.username, it.password) }
 
     /** Adds patterns to .git/info/exclude: ignored locally without touching the project's .gitignore. */
     private fun excludeLocally(repository: Repository, patterns: List<String>) {
