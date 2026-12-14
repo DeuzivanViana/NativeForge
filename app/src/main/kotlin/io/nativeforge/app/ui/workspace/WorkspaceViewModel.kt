@@ -9,6 +9,7 @@ import io.nativeforge.app.intel.IntelStatus
 import io.nativeforge.core.assets.AssetKinds
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
+import io.nativeforge.core.build.system.CMakeProgram
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.lsp.SignatureHelp
@@ -571,6 +572,15 @@ class WorkspaceViewModel(
 
     /** Saves, re-reads nativeforge.json, installs missing packages, builds, and optionally runs the program. */
     fun build(runAfterBuild: Boolean, onRun: (Project, BuildArtifact) -> Unit) = builds.build(runAfterBuild, onRun)
+
+    /** Builds every target of a CMake project, then hands its build folder to [onReady] to run the tests. */
+    fun buildTests(onReady: (Project, File) -> Unit) = builds.buildTests(onReady)
+
+    /** The programs CMake reported at the last configure, or null before the first one. */
+    suspend fun cmakePrograms(): List<CMakeProgram>? = builds.cmakePrograms()
+
+    /** Remembers the CMake target whose program runs ("" lets NativeForge pick). */
+    fun setRunTarget(target: String) = builds.setRunTarget(target)
 
     fun cancelBuild() = builds.cancel()
 

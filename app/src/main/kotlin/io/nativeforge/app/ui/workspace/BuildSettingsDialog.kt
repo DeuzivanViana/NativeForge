@@ -43,6 +43,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     var generator by remember { mutableStateOf(config.cmakeGenerator) }
     var runtime by remember { mutableStateOf(config.runtime) }
     var cmakeTarget by remember { mutableStateOf(config.cmakeTarget) }
+    var runTarget by remember { mutableStateOf(config.runTarget) }
     var buildTarget by remember { mutableStateOf(config.buildTarget) }
     var arguments by remember { mutableStateOf(config.buildArguments.joinToString(" ")) }
     var artifact by remember { mutableStateOf(config.artifactPath.orEmpty()) }
@@ -73,6 +74,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         cmakeGenerator = generator,
                         runtime = runtime,
                         cmakeTarget = cmakeTarget.trim(),
+                        runTarget = runTarget.trim(),
                         buildTarget = buildTarget.trim(),
                         buildArguments = arguments.split(' ').map(String::trim).filter(String::isNotEmpty),
                         artifactPath = artifact.trim().trimStart('/').ifEmpty { null },
@@ -121,6 +123,14 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                             modifier = Modifier.fillMaxWidth(),
                         )
                         NfTextField(cmakeTarget, { cmakeTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_all_targets), monospace = true)
+                        NfTextField(
+                            runTarget,
+                            { runTarget = it },
+                            label = stringResource(R.string.build_settings_run_target),
+                            placeholder = stringResource(R.string.build_settings_run_target_placeholder),
+                            supportingText = stringResource(R.string.build_settings_run_target_hint),
+                            monospace = true,
+                        )
                     }
                     BuildSystemKind.MAKE, BuildSystemKind.NINJA ->
                         NfTextField(buildTarget, { buildTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_default_target), monospace = true)

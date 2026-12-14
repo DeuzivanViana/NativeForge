@@ -48,6 +48,8 @@ enum class WorkspaceCommand(@StringRes val titleRes: Int, val chords: List<KeyCh
     BUILD(R.string.command_build, listOf(KeyChord(KeyEvent.KEYCODE_B, ctrl = true, shift = true), KeyChord(KeyEvent.KEYCODE_F7))),
     RUN(R.string.command_run, listOf(KeyChord(KeyEvent.KEYCODE_F5), KeyChord(KeyEvent.KEYCODE_F5, ctrl = true))),
     CANCEL_BUILD(R.string.command_cancel_build, listOf(KeyChord(KeyEvent.KEYCODE_F5, shift = true))),
+    RUN_TESTS(R.string.command_run_tests, emptyList()),
+    CHOOSE_PROGRAM(R.string.command_choose_program, emptyList()),
     FIND(R.string.command_find, listOf(KeyChord(KeyEvent.KEYCODE_F, ctrl = true))),
     REPLACE(R.string.command_replace, listOf(KeyChord(KeyEvent.KEYCODE_H, ctrl = true))),
     SEARCH_IN_PROJECT(R.string.command_search_in_project, listOf(KeyChord(KeyEvent.KEYCODE_F, ctrl = true, shift = true))),

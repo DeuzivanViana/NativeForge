@@ -12,6 +12,9 @@ interface Toolchain {
     val cCompiler: File
     val cxxCompiler: File
     val cmake: File
+
+    /** CTest, which runs a CMake project's tests (part of Termux's cmake package). */
+    val ctest: File get() = File(cmake.parentFile, "ctest")
     val ninja: File
     val make: File
 
