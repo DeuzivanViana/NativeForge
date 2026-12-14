@@ -116,4 +116,13 @@ class ProjectSearchTest {
         assertEquals(null, ProjectSearch.matchAt(text, line = 5, column = 0, length = 1))
         assertEquals(null, ProjectSearch.matchAt(text, line = -1, column = 0, length = 1))
     }
+
+    @Test
+    fun `a match that runs to the end of its line does not overflow`() {
+        // Find references passes Int.MAX_VALUE for a range that spans lines.
+        val text = "int x;\n    long_name(a,\n      b);"
+        val match = ProjectSearch.matchAt(text, line = 1, column = 4, length = Int.MAX_VALUE)!!
+        assertEquals("long_name(a,", text.substring(match.start, match.end))
+        assertEquals("long_name(a,", match.preview.substring(match.previewStart, match.previewEnd))
+    }
 }
