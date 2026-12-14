@@ -99,8 +99,8 @@ traceroute, ports, TLS certificates, HTTP headers and whois).
 | Keyboard and mouse | VS Code shortcuts (command palette, quick open, build, go to line, move lines, comment...), Ctrl+wheel zoom | `app/.../workspace/commands` |
 | Asset viewer | Images (PNG, JPEG, WebP, GIF, BMP, TGA), sounds, 3D models (OBJ, STL, PLY, glTF/GLB) and fonts | `core/assets`, `feature/assets` |
 | Projects | Projects in NativeForge's storage, or in any folder of the phone or SD card, opened and built where they are (Open folder; the files stay visible to other apps); folders from cloud drives can be imported as a copy | `core/project`, `app/.../storage` |
-| Explorer | Collapsible tree with file icons, new file/folder, rename, delete; Changes tab with git status, diffs, commit, pull and push | `app/.../workspace` |
-| Git | Clone over HTTPS (no submodules, hooks or symlinks), status, diff, commit, discard, pull/push with an in-memory token | `core/vcs` (JGit) |
+| Explorer | Collapsible tree with file icons, new file/folder, rename, delete, add to .gitignore; Changes tab with staging, diffs, commit/amend, pull, push and git tools | `app/.../workspace` |
+| Git | Clone over HTTPS (no submodules, hooks or symlinks); branches (create, switch, merge, delete), history with per-commit diffs and revert, staging, amend, undo last commit, stash, remotes, fetch/pull/push with upstream, tags, conflict resolution; sign-in per server, optionally remembered encrypted | `core/vcs` (JGit) |
 | Settings | App theme (11 palettes), editor theme, font size, tab width, wrap, line numbers, terminal font, auto save, explorer swipe, git author | `app/.../settings` |
 | Toolchain | clang/lld/cmake/ninja/make from the Termux repository, installed into the app | `core/toolchain`, `core/packages` |
 | Builds | Four independent build systems: built-in (incremental, single folder), CMake (Ninja or Unix Makefiles generator), Make and Ninja. Imported projects are detected automatically; the program file is found or set in Build settings; CMake projects pick which target runs (app or unit tests) and run CTest | `core/build` |
@@ -151,7 +151,7 @@ core/toolchain       ABI, on-device layout, clang toolchain                  (JV
 core/build           Build systems, executor, diagnostics parser             (JVM)
 core/packages        Package sources, resolver, installer                    (JVM)
 core/export          Binary manifest patcher, APK assembler, signing         (JVM)
-core/vcs             Git client (JGit): clone, status, diff, commit, pull    (JVM)
+core/vcs             Git client (JGit): clone, branches, history, sync       (JVM)
 core/lsp             JSON-RPC and Language Server Protocol client             (JVM)
 core/codeintel       clangd session, compile database, clang-format          (JVM)
 core/assets          Asset kinds, model parsers (OBJ/STL/PLY/glTF), TGA      (JVM)
@@ -194,8 +194,8 @@ the extension points (new build system, package source, runtime host, template).
 The app does not include a compiler. When you tap Install on the home screen,
 it explains what will be downloaded and asks first; then it downloads clang,
 lld, CMake, Ninja and Make from the [Termux](https://termux.dev) package
-repository into its own storage. Git clone, pull and push talk to the server
-you give. Android's "Files and media" permission is asked only when you open
+repository into its own storage. Git clone, fetch, pull and push talk to the
+server you give. Android's "Files and media" permission is asked only when you open
 or create a project in a folder outside the app, and NativeForge only reads
 the folders you open. There are no ads, analytics or trackers.
 
