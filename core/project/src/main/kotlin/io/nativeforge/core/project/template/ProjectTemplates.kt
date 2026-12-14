@@ -611,6 +611,54 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "ncurses-bitsmith",
+            displayName = "Crypto and encoding bench (Bitsmith)",
+            description = "ncurses: hashes, HMAC, Base64/32, JWT, TOTP codes, UUIDs, passwords, dates and number bases.",
+            details = "A terminal tool for developers in black with lime and violet, every algorithm written from its " +
+                "standard. HASH: MD5, SHA-1, SHA-224/256/384/512, CRC-32, Adler-32 and the SRI string of text, hex " +
+                "bytes or a whole file (@/path, hashed on a worker thread with progress), plus HMAC with a key. " +
+                "CODEC: Base64, Base64url, Base32, hex, C array, URL encoding and code points, and decoding of " +
+                "each. JWT: header and payload as indented JSON, claims as dates, expiry, and the HS256/384/512 " +
+                "signature checked against a secret. TOTP: live 2FA codes from a Base32 secret or an otpauth:// " +
+                "URI (SHA-1/256/512, 6 or 8 digits). GEN: passwords with their entropy, UUID v4 and v7, random " +
+                "keys, and a strength check. TIME: Unix seconds/ms/ns, ISO 8601, RFC 2822, FILETIME. BASE: " +
+                "every base, C integer types, byte order and IEEE 754 fields. TEST: 26 known-answer tests from the " +
+                "RFCs and a speed test. Tap a row to copy it. Split into five C files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = listOf(Language.C),
+            packages = listOf("ncursesw"),
+            sources = {
+                listOf("bitsmith", "ui").associate { "include/$it.h" to TemplateResources.read("ncurses-bitsmith/$it.h") } +
+                    listOf("main", "ui", "crypto", "codec", "tools").associate { "src/$it.c" to TemplateResources.read("ncurses-bitsmith/$it.c") }
+            },
+        ),
+        SimpleTemplate(
+            id = "imgui-strata",
+            displayName = "SQLite workbench (Strata)",
+            description = "Dear ImGui + SQLite: open any .db, browse tables, schema, run SQL with query plans, CSV export.",
+            details = "A database tool for developers in near-black with a teal accent, drawn with Dear ImGui on SDL3 and " +
+                "OpenGL ES 3. Opens any SQLite file from the phone's storage (found by its header, not its name) " +
+                "read-only, or makes a sample shop database to try it on. BROWSE pages through a table or view with " +
+                "a WHERE filter and sorting by any column; tap a row for every value, blobs as a hex dump, and copy it " +
+                "as JSON or an INSERT. SCHEMA lists tables, views, indexes and triggers with columns, keys, foreign " +
+                "keys, STRICT and WITHOUT ROWID. SQL runs scripts on a worker thread (Stop interrupts them) with " +
+                "timings, row counts, the error position, EXPLAIN QUERY PLAN as a tree, history and CSV export. " +
+                "INFO shows page size, journal mode, versions and runs integrity and foreign key checks. Writing needs " +
+                "an explicit \"Allow writes\" that reopens the file read-write. Touch scrolling with flings. Split " +
+                "into six C++ files. Exported apps ask for storage access.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl3", "imgui", "opengles", "sqlite3"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                listOf("strata", "app").associate { "include/$it.h" to TemplateResources.read("imgui-strata/$it.h") } +
+                    listOf("main", "ui", "views", "db", "sample", "platform").associate { "src/$it.cpp" to TemplateResources.read("imgui-strata/$it.cpp") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",
