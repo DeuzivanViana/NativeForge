@@ -61,4 +61,31 @@ class HttpParserTest {
         assertTrue(WebSocket.isValidKey("dGhlIHNhbXBsZSBub25jZQ=="))
         assertTrue(!WebSocket.isValidKey("short"))
     }
+
+    /** Gives one byte per read and moves [time] on by [step] ms per byte, like a client trickling a request. */
+    private class Trickle(raw: String, private val time: LongArray, private val step: Long) : java.io.InputStream() {
+        private val bytes = raw.toByteArray(Charsets.ISO_8859_1)
+        private var position = 0
+        override fun read(): Int = if (position < bytes.size) { time[0] += step; bytes[position++].toInt() and 0xFF } else -1
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            val c = read()
+            if (c < 0) return -1
+            b[off] = c.toByte()
+            return 1
+        }
+    }
+
+    @Test
+    fun `a small body trickled one byte at a time runs into the head deadline`() {
+        val head = "POST /api/pair HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n"
+        val time = LongArray(1)
+        assertFailsWith<java.net.SocketTimeoutException> {
+            HttpParser.read(Trickle(head + "a".repeat(1000), time, step = 100), local, 4096, { 64 * 1024 }, headDeadlineMillis = 20_000, clock = { time[0] })
+        }
+        // The same request at a normal pace is read.
+        time[0] = 0
+        val request = HttpParser.read(Trickle(head + "a".repeat(1000), time, step = 1), local, 4096, { 64 * 1024 }, headDeadlineMillis = 20_000, clock = { time[0] })
+        assertEquals(1000, request!!.body.size)
+    }
 }

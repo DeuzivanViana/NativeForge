@@ -82,8 +82,10 @@ object HttpParser {
      * @param maxBodyBytes the body limit for a request with these (lower-case) headers: the
      *   server allows big bodies only to signed-in browsers, so strangers cannot make it
      *   allocate memory.
-     * @param headDeadlineMillis time allowed for the whole head (and for small bodies) once its
-     *   first byte arrived, so a client trickling one byte at a time cannot hold a connection.
+     * @param headDeadlineMillis time allowed for the whole head, and for a body of at most
+     *   [SMALL_BODY_BYTES] (all a stranger may send), once its first byte arrived, so a client
+     *   trickling one byte at a time cannot hold a connection. Bigger bodies (uploads from a
+     *   signed-in browser over slow Wi-Fi) only have the socket's per-read timeout.
      */
     fun read(
         input: InputStream,
@@ -93,7 +95,8 @@ object HttpParser {
         headDeadlineMillis: Long = Long.MAX_VALUE,
         clock: () -> Long = { System.nanoTime() / 1_000_000 },
     ): HttpRequest? {
-        val head = readHead(input, maxHeaderBytes, headDeadlineMillis, clock) ?: return null
+        val startedAt = LongArray(1)
+        val head = readHead(input, maxHeaderBytes, headDeadlineMillis, clock, startedAt) ?: return null
         val lines = head.split("\r\n")
         val requestLine = lines.first().split(' ')
         if (requestLine.size != 3 || !requestLine[2].startsWith("HTTP/1.")) {
@@ -116,11 +119,15 @@ object HttpParser {
         if (length < 0) throw HttpProtocolException(400, "Bad Content-Length")
         if (length > maxBodyBytes(headers)) throw HttpProtocolException(413, "Request body too large")
         val body = ByteArray(length.toInt())
+        val bodyDeadline = body.size <= SMALL_BODY_BYTES
         var read = 0
         while (read < body.size) {
             val n = input.read(body, read, body.size - read)
             if (n < 0) throw IOException("Connection closed while reading the body")
             read += n
+            if (bodyDeadline && read < body.size && clock() - startedAt[0] > headDeadlineMillis) {
+                throw java.net.SocketTimeoutException("Request body too slow")
+            }
         }
         val target = requestLine[1]
         if (!target.startsWith("/")) throw HttpProtocolException(400, "Only origin-form request targets are accepted")
@@ -148,7 +155,7 @@ object HttpParser {
     }
 
     /** Bytes up to and excluding the blank line, as ISO-8859-1 text. */
-    private fun readHead(input: InputStream, limit: Int, deadlineMillis: Long, clock: () -> Long): String? {
+    private fun readHead(input: InputStream, limit: Int, deadlineMillis: Long, clock: () -> Long, startedAtOut: LongArray): String? {
         val buffer = ByteArrayOutputStream(512)
         var state = 0 // count of "\r\n\r\n" bytes matched so far
         var startedAt = -1L
@@ -159,7 +166,10 @@ object HttpParser {
                 throw IOException("Connection closed inside the request head")
             }
             val now = clock()
-            if (startedAt < 0) startedAt = now
+            if (startedAt < 0) {
+                startedAt = now
+                startedAtOut[0] = now
+            }
             else if (now - startedAt > deadlineMillis) throw java.net.SocketTimeoutException("Request head too slow")
             // Tolerate blank lines before the request line (RFC 9112 section 2.2).
             if (buffer.size() == 0 && (b == '\r'.code || b == '\n'.code)) continue
@@ -177,6 +187,9 @@ object HttpParser {
             }
         }
     }
+
+    /** Bodies up to this size must arrive within the head's deadline (see [read]). */
+    const val SMALL_BODY_BYTES = 64 * 1024
 
     private val METHODS = setOf("GET", "HEAD", "POST", "PUT", "DELETE")
     private val SINGLE_HEADERS = setOf("host", "content-length")
