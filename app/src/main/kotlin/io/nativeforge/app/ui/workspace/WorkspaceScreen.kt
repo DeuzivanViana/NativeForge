@@ -77,6 +77,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.run.ProgramRunner
 import io.nativeforge.core.build.diagnostics.Severity
+import io.nativeforge.core.build.system.CMakeBuildSystem
+import io.nativeforge.core.build.system.CMakeProgram
+import io.nativeforge.core.project.model.BuildSystemKind
+import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
@@ -134,6 +138,7 @@ fun WorkspaceScreen(
     val maxPanelHeight = LocalConfiguration.current.screenHeightDp * 0.7f
     var librariesOpen by rememberSaveable { mutableStateOf(false) }
     var buildSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var runTargetOpen by rememberSaveable { mutableStateOf(false) }
     var dockedExplorer by rememberSaveable { mutableStateOf(true) }
     var replaceMode by rememberSaveable { mutableStateOf(false) }
     var paletteOpen by remember { mutableStateOf(false) }
@@ -174,11 +179,24 @@ fun WorkspaceScreen(
             ProgramRunner.run(context, container, project, artifact)?.let(viewModel::showMessage)
         }
     }
+    val startTests: () -> Unit = {
+        viewModel.buildTests { project, buildDir -> ProgramRunner.runTests(context, container, project, buildDir) }
+    }
     // A cloned, copied or opened project asks once before its build scripts run (ProjectTrust).
-    var trustRequest by remember { mutableStateOf<Boolean?>(null) }
-    val build: (Boolean) -> Unit = { run ->
+    var trustRequest by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val whenTrusted: (() -> Unit) -> Unit = { action ->
         val project = state.project
-        if (project != null && !container.projectTrust.isTrusted(project.root)) trustRequest = run else startBuild(run)
+        if (project != null && !container.projectTrust.isTrusted(project.root)) trustRequest = action else action()
+    }
+    val build: (Boolean) -> Unit = { run -> whenTrusted { startBuild(run) } }
+    val isCMake = state.project?.config?.buildSystem == BuildSystemKind.CMAKE
+    val cmakeOnly = stringResource(R.string.run_target_cmake_only)
+    // Builds every target, then runs CTest in the terminal (CMake projects).
+    val runTests: () -> Unit = {
+        if (!isCMake) viewModel.showMessage(cmakeOnly) else if (state.buildStatus != BuildStatus.RUNNING) whenTrusted(startTests)
+    }
+    val chooseProgram: () -> Unit = {
+        if (!isCMake) viewModel.showMessage(cmakeOnly) else viewModel.refreshConfig { runTargetOpen = true }
     }
     // A pinch zoom in either editor is saved, so Settings and both editors show the same size.
     val saveEditorFontSize: (Float) -> Unit = { size -> container.settings.update { it.withEditorFontSize(size) } }
@@ -199,6 +217,8 @@ fun WorkspaceScreen(
             WorkspaceCommand.BUILD -> if (state.buildStatus != BuildStatus.RUNNING) build(false)
             WorkspaceCommand.RUN -> if (state.buildStatus != BuildStatus.RUNNING) build(true)
             WorkspaceCommand.CANCEL_BUILD -> if (state.buildStatus == BuildStatus.RUNNING) viewModel.cancelBuild()
+            WorkspaceCommand.RUN_TESTS -> runTests()
+            WorkspaceCommand.CHOOSE_PROGRAM -> chooseProgram()
             WorkspaceCommand.FIND -> { replaceMode = false; findOpen = true }
             WorkspaceCommand.REPLACE -> { replaceMode = true; findOpen = true }
             WorkspaceCommand.SEARCH_IN_PROJECT -> projectSearchOpen = true
@@ -238,7 +258,7 @@ fun WorkspaceScreen(
         }
     }
     val dialogOpen = paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
-        librariesOpen || buildSettingsOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
+        librariesOpen || buildSettingsOpen || runTargetOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
         state.gitSheet != null || state.gitSignIn != null
     DisposableEffect(Unit) { onDispose { KeyboardShortcuts.handler = null } }
     KeyboardShortcuts.handler = handler@{ event ->
@@ -334,6 +354,10 @@ fun WorkspaceScreen(
                                 item(if (state.splitOpen) stringResource(R.string.workspace_close_split) else stringResource(R.string.workspace_menu_split)) { viewModel.toggleSplit() }
                                 item(stringResource(R.string.workspace_menu_libraries)) { viewModel.refreshConfig { librariesOpen = true } }
                                 item(stringResource(R.string.workspace_menu_build_settings)) { viewModel.refreshConfig { buildSettingsOpen = true } }
+                                if (isCMake) {
+                                    item(stringResource(R.string.workspace_menu_choose_program)) { chooseProgram() }
+                                    item(stringResource(R.string.workspace_menu_run_tests)) { runTests() }
+                                }
                                 item(stringResource(R.string.workspace_new_file)) { newFileDialog = true }
                                 item(if (state.panelVisible) stringResource(R.string.workspace_menu_hide_output) else stringResource(R.string.workspace_menu_show_output)) { viewModel.togglePanel() }
                                 item(stringResource(R.string.workspace_menu_program_log)) { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }
@@ -432,7 +456,7 @@ fun WorkspaceScreen(
 
     state.hoverText?.let { text -> HoverDialog(text, onDismiss = viewModel::dismissHover) }
 
-    trustRequest?.let { run ->
+    trustRequest?.let { action ->
         val project = state.project
         if (project == null) {
             trustRequest = null
@@ -442,7 +466,7 @@ fun WorkspaceScreen(
                 onTrust = {
                     trustRequest = null
                     container.projectTrust.trust(project.root)
-                    startBuild(run)
+                    action()
                 },
                 onDismiss = { trustRequest = null },
             )
@@ -502,6 +526,27 @@ fun WorkspaceScreen(
     if (buildSettingsOpen) {
         state.project?.let { project ->
             BuildSettingsDialog(project, onSave = viewModel::updateConfig, onDismiss = { buildSettingsOpen = false })
+        }
+    }
+
+    if (runTargetOpen) {
+        state.project?.let { project ->
+            // Read once per opening: the reply changes only when the project is configured again.
+            var loading by remember { mutableStateOf(true) }
+            val programs by produceState<List<CMakeProgram>?>(initialValue = null, project.root) {
+                value = viewModel.cmakePrograms()
+                loading = false
+            }
+            RunTargetDialog(
+                projectName = project.name,
+                programs = programs,
+                loading = loading,
+                current = project.config.runTarget,
+                buildDir = CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG),
+                onPick = viewModel::setRunTarget,
+                onRunTests = runTests,
+                onDismiss = { runTargetOpen = false },
+            )
         }
     }
 

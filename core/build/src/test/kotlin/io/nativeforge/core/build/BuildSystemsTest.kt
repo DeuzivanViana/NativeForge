@@ -18,6 +18,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class BuildSystemsTest {
@@ -326,5 +327,53 @@ class BuildSystemsTest {
         val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain))
         assertEquals("third", plan.artifact.file.name)
         assertEquals(project.buildDirectory(io.nativeforge.core.project.model.BuildType.DEBUG), plan.artifactSearchRoot)
+    }
+
+    @Test
+    fun `cmake also builds the program chosen to run`() {
+        val project = project(
+            ProjectConfig(name = "both", buildSystem = BuildSystemKind.CMAKE, cmakeTarget = "app", runTarget = "app_tests"),
+            "CMakeLists.txt" to "project(both)",
+        )
+        val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain))
+        val build = plan.steps[1].process.command
+        assertEquals(listOf("--target", "app", "app_tests"), build.subList(build.indexOf("--target"), build.indexOf("--target") + 3))
+        assertTrue(File(plan.artifactSearchRoot, ".cmake/api/v1/query/client-nativeforge/codemodel-v2").isFile)
+        assertTrue(plan.resolveArtifact != null)
+    }
+
+    @Test
+    fun `cmake with all targets builds everything and needs no program`() {
+        val project = project(
+            ProjectConfig(name = "alltests", buildSystem = BuildSystemKind.CMAKE, cmakeTarget = "app", runTarget = "app"),
+            "CMakeLists.txt" to "project(alltests)",
+        )
+        val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain, allTargets = true))
+        assertTrue("--target" !in plan.steps[1].process.command)
+        assertFalse(plan.requiresArtifact)
+    }
+
+    @Test
+    fun `an explicit program file wins over the cmake targets`() {
+        val project = project(
+            ProjectConfig(name = "explicit", buildSystem = BuildSystemKind.CMAKE, runTarget = "app", artifactPath = "out/prog"),
+            "CMakeLists.txt" to "project(explicit)",
+        )
+        val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain))
+        assertEquals(File(project.root, "out/prog"), plan.artifact.file)
+        assertEquals(null, plan.resolveArtifact)
+    }
+
+    @Test
+    fun `ctest runs the tests of the cmake build folder`() {
+        val project = project(ProjectConfig(name = "ct", buildSystem = BuildSystemKind.CMAKE), "CMakeLists.txt" to "project(ct)")
+        val buildDir = CMakeBuildSystem.buildDirectory(project, io.nativeforge.core.project.model.BuildType.DEBUG)
+        assertEquals(project.buildDirectory(io.nativeforge.core.project.model.BuildType.DEBUG), buildDir)
+        assertEquals(
+            listOf(toolchain.ctest.path, "--test-dir", buildDir.path, "--output-on-failure", "--parallel", toolchain.parallelJobs.toString()),
+            CMakeBuildSystem.testCommand(toolchain, buildDir),
+        )
+        val makefiles = project.copy(config = project.config.copy(cmakeGenerator = CMakeGenerator.MAKEFILES))
+        assertEquals("debug-makefiles", CMakeBuildSystem.buildDirectory(makefiles, io.nativeforge.core.project.model.BuildType.DEBUG).name)
     }
 }

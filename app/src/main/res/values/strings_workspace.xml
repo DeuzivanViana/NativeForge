@@ -82,6 +82,8 @@
     <string name="workspace_menu_split">Split editor</string>
     <string name="workspace_menu_libraries">Libraries…</string>
     <string name="workspace_menu_build_settings">Build settings…</string>
+    <string name="workspace_menu_choose_program">Choose program to run…</string>
+    <string name="workspace_menu_run_tests">Run tests (CTest)</string>
     <string name="workspace_new_file">New file</string>
     <string name="workspace_menu_hide_output">Hide output panel</string>
     <string name="workspace_menu_show_output">Show output panel</string>
@@ -182,6 +184,9 @@
     <string name="build_settings_cmake_generator">CMake generator</string>
     <string name="build_settings_target">Target</string>
     <string name="build_settings_all_targets">all targets</string>
+    <string name="build_settings_run_target">Program to run (target)</string>
+    <string name="build_settings_run_target_placeholder">the build target\'s program</string>
+    <string name="build_settings_run_target_hint">A CMake target, built along with the one above (for example the unit tests). The menu\'s \"Choose program to run\" lists them.</string>
     <string name="build_settings_default_target">default target</string>
     <string name="build_settings_source_folder">Source folder</string>
     <string name="build_settings_source_folder_placeholder">. (project root)</string>
@@ -371,4 +376,20 @@
     <string name="git_tag_created">Created tag %1$s</string>
     <string name="git_deleting_tag">Deleting tag…</string>
     <string name="git_tag_deleted">Deleted tag %1$s</string>
+
+    <!-- Choose program to run (CMake projects) -->
+    <string name="run_target_title">Program to run</string>
+    <string name="run_target_automatic">Automatic</string>
+    <string name="run_target_automatic_hint">The build target\'s program; else the only program, or the one that is not a test</string>
+    <string name="run_target_loading">Reading the project\'s programs…</string>
+    <string name="run_target_not_configured">Build the project once: CMake lists its programs when it configures.</string>
+    <string name="run_target_none">CMake reported no executables or shared libraries.</string>
+    <string name="run_target_missing">\"%1$s\" is no longer a program of this project. Pick another one.</string>
+    <string name="run_target_shared_library">shared library</string>
+    <string name="run_target_test">test</string>
+    <string name="run_target_run_tests">Run tests</string>
+    <string name="run_target_saved">Build and run now starts %1$s</string>
+    <string name="run_target_saved_automatic">Build and run picks the program automatically</string>
+    <string name="run_target_cmake_only">Only CMake projects have several programs and CTest tests.</string>
+    <string name="run_tests_title">Tests · %1$s</string>
 </resources>
