@@ -9,7 +9,7 @@ class AppPermissionTest {
 
     @Test
     fun `toggle adds and removes every name of a group`() {
-        val custom = "android.permission.BLUETOOTH_CONNECT"
+        val custom = "android.permission.READ_CONTACTS"
         val on = AppPermission.toggle(listOf(custom), AppPermission.INTERNET, enabled = true)
         assertEquals(listOf(custom, "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"), on)
         assertTrue(AppPermission.INTERNET.isIn(on))
@@ -22,8 +22,23 @@ class AppPermissionTest {
 
     @Test
     fun `custom lists names no group covers`() {
-        val current = listOf("android.permission.CAMERA", "android.permission.BLUETOOTH_CONNECT", "android.permission.NFC")
-        assertEquals(listOf("android.permission.BLUETOOTH_CONNECT"), AppPermission.custom(current))
+        val current = listOf("android.permission.CAMERA", "android.permission.READ_CONTACTS", "android.permission.NFC")
+        assertEquals(listOf("android.permission.READ_CONTACTS"), AppPermission.custom(current))
+    }
+
+    @Test
+    fun `bluetooth group has the legacy and the Android 12 permissions and is asked at start`() {
+        assertEquals(
+            listOf(
+                "android.permission.BLUETOOTH",
+                "android.permission.BLUETOOTH_ADMIN",
+                "android.permission.BLUETOOTH_SCAN",
+                "android.permission.BLUETOOTH_CONNECT",
+            ),
+            AppPermission.BLUETOOTH.androidNames,
+        )
+        assertTrue(AppPermission.BLUETOOTH.runtime)
+        assertEquals(emptyList(), AppPermission.custom(AppPermission.BLUETOOTH.androidNames))
     }
 
     @Test

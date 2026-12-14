@@ -135,6 +135,17 @@ enum class AppPermission(
     SENSORS("Fast motion sensors", "Accelerometer and gyroscope above 200 Hz (Android 12+)", listOf("android.permission.HIGH_SAMPLING_RATE_SENSORS")),
     WAKE_LOCK("Wake lock", "Keep the CPU running while the screen is off", listOf("android.permission.WAKE_LOCK")),
     NFC("NFC", "Read NFC tags and contactless cards", listOf("android.permission.NFC")),
+    BLUETOOTH(
+        "Bluetooth",
+        "Scan for and connect to nearby Bluetooth devices (scanning also needs Location)",
+        listOf(
+            "android.permission.BLUETOOTH",
+            "android.permission.BLUETOOTH_ADMIN",
+            "android.permission.BLUETOOTH_SCAN",
+            "android.permission.BLUETOOTH_CONNECT",
+        ),
+        runtime = true,
+    ),
     STORAGE(
         "Shared storage",
         "Read and write files in Documents, Download and other shared folders (needed up to Android 10)",

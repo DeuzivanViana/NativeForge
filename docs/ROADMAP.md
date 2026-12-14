@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+* New example **Bluetooth scanner (Halo)** (C++, raylib, NativeActivity): lists nearby BLE
+  and Classic devices with smoothed RSSI, estimated distance, address type and vendor; a
+  proximity radar; a page per device with the RSSI chart, advertising interval, PHYs, the
+  advertisement field by field, decoded payloads (iBeacon, AltBeacon, Eddystone, Apple
+  Continuity and Find My, Swift Pair, Fast Pair, Ruuvi, BTHome, trackers) and raw AD
+  structures; GATT inspection that only reads; controller features and a CSV export. A demo
+  mode simulates devices. Programs reach Android's scanner through the new host helper
+  `BluetoothScanner` (feature/runner), and exports get a **Bluetooth** permission switch.
+  The IDE now declares the Bluetooth and location permissions; location is only asked for
+  when a program starts scanning.
 * **Readable suggestions on every editor theme.** On nine dark themes (Dark+, GitHub Dark,
   Monokai, Solarized Dark, Vesper, Vitesse...) the highlighted suggestion was white text on a
   light grey row. The completion list, its highlighted row, the error tooltip and the text

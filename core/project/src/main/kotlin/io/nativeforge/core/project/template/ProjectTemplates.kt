@@ -534,6 +534,48 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "raylib-bluetooth",
+            displayName = "Bluetooth scanner (Halo)",
+            description = "raylib + JNI: nearby BLE and Classic devices with decoded advertisements, radar and GATT, modern look.",
+            details = "A Bluetooth inspector for people who know the protocol, in graphite and electric blue. DEVICES lists " +
+                "every BLE and Classic device in range with smoothed RSSI, a trend line, estimated distance, address type " +
+                "(public, random static, resolvable or non-resolvable private), vendor and what the advertisement says it " +
+                "is; filters for beacons and trackers. RADAR places them by distance. A device's page has the RSSI chart " +
+                "with min, max, mean and deviation, the observed advertising interval, PHYs, legacy or extended PDUs, TX " +
+                "power, the advertisement field by field (flags, named service UUIDs, appearance, Class of Device), decoded " +
+                "payloads (iBeacon, AltBeacon, Eddystone UID/URL/TLM/EID, Apple Continuity and Find My, Microsoft Swift " +
+                "Pair and CDP, Google Fast Pair and Find Hub, Ruuvi, BTHome, ATC thermometers, Tile and SmartTag) and the " +
+                "raw AD structures in hex. GATT connects on request, lists services and characteristics and reads the " +
+                "public values, without writing. ADAPTER shows what the phone's controller supports (2M and Coded PHY, " +
+                "extended advertising, LE Audio) and live statistics, and copies a CSV. DEMO simulates devices. Split into " +
+                "eleven C++ files. Exported apps get the Bluetooth and Location permissions.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            exportPermissions = AppPermission.BLUETOOTH.androidNames + AppPermission.LOCATION.androidNames,
+            // Listed one by one: .github/scripts/compile-examples.py finds the files by these literals.
+            sources = {
+                mapOf(
+                    "include/halo.h" to TemplateResources.read("raylib-bluetooth/halo.h"),
+                    "include/ui.h" to TemplateResources.read("raylib-bluetooth/ui.h"),
+                    "include/app.h" to TemplateResources.read("raylib-bluetooth/app.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-bluetooth/main.cpp"),
+                    "src/screens.cpp" to TemplateResources.read("raylib-bluetooth/screens.cpp"),
+                    "src/detail.cpp" to TemplateResources.read("raylib-bluetooth/detail.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-bluetooth/ui.cpp"),
+                    "src/adv.cpp" to TemplateResources.read("raylib-bluetooth/adv.cpp"),
+                    "src/names.cpp" to TemplateResources.read("raylib-bluetooth/names.cpp"),
+                    "src/oui.cpp" to TemplateResources.read("raylib-bluetooth/oui.cpp"),
+                    "src/devices.cpp" to TemplateResources.read("raylib-bluetooth/devices.cpp"),
+                    "src/gatt.cpp" to TemplateResources.read("raylib-bluetooth/gatt.cpp"),
+                    "src/platform.cpp" to TemplateResources.read("raylib-bluetooth/platform.cpp"),
+                    "src/demo.cpp" to TemplateResources.read("raylib-bluetooth/demo.cpp"),
+                )
+            },
+        ),
+        SimpleTemplate(
             id = "sdl3-documents",
             displayName = "Save text to Documents",
             description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",
