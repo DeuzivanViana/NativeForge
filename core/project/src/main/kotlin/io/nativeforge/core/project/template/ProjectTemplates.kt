@@ -653,6 +653,131 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "ncurses-bitsmith",
+            displayName = "Crypto and encoding bench (Bitsmith)",
+            description = "ncurses: hashes, HMAC, Base64/32, JWT, TOTP codes, UUIDs, passwords, dates and number bases.",
+            details = "A terminal tool for developers in black with lime and violet, every algorithm written from its " +
+                "standard. HASH: MD5, SHA-1, SHA-224/256/384/512, CRC-32, Adler-32 and the SRI string of text, hex " +
+                "bytes or a whole file (@/path, hashed on a worker thread with progress), plus HMAC with a key. " +
+                "CODEC: Base64, Base64url, Base32, hex, C array, URL encoding and code points, and decoding of " +
+                "each. JWT: header and payload as indented JSON, claims as dates, expiry, and the HS256/384/512 " +
+                "signature checked against a secret. TOTP: live 2FA codes from a Base32 secret or an otpauth:// " +
+                "URI (SHA-1/256/512, 6 or 8 digits). GEN: passwords with their entropy, UUID v4 and v7, random " +
+                "keys, and a strength check. TIME: Unix seconds/ms/ns, ISO 8601, RFC 2822, FILETIME. BASE: " +
+                "every base, C integer types, byte order and IEEE 754 fields. TEST: 26 known-answer tests from the " +
+                "RFCs and a speed test. Tap a row to copy it. Split into five C files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = listOf(Language.C),
+            packages = listOf("ncursesw"),
+            sources = {
+                listOf("bitsmith", "ui").associate { "include/$it.h" to TemplateResources.read("ncurses-bitsmith/$it.h") } +
+                    listOf("main", "ui", "crypto", "codec", "tools").associate { "src/$it.c" to TemplateResources.read("ncurses-bitsmith/$it.c") }
+            },
+        ),
+        SimpleTemplate(
+            id = "imgui-strata",
+            displayName = "SQLite workbench (Strata)",
+            description = "Dear ImGui + SQLite: open any .db, browse tables, schema, run SQL with query plans, CSV export.",
+            details = "A database tool for developers in near-black with a teal accent, drawn with Dear ImGui on SDL3 and " +
+                "OpenGL ES 3. Opens any SQLite file from the phone's storage (found by its header, not its name) " +
+                "read-only, or makes a sample shop database to try it on. BROWSE pages through a table or view with " +
+                "a WHERE filter and sorting by any column; tap a row for every value, blobs as a hex dump, and copy it " +
+                "as JSON or an INSERT. SCHEMA lists tables, views, indexes and triggers with columns, keys, foreign " +
+                "keys, STRICT and WITHOUT ROWID. SQL runs scripts on a worker thread (Stop interrupts them) with " +
+                "timings, row counts, the error position, EXPLAIN QUERY PLAN as a tree, history and CSV export. " +
+                "INFO shows page size, journal mode, versions and runs integrity and foreign key checks. Writing needs " +
+                "an explicit \"Allow writes\" that reopens the file read-write. Touch scrolling with flings. Split " +
+                "into six C++ files. Exported apps ask for storage access.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl3", "imgui", "opengles", "sqlite3"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                listOf("strata", "app").associate { "include/$it.h" to TemplateResources.read("imgui-strata/$it.h") } +
+                    listOf("main", "ui", "views", "db", "sample", "platform").associate { "src/$it.cpp" to TemplateResources.read("imgui-strata/$it.cpp") }
+            },
+        ),
+        SimpleTemplate(
+            id = "sdl3-spacemap",
+            displayName = "Disk space map (Spacemap)",
+            description = "SDL3 + SDL_ttf: scan storage, see it as a treemap, find the largest files and duplicates, free space.",
+            details = "A storage analyzer in C, drawn with SDL3's renderer and the phone's fonts. Pick the whole storage, " +
+                "DCIM, Download or another folder and a worker thread measures it with lstat (symbolic links are " +
+                "never followed and other file systems are not entered) while the screen counts files and bytes. " +
+                "The map is a squarified treemap coloured by kind (images, video, audio, documents, archives, apps, " +
+                "code, databases) with folders nested two levels deep: tap a tile to select it, tap again to open, " +
+                "Back goes up, and breadcrumbs jump to any folder above. Panels list the contents with their share, " +
+                "the 200 largest files, the space per kind, and duplicates (same size, same first 64 KiB, then byte " +
+                "for byte) with the space they waste. Deleting needs the button held for two seconds. Landscape puts " +
+                "the panel beside the map. Split into six C files. Exported apps ask for storage access.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "sdl3-ttf"),
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                mapOf("include/spacemap.h" to TemplateResources.read("sdl3-spacemap/spacemap.h")) +
+                    listOf("main", "ui", "scan", "treemap", "dupes", "platform").associate { "src/$it.c" to TemplateResources.read("sdl3-spacemap/$it.c") }
+            },
+        ),
+        SimpleTemplate(
+            id = "raylib-seismo",
+            displayName = "Sensor lab (Seismo)",
+            description = "raylib + NDK sensors: every sensor's specs, oscilloscope, FFT, jitter stats, CSV, level, compass.",
+            details = "A measuring tool for the phone's sensors in an oscilloscope style, drawn with raylib. SENSORS " +
+                "lists every sensor with its vendor, maximum rate, resolution, FIFO size and reporting mode. SCOPE " +
+                "draws the chosen sensor's channels and their magnitude live (1 to 10 s, 5 Hz up to the sensor's " +
+                "maximum), with hold and CSV recording to the app's folder, then sharing. FFT shows the spectrum " +
+                "(Hann window, resampled to a uniform rate) and the peak frequency in Hz and rpm: put the phone on a " +
+                "washing machine or a fan. STATS gives mean, standard deviation, min, max and RMS per channel, and the " +
+                "real sampling rate, jitter and a histogram of intervals. LEVEL is a bubble level with zeroing and an " +
+                "edge mode; COMPASS a tilt-compensated compass with field strength and dip. The sensors run on their " +
+                "own thread with an ALooper and stop in the background. Split into five C++ files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            // Exported apps target Android 12+, where sensors above 200 Hz need this permission.
+            exportPermissions = AppPermission.SENSORS.androidNames,
+            sources = {
+                // Literal paths: .github/scripts/compile-examples.py reads them to build NativeActivity examples.
+                mapOf(
+                    "include/seismo.h" to TemplateResources.read("raylib-seismo/seismo.h"),
+                    "src/main.cpp" to TemplateResources.read("raylib-seismo/main.cpp"),
+                    "src/sensors.cpp" to TemplateResources.read("raylib-seismo/sensors.cpp"),
+                    "src/dsp.cpp" to TemplateResources.read("raylib-seismo/dsp.cpp"),
+                    "src/ui.cpp" to TemplateResources.read("raylib-seismo/ui.cpp"),
+                    "src/views.cpp" to TemplateResources.read("raylib-seismo/views.cpp"),
+                )
+            },
+        ),
+        SimpleTemplate(
+            id = "lvgl-tracer",
+            displayName = "Network diagnostics (Tracer)",
+            description = "LVGL: DNS lookups, ping with a chart, traceroute, port scan, TLS certificates, HTTP headers, whois.",
+            details = "A network toolbox in the style of dig, ping and traceroute, written in C with LVGL. DNS sends its " +
+                "own queries (A, AAAA, MX, TXT, NS, SOA, CAA, SRV, PTR, DS and more) to a chosen resolver over UDP with " +
+                "EDNS, falls back to TCP when the answer is truncated, and prints the sections like dig. Ping uses " +
+                "unprivileged ICMP sockets and draws the round-trip times on a chart. Trace shows each router on the " +
+                "way, with names. Ports checks TCP services in parallel. TLS shows the protocol, cipher and the whole " +
+                "certificate chain with expiry dates; HTTP shows redirects, headers and missing security headers; " +
+                "whois follows the registry referrals. The tools run on their own thread, the log can be copied, and " +
+                "the settings are saved. Split into five C files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL2,
+            languages = listOf(Language.C),
+            packages = listOf("sdl2", "lvgl"),
+            exportPermissions = AppPermission.INTERNET.androidNames,
+            sources = {
+                mapOf("include/tracer.h" to TemplateResources.read("lvgl-tracer/tracer.h")) +
+                    listOf("main", "ui", "dns", "probe", "java").associate { "src/$it.c" to TemplateResources.read("lvgl-tracer/$it.c") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",

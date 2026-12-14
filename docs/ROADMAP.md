@@ -12,6 +12,23 @@
   `BluetoothScanner` (feature/runner), and exports get a **Bluetooth** permission switch.
   The IDE now declares the Bluetooth and location permissions; location is only asked for
   when a program starts scanning.
+* **Five new developer tool examples** in New project, each split into several files:
+  * **Crypto and encoding bench (Bitsmith)** (C, ncurses, terminal): hashes, HMAC, Base64/32,
+    JWT with signature checks, TOTP codes, UUIDs, passwords, dates and number bases, every
+    algorithm written from its standard, with 26 known-answer tests from the RFCs built in.
+  * **SQLite workbench (Strata)** (C++, Dear ImGui + SQLite on SDL3): opens any `.db`
+    read-only (writes need an explicit switch), browses tables and the schema, and runs SQL
+    off the UI thread with query plans and CSV export.
+  * **Disk space map (Spacemap)** (C, SDL3 + SDL3_ttf): scans storage on a thread without
+    following links, shows it as a treemap with the largest files, file types and byte-for-byte
+    duplicates, and deletes only after a two-second press.
+  * **Sensor lab (Seismo)** (C++, raylib, NativeActivity): every sensor's specifications, an
+    oscilloscope with CSV recording, FFT with the peak frequency, sampling jitter statistics,
+    a bubble level and a tilt-compensated compass; sensors stop in the background.
+  * **Network diagnostics (Tracer)** (C, LVGL): dig-style DNS with its own query builder and
+    parser (EDNS, TCP fallback), ping with a round-trip chart and traceroute on unprivileged
+    ICMP sockets, parallel TCP port checks, TLS certificate chains and HTTP headers through JNI,
+    and whois with registry referrals.
 * **Complete git workflow on the phone.** The Changes tab now shows the branch with how far
   it is ahead of or behind its remote, has Pull and Push buttons and a menu with Fetch,
   Branches, History, Stashes, Remotes, Tags, Undo last commit and Sign in. Branches can be
