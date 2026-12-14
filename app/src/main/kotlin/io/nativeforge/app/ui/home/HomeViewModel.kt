@@ -15,6 +15,7 @@ import io.nativeforge.core.usecases.ProjectPackages
 import io.nativeforge.core.vcs.GitClient
 import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.packages.model.InstallProgress
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
@@ -349,29 +350,38 @@ class HomeViewModel(
     }
 
     private suspend fun collectToolchainInstall() {
-        var total = 0
-        var installed = 0
+        var progress = InstallProgress()
+        // The message of the last step, kept while download progress updates the byte count.
+        var step = ""
         packageManager.install(ClangToolchain.REQUIRED_PACKAGES + ShellSetup.ESSENTIAL_PACKAGES).collect { event ->
-            // Several archives download at once, so progress counts installed packages.
-            val progress = if (total > 0) installed.toFloat() / total else null
+            progress = progress.after(event)
+            val total = progress.packages
             val status = when (event) {
                 is InstallEvent.Preparing -> ToolchainStatus.Installing(event.message, null)
                 is InstallEvent.Resolved -> {
-                    total = event.packages.size
-                    ToolchainStatus.Installing(strings.plural(R.plurals.toolchain_installing_packages, total, total), 0f)
+                    step = strings.plural(R.plurals.toolchain_installing_packages, total, total)
+                    ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
                 }
-                is InstallEvent.Downloading -> null
-                is InstallEvent.Extracting -> ToolchainStatus.Installing(strings.get(R.string.toolchain_installing_package, event.pkg.name, installed + 1, total), progress)
-                is InstallEvent.Installed -> {
-                    installed++
-                    null
+                is InstallEvent.Downloading -> ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
+                is InstallEvent.Extracting -> {
+                    step = strings.get(R.string.toolchain_installing_package, event.pkg.name, progress.installed + 1, total)
+                    ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
                 }
+                is InstallEvent.Installed -> ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
                 is InstallEvent.Failed -> ToolchainStatus.Failed(event.error.message)
                 InstallEvent.Completed -> null
             }
-            if (status != null) _state.update { it.copy(toolchain = status) }
+            // Progress arrives often while downloading: skip updates that change nothing on screen.
+            if (status != null && status != _state.value.toolchain) _state.update { it.copy(toolchain = status) }
             if (event == InstallEvent.Completed) refresh()
         }
+    }
+
+    /** [step] with "12 MB of 140 MB" under it while archives are still downloading. */
+    private fun withBytes(step: String, progress: InstallProgress): String {
+        if (progress.totalBytes <= 0 || progress.downloadedBytes >= progress.totalBytes) return step
+        val bytes = strings.get(R.string.toolchain_downloaded, strings.fileSize(progress.downloadedBytes), strings.fileSize(progress.totalBytes))
+        return "$step\n$bytes"
     }
 
     fun showMessage(text: String) = _state.update { it.copy(message = text) }

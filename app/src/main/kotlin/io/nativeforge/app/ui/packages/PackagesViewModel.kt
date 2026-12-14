@@ -86,6 +86,10 @@ class PackagesViewModel(private val manager: PackageManager, private val strings
                 val status = when (event) {
                     is InstallEvent.Preparing -> event.message
                     is InstallEvent.Resolved -> strings.get(R.string.packages_installing, event.packages.joinToString { it.name })
+                    // Only archives that report a size; small ones finish before it matters.
+                    is InstallEvent.Downloading -> event.totalBytes?.takeIf { it > 0 && event.bytesRead in 1 until it }?.let { total ->
+                        strings.get(R.string.packages_downloading, event.pkg.name, strings.fileSize(event.bytesRead), strings.fileSize(total))
+                    }
                     is InstallEvent.Extracting -> strings.get(R.string.packages_extracting, event.pkg.name)
                     is InstallEvent.Failed -> event.error.message
                     InstallEvent.Completed -> strings.get(R.string.packages_installed, name)
