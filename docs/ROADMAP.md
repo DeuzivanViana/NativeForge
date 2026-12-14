@@ -7,6 +7,17 @@
   SD card. It shows the project's icon and colour, or an image picked in the project's new
   "Home screen widget…" menu, which can also place it on the home screen. Missing projects show
   "Not found"; untrusted projects and failed builds offer to open the IDE.
+* **Export icon preview matches the app.** The Export screen showed a blue `<>` as the default
+  icon while exported apps got a coloured `</>`. The default is now a plain, generic icon (four
+  grey tiles on black), and the preview draws the exact foreground layer the export writes (the
+  template's own one, or the chosen image as the export scales it), cropped like a round launcher.
+  "Choose image" also works again: every picked image was refused as "not an image", and an
+  existing `icon.png` was silently replaced by the default in exported apps.
+* **50 themes.** 18 new app themes, each with its editor theme: Material, Material Ocean,
+  Material Darker, Gruvbox Soft, GitHub High Contrast, Dracula Soft, Houston, Andromeda and
+  LaserWave (dark); One Light, Light+, Catppuccin Latte, Rosé Pine Dawn, Gruvbox Light,
+  Everforest Light, Vitesse Light, Night Owl Light and Material Lighter (light). There are now
+  39 dark and 11 light themes, all checked for readable text and completion popups.
 * New example **Bluetooth scanner (Halo)** (C++, raylib, NativeActivity): lists nearby BLE
   and Classic devices with smoothed RSSI, estimated distance, address type and vendor; a
   proximity radar; a page per device with the RSSI chart, advertising interval, PHYs, the

@@ -36,7 +36,7 @@
     <string name="export_version_code">Version code</string>
     <string name="export_version_code_hint">Raise it for every update</string>
     <string name="export_section_icon">Icon</string>
-    <string name="export_icon_default">Default NativeForge icon</string>
+    <string name="export_icon_default">Default icon (generic)</string>
     <string name="export_icon_custom">Custom: %1$s</string>
     <string name="export_choose_image">Choose image</string>
     <string name="export_use_default">Use default</string>
@@ -67,7 +67,6 @@
     <string name="export_back_up">Back up…</string>
     <string name="export_forget_password">Forget password</string>
     <string name="export_app_icon">App icon</string>
-    <string name="export_default_icon">Default icon</string>
     <string name="export_share_file">Share %1$s</string>
     <string name="export_section_permissions">Permissions</string>
     <string name="export_permission_runtime">%1$s. Asked when the app starts.</string>

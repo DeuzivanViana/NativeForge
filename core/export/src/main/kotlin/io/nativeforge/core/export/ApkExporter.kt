@@ -329,6 +329,25 @@ class ApkExporter(
         /** File name of the launcher icon foreground in the runtime template (`res/drawable-nodpi`). */
         const val ICON_FOREGROUND = "nf_app_icon.png"
 
+        /** Larger than any launcher foreground; guards the preview against a damaged entry. */
+        private const val MAX_ICON_BYTES = 4L * 1024 * 1024
+
+        /**
+         * The launcher icon foreground that an export without a custom icon keeps: the same
+         * entry [export] would replace, read from [template]. The Export screen previews these
+         * bytes, so the preview cannot drift from the exported app. Null when the template has
+         * no such entry or cannot be read.
+         */
+        fun defaultIconForeground(template: File): ByteArray? = runCatching {
+            ZipFile(template).use { zip ->
+                val entry = zip.entries().asSequence().firstOrNull { !it.isDirectory && it.name.endsWith("/$ICON_FOREGROUND") }
+                    ?: return@use null
+                if (entry.size > MAX_ICON_BYTES) return@use null
+                zip.getInputStream(entry).use { it.readNBytes(MAX_ICON_BYTES.toInt() + 1) }
+                    .takeIf { it.size <= MAX_ICON_BYTES }
+            }
+        }.getOrNull()
+
         /** Project assets land in `assets/assets/` (see [LaunchSpec.BUNDLED_ASSETS_DIR]). */
         const val BUNDLED_ASSETS_DIR = LaunchSpec.BUNDLED_ASSETS_DIR
 

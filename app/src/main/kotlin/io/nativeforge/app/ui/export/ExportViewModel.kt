@@ -61,8 +61,11 @@ data class ExportUiState(
     val arguments: String = "",
     /** Files in the project's assets/ folder. */
     val assetCount: Int = 0,
-    /** Changes whenever the icon file changes, so previews reload. */
-    val iconVersion: Int = 0,
+    /**
+     * The launcher icon's foreground layer exactly as the export writes it (432 px, the
+     * template's own default when the project has no usable custom icon), or null while loading.
+     */
+    val iconLayer: ByteArray? = null,
     val problems: List<String> = emptyList(),
     val status: ExportStatus = ExportStatus.Idle,
     /** Keystores saved in the IDE. */
@@ -123,6 +126,7 @@ class ExportViewModel(
     private val _state = MutableStateFlow(ExportUiState(abi = runtime.abi.androidName))
     val state: StateFlow<ExportUiState> = _state.asStateFlow()
     private var saveJob: Job? = null
+    private var iconJob: Job? = null
 
     init {
         viewModelScope.launch { keys.keystores.collect { list -> _state.update { it.copy(keystores = list) } } }
@@ -137,13 +141,16 @@ class ExportViewModel(
                     assetCount = assets,
                 )
             }
+            refreshIconPreview()
         }
     }
 
     fun update(transform: (ExportSettings) -> ExportSettings) {
-        val settings = _state.value.settings?.let(transform) ?: return
+        val previous = _state.value.settings ?: return
+        val settings = transform(previous)
         _state.update { it.copy(settings = settings, problems = ExportValidator.validate(settings)) }
         scheduleSave()
+        if (settings.iconPath != previous.iconPath || settings.iconFill != previous.iconFill) refreshIconPreview()
     }
 
     fun setArguments(text: String) {
@@ -169,7 +176,8 @@ class ExportViewModel(
             }
             if (saved.isSuccess) {
                 update { it.copy(iconPath = ICON_FILE) }
-                _state.update { it.copy(iconVersion = it.iconVersion + 1) }
+                // The path may not change (a second image replaces icon.png), so redraw anyway.
+                refreshIconPreview()
             } else {
                 _state.update { it.copy(status = ExportStatus.Failed(strings.get(R.string.export_icon_failed, saved.exceptionOrNull()?.message))) }
             }
@@ -179,11 +187,30 @@ class ExportViewModel(
     fun clearIcon() = update { it.copy(iconPath = null) }
 
     /** The icon file, when the project has a custom one. */
-    fun iconFile(): File? {
+    private fun iconFile(): File? {
         val project = _state.value.project ?: return null
         return _state.value.settings?.iconPath
             ?.let { io.nativeforge.core.common.SafeFiles.resolveInside(project.root, it) }
             ?.takeIf { it.isFile && !io.nativeforge.core.common.SafeFiles.isSymlink(it) }
+    }
+
+    /**
+     * Redraws [ExportUiState.iconLayer] the same way an export picks the icon: the custom
+     * image made into a foreground layer, or, when there is none or it cannot be decoded,
+     * the runtime template's own foreground (the export then leaves that entry unchanged).
+     */
+    private fun refreshIconPreview() {
+        val fill = _state.value.settings?.iconFill ?: return
+        iconJob?.cancel()
+        iconJob = viewModelScope.launch {
+            val layer = withContext(dispatchers.io) {
+                runCatching { iconFile()?.let { iconForeground(it, fill) } }
+                    .onFailure { logger.warn(TAG, "Icon preview failed", it) }
+                    .getOrNull()
+                    ?: runCatching { ApkExporter.defaultIconForeground(runtime.templateApk()) }.getOrNull()
+            }
+            _state.update { it.copy(iconLayer = layer) }
+        }
     }
 
     /**
@@ -481,7 +508,8 @@ class ExportViewModel(
      */
     private fun decodeSampled(open: () -> InputStream?, minSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        // Bounds-only decoding always returns null; the sizes land in [bounds].
+        (open() ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= minSide) sample *= 2
