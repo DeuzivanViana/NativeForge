@@ -7,7 +7,7 @@ programs full screen (OpenGL ES, Vulkan, raylib, SFML, SDL2, SDL3, Dear ImGui, L
 as a standalone APK with its own name, package id and version. It works with a
 touch screen or with a physical keyboard and mouse, using VS Code shortcuts.
 
-> Status: **0.15.3**. See [docs/ROADMAP.md](docs/ROADMAP.md) for what works today
+> Status: **0.16.0**. See [docs/ROADMAP.md](docs/ROADMAP.md) for what works today
 > and what comes next, and [docs/FDROID.md](docs/FDROID.md) for the F-Droid status.
 
 <p align="center"><img src="docs/icon.png" width="96" alt="NativeForge icon"></p>
@@ -64,9 +64,11 @@ example projects in New project, split into a few files.
   <img src="docs/screenshots/voxel-sandbox-peak.png" width="49%" alt="Voxel sandbox example: flying over a forest towards a snowy peak">
 </p>
 
-### More examples running on a phone
+### More examples
 
-More of the example projects in New project, built and run on the phone (Halo in its demo mode).
+More of the example projects in New project. The first five were built and run on a phone (Halo
+in its demo mode); Strata, Spacemap and Seismo were captured at phone size from their desktop
+builds, with sample data (Seismo simulates its sensors on a computer).
 
 <table>
   <tr>
@@ -83,17 +85,21 @@ More of the example projects in New project, built and run on the phone (Halo in
   </tr>
   <tr>
     <td align="center" width="25%"><img src="docs/screenshots/example-raylib-bluetooth.jpg" width="180" alt="Halo example: list of nearby Bluetooth devices with signal strength, distance, address type and decoded tags"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/example-imgui-strata.jpg" width="180" alt="Strata example: an SQL query over the sample shop database and its result grid"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/example-sdl3-spacemap.jpg" width="180" alt="Spacemap example: treemap of the storage with a selected file and the folders by size"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/example-raylib-seismo.jpg" width="180" alt="Seismo example: oscilloscope of the accelerometer's three axes"></td>
   </tr>
   <tr>
     <td align="center" valign="top"><b>Halo</b><br>raylib + JNI: nearby Bluetooth devices, decoded</td>
+    <td align="center" valign="top"><b>Strata</b><br>Dear ImGui: SQLite workbench with query plans</td>
+    <td align="center" valign="top"><b>Spacemap</b><br>SDL3: what fills the storage, largest files and duplicates</td>
+    <td align="center" valign="top"><b>Seismo</b><br>raylib: sensor oscilloscope, FFT, level and compass</td>
   </tr>
 </table>
 
 Also in New project, as complete developer tools: **Bitsmith** (ncurses: hashes, HMAC,
-Base64, JWT, TOTP, UUIDs), **Strata** (Dear ImGui: SQLite workbench with query plans),
-**Spacemap** (SDL3: treemap of the storage, largest files and duplicates), **Seismo**
-(raylib: sensor oscilloscope, FFT, level and compass) and **Tracer** (LVGL: DNS, ping,
-traceroute, ports, TLS certificates, HTTP headers and whois).
+Base64, JWT, TOTP, UUIDs) and **Tracer** (LVGL: DNS, ping, traceroute, ports, TLS
+certificates, HTTP headers and whois).
 
 ## Features
 

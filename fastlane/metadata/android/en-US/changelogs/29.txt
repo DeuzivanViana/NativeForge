@@ -1,0 +1,6 @@
+• Home screen widgets: build and run a project with one tap
+• Git on the phone: branches, history, stash, tags, conflicts, sign-in per server
+• Editor: find references, parameter hints, more suggestions; 50 themes; project icon and colour
+• New examples: Halo (Bluetooth), Inode, NetSpecter, Bitsmith, Strata, Spacemap, Seismo, Tracer
+• flecs library; choose the CMake program to run and run CTest
+• Faster typing, download progress, fixes and a security audit

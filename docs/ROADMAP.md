@@ -1,6 +1,6 @@
 # Roadmap
 
-## Unreleased
+## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 
 * **Home screen widgets for projects.** A 1x1 widget builds what changed and runs a project with
   a tap, like the Run button, for projects in NativeForge and folders opened from the phone or an

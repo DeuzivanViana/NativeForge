@@ -1,0 +1,6 @@
+• Widgets na tela inicial: compile e rode com um toque
+• Git no celular: branches, histórico, stash, tags, conflitos, login por servidor
+• Editor: referências, dicas de parâmetros, mais sugestões; 50 temas; ícone e cor do projeto
+• Novos exemplos: Halo (Bluetooth), Inode, NetSpecter, Bitsmith, Strata, Spacemap, Seismo, Tracer
+• Biblioteca flecs; escolher o programa CMake e rodar CTest
+• Digitação mais rápida, progresso de download, correções e auditoria de segurança
