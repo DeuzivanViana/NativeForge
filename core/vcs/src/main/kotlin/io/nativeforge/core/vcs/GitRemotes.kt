@@ -73,3 +73,13 @@ private val REMOTE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 fun GitClient.currentRemoteUrl(dir: File): String? = withGit(dir, "Could not read the remote") { git ->
     git.repository.config.getString(REMOTE_SECTION, pullRemote(git.repository), "url")
 }
+
+/**
+ * Host name of the server that fetch, pull and push talk to for [remote] (the current branch's
+ * remote, or origin, by default), as JGit will see it: `url.*.insteadOf` rewrites applied.
+ * Sign-ins are looked up by this host, and the client only hands them to this host.
+ */
+fun GitClient.remoteHost(dir: File, remote: String? = null): String? = withGit(dir, "Could not read the remote") { git ->
+    val name = remote ?: pullRemote(git.repository)
+    RemoteConfig(git.repository.config, name).urIs.firstOrNull()?.let(::hostOf)
+}

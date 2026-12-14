@@ -18,7 +18,6 @@ import io.nativeforge.core.vcs.commitDetails
 import io.nativeforge.core.vcs.commitDiff
 import io.nativeforge.core.vcs.createBranch
 import io.nativeforge.core.vcs.createTag
-import io.nativeforge.core.vcs.currentRemoteUrl
 import io.nativeforge.core.vcs.deleteBranch
 import io.nativeforge.core.vcs.deleteTag
 import io.nativeforge.core.vcs.dropStash
@@ -27,6 +26,7 @@ import io.nativeforge.core.vcs.ignore
 import io.nativeforge.core.vcs.log
 import io.nativeforge.core.vcs.merge
 import io.nativeforge.core.vcs.remotes
+import io.nativeforge.core.vcs.remoteHost
 import io.nativeforge.core.vcs.removeRemote
 import io.nativeforge.core.vcs.renameBranch
 import io.nativeforge.core.vcs.revert
@@ -150,7 +150,7 @@ internal class WorkspaceGit(
         strings.get(R.string.git_push_result, git().push(root, creds, pushTags))
     }
 
-    fun fetch(remote: String? = null): Unit = network(strings.get(R.string.git_fetching), null, { fetch(remote) }) { root, creds ->
+    fun fetch(remote: String? = null): Unit = network(strings.get(R.string.git_fetching), null, { fetch(remote) }, remote) { root, creds ->
         strings.get(R.string.git_fetch_result, git().fetch(root, remote, creds))
     }
 
@@ -158,7 +158,7 @@ internal class WorkspaceGit(
     fun requestSignIn() {
         val project = host.project ?: return
         host.scope.launch {
-            val hostName = withContext(host.io) { runCatching { GitCredentialStore.hostOf(git().currentRemoteUrl(project.root)) }.getOrNull() }
+            val hostName = withContext(host.io) { runCatching { git().remoteHost(project.root) }.getOrNull() }
             if (hostName == null) host.showMessage(strings.get(R.string.git_no_remote)) else askSignIn(hostName, retry = null)
         }
     }
@@ -202,16 +202,18 @@ internal class WorkspaceGit(
         label: String,
         afterSuccess: (() -> Unit)?,
         again: () -> Unit,
+        remote: String? = null,
         block: (File, GitCredentials?) -> String,
     ) {
-        var remoteHost: String? = null
+        var signInHost: String? = null
         task(
             label,
             afterSuccess = afterSuccess,
-            onAuthFailure = { remoteHost?.let { askSignIn(it, again) } != null },
+            onAuthFailure = { signInHost?.let { askSignIn(it, again) } != null },
         ) { root ->
-            remoteHost = GitCredentialStore.hostOf(git().currentRemoteUrl(root))
-            block(root, remoteHost?.let(credentials::get))
+            // The host requests really go to (insteadOf applied); the client hands the sign-in to it only.
+            signInHost = git().remoteHost(root, remote)
+            block(root, signInHost?.let(credentials::get))
         }
     }
 
