@@ -62,6 +62,8 @@ data class FileTreeActions(
     val onRename: (FileNode) -> Unit,
     val onDelete: (FileNode) -> Unit,
     val onShowChanges: (String) -> Unit,
+    /** Adds the row to .gitignore; null when the project is not a git repository. */
+    val onIgnore: ((FileNode) -> Unit)? = null,
 )
 
 /**
@@ -184,6 +186,7 @@ private fun FileRow(
             item(stringResource(R.string.explorer_new_folder_here)) { actions.onNewFolder(parent) }
             item(stringResource(R.string.explorer_rename)) { actions.onRename(node) }
             if (change != null) item(stringResource(R.string.explorer_show_changes)) { actions.onShowChanges(node.relativePath) }
+            actions.onIgnore?.let { ignore -> item(stringResource(R.string.explorer_add_to_gitignore)) { ignore(node) } }
             item(stringResource(R.string.action_delete)) { actions.onDelete(node) }
         }
     }
@@ -204,7 +207,7 @@ internal fun visibleNodes(nodes: List<FileNode>, expanded: Set<String>): List<Fi
 
 fun changeColor(change: FileChange, palette: AppPalette): Color = when (change) {
     FileChange.ADDED, FileChange.UNTRACKED -> palette.success
-    FileChange.MODIFIED -> palette.warning
+    FileChange.MODIFIED, FileChange.RENAMED -> palette.warning
     FileChange.DELETED, FileChange.CONFLICTING -> palette.error
 }
 
