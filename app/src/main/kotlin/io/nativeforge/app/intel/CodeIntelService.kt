@@ -10,6 +10,7 @@ import io.nativeforge.core.lsp.CompletionResult
 import io.nativeforge.core.lsp.Location
 import io.nativeforge.core.lsp.LspDiagnostic
 import io.nativeforge.core.lsp.Position
+import io.nativeforge.core.lsp.SignatureHelp
 import io.nativeforge.core.lsp.WorkspaceEdit
 import io.nativeforge.feature.editor.EditorIntelligence
 import kotlinx.coroutines.CoroutineScope
@@ -273,6 +274,15 @@ class CodeIntelService(
     suspend fun definition(path: String, text: String, position: Position): List<Location> = call { s ->
         s.definition(File(path), text, position).await()
     }.orEmpty()
+
+    suspend fun references(path: String, text: String, position: Position): List<Location>? = call { s ->
+        s.references(File(path), text, position).await()
+    }
+
+    /** Parameter hints at [position]; null when the caret is not in a call (or clangd is busy). */
+    suspend fun signatureHelp(path: String, text: String, position: Position): SignatureHelp? = call { s ->
+        s.signatureHelp(File(path), text, position).await()
+    }
 
     suspend fun rename(path: String, text: String, position: Position, newName: String): WorkspaceEdit? = call { s ->
         s.rename(File(path), text, position, newName).await()

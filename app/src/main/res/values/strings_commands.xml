@@ -15,6 +15,8 @@
     <string name="command_go_to_line">Go to line…</string>
     <string name="command_complete">Trigger suggestions</string>
     <string name="command_go_to_definition">Go to definition</string>
+    <string name="command_find_references">Find references</string>
+    <string name="command_parameter_hints">Show parameter hints</string>
     <string name="command_rename">Rename symbol</string>
     <string name="command_show_hover">Show type and documentation</string>
     <string name="command_format">Format document</string>

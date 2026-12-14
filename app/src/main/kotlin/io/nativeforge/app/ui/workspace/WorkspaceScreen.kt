@@ -207,6 +207,8 @@ fun WorkspaceScreen(
             WorkspaceCommand.GO_TO_LINE -> goToLineOpen = true
             WorkspaceCommand.COMPLETE -> editor.requestCompletion()
             WorkspaceCommand.GO_TO_DEFINITION -> viewModel.goToDefinition()
+            WorkspaceCommand.FIND_REFERENCES -> viewModel.findReferences()
+            WorkspaceCommand.PARAMETER_HINTS -> viewModel.showParameterHints()
             WorkspaceCommand.RENAME -> renameFrom = editor.wordAtCaret()
             WorkspaceCommand.SHOW_HOVER -> viewModel.showHover()
             WorkspaceCommand.FORMAT -> viewModel.formatDocument()
@@ -238,7 +240,8 @@ fun WorkspaceScreen(
         }
     }
     val dialogOpen = paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
-        librariesOpen || buildSettingsOpen || state.assetFile != null || state.diff != null || state.hoverText != null
+        librariesOpen || buildSettingsOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
+        state.references != null
     DisposableEffect(Unit) { onDispose { KeyboardShortcuts.handler = null } }
     KeyboardShortcuts.handler = handler@{ event ->
         // Dialogs handle their own keys (Enter, Esc, arrows).
@@ -379,6 +382,7 @@ fun WorkspaceScreen(
                         }
                     }
                 }
+                ParameterHintsBar(viewModel.signatureHelp, onDismiss = viewModel::dismissParameterHints)
                 if (settings.showEditorToolbar || settings.showSymbolRow) {
                     EditorAccessoryBar(
                         focusedEditor,
@@ -389,7 +393,10 @@ fun WorkspaceScreen(
                             onDefinition = viewModel::goToDefinition,
                             onRename = { renameFrom = viewModel.focusedEditor.wordAtCaret() },
                             onFormat = { viewModel.formatDocument() },
+                            onReferences = if (settings.findReferences) viewModel::findReferences else null,
+                            onParameterHints = if (settings.parameterHints) viewModel::showParameterHints else null,
                         ),
+                        showCompletionButton = settings.completionButton,
                     )
                 }
                 if (state.panelVisible) {
@@ -430,6 +437,14 @@ fun WorkspaceScreen(
     state.assetFile?.let { file -> AssetViewerDialog(file, onDismiss = viewModel::closeAssetViewer) }
 
     state.hoverText?.let { text -> HoverDialog(text, onDismiss = viewModel::dismissHover) }
+
+    state.references?.let { references ->
+        ReferencesDialog(
+            references = references,
+            onOpen = { file, match -> viewModel.dismissReferences(); viewModel.openSearchMatch(file, match) },
+            onDismiss = viewModel::dismissReferences,
+        )
+    }
 
     trustRequest?.let { run ->
         val project = state.project

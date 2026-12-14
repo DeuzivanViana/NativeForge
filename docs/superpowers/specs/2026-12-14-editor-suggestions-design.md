@@ -58,8 +58,8 @@ web IDE (it has its own editor).
 | --- | --- | --- |
 | Suggest after `.` `->` `::` | on | member completion trigger |
 | Suggestions button | on | toolbar button that opens the list |
-| Parameter hints | on | automatic hints after `(` and `,` (the shortcut still works) |
-| Find references | on | toolbar button and command |
+| Parameter hints | on | automatic hints after `(` and `,`, and the toolbar button (Ctrl+Shift+Space always works) |
+| Find references | on | toolbar button (Shift+F12 and the command palette always work) |
 
 ## Left to the builder
 

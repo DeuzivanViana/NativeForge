@@ -14,6 +14,15 @@
     <string name="editor_no_definition">No definition found for \'%1$s\'</string>
     <string name="editor_defined_outside">Defined in %1$s:%2$d (outside the project)</string>
     <string name="editor_nothing_to_show">Nothing to show here</string>
+    <string name="editor_references_c_only">Find references works in C and C++ files</string>
+    <string name="editor_references_failed">clangd did not answer; try again in a moment</string>
+    <string name="editor_no_references">No references found for \'%1$s\'</string>
+    <string name="editor_parameter_hints_c_only">Parameter hints work in C and C++ files</string>
+    <string name="editor_no_parameter_hints">The caret is not inside a function call</string>
+    <string name="references_title">References to %1$s</string>
+    <string name="references_outside">%1$d more in headers outside the project</string>
+    <string name="parameter_hints_overloads">%1$d of %2$d</string>
+    <string name="parameter_hints_close">Close parameter hints</string>
     <string name="editor_invalid_identifier">\'%1$s\' is not a valid C/C++ name</string>
     <string name="editor_cannot_rename_symbol">This symbol cannot be renamed</string>
     <string name="editor_renamed_symbol">Renamed to \'%1$s\' in %2$s</string>

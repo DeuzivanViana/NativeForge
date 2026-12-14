@@ -6,10 +6,12 @@ import io.nativeforge.app.settings.AppSettings
 import io.nativeforge.core.codeintel.ClangFormatter
 import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.codeintel.CodeIntelOptions
+import io.nativeforge.core.codeintel.ReferenceResults
 import io.nativeforge.core.codeintel.TextEdits
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.lsp.DiagnosticSeverity
 import io.nativeforge.core.lsp.DocumentUri
+import io.nativeforge.core.lsp.SignatureHelp
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.tree.ProjectFiles
@@ -18,7 +20,11 @@ import io.nativeforge.core.toolchain.Toolchain
 import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -212,6 +218,98 @@ internal class WorkspaceIntel(
 
     fun dismissHover() = state.update { it.copy(hoverText = null) }
 
+    /** Shift+F12: lists every place the symbol under the caret is used, grouped by file. */
+    fun findReferences() {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        val position = controller.caretPosition() ?: return
+        val root = host.project?.root ?: return
+        if (!ClangdSession.supports(File(document.path))) return host.showMessage(strings.get(R.string.editor_references_c_only))
+        if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        val symbol = controller.wordAtCaret()
+        host.scope.launch {
+            val locations = intel.references(document.path, document.text(), position)
+                ?: return@launch host.showMessage(strings.get(R.string.editor_references_failed))
+            // Open files may have unsaved edits: clangd answered for that text.
+            val paths = locations.mapNotNull { it.file?.absolutePath }.toSet()
+            val texts = host.documents.filterKeys { it in paths }.mapValues { it.value.text() }
+            val list = withContext(host.io) { ReferenceResults.build(locations, root, textOf = { texts[it.path] }) }
+            if (list.totalMatches == 0) {
+                host.showMessage(strings.get(R.string.editor_no_references, symbol.ifEmpty { "?" }))
+            } else {
+                state.update { it.copy(references = ReferencesView(symbol, list)) }
+            }
+        }
+    }
+
+    fun dismissReferences() = state.update { it.copy(references = null) }
+
+    // ---- Parameter hints ----
+
+    /**
+     * Parameter hints for the call around the caret, or null when hidden. Apart from the screen
+     * state: they change while typing, and only the small hints bar should recompose then.
+     */
+    private val _signatureHelp = MutableStateFlow<SignatureHelp?>(null)
+    val signatureHelp: StateFlow<SignatureHelp?> = _signatureHelp.asStateFlow()
+
+    /** Hints are showing or about to: later edits and caret moves update them. */
+    private var hintsActive = false
+    private var hintsJob: Job? = null
+
+    /**
+     * An edit or caret move in [controller]: [opened] when the user just typed a call's `(` or a
+     * `,` between its arguments. Opens the hints (when on in Settings), or updates the ones
+     * showing for the new caret position; they close once the caret left the call.
+     */
+    fun signatureHelpTrigger(controller: CodeEditorController, opened: Boolean) {
+        if (opened) {
+            if (!settings.value.parameterHints || !settings.value.codeIntelligence) return
+            hintsActive = true
+        } else if (!hintsActive) {
+            return
+        }
+        requestSignatureHelp(controller, HINT_DELAY_MS, explicit = false)
+    }
+
+    /** Ctrl+Shift+Space or the toolbar: shows the hints for the call around the caret. */
+    fun showParameterHints() {
+        val controller = host.focusedEditor
+        val document = controller.document ?: return
+        if (!ClangdSession.supports(File(document.path))) return host.showMessage(strings.get(R.string.editor_parameter_hints_c_only))
+        if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
+        hintsActive = true
+        requestSignatureHelp(controller, 0, explicit = true)
+    }
+
+    fun dismissParameterHints() {
+        hintsActive = false
+        hintsJob?.cancel()
+        hintsJob = null
+        _signatureHelp.value = null
+    }
+
+    private fun requestSignatureHelp(controller: CodeEditorController, delayMs: Long, explicit: Boolean) {
+        hintsJob?.cancel()
+        hintsJob = host.scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            val document = controller.document
+            val position = controller.caretPosition()
+            val help = if (document == null || position == null || intel.status.value != IntelStatus.Ready || !ClangdSession.supports(File(document.path))) {
+                null
+            } else {
+                intel.signatureHelp(document.path, document.text(), position)
+            }
+            if (help == null) {
+                hintsActive = false
+                _signatureHelp.value = null
+                if (explicit) host.showMessage(strings.get(R.string.editor_no_parameter_hints))
+            } else {
+                _signatureHelp.value = help
+            }
+        }
+    }
+
     /** F2: renames the symbol under the caret in every project file that uses it. */
     fun renameSymbol(newName: String) {
         val controller = host.focusedEditor
@@ -286,5 +384,8 @@ internal class WorkspaceIntel(
 
     private companion object {
         val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+        /** Pause after a key or caret move before clangd is asked for parameter hints again. */
+        const val HINT_DELAY_MS = 120L
     }
 }
