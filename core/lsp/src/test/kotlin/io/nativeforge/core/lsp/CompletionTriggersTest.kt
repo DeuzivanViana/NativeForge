@@ -67,4 +67,59 @@ class CompletionTriggersTest {
         assertEquals(5, CompletionTriggers.wordStart("    .", 5))
         assertEquals(0, CompletionTriggers.wordStart("abc", 99))
     }
+
+    /** [inserted] was just typed and ends at the caret `|`. */
+    private fun opensMembers(inserted: String, textWithCaret: String): Boolean {
+        val caret = textWithCaret.indexOf('|')
+        return CompletionTriggers.opensMemberCompletion(inserted, textWithCaret.removeRange(caret, caret + 1), caret)
+    }
+
+    @Test
+    fun `member completion opens after a typed dot, arrow or scope`() {
+        assertTrue(opensMembers(".", "    player.|"))
+        assertTrue(opensMembers(">", "    node->|"))
+        assertTrue(opensMembers(":", "    std::|"))
+    }
+
+    @Test
+    fun `member completion opens when the trigger comes with more text`() {
+        // The symbol bar inserts "->" and "::" at once; some keyboards commit a word with its dot.
+        assertTrue(opensMembers("->", "    node->|"))
+        assertTrue(opensMembers("::", "    std::|"))
+        assertTrue(opensMembers("player.", "    player.|"))
+    }
+
+    @Test
+    fun `member completion stays closed otherwise`() {
+        assertFalse(opensMembers("1.", "    x = 1.|"))
+        assertFalse(opensMembers(">", "    if (a >|"))
+        assertFalse(opensMembers(":", "    case 1:|"))
+        assertFalse(opensMembers("", "    player.|"))
+        // A paste or a new line is not typing a member access.
+        assertFalse(opensMembers("a.\nb.", "b.|"))
+        assertFalse(opensMembers("x", "    player.x|"))
+    }
+
+    private fun opensSignature(textWithCaret: String): Boolean {
+        val caret = textWithCaret.indexOf('|')
+        return CompletionTriggers.opensSignatureHelp(textWithCaret.removeRange(caret, caret + 1), caret)
+    }
+
+    @Test
+    fun `parameter hints open after an opening parenthesis or a comma in a call`() {
+        assertTrue(opensSignature("    printf(|"))
+        assertTrue(opensSignature("    printf(\"%d\", |"))
+        assertTrue(opensSignature("    draw(x,|"))
+        assertTrue(opensSignature("    obj.method (|"))
+    }
+
+    @Test
+    fun `parameter hints stay closed outside calls`() {
+        assertFalse(opensSignature("    int a,|"))
+        assertFalse(opensSignature("    x = (|"))
+        assertFalse(opensSignature("    if (|"))
+        assertFalse(opensSignature("    while (|"))
+        assertFalse(opensSignature("    \"a, b,|"))
+        assertFalse(opensSignature("|"))
+    }
 }

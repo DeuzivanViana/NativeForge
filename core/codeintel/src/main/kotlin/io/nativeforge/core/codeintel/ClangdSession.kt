@@ -9,6 +9,7 @@ import io.nativeforge.core.lsp.Location
 import io.nativeforge.core.lsp.LspClient
 import io.nativeforge.core.lsp.LspDiagnostic
 import io.nativeforge.core.lsp.Position
+import io.nativeforge.core.lsp.SignatureHelp
 import io.nativeforge.core.lsp.TextEdit
 import io.nativeforge.core.lsp.WorkspaceEdit
 import io.nativeforge.core.common.SafeFiles
@@ -142,6 +143,16 @@ class ClangdSession private constructor(
     fun hover(file: File, text: String, position: Position): CompletableFuture<String?> {
         sync(file, text)
         return client.hover(DocumentUri.of(file), position)
+    }
+
+    fun references(file: File, text: String, position: Position): CompletableFuture<List<Location>> {
+        sync(file, text)
+        return client.references(DocumentUri.of(file), position)
+    }
+
+    fun signatureHelp(file: File, text: String, position: Position): CompletableFuture<SignatureHelp?> {
+        sync(file, text)
+        return client.signatureHelp(DocumentUri.of(file), position)
     }
 
     fun rename(file: File, text: String, position: Position, newName: String): CompletableFuture<WorkspaceEdit> {

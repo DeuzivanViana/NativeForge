@@ -141,6 +141,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SwitchRow(stringResource(R.string.settings_enter_accepts), settings.editor.enterAcceptsCompletion,
                     { on -> update { it.copy(editor = it.editor.copy(enterAcceptsCompletion = on)) } },
                     subtitle = stringResource(R.string.settings_enter_accepts_summary))
+                SwitchRow(stringResource(R.string.settings_member_completion), settings.editor.memberCompletion,
+                    { on -> update { it.copy(editor = it.editor.copy(memberCompletion = on)) } },
+                    subtitle = stringResource(R.string.settings_member_completion_summary))
+                SwitchRow(stringResource(R.string.settings_completion_button), settings.completionButton, { on -> update { it.copy(completionButton = on) } },
+                    subtitle = stringResource(R.string.settings_completion_button_summary))
+                SwitchRow(stringResource(R.string.settings_parameter_hints), settings.parameterHints, { on -> update { it.copy(parameterHints = on) } },
+                    subtitle = stringResource(R.string.settings_parameter_hints_summary))
+                SwitchRow(stringResource(R.string.settings_find_references), settings.findReferences, { on -> update { it.copy(findReferences = on) } },
+                    subtitle = stringResource(R.string.settings_find_references_summary))
                 SwitchRow(stringResource(R.string.settings_clang_tidy), settings.clangTidy, { on -> update { it.copy(clangTidy = on) } },
                     subtitle = stringResource(R.string.settings_clang_tidy_summary))
                 FieldLabel(stringResource(R.string.settings_format_style))

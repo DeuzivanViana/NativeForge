@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+* **Readable suggestions on every editor theme.** On nine dark themes (Dark+, GitHub Dark,
+  Monokai, Solarized Dark, Vesper, Vitesse...) the highlighted suggestion was white text on a
+  light grey row. The completion list, its highlighted row, the error tooltip and the text
+  actions are now checked for contrast whenever a theme is applied and get colours made from
+  the theme's own background and text when they would be hard to read; a list the theme gives
+  no colour takes a shade of the editor background instead of a neutral grey.
+* **Member suggestions after `.`, `->` and `::` more often.** They only opened when exactly one
+  character was typed, so the symbol bar's `->` and `::` keys and keyboards that commit a word
+  together with its dot never opened them. A setting turns them off (Settings > Code
+  intelligence > Suggest members after . -> ::).
+* **Suggestions button next to undo.** The toolbar's suggestions button (Ctrl+Space) moved from
+  the end of the row, off screen on a phone, to right after undo/redo; a setting hides it.
+* **Find references** (Shift+F12, toolbar, command palette): every place a function, variable or
+  type is used, grouped by file with the line, like Search in project; a tap opens the file
+  there. References in headers outside the project are counted. Setting: Find references.
+* **Parameter hints**: after the `(` of a call or a `,` between its arguments, the function's
+  signature shows above the editing toolbar with the current parameter in bold, the overload
+  number and the first line of its documentation; it follows the caret and closes when the caret
+  leaves the call (or on a tap). Ctrl+Shift+Space and a toolbar button show it any time.
+  Setting: Parameter hints.
 * **Five new developer tool examples** in New project, each split into several files:
   * **Crypto and encoding bench (Bitsmith)** (C, ncurses, terminal): hashes, HMAC, Base64/32,
     JWT with signature checks, TOTP codes, UUIDs, passwords, dates and number bases, every
@@ -933,7 +953,8 @@ export) has only been checked by unit tests and CI compilation.
 
 * Done in 0.6.0 (clangd completion, diagnostics, definition, rename, hover,
   compile database, clang-format).
-* Next: find references panel, signature help, code actions (quick fixes).
+* Done after 0.15.3: find references and parameter hints (signature help).
+* Next: code actions (quick fixes).
 
 ## Milestone 4 — export polish
 

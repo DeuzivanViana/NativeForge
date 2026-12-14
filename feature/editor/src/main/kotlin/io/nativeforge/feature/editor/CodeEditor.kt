@@ -22,6 +22,8 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.automirrored.filled.ManageSearch
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
@@ -138,6 +140,8 @@ fun EditorAccessoryBar(
     showActions: Boolean = true,
     showSymbols: Boolean = true,
     codeActions: CodeActions? = null,
+    /** The button that opens the suggestions list (Ctrl+Space), right after undo/redo. */
+    showCompletionButton: Boolean = true,
 ) {
     val state by controller.state.collectAsState()
     var showSnippets by rememberSaveable { mutableStateOf(false) }
@@ -151,6 +155,8 @@ fun EditorAccessoryBar(
             ) {
                 ToolbarIconButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.editor_undo), controller::undo, enabled = state.canUndo, tint = accent, highlighted = state.canUndo)
                 ToolbarIconButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.editor_redo), controller::redo, enabled = state.canRedo, tint = accent, highlighted = state.canRedo)
+                // Next to undo, so it is on screen without scrolling the row on a phone.
+                if (showCompletionButton) ToolbarIconButton(Icons.Filled.AutoAwesome, stringResource(R.string.editor_suggestions), controller::requestCompletion, tint = accent)
                 BarDivider()
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardTab, stringResource(R.string.editor_tab), controller::insertTab)
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.editor_left), { controller.move(CaretMove.LEFT) })
@@ -170,8 +176,9 @@ fun EditorAccessoryBar(
                 ToolbarIconButton(Icons.Filled.Search, stringResource(R.string.editor_find_replace), onFind)
                 if (codeActions != null) {
                     BarDivider()
-                    ToolbarIconButton(Icons.Filled.AutoAwesome, stringResource(R.string.editor_suggestions), controller::requestCompletion)
                     ToolbarIconButton(Icons.Filled.MyLocation, stringResource(R.string.editor_go_to_definition), codeActions.onDefinition)
+                    codeActions.onReferences?.let { ToolbarIconButton(Icons.AutoMirrored.Filled.ManageSearch, stringResource(R.string.editor_find_references), it) }
+                    codeActions.onParameterHints?.let { ToolbarIconButton(Icons.Filled.Functions, stringResource(R.string.editor_parameter_hints), it) }
                     ToolbarIconButton(Icons.Filled.DriveFileRenameOutline, stringResource(R.string.editor_rename_symbol), codeActions.onRename)
                     ToolbarIconButton(Icons.AutoMirrored.Filled.FormatIndentIncrease, stringResource(R.string.editor_format_document), codeActions.onFormat)
                 }
@@ -218,8 +225,17 @@ private fun KeyCap(label: String, onClick: () -> Unit) {
     }
 }
 
-/** Code intelligence buttons for the accessory bar (touch equivalents of F12, F2 and Shift+Alt+F). */
-class CodeActions(val onDefinition: () -> Unit, val onRename: () -> Unit, val onFormat: () -> Unit)
+/**
+ * Code intelligence buttons for the accessory bar (touch equivalents of F12, Shift+F12,
+ * Ctrl+Shift+Space, F2 and Shift+Alt+F). Null actions are left out (turned off in Settings).
+ */
+class CodeActions(
+    val onDefinition: () -> Unit,
+    val onRename: () -> Unit,
+    val onFormat: () -> Unit,
+    val onReferences: (() -> Unit)? = null,
+    val onParameterHints: (() -> Unit)? = null,
+)
 
 /** Compact find/replace bar shown above the editor. */
 @Composable

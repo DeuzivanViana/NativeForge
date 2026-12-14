@@ -182,7 +182,7 @@ private fun Option(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FileHeader(file: FileMatches) {
+internal fun FileHeader(file: FileMatches) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -207,7 +207,7 @@ private fun FileHeader(file: FileMatches) {
 }
 
 @Composable
-private fun MatchRow(match: SearchMatch, onClick: () -> Unit) {
+internal fun MatchRow(match: SearchMatch, onClick: () -> Unit) {
     val highlight = MaterialTheme.colorScheme.primaryContainer
     val onHighlight = MaterialTheme.colorScheme.onPrimaryContainer
     val text = remember(match, highlight) {

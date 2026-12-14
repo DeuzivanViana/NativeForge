@@ -157,4 +157,74 @@ class WorkspaceIntelTest {
         assertEquals(0, host.state.value.liveErrors)
         assertTrue(host.state.value.liveWarnings == 0)
     }
+
+    @Test
+    fun `find references in a file that is not C or C++ explains why`() = runTest {
+        val (host, intel) = setUp()
+        val file = host.write("notes.txt", "hello", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.findReferences()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+        assertNull(host.state.value.references)
+    }
+
+    @Test
+    fun `find references without clangd explains why`() = runTest {
+        val (host, intel) = setUp()
+        val file = host.write("main.c", "int x;", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.findReferences()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+        assertNull(host.state.value.references)
+    }
+
+    @Test
+    fun `the references list is dismissed`() = runTest {
+        val (host, intel) = setUp()
+        val list = io.nativeforge.core.codeintel.ReferenceList(emptyList(), 0, 0)
+        host.state.value = host.state.value.copy(references = ReferencesView("score", list))
+        intel.dismissReferences()
+        assertNull(host.state.value.references)
+    }
+
+    @Test
+    fun `parameter hints asked for by hand without clangd explain why`() = runTest {
+        val (host, intel) = setUp()
+        val file = host.write("main.c", "int main(void) { printf(", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.showParameterHints()
+        advanceUntilIdle()
+        assertEquals(1, host.messages.size)
+        assertNull(intel.signatureHelp.value)
+    }
+
+    @Test
+    fun `typing into a call without clangd shows no hints and no message`() = runTest {
+        val (host, intel) = setUp()
+        val file = host.write("main.c", "int main(void) { printf(", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.signatureHelpTrigger(host.editor, opened = true)
+        intel.signatureHelpTrigger(host.editor, opened = false)
+        advanceUntilIdle()
+        assertTrue(host.messages.isEmpty())
+        assertNull(intel.signatureHelp.value)
+    }
+
+    @Test
+    fun `with parameter hints off typing a call asks nothing`() = runTest {
+        val (host, intel) = setUp()
+        settings.value = AppSettings(parameterHints = false)
+        intel.signatureHelpTrigger(host.editor, opened = true)
+        advanceUntilIdle()
+        assertTrue(host.messages.isEmpty())
+        assertNull(intel.signatureHelp.value)
+        intel.dismissParameterHints()
+        assertNull(intel.signatureHelp.value)
+    }
 }

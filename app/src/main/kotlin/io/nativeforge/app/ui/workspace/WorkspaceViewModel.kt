@@ -12,6 +12,7 @@ import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.system.CMakeProgram
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.lsp.SignatureHelp
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.search.SearchMatch
@@ -134,6 +135,8 @@ class WorkspaceViewModel(
         }
         editor.onContentChanged = onChanged
         splitEditor.onContentChanged = onChanged
+        editor.onSignatureHelpTrigger = { opened -> codeIntel.signatureHelpTrigger(editor, opened) }
+        splitEditor.onSignatureHelpTrigger = { opened -> codeIntel.signatureHelpTrigger(splitEditor, opened) }
         editor.onFocused = { _state.update { it.copy(splitFocused = false) }; codeIntel.refreshLiveCounts() }
         splitEditor.onFocused = { _state.update { it.copy(splitFocused = true) }; codeIntel.refreshLiveCounts() }
         safeScope.launch {
@@ -498,6 +501,19 @@ class WorkspaceViewModel(
     fun showHover() = codeIntel.showHover()
 
     fun dismissHover() = codeIntel.dismissHover()
+
+    /** Shift+F12: lists the places the symbol under the caret is used. */
+    fun findReferences() = codeIntel.findReferences()
+
+    fun dismissReferences() = codeIntel.dismissReferences()
+
+    /** Ctrl+Shift+Space: parameter hints for the call around the caret. */
+    fun showParameterHints() = codeIntel.showParameterHints()
+
+    fun dismissParameterHints() = codeIntel.dismissParameterHints()
+
+    /** Parameter hints showing for the call around the caret, or null. */
+    val signatureHelp: StateFlow<SignatureHelp?> get() = codeIntel.signatureHelp
 
     /** F2: renames the symbol under the caret in every project file that uses it. */
     fun rename(newName: String) = codeIntel.renameSymbol(newName)
