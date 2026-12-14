@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "nfc" (Apache-2.0), the same shape the project list draws for "nfc". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20 2 H4 c-1.1 0 -2 .9 -2 2 v16 c0 1.1 .9 2 2 2 h16 c1.1 0 2 -.9 2 -2 V4 c0 -1.1 -.9 -2 -2 -2zm0 18 H4 V4 h16 v16zM18 6 h-5 c-1.1 0 -2 .9 -2 2 v2.28 c-.6 .35 -1 .98 -1 1.72 0 1.1 .9 2 2 2 s2 -.9 2 -2 c0 -.74 -.4 -1.38 -1 -1.72 V8 h3 v8 H8 V8 h2 V6 H6 v12 h12 V6z" />
+</vector>

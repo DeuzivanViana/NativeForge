@@ -19,9 +19,13 @@ class MainActivity : ComponentActivity() {
     /** Set when the remote access notification was tapped; the navigation host opens that screen. */
     private val openRemote = androidx.compose.runtime.mutableStateOf(false)
 
+    /** Key of a project to open, set when a home screen widget asked for the IDE (see [openProjectExtras]). */
+    private val openProject = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         openRemote.value = savedInstanceState == null && wantsRemote(intent)
+        if (savedInstanceState == null) openProject.value = projectToOpen(intent)
         val settingsRepository = (application as NativeForgeApplication).container.settings
         applySystemBars(settingsRepository.settings.value.appTheme.palette.isDark)
         setContent {
@@ -29,7 +33,12 @@ class MainActivity : ComponentActivity() {
             val dark = settings.appTheme.palette.isDark
             LaunchedEffect(dark) { applySystemBars(dark) }
             NativeForgeTheme(theme = settings.appTheme) {
-                NativeForgeNavHost(openRemote = openRemote.value, onRemoteOpened = { openRemote.value = false })
+                NativeForgeNavHost(
+                    openRemote = openRemote.value,
+                    onRemoteOpened = { openRemote.value = false },
+                    openProject = openProject.value,
+                    onProjectOpened = { openProject.value = null },
+                )
                 // After a crash: the report of what happened, to read and share.
                 if (savedInstanceState == null) NewCrashReportsDialog()
             }
@@ -40,7 +49,28 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (wantsRemote(intent)) openRemote.value = true
+        projectToOpen(intent)?.let { openProject.value = it }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Names, looks and projects may have changed while the IDE was open: redraw home screen widgets.
+        io.nativeforge.app.widget.ProjectWidgetUpdater.refreshAll(this)
+    }
+
+    /**
+     * The project a widget's "Open in NativeForge" asked for. This activity is exported, so the
+     * request also carries [LINK_TOKEN], a random value that only this process knows: another
+     * app cannot make the IDE open a project. The key itself is checked again by the
+     * repository when the workspace opens it.
+     */
+    private fun projectToOpen(intent: android.content.Intent?): String? =
+        try {
+            intent?.getStringExtra(EXTRA_OPEN_PROJECT)
+                ?.takeIf { intent.getStringExtra(EXTRA_LINK_TOKEN) == LINK_TOKEN }
+        } catch (e: RuntimeException) {
+            null
+        }
 
     /**
      * True when the remote access notification opened the app. This activity is exported (it is
@@ -83,5 +113,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN_REMOTE = "io.nativeforge.app.OPEN_REMOTE"
+        private const val EXTRA_OPEN_PROJECT = "io.nativeforge.app.OPEN_PROJECT"
+        private const val EXTRA_LINK_TOKEN = "io.nativeforge.app.LINK_TOKEN"
+
+        /** Changes each time the process starts; see [projectToOpen]. */
+        private val LINK_TOKEN: String = java.util.UUID.randomUUID().toString()
+
+        /** Makes [intent] open the project with [key] in the workspace, from inside this app. */
+        fun openProjectExtras(intent: android.content.Intent, key: String): android.content.Intent =
+            intent.putExtra(EXTRA_OPEN_PROJECT, key).putExtra(EXTRA_LINK_TOKEN, LINK_TOKEN)
     }
 }

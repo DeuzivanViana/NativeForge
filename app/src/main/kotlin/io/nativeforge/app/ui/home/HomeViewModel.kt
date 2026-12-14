@@ -22,6 +22,7 @@ import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.core.project.model.ProjectAppearance
+import io.nativeforge.core.project.model.WidgetSettings
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.SourceFiles
 import io.nativeforge.core.vcs.GitCredentials
@@ -73,6 +74,8 @@ data class HomeUiState(
     val toolchain: ToolchainStatus = ToolchainStatus.Ready,
     val message: String? = null,
     val clone: CloneState? = null,
+    /** Goes up when a widget image is picked or cleared, so previews decode the file again. */
+    val widgetImageVersion: Int = 0,
 )
 
 /**
@@ -276,17 +279,45 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Saves [appearance] (icon and colour in the list) into [project]'s `nativeforge.json`. The
-     * file is read again first so edits made since the list loaded are kept, and its modification
-     * time is put back: a new look is not an edit, so the card keeps its place and "edited" time.
-     */
+    /** Saves [appearance] (icon and colour in the list and on widgets) into [project]'s `nativeforge.json`. */
     fun setAppearance(project: Project, appearance: ProjectAppearance) {
+        updateConfig(project) { it.copy(appearance = appearance) }
+    }
+
+    /**
+     * Uses a picked picture for [project]'s home screen widget: [import] writes it (decoded and
+     * scaled) to the project's [WidgetSettings.DEFAULT_IMAGE] and returns false when it is not
+     * an image. The project then records it in `nativeforge.json`.
+     */
+    fun setWidgetImage(project: Project, import: (File) -> Boolean) {
+        viewModelScope.launch {
+            val imported = withContext(io) {
+                runCatching { import(File(project.root, WidgetSettings.DEFAULT_IMAGE)) }.getOrDefault(false)
+            }
+            if (!imported) {
+                _state.update { it.copy(message = strings.get(R.string.widget_image_failed)) }
+                return@launch
+            }
+            updateConfig(project, imageChanged = true) { it.copy(widget = it.widget.copy(image = WidgetSettings.DEFAULT_IMAGE)) }
+        }
+    }
+
+    /** The widget shows the project's icon again; the image file stays in the project. */
+    fun clearWidgetImage(project: Project) {
+        updateConfig(project, imageChanged = true) { it.copy(widget = it.widget.copy(image = null)) }
+    }
+
+    /**
+     * Saves a change of how [project] looks into its `nativeforge.json`. The file is read again
+     * first so edits made since the list loaded are kept, and its modification time is put back:
+     * a new look is not an edit, so the card keeps its place and "edited" time.
+     */
+    private fun updateConfig(project: Project, imageChanged: Boolean = false, change: (ProjectConfig) -> ProjectConfig) {
         viewModelScope.launch {
             val configFile = File(project.root, ProjectConfig.FILE_NAME)
             val modified = withContext(io) { configFile.lastModified() }
             val result = when (val fresh = repository.reload(project)) {
-                is Outcome.Success -> repository.saveConfig(fresh.value, fresh.value.config.copy(appearance = appearance))
+                is Outcome.Success -> repository.saveConfig(fresh.value, change(fresh.value.config))
                 is Outcome.Failure -> fresh
             }
             when (result) {
@@ -297,6 +328,7 @@ class HomeViewModel(
                             projects = state.projects.map { summary ->
                                 if (summary.project.key == project.key) summary.copy(project = result.value) else summary
                             },
+                            widgetImageVersion = if (imageChanged) state.widgetImageVersion + 1 else state.widgetImageVersion,
                         )
                     }
                 }

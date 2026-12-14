@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material icon "bug_report" (Apache-2.0), the same shape the project list draws for "bug". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M20 8 h-2.81 a5.985 5.985 0 0 0 -1.82 -1.96 L17 4.41 15.59 3 l-2.17 2.17 C12.96 5.06 12.49 5 12 5 c-.49 0 -.96 .06 -1.41 .17 L8.41 3 7 4.41 l1.62 1.63 C7.88 6.55 7.26 7.22 6.81 8 H4 v2 h2.09 c-.05 .33 -.09 .66 -.09 1 v1 H4 v2 h2 v1 c0 .34 .04 .67 .09 1 H4 v2 h2.81 c1.04 1.79 2.97 3 5.19 3 s4.15 -1.21 5.19 -3 H20 v-2 h-2.09 c.05 -.33 .09 -.66 .09 -1 v-1 h2 v-2 h-2 v-1 c0 -.34 -.04 -.67 -.09 -1 H20 V8zm-6 8 h-4 v-2 h4 v2zm0 -4 h-4 v-2 h4 v2z" />
+</vector>

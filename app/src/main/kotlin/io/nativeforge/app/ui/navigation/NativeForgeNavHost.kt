@@ -29,12 +29,24 @@ object Routes {
 }
 
 @Composable
-fun NativeForgeNavHost(openRemote: Boolean = false, onRemoteOpened: () -> Unit = {}) {
+fun NativeForgeNavHost(
+    openRemote: Boolean = false,
+    onRemoteOpened: () -> Unit = {},
+    openProject: String? = null,
+    onProjectOpened: () -> Unit = {},
+) {
     val navController = rememberNavController()
     androidx.compose.runtime.LaunchedEffect(openRemote) {
         if (openRemote) {
             navController.navigate(Routes.REMOTE) { launchSingleTop = true }
             onRemoteOpened()
+        }
+    }
+    // From a home screen widget: the project on top of the home screen, whatever was open before.
+    androidx.compose.runtime.LaunchedEffect(openProject) {
+        if (openProject != null) {
+            navController.navigate(Routes.workspace(openProject)) { popUpTo(Routes.HOME) }
+            onProjectOpened()
         }
     }
     val projectArgument = listOf(navArgument("project") { type = NavType.StringType })

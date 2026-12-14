@@ -55,6 +55,9 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
   (`di/BundledAbi.kt`), not `Build.SUPPORTED_ABIS`. Releases ship arm64 and arm;
   x86_64 is for the emulator (CI smoke test, benchmarks).
 * Navigation: `app/.../ui/navigation/NativeForgeNavHost.kt` (`Routes`).
+* Home screen widgets: bindings, lookup and look in `core/project/.../widget/`; Android side
+  (provider, launch and configure activities, pinning) in `app/.../widget/`. Widget icons are
+  `res/drawable/ic_project_<id>.xml`, one per `ProjectIcon`: add one when adding an icon.
 * Runtime host per `RuntimeKind`: `feature/runner/.../ProgramLauncher.hostFor()`.
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
 * Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and

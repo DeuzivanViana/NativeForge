@@ -57,6 +57,7 @@ fun ProjectCard(
     onSaveZip: () -> Unit = {},
     onShareZip: () -> Unit = {},
     onAppearance: () -> Unit = {},
+    onWidget: () -> Unit = {},
 ) {
     val config = summary.project.config
     val colors = MaterialTheme.colorScheme
@@ -126,6 +127,11 @@ fun ProjectCard(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.home_project_appearance), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { menuOpen = false; onAppearance() },
+                        modifier = Modifier.height(36.dp),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_project_widget), style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; onWidget() },
                         modifier = Modifier.height(36.dp),
                     )
                     // The source only, to keep in a file manager or send to someone.
