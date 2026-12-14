@@ -659,6 +659,29 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "sdl3-spacemap",
+            displayName = "Disk space map (Spacemap)",
+            description = "SDL3 + SDL_ttf: scan storage, see it as a treemap, find the largest files and duplicates, free space.",
+            details = "A storage analyzer in C, drawn with SDL3's renderer and the phone's fonts. Pick the whole storage, " +
+                "DCIM, Download or another folder and a worker thread measures it with lstat (symbolic links are " +
+                "never followed and other file systems are not entered) while the screen counts files and bytes. " +
+                "The map is a squarified treemap coloured by kind (images, video, audio, documents, archives, apps, " +
+                "code, databases) with folders nested two levels deep: tap a tile to select it, tap again to open, " +
+                "Back goes up, and breadcrumbs jump to any folder above. Panels list the contents with their share, " +
+                "the 200 largest files, the space per kind, and duplicates (same size, same first 64 KiB, then byte " +
+                "for byte) with the space they waste. Deleting needs the button held for two seconds. Landscape puts " +
+                "the panel beside the map. Split into six C files. Exported apps ask for storage access.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "sdl3-ttf"),
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                mapOf("include/spacemap.h" to TemplateResources.read("sdl3-spacemap/spacemap.h")) +
+                    listOf("main", "ui", "scan", "treemap", "dupes", "platform").associate { "src/$it.c" to TemplateResources.read("sdl3-spacemap/$it.c") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",

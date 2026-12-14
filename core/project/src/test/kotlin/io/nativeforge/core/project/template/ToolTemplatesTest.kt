@@ -70,4 +70,29 @@ class ToolTemplatesTest {
         assertTrue("ClearActiveID()" in project.files.getValue("src/ui.cpp"))
         assertTrue("\"getExternalStorageDirectory\"" in project.files.getValue("src/platform.cpp"))
     }
+
+    @Test
+    fun `Spacemap measures storage without following links and deletes only on a long press`() {
+        val project = generate("sdl3-spacemap", Language.C)
+        assertEquals(RuntimeKind.SDL3, project.config.runtime)
+        assertEquals(listOf("sdl3", "sdl3-ttf"), project.config.packages)
+        assertTrue(AppPermission.STORAGE.isIn(project.config.export.permissions))
+        assertTrue(AppPermission.ALL_FILES.isIn(project.config.export.permissions))
+        val expected = listOf("main", "ui", "scan", "treemap", "dupes", "platform").map { "src/$it.c" } + "include/spacemap.h"
+        assertEquals(expected.toSet(), sourceFiles(project))
+        assertEquals(expected.toSet(), sourceFiles(generate("sdl3-spacemap", Language.CPP)))
+
+        // The walk never follows symbolic links (a link to ".." would loop) and stays on one file system.
+        val scan = project.files.getValue("src/scan.c")
+        assertTrue("fstatat(fd, name, &info, AT_SYMLINK_NOFOLLOW)" in scan && "O_NOFOLLOW" in scan)
+        assertTrue("info.st_dev != device" in scan && "SDL_CreateThread(scan_thread" in scan)
+        assertTrue("FTW_DEPTH | FTW_PHYS" in scan, "deleting a folder does not follow links out of it")
+        // Duplicates are confirmed byte for byte, after the cheap size and head checks.
+        assertTrue("same_content(" in project.files.getValue("src/dupes.c"))
+        val main = project.files.getValue("src/main.c")
+        assertTrue("#define HOLD_MS 2000" in main && "delete_selected()" in main)
+        assertTrue("forget_dupes();" in main, "the duplicate finder stops before the tree changes")
+        assertTrue("SDL_HINT_ANDROID_TRAP_BACK_BUTTON" in main && "SDL_CreateWindowAndRenderer(\"demo\"" in main)
+        assertTrue("MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" in project.files.getValue("src/platform.c"))
+    }
 }
