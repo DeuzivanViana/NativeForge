@@ -29,6 +29,12 @@ data class AppSettings(
     val gitEmail: String = "",
     /** Completion, live errors, go to definition and rename through clangd. */
     val codeIntelligence: Boolean = true,
+    /** The toolbar button that opens the suggestions list. */
+    val completionButton: Boolean = true,
+    /** Parameter hints open by themselves after a call's `(` or `,` (the command always works). */
+    val parameterHints: Boolean = true,
+    /** "Find references" in the toolbar and the command palette. */
+    val findReferences: Boolean = true,
     /** Extra clang-tidy checks in the live diagnostics. */
     val clangTidy: Boolean = false,
     /** Style for "Format document" when the project has no .clang-format file. */
@@ -86,6 +92,7 @@ class SettingsRepository(context: Context) {
                 tabWidth = prefs.getInt(KEY_TAB_WIDTH, defaults.editor.tabWidth),
                 highlightCurrentLine = prefs.getBoolean(KEY_HIGHLIGHT_LINE, defaults.editor.highlightCurrentLine),
                 enterAcceptsCompletion = prefs.getBoolean(KEY_ENTER_ACCEPTS_COMPLETION, defaults.editor.enterAcceptsCompletion),
+                memberCompletion = prefs.getBoolean(KEY_MEMBER_COMPLETION, defaults.editor.memberCompletion),
             ),
             showEditorToolbar = prefs.getBoolean(KEY_EDITOR_TOOLBAR, defaults.showEditorToolbar),
             showSymbolRow = prefs.getBoolean(KEY_SYMBOL_ROW, defaults.showSymbolRow),
@@ -96,6 +103,9 @@ class SettingsRepository(context: Context) {
             gitEmail = prefs.getString(KEY_GIT_EMAIL, null).orEmpty(),
             codeIntelligence = prefs.getBoolean(KEY_CODE_INTEL, defaults.codeIntelligence),
             clangTidy = prefs.getBoolean(KEY_CLANG_TIDY, defaults.clangTidy),
+            completionButton = prefs.getBoolean(KEY_COMPLETION_BUTTON, defaults.completionButton),
+            parameterHints = prefs.getBoolean(KEY_PARAMETER_HINTS, defaults.parameterHints),
+            findReferences = prefs.getBoolean(KEY_FIND_REFERENCES, defaults.findReferences),
             formatStyle = FormatStyle.entries.firstOrNull { it.name == prefs.getString(KEY_FORMAT_STYLE, null) } ?: defaults.formatStyle,
             formatOnSave = prefs.getBoolean(KEY_FORMAT_ON_SAVE, defaults.formatOnSave),
             packageRepositories = prefs.getString(KEY_PACKAGE_REPOS, null).orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() },
@@ -112,6 +122,7 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_TAB_WIDTH, settings.editor.tabWidth)
             .putBoolean(KEY_HIGHLIGHT_LINE, settings.editor.highlightCurrentLine)
             .putBoolean(KEY_ENTER_ACCEPTS_COMPLETION, settings.editor.enterAcceptsCompletion)
+            .putBoolean(KEY_MEMBER_COMPLETION, settings.editor.memberCompletion)
             .putBoolean(KEY_EDITOR_TOOLBAR, settings.showEditorToolbar)
             .putBoolean(KEY_SYMBOL_ROW, settings.showSymbolRow)
             .putInt(KEY_TERMINAL_FONT, settings.terminalFontSizeSp)
@@ -121,6 +132,9 @@ class SettingsRepository(context: Context) {
             .putString(KEY_GIT_EMAIL, settings.gitEmail)
             .putBoolean(KEY_CODE_INTEL, settings.codeIntelligence)
             .putBoolean(KEY_CLANG_TIDY, settings.clangTidy)
+            .putBoolean(KEY_COMPLETION_BUTTON, settings.completionButton)
+            .putBoolean(KEY_PARAMETER_HINTS, settings.parameterHints)
+            .putBoolean(KEY_FIND_REFERENCES, settings.findReferences)
             .putString(KEY_FORMAT_STYLE, settings.formatStyle.name)
             .putBoolean(KEY_FORMAT_ON_SAVE, settings.formatOnSave)
             .putString(KEY_PACKAGE_REPOS, settings.packageRepositories.joinToString("\n"))
@@ -145,6 +159,10 @@ class SettingsRepository(context: Context) {
         const val KEY_GIT_EMAIL = "git_email"
         const val KEY_CODE_INTEL = "code_intelligence"
         const val KEY_CLANG_TIDY = "clang_tidy"
+        const val KEY_MEMBER_COMPLETION = "editor_member_completion"
+        const val KEY_COMPLETION_BUTTON = "completion_button"
+        const val KEY_PARAMETER_HINTS = "parameter_hints"
+        const val KEY_FIND_REFERENCES = "find_references"
         const val KEY_FORMAT_STYLE = "format_style"
         const val KEY_FORMAT_ON_SAVE = "format_on_save"
         const val KEY_PACKAGE_REPOS = "package_repositories"

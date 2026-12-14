@@ -20,7 +20,6 @@ import io.github.rosemoe.sora.event.TextSizeChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
-import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.text.Content
@@ -62,6 +61,8 @@ data class EditorPreferences(
      * one unless another was picked). Off: Enter always starts a new line (issues #51, #54).
      */
     val enterAcceptsCompletion: Boolean = true,
+    /** Typing `.`, `->` or `::` opens the member suggestions (with clangd running). */
+    val memberCompletion: Boolean = true,
 )
 
 /** Observable editor state for toolbars and the status bar. */
@@ -108,6 +109,13 @@ class CodeEditorController {
     /** Semantic completion for the open file (clangd), or null for word completion only. */
     @Volatile var intelligence: EditorIntelligence? = null
 
+    /**
+     * Parameter hints: called with true when the user just opened a call's argument list (typed
+     * its `(` or a `,` between arguments), and with false after any other edit or caret move, so
+     * hints already showing can follow the caret or close.
+     */
+    var onSignatureHelpTrigger: ((opened: Boolean) -> Unit)? = null
+
     /** Called with the caret's file position when the editor gains focus (split editor). */
     var onFocused: (() -> Unit)? = null
     private var diagnostics: Pair<String, List<LspDiagnostic>>? = null
@@ -151,12 +159,19 @@ class CodeEditorController {
                 document?.let { onContentChanged?.invoke(it) }
             }
             if (event.action == ContentChangeEvent.ACTION_INSERT) {
-                if (isMemberAccessTrigger(event)) {
+                if (preferences.memberCompletion && isMemberAccessTrigger(event)) {
                     view.post { requestCompletion() }
                 } else {
                     hideStaleCompletion(event)
                 }
             }
+            // Inserts are judged once the caret settled (a typed `(` may come with its `)`).
+            lastInsert = if (event.action == ContentChangeEvent.ACTION_INSERT && event.changeStart.line == event.changeEnd.line) {
+                Triple(event.changeEnd.line, event.changeStart.column, event.changeEnd.column)
+            } else {
+                null
+            }
+            if (lastInsert == null) onSignatureHelpTrigger?.invoke(false)
             refreshUndoState()
         }
         view.subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
@@ -164,6 +179,7 @@ class CodeEditorController {
                 it.copy(line = event.left.line + 1, column = event.left.column + 1, hasSelection = event.isSelected)
             }
             refreshSearchState()
+            onSignatureHelpTrigger?.invoke(!event.isSelected && opensCall(event.left.line, event.left.column))
         }
         view.subscribeEvent(ScrollEvent::class.java) { _, _ -> reportViewport() }
         view.setOnFocusChangeListener { _, focused -> if (focused) onFocused?.invoke() }
@@ -171,11 +187,31 @@ class CodeEditorController {
         pendingDocument = null
     }
 
-    /** `.`, `->` and `::` open the completion list, as in desktop IDEs. */
+    /**
+     * `.`, `->` and `::` open the completion list, as in desktop IDEs: typed one key at a time,
+     * from the symbol bar (`->` and `::` come in at once) or committed by the keyboard together
+     * with the word before them.
+     */
     private fun isMemberAccessTrigger(event: ContentChangeEvent): Boolean {
-        if (event.changedText.length != 1 || intelligence == null) return false
+        if (intelligence == null) return false
         val end = event.changeEnd
-        return CompletionTriggers.isMemberAccess(event.editor.text.getLine(end.line), end.column)
+        if (end.line != event.changeStart.line) return false
+        return CompletionTriggers.opensMemberCompletion(event.changedText, event.editor.text.getLine(end.line), end.column)
+    }
+
+    /** Line, start and end column of the last one-line insert, until the next edit. */
+    private var lastInsert: Triple<Int, Int, Int>? = null
+
+    /**
+     * The caret at [line], [column] sits in text just typed, right after a call's `(` or a `,`
+     * between its arguments. A tap elsewhere is not typing, so it opens nothing.
+     */
+    private fun opensCall(line: Int, column: Int): Boolean {
+        val (insertLine, start, end) = lastInsert ?: return false
+        if (line != insertLine || column !in start..end) return false
+        val text = editor?.text ?: return false
+        if (line >= text.lineCount) return false
+        return CompletionTriggers.opensSignatureHelp(text.getLine(line), column)
     }
 
     /**
@@ -215,7 +251,7 @@ class CodeEditorController {
         if (appliedTheme != preferences.theme) {
             appliedTheme = preferences.theme
             TextMateBootstrap.applyTheme(preferences.theme)
-            view.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+            view.colorScheme = ReadableColorScheme(ThemeRegistry.getInstance())
         }
         applyTextSize(view, preferences.fontSizeSp)
         if (view.isWordwrap != preferences.wordWrap) view.isWordwrap = preferences.wordWrap
@@ -277,6 +313,7 @@ class CodeEditorController {
     fun open(document: EditorDocument) {
         this.document = document
         completionRequestedAt = null
+        lastInsert = null
         val view = editor ?: run { pendingDocument = document; return }
         // Drop the old language first: setText would make it copy and analyze the new text.
         highlighter = null

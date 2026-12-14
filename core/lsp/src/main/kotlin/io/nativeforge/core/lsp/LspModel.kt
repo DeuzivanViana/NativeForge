@@ -65,6 +65,32 @@ data class CompletionItem(
 
 data class CompletionResult(val isIncomplete: Boolean, val items: List<CompletionItem>)
 
+/** One signature of the function being called, as shown in parameter hints. */
+data class SignatureInfo(
+    val label: String,
+    /** Where each parameter is in [label]. */
+    val parameters: List<IntRange>,
+    val documentation: String?,
+    /** The parameter the caret is in, when the server gives it per signature. */
+    val activeParameter: Int?,
+)
+
+/** `textDocument/signatureHelp`: the signatures of the call around the caret. */
+data class SignatureHelp(
+    val signatures: List<SignatureInfo>,
+    val activeSignature: Int,
+    val activeParameter: Int,
+) {
+    /** The signature to show (an overload clangd picked for the arguments typed so far). */
+    val active: SignatureInfo? get() = signatures.getOrNull(activeSignature) ?: signatures.firstOrNull()
+
+    /** Characters of the parameter the caret is in, within [active]'s label; null when none. */
+    fun activeParameterRange(): IntRange? {
+        val signature = active ?: return null
+        return signature.parameters.getOrNull(signature.activeParameter ?: activeParameter)
+    }
+}
+
 /** Edits per file, produced by rename. */
 data class WorkspaceEdit(val changes: Map<String, List<TextEdit>>)
 
@@ -165,6 +191,46 @@ internal object LspDecoding {
             changes.getOrPut(uri) { mutableListOf() } += textEdits(doc["edits"] ?: JsonArray(emptyList()))
         }
         return WorkspaceEdit(changes)
+    }
+
+    fun signatureHelp(result: JsonElement): SignatureHelp? {
+        val obj = result as? JsonObject ?: return null
+        val signatures = (obj["signatures"] as? JsonArray).orEmpty().mapNotNull(::signature)
+        if (signatures.isEmpty()) return null
+        return SignatureHelp(
+            signatures = signatures,
+            activeSignature = obj["activeSignature"]?.jsonPrimitive?.intOrNull ?: 0,
+            activeParameter = obj["activeParameter"]?.jsonPrimitive?.intOrNull ?: 0,
+        )
+    }
+
+    private fun signature(element: JsonElement): SignatureInfo? {
+        val obj = element as? JsonObject ?: return null
+        val label = obj["label"]?.jsonPrimitive?.contentOrNull ?: return null
+        var searchFrom = label.indexOf('(').coerceAtLeast(0)
+        val parameters = (obj["parameters"] as? JsonArray).orEmpty().mapNotNull { parameter ->
+            when (val name = (parameter as? JsonObject)?.get("label")) {
+                // [start, end) offsets in the label (labelOffsetSupport).
+                is JsonArray -> {
+                    val start = (name.getOrNull(0) as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
+                    val end = (name.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null
+                    if (start < 0 || end > label.length || start > end) null else start until end
+                }
+                // A substring of the label: the next occurrence after the previous parameter.
+                is JsonPrimitive -> {
+                    val text = name.contentOrNull ?: return@mapNotNull null
+                    val start = label.indexOf(text, searchFrom)
+                    if (start < 0 || text.isEmpty()) null else (start until start + text.length).also { searchFrom = start + text.length }
+                }
+                else -> null
+            }
+        }
+        return SignatureInfo(
+            label = label,
+            parameters = parameters,
+            documentation = markup(obj["documentation"])?.takeIf { it.isNotBlank() },
+            activeParameter = obj["activeParameter"]?.jsonPrimitive?.intOrNull,
+        )
     }
 
     fun hover(result: JsonElement): String? {

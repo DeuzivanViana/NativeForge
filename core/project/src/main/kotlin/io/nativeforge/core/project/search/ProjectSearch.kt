@@ -126,6 +126,24 @@ object ProjectSearch {
     }
 
     /**
+     * The hit of [length] characters at 0-based [line] and [column] of [text], shown like a
+     * search match (for results that come from elsewhere, such as clangd's references). The hit
+     * is cut at the end of its line; null when [line] is not in [text].
+     */
+    fun matchAt(text: String, line: Int, column: Int, length: Int): SearchMatch? {
+        if (line < 0) return null
+        val lineStarts = lineStarts(text)
+        if (line >= lineStarts.size) return null
+        val lineStart = lineStarts[line]
+        val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }.let {
+            if (it > lineStart && text[it - 1] == '\r') it - 1 else it
+        }
+        val start = (lineStart + column.coerceAtLeast(0)).coerceAtMost(lineEnd)
+        val end = (start + length.coerceAtLeast(0)).coerceAtMost(lineEnd)
+        return preview(text, lineStart, lineEnd, start, end, line + 1)
+    }
+
+    /**
      * [text] with every match of [query] replaced by [replacement], and the number of
      * replacements. In regex mode `$1`, `${name}` refer to groups; otherwise the
      * replacement is literal.

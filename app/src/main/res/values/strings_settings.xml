@@ -25,6 +25,14 @@
     <string name="settings_completion_summary">clangd: suggestions while typing, red/yellow underlines, go to definition (F12) and rename (F2)</string>
     <string name="settings_enter_accepts">Enter accepts suggestion</string>
     <string name="settings_enter_accepts_summary">Enter inserts the highlighted suggestion (the first one). Off: Enter always starts a new line; tap a suggestion or use Tab</string>
+    <string name="settings_member_completion">Suggest members after . -&gt; ::</string>
+    <string name="settings_member_completion_summary">Typing a dot, arrow or :: opens what that object, pointer or namespace has</string>
+    <string name="settings_completion_button">Suggestions button</string>
+    <string name="settings_completion_button_summary">A button next to undo in the editing toolbar opens the suggestions (Ctrl+Space)</string>
+    <string name="settings_parameter_hints">Parameter hints</string>
+    <string name="settings_parameter_hints_summary">After ( or , in a call, shows the function\'s parameters above the toolbar with the current one in bold (Ctrl+Shift+Space shows them any time)</string>
+    <string name="settings_find_references">Find references</string>
+    <string name="settings_find_references_summary">Lists every place a function, variable or type is used (toolbar button and Shift+F12)</string>
     <string name="settings_clang_tidy">clang-tidy checks</string>
     <string name="settings_clang_tidy_summary">Extra warnings about likely bugs and slow code (uses more CPU)</string>
     <string name="settings_format_style">Format style (when the project has no .clang-format)</string>

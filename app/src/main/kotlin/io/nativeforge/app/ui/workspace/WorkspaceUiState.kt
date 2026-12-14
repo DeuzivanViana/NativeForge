@@ -2,6 +2,7 @@ package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.intel.IntelStatus
 import io.nativeforge.core.build.diagnostics.Diagnostic
+import io.nativeforge.core.codeintel.ReferenceList
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.vcs.BranchInfo
 import io.nativeforge.core.vcs.CommitDetails
@@ -88,4 +89,9 @@ data class WorkspaceUiState(
     val intelStatus: IntelStatus = IntelStatus.Off,
     /** Text shown by "Show type and documentation", or null. */
     val hoverText: String? = null,
+    /** "Find references" results for a symbol, or null when the list is closed. */
+    val references: ReferencesView? = null,
 )
+
+/** The references of [symbol] listed by "Find references". */
+data class ReferencesView(val symbol: String, val list: ReferenceList)

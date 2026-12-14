@@ -97,4 +97,23 @@ class ProjectSearchTest {
         }
         assertTrue(System.nanoTime() - started < 5_000_000_000L, "the regex was stopped, not run to the end")
     }
+
+    @Test
+    fun `a match at a known line and column gets the same preview as a search hit`() {
+        val text = "int main() {\r\n    int count = 0;\r\n    return count;\n}"
+        val match = ProjectSearch.matchAt(text, line = 1, column = 8, length = 5)!!
+        assertEquals(2 to 9, match.line to match.column)
+        assertEquals("int count = 0;", match.preview)
+        assertEquals("count", match.preview.substring(match.previewStart, match.previewEnd))
+        assertEquals("count", text.substring(match.start, match.end))
+    }
+
+    @Test
+    fun `a match past the end of its line or file is clamped or dropped`() {
+        val text = "ab\ncd"
+        val clamped = ProjectSearch.matchAt(text, line = 0, column = 1, length = 10)!!
+        assertEquals("b", text.substring(clamped.start, clamped.end))
+        assertEquals(null, ProjectSearch.matchAt(text, line = 5, column = 0, length = 1))
+        assertEquals(null, ProjectSearch.matchAt(text, line = -1, column = 0, length = 1))
+    }
 }

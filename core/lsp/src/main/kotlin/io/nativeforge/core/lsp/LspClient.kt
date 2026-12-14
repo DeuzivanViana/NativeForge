@@ -75,6 +75,14 @@ class LspClient(private val connection: JsonRpcConnection) {
                         putJsonArray("contentFormat") { add(kotlinx.serialization.json.JsonPrimitive("plaintext")) }
                     }
                     putJsonObject("publishDiagnostics") { put("relatedInformation", false) }
+                    putJsonObject("signatureHelp") {
+                        putJsonObject("signatureInformation") {
+                            putJsonArray("documentationFormat") { add(kotlinx.serialization.json.JsonPrimitive("plaintext")) }
+                            putJsonObject("parameterInformation") { put("labelOffsetSupport", true) }
+                            put("activeParameterSupport", true)
+                        }
+                    }
+                    putJsonObject("references") { }
                     putJsonObject("definition") { put("linkSupport", false) }
                     putJsonObject("rename") { put("prepareSupport", false) }
                     putJsonObject("formatting") { }
@@ -142,6 +150,14 @@ class LspClient(private val connection: JsonRpcConnection) {
             JsonObject(base + ("context" to buildJsonObject { put("includeDeclaration", true) }))
         }
         return connection.request("textDocument/references", params).thenApply(LspDecoding::locations)
+    }
+
+    /** Parameter hints for the call around [position]; null when the caret is not in one. */
+    fun signatureHelp(uri: String, position: Position): CompletableFuture<SignatureHelp?> {
+        val request = connection.request("textDocument/signatureHelp", positionParams(uri, position))
+        val result = request.thenApply(LspDecoding::signatureHelp)
+        result.whenComplete { _, error -> if (error is CancellationException) connection.cancel(request) }
+        return result
     }
 
     fun rename(uri: String, position: Position, newName: String): CompletableFuture<WorkspaceEdit> {
