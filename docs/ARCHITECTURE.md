@@ -258,7 +258,7 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 | Kind | Command | Notes |
 | --- | --- | --- |
 | `SINGLE` | packages' code generators, then clang per file, then link | incremental, sources from `sourceDir`; generated headers in `build/<type>/generated` |
-| `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them |
+| `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them; the program comes from the File API reply (`CMakeFileApi`): `runTarget`, else `cmakeTarget`, else the only program or the one that is not a test (`CMakeRunTarget`); CTest runs through `CMakeBuildSystem.testCommand` |
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
 

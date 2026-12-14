@@ -101,4 +101,10 @@ class BuildProjectUseCaseTest {
         val finished = assertIs<BuildEvent.Finished>(events.last())
         assertFalse(finished.result.success)
     }
+
+    @Test
+    fun `a build for tests asks for every target`() = runTest {
+        useCase(FakePackages(installed = setOf("sdl3", "glm"))).build(project, allTargets = true).toList()
+        assertTrue(builds.requests.single().allTargets)
+    }
 }

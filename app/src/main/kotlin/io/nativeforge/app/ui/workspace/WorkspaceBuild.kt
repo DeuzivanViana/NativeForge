@@ -5,10 +5,14 @@ import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.system.CMakeBuildSystem
+import io.nativeforge.core.build.system.CMakeFileApi
+import io.nativeforge.core.build.system.CMakeProgram
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.usecases.BuildProjectUseCase
@@ -52,7 +56,40 @@ internal class WorkspaceBuild(
      * the program. Every field of the file (orientation, arguments, flags, libraries…) applies
      * to this build and run, even when it was edited while the project was open.
      */
-    fun build(runAfterBuild: Boolean, onRun: (Project, BuildArtifact) -> Unit) {
+    fun build(runAfterBuild: Boolean, onRun: (Project, BuildArtifact) -> Unit) =
+        launchBuild(allTargets = false) { project ->
+            val artifact = lastArtifact
+            if (runAfterBuild && artifact != null) onRun(project, artifact)
+        }
+
+    /**
+     * Builds every target of a CMake project (the tests too) the same way as [build], then hands
+     * the CMake build folder to [onReady], which runs CTest there.
+     */
+    fun buildTests(onReady: (Project, File) -> Unit) =
+        launchBuild(allTargets = true) { project -> onReady(project, CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG)) }
+
+    /** The programs CMake reported at the project's last configure, or null when it has not been configured yet. */
+    suspend fun cmakePrograms(): List<CMakeProgram>? {
+        val project = host.project ?: return null
+        return withContext(host.io) { CMakeFileApi.programs(CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG)) }
+    }
+
+    /** Remembers the CMake target whose program runs ("" lets NativeForge pick). */
+    fun setRunTarget(target: String) {
+        if (host.project == null) return
+        host.scope.launch {
+            val project = config.fresh() ?: return@launch
+            if (project.config.runTarget == target) return@launch
+            config.save(project, project.config.copy(runTarget = target)) ?: return@launch
+            host.showMessage(
+                if (target.isEmpty()) strings.get(R.string.run_target_saved_automatic) else strings.get(R.string.run_target_saved, target),
+            )
+        }
+    }
+
+    /** Saves and builds (see [build]); [onSucceeded] follows a successful build. */
+    private fun launchBuild(allTargets: Boolean, onSucceeded: (Project) -> Unit) {
         if (host.project == null) return
         if (job?.isActive == true) return
         job = host.scope.launch {
@@ -61,7 +98,7 @@ internal class WorkspaceBuild(
             lastArtifact = null
             state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
             val project = try {
-                buildAndReport() ?: return@launch
+                buildAndReport(allTargets) ?: return@launch
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -78,15 +115,12 @@ internal class WorkspaceBuild(
             // The build flow ended without a result: never leave the status at RUNNING.
             if (state.value.buildStatus == BuildStatus.RUNNING) state.update { it.copy(buildStatus = BuildStatus.FAILED) }
 
-            val artifact = lastArtifact
-            if (runAfterBuild && artifact != null && state.value.buildStatus == BuildStatus.SUCCEEDED) {
-                onRun(project, artifact)
-            }
+            if (state.value.buildStatus == BuildStatus.SUCCEEDED) onSucceeded(project)
         }
     }
 
     /** Re-reads the configuration, installs missing packages and builds; the project built, or null when a step failed (already reported). */
-    private suspend fun buildAndReport(): Project? {
+    private suspend fun buildAndReport(allTargets: Boolean): Project? {
         val project = when (val fresh = config.reload()) {
             is Outcome.Success -> fresh.value
             is Outcome.Failure -> {
@@ -99,7 +133,7 @@ internal class WorkspaceBuild(
         }
 
         var packagesFailed = false
-        buildProject.build(project).collect { event ->
+        buildProject.build(project, allTargets = allTargets).collect { event ->
             if (event is ProjectBuildEvent.PackagesFailed) packagesFailed = true
             onPrepareEvent(event)
         }

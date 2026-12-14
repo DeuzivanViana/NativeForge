@@ -51,12 +51,14 @@ class BuildProjectUseCase(
     /**
      * The request [project] builds with: the device toolchain and the installed packages it
      * lists. clangd uses the same one, so it sees the flags and headers the build sees.
+     * [allTargets]: see [BuildRequest.allTargets].
      */
-    fun request(project: Project, buildType: BuildType = BuildType.DEBUG): BuildRequest = BuildRequest(
+    fun request(project: Project, buildType: BuildType = BuildType.DEBUG, allTargets: Boolean = false): BuildRequest = BuildRequest(
         project = project,
         toolchain = toolchain,
         buildType = buildType,
         dependencies = packages.nativeDependencies(project.config.packages),
+        allTargets = allTargets,
     )
 
     /**
@@ -77,8 +79,11 @@ class BuildProjectUseCase(
         failure?.let { emit(ProjectBuildEvent.PackagesFailed(it)) }
     }
 
-    /** [preparePackages] for the project's packages, then the build unless that failed. */
-    fun build(project: Project, buildType: BuildType = BuildType.DEBUG): Flow<ProjectBuildEvent> = flow {
+    /**
+     * [preparePackages] for the project's packages, then the build unless that failed.
+     * [allTargets] builds every target and looks for no program, before running the tests.
+     */
+    fun build(project: Project, buildType: BuildType = BuildType.DEBUG, allTargets: Boolean = false): Flow<ProjectBuildEvent> = flow {
         var failed = false
         preparePackages(project.config.packages).collect { event ->
             emit(event)
@@ -86,7 +91,7 @@ class BuildProjectUseCase(
         }
         if (failed) return@flow
         // Asked for only now: the packages just installed are build inputs too.
-        runBuild(request(project, buildType)).collect { emit(ProjectBuildEvent.Build(it)) }
+        runBuild(request(project, buildType, allTargets)).collect { emit(ProjectBuildEvent.Build(it)) }
     }
 }
 
