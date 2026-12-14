@@ -18,6 +18,10 @@ object ProjectTemplates {
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
+    /** Files of the Halo Bluetooth example: headers go to include/, sources to src/. */
+    private val HALO_HEADERS = listOf("halo", "ui", "app")
+    private val HALO_SOURCES = listOf("main", "screens", "detail", "ui", "adv", "names", "oui", "devices", "gatt", "platform", "demo")
+
     /** Files of the Inode example: headers go to include/, sources to src/. */
     private val INODE_HEADERS = listOf("common", "inflate", "archive", "fileops", "jobs", "platform", "ui", "app")
     private val INODE_SOURCES = listOf(
@@ -531,6 +535,33 @@ object ProjectTemplates {
                     "src/platform.cpp" to TemplateResources.read("raylib-netscan/platform.cpp"),
                     "src/oui.cpp" to TemplateResources.read("raylib-netscan/oui.cpp"),
                 )
+            },
+        ),
+        SimpleTemplate(
+            id = "raylib-bluetooth",
+            displayName = "Bluetooth scanner (Halo)",
+            description = "raylib + JNI: nearby BLE and Classic devices with decoded advertisements, radar and GATT, modern look.",
+            details = "A Bluetooth inspector for people who know the protocol, in graphite and electric blue. DEVICES lists " +
+                "every BLE and Classic device in range with smoothed RSSI, a trend line, estimated distance, address type " +
+                "(public, random static, resolvable or non-resolvable private), vendor and what the advertisement says it " +
+                "is; filters for beacons and trackers. RADAR places them by distance. A device's page has the RSSI chart " +
+                "with min, max, mean and deviation, the observed advertising interval, PHYs, legacy or extended PDUs, TX " +
+                "power, the advertisement field by field (flags, named service UUIDs, appearance, Class of Device), decoded " +
+                "payloads (iBeacon, AltBeacon, Eddystone UID/URL/TLM/EID, Apple Continuity and Find My, Microsoft Swift " +
+                "Pair and CDP, Google Fast Pair and Find Hub, Ruuvi, BTHome, ATC thermometers, Tile and SmartTag) and the " +
+                "raw AD structures in hex. GATT connects on request, lists services and characteristics and reads the " +
+                "public values, without writing. ADAPTER shows what the phone's controller supports (2M and Coded PHY, " +
+                "extended advertising, LE Audio) and live statistics, and copies a CSV. DEMO simulates devices. Split into " +
+                "eleven C++ files. Exported apps get the Bluetooth and Location permissions.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            exportPermissions = AppPermission.BLUETOOTH.androidNames + AppPermission.LOCATION.androidNames,
+            sources = {
+                HALO_HEADERS.associate { "include/$it.h" to TemplateResources.read("raylib-bluetooth/$it.h") } +
+                    HALO_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("raylib-bluetooth/$it.cpp") }
             },
         ),
         SimpleTemplate(

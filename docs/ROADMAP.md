@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+* New example **Bluetooth scanner (Halo)** (C++, raylib, NativeActivity): lists nearby BLE
+  and Classic devices with smoothed RSSI, estimated distance, address type and vendor; a
+  proximity radar; a page per device with the RSSI chart, advertising interval, PHYs, the
+  advertisement field by field, decoded payloads (iBeacon, AltBeacon, Eddystone, Apple
+  Continuity and Find My, Swift Pair, Fast Pair, Ruuvi, BTHome, trackers) and raw AD
+  structures; GATT inspection that only reads; controller features and a CSV export. A demo
+  mode simulates devices. Programs reach Android's scanner through the new host helper
+  `BluetoothScanner` (feature/runner), and exports get a **Bluetooth** permission switch.
+  The IDE now declares the Bluetooth and location permissions; location is only asked for
+  when a program starts scanning.
 * **Download progress.** Installing the toolchain shows how many MB are downloaded and moves
   the bar while the archives download, instead of staying at 0% for minutes. The Packages
   screen shows the size downloaded of the archive being fetched.

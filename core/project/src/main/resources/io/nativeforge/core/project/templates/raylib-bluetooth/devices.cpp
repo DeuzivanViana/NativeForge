@@ -70,8 +70,6 @@ void Registry::add(const Observation& o) {
         d.address = o.address;
         d.firstSeen = o.time;
         d.minRssi = static_cast<float>(o.rssi);
-        uint8_t mac[6];
-        if (parseMac(o.address, mac)) d.vendor = ouiVendor(mac);
         devices.push_back(std::move(d));
         found = devices.end() - 1;
     }
@@ -88,7 +86,23 @@ void Registry::add(const Observation& o) {
         if (o.payload != d.last.payload) {
             if (!d.last.payload.empty()) d.payloadChanges++;
             d.advert = parseAdvert(o.payload);
+            const Analysis previous = d.analysis;
             d.analysis = analyze(d.advert);
+            // Devices that interleave frames keep what they said before: the TLM frame of an
+            // Eddystone UID beacon does not turn it into a "TLM" device, tags accumulate.
+            d.analysis.tags |= previous.tags;
+            const bool telemetry = d.analysis.kind.find("TLM") != std::string::npos;
+            if (!previous.kind.empty() && (d.analysis.kind.empty() || telemetry)) d.analysis.kind = previous.kind;
+            if (d.analysis.brand.empty()) d.analysis.brand = previous.brand;
+            if (!d.analysis.hasMeasuredPower && previous.hasMeasuredPower) {
+                d.analysis.hasMeasuredPower = true;
+                d.analysis.measuredPower = previous.measuredPower;
+            }
+            for (const Finding& f : d.analysis.findings) {
+                auto same = std::find_if(d.findings.begin(), d.findings.end(), [&](const Finding& g) { return g.title == f.title; });
+                if (same != d.findings.end()) *same = f;
+                else if (d.findings.size() < 8) d.findings.push_back(f);
+            }
         }
     }
     if (o.hasClass) d.classOfDevice = o.classOfDevice;
@@ -97,6 +111,9 @@ void Registry::add(const Observation& o) {
     else if (!d.advert.name.empty()) d.name = d.advert.name;
     d.bonded = o.bondState == 12;
     d.kind = addressKind(o.address, o.addressType, d.transports == kClassic || o.deviceType == 1);
+    // Only public addresses come from the IEEE registry; random ones only look like a prefix.
+    uint8_t mac[6];
+    d.vendor = d.kind == AddressKind::Public && parseMac(o.address, mac) ? ouiVendor(mac) : nullptr;
     // A Classic result has no payload: keep the last advertisement's fields for dual-mode devices.
     if (o.transport == kClassic && !d.last.payload.empty()) {
         Observation merged = d.last;

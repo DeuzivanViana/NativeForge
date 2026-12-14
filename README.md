@@ -66,7 +66,7 @@ example projects in New project, split into a few files.
 
 ### More examples running on a phone
 
-Four more of the example projects in New project, built and run on the phone.
+More of the example projects in New project, built and run on the phone (Halo in its demo mode).
 
 <table>
   <tr>
@@ -80,6 +80,12 @@ Four more of the example projects in New project, built and run on the phone.
     <td align="center" valign="top"><b>Inode</b><br>SDL3: two-pane file manager with archives and viewers</td>
     <td align="center" valign="top"><b>NetSpecter</b><br>raylib: finds and identifies devices on your Wi-Fi</td>
     <td align="center" valign="top"><b>TagShell</b><br>SDL3 + JNI: reads, writes and edits NFC tags</td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/example-raylib-bluetooth.jpg" width="180" alt="Halo example: list of nearby Bluetooth devices with signal strength, distance, address type and decoded tags"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><b>Halo</b><br>raylib + JNI: nearby Bluetooth devices, decoded</td>
   </tr>
 </table>
 

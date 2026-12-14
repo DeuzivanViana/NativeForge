@@ -162,6 +162,17 @@ std::string text(JNIEnv* env, jobject value) {
     return result;
 }
 
+// NewStringUTF() wants "modified UTF-8" and aborts on 4-byte characters (emoji in a device
+// name): build the String from the bytes instead.
+jstring javaString(JNIEnv* env, const std::string& value) {
+    jbyteArray array = env->NewByteArray(static_cast<jsize>(value.size()));
+    env->SetByteArrayRegion(array, 0, static_cast<jsize>(value.size()), reinterpret_cast<const jbyte*>(value.data()));
+    jclass type = env->FindClass("java/lang/String");
+    jmethodID init = env->GetMethodID(type, "<init>", "([BLjava/lang/String;)V");
+    jobject text = env->NewObject(type, init, array, env->NewStringUTF("UTF-8"));
+    return failed(env) ? nullptr : static_cast<jstring>(text);
+}
+
 Bytes bytes(JNIEnv* env, jobject array) {
     if (array == nullptr) return {};
     const jsize size = env->GetArrayLength(static_cast<jbyteArray>(array));
@@ -496,7 +507,7 @@ void init(Registry* r) {
     android_app* app = GetAndroidApp();
     vm = app->activity->vm;
     activity = app->activity->clazz;
-    radioStatus = 0;
+    radioStatus = static_cast<int>(Radio::Ready);  // no warning banner before the first check
     worker = std::thread(run);
 }
 
@@ -563,7 +574,7 @@ void copyText(const std::string& value) {
         jmethodID plain = env->GetStaticMethodID(clipData, "newPlainText",
                                                  "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;");
         if (failed(env)) return;
-        jobject clip = env->CallStaticObjectMethod(clipData, plain, env->NewStringUTF("Halo"), env->NewStringUTF(value.c_str()));
+        jobject clip = env->CallStaticObjectMethod(clipData, plain, env->NewStringUTF("Halo"), javaString(env, value));
         if (failed(env) || clip == nullptr) return;
         jmethodID set = method(env, clipboard, "setPrimaryClip", "(Landroid/content/ClipData;)V");
         if (set != nullptr) env->CallVoidMethod(clipboard, set, clip);

@@ -193,6 +193,9 @@ struct Device {
     std::vector<float> intervalsMs;  // gaps between advertisements, last kIntervalCount
     uint32_t classOfDevice = 0;
     bool bonded = false;
+    // Decoded formats of the last payloads, one per title: beacons that interleave frames
+    // (Eddystone UID + TLM) keep showing all of them.
+    std::vector<Finding> findings;
 
     float meanRssi() const;
     float deviation() const;

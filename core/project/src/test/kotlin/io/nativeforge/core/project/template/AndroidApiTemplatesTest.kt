@@ -175,6 +175,59 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `Bluetooth scanner is split into C++ files on raylib, exports Bluetooth and Location and drives the host's BluetoothScanner`() {
+        val project = generate("raylib-bluetooth", Language.CPP)
+        assertEquals(RuntimeKind.NATIVE_ACTIVITY, project.config.runtime)
+        assertEquals(listOf("raylib"), project.config.packages)
+        assertEquals(listOf("-landroid", "-llog"), project.config.linkerFlags)
+        assertTrue(AppPermission.BLUETOOTH.isIn(project.config.export.permissions))
+        assertTrue(AppPermission.LOCATION.isIn(project.config.export.permissions), "scan results need location without neverForLocation")
+        val sources = listOf("main", "screens", "detail", "ui", "adv", "names", "oui", "devices", "gatt", "platform", "demo")
+        val expected = sources.map { "src/$it.cpp" } + listOf("include/halo.h", "include/ui.h", "include/app.h")
+        assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
+        val all = project.files.values.joinToString("\n")
+        assertTrue("@PROJECT_NAME@" !in all && "InitWindow(0, 0, \"demo\")" in project.files.getValue("src/main.cpp"))
+
+        // The host helper, found through the activity's class loader, with its public signatures.
+        val platform = project.files.getValue("src/platform.cpp")
+        assertTrue("\"io.nativeforge.feature.runner.BluetoothScanner\"" in platform && "\"loadClass\"" in platform)
+        listOf(
+            "\"status\", \"(Landroid/content/Context;)I\"",
+            "\"start\", \"(Landroid/app/Activity;IZ)I\"",
+            "\"stop\", \"(Landroid/app/Activity;)V\"",
+            "\"pollLe\", \"()Landroid/bluetooth/le/ScanResult;\"",
+            "\"pollClassic\", \"()Landroid/content/Intent;\"",
+            "\"requestPermissions\", \"(Landroid/app/Activity;)V\"",
+            "\"openSettings\", \"(Landroid/app/Activity;I)Z\"",
+            "\"inspect\", \"(Landroid/app/Activity;Ljava/lang/String;Z)Z\"",
+            "\"inspection\", \"()Ljava/lang/String;\"",
+            "\"lastError\", \"()I\"",
+        ).forEach { method -> assertTrue(method in platform, "missing $method") }
+        // Results are read with Android's own classes on a worker thread, in local frames.
+        assertTrue("\"getScanRecord\", \"()Landroid/bluetooth/le/ScanRecord;\"" in platform && "\"isLegacy\", \"()Z\"" in platform)
+        assertTrue("\"getPrimaryPhy\", \"()I\"" in platform && "\"isLe2MPhySupported\", \"()Z\"" in platform)
+        assertTrue("PushLocalFrame" in platform && "AttachCurrentThread" in platform && "DetachCurrentThread" in platform)
+        // It only listens and reads: nothing writes to another device.
+        listOf("writeCharacteristic", "writeDescriptor", "createBond", "startAdvertising").forEach { call ->
+            assertTrue(call !in all, "the Bluetooth example must not call $call")
+        }
+
+        // Advertising formats from their specifications.
+        val adv = project.files.getValue("src/adv.cpp")
+        assertTrue("0x02 && length == 0x15" in adv, "iBeacon")
+        assertTrue("d[0] != 0xBE || d[1] != 0xAC" in adv, "AltBeacon")
+        assertTrue("\"http://www.\", \"https://www.\", \"http://\", \"https://\"" in adv, "Eddystone URL schemes")
+        assertTrue("(power >> 5) + 1600" in adv, "Ruuvi RAWv2 battery")
+        // The SIG base UUID and Apple's company identifier.
+        assertTrue("0x80, 0x00, 0x00, 0x80, 0x5F, 0x9B, 0x34, 0xFB" in adv)
+        assertTrue("{0x004C, \"Apple\"}" in project.files.getValue("src/names.cpp"))
+        assertTrue("IEEE MA-L registry" in project.files.getValue("src/oui.cpp"))
+        // Tablet rule and antialiasing.
+        assertTrue("480.0f * density" in project.files.getValue("src/ui.cpp"))
+        assertTrue("FLAG_MSAA_4X_HINT" in project.files.getValue("src/main.cpp"))
+    }
+
+    @Test
     fun `Documents example writes with plain file APIs, asks for storage and exports the Shared storage permission`() {
         val c = generate("sdl3-documents", Language.C)
         val cpp = generate("sdl3-documents", Language.CPP)
