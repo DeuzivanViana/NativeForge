@@ -6,8 +6,9 @@
   * **Crypto and encoding bench (Bitsmith)** (C, ncurses, terminal): hashes, HMAC, Base64/32,
     JWT with signature checks, TOTP codes, UUIDs, passwords, dates and number bases, every
     algorithm written from its standard, with 26 known-answer tests from the RFCs built in.
-  * **SQLite workbench (Strata)** (C++, Dear ImGui + SQLite on SDL3): open any `.db` read-only
-    (writes need an explicit switch), browse tables and the schema, run SQL off the UI thread with query plans, export CSV.
+  * **SQLite workbench (Strata)** (C++, Dear ImGui + SQLite on SDL3): opens any `.db`
+    read-only (writes need an explicit switch), browses tables and the schema, and runs SQL
+    off the UI thread with query plans and CSV export.
   * **Disk space map (Spacemap)** (C, SDL3 + SDL3_ttf): scans storage on a thread without
     following links, shows it as a treemap with the largest files, file types and byte-for-byte
     duplicates, and deletes only after a two-second press.
