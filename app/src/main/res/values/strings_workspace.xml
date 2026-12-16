@@ -401,4 +401,10 @@
     <string name="run_target_saved_automatic">Build and run picks the program automatically</string>
     <string name="run_target_cmake_only">Only CMake projects have several programs and CTest tests.</string>
     <string name="run_tests_title">Tests · %1$s</string>
+    <string name="read_only_refused">This project is read-only. Turn read-only mode off to change it.</string>
+    <string name="read_only_unsaved">Read-only mode is on: %1$s was not saved. Turn read-only mode off to keep your changes.</string>
+    <string name="read_only_on">Read-only: the project can be viewed and run, not edited</string>
+    <string name="read_only_off">Read-only mode off: the project can be edited</string>
+    <string name="read_only_badge">Read-only</string>
+    <string name="workspace_menu_read_only">Read-only mode</string>
 </resources>

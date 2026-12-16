@@ -343,6 +343,19 @@ FPS comes from the shim's `frame_stats.c`, which PLT-hooks the program's own lib
 (never system ones) for `eglSwapBuffers`, `SDL_GL_SwapWindow`, `SDL_RenderPresent` and
 `vkQueuePresentKHR`; nothing is hooked while the overlay is off.
 
+### Read-only projects
+
+`readOnly` in `nativeforge.json` (project card menu › Read-only, or the workspace menu) opens
+a project to view, build and run it without changing its sources. The rule is enforced where
+the app writes source files, not in the UI alone: `CodeEditorController.readOnly` turns off
+Sora's input and every editing command (format, rename, replace, move lines, paste);
+`WorkspaceViewModel.save` and auto save refuse to write; the explorer, "Replace in project",
+rename symbol and format refuse through `WorkspaceHost.refuseIfReadOnly`; the remote IDE
+answers 403 to file writes and opens read-only CodeMirror editors. Builds (`build/`), git,
+the terminal and the settings dialogs still work: they are explicit actions, and the settings
+write `nativeforge.json`, which is how the mode is turned off. Turning it on saves pending
+edits first.
+
 ### Asset viewer
 
 `core/assets` holds pure-JVM parsers (OBJ, STL, PLY, glTF/GLB, TGA) so they can

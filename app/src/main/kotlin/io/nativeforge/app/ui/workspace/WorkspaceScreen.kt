@@ -29,7 +29,9 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
@@ -253,6 +255,7 @@ fun WorkspaceScreen(
             }
             WorkspaceCommand.LIBRARIES -> viewModel.refreshConfig { librariesOpen = true }
             WorkspaceCommand.BUILD_SETTINGS -> viewModel.refreshConfig { buildSettingsOpen = true }
+            WorkspaceCommand.TOGGLE_READ_ONLY -> viewModel.setReadOnly(!state.readOnly)
             WorkspaceCommand.PROGRAM_LOG -> viewModel.showProgramLog { ProgramRunner.readProgramLog() }
             WorkspaceCommand.EXPORT -> { viewModel.saveAll(); onExport() }
             WorkspaceCommand.PACKAGES -> onOpenPackages()
@@ -332,7 +335,13 @@ fun WorkspaceScreen(
                     actions = {
                         val accent = MaterialTheme.colorScheme.primary
                         UndoRedoButtons(focusedEditor, tint = accent)
-                        ToolbarIconButton(Icons.Filled.Save, stringResource(R.string.workspace_save_all), viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
+                        if (state.readOnly) {
+                            // Nothing to save in read-only mode: the lock says why, and the menu turns it off.
+                            val refused = stringResource(R.string.read_only_refused)
+                            ToolbarIconButton(Icons.Filled.Lock, stringResource(R.string.read_only_badge), { viewModel.showMessage(refused) }, tint = accent)
+                        } else {
+                            ToolbarIconButton(Icons.Filled.Save, stringResource(R.string.workspace_save_all), viewModel::saveAll, enabled = state.dirtyFiles.isNotEmpty())
+                        }
                         if (state.buildStatus == BuildStatus.RUNNING) {
                             ToolbarIconButton(Icons.Filled.Stop, stringResource(R.string.workspace_cancel_build), viewModel::cancelBuild, tint = LocalDiagnosticColors.current.error)
                         } else {
@@ -356,6 +365,10 @@ fun WorkspaceScreen(
                                 item(if (state.splitOpen) stringResource(R.string.workspace_close_split) else stringResource(R.string.workspace_menu_split)) { viewModel.toggleSplit() }
                                 item(stringResource(R.string.workspace_menu_libraries)) { viewModel.refreshConfig { librariesOpen = true } }
                                 item(stringResource(R.string.workspace_menu_build_settings)) { viewModel.refreshConfig { buildSettingsOpen = true } }
+                                CheckMenuItem(stringResource(R.string.workspace_menu_read_only), checked = state.readOnly) {
+                                    menuOpen = false
+                                    viewModel.setReadOnly(!state.readOnly)
+                                }
                                 if (isCMake) {
                                     item(stringResource(R.string.workspace_menu_choose_program)) { chooseProgram() }
                                     item(stringResource(R.string.workspace_menu_run_tests)) { runTests() }
@@ -407,12 +420,13 @@ fun WorkspaceScreen(
                     }
                 }
                 ParameterHintsBar(viewModel.signatureHelp, onDismiss = viewModel::dismissParameterHints)
-                if (settings.showEditorToolbar || settings.showSymbolRow) {
+                if (settings.showEditorToolbar || settings.showSymbolRow && !state.readOnly) {
                     EditorAccessoryBar(
                         focusedEditor,
                         onFind = { replaceMode = false; findOpen = true },
                         showActions = settings.showEditorToolbar,
-                        showSymbols = settings.showSymbolRow,
+                        // The symbol keys only type, which a read-only editor refuses.
+                        showSymbols = settings.showSymbolRow && !state.readOnly,
                         codeActions = CodeActions(
                             onDefinition = viewModel::goToDefinition,
                             onRename = { renameFrom = viewModel.focusedEditor.wordAtCaret() },
@@ -633,6 +647,21 @@ private fun SplitHeader(file: String?, dirty: Boolean, focused: Boolean, onClose
 private fun MenuItem(text: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+        onClick = onClick,
+        modifier = Modifier.height(36.dp),
+    )
+}
+
+/** A menu entry with a check mark at the end while [checked]. */
+@Composable
+private fun CheckMenuItem(text: String, checked: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+        trailingIcon = if (checked) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        } else {
+            null
+        },
         onClick = onClick,
         modifier = Modifier.height(36.dp),
     )

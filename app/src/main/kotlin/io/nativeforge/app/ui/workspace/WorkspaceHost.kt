@@ -1,5 +1,6 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.app.R
 import io.nativeforge.app.i18n.AppStrings
 import io.nativeforge.app.intel.CodeIntelService
 import io.nativeforge.core.project.model.Project
@@ -78,6 +79,19 @@ internal interface WorkspaceHost {
 }
 
 internal val WorkspaceHost.project: Project? get() = state.value.project
+
+/** True when the open project is in read-only mode (`readOnly` in nativeforge.json). */
+internal val WorkspaceHost.readOnly: Boolean get() = state.value.readOnly
+
+/**
+ * In a read-only project, tells the user that the action would change it and returns true, so the
+ * caller returns without doing it. False, with no message, in an editable project.
+ */
+internal fun WorkspaceHost.refuseIfReadOnly(): Boolean {
+    if (!readOnly) return false
+    showMessage(strings.get(R.string.read_only_refused))
+    return true
+}
 
 /** The editor showing [path], or null when it is only open in the background (or not at all). */
 internal fun WorkspaceHost.editorShowing(path: String): CodeEditorController? = when (path) {

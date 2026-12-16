@@ -1,5 +1,12 @@
 # Roadmap
 
+## Unreleased
+
+* **Read-only projects.** A project can be opened to view, build and run it without changing
+  it: "Read-only" in the project card's menu or the workspace menu, or `"readOnly": true` in
+  `nativeforge.json`. The editor, explorer, format, rename and replace in project leave the files
+  alone, and the browser IDE opens them read-only; builds, git and the terminal still work.
+
 ## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 
 * **Home screen widgets for projects.** A 1x1 widget builds what changed and runs a project with

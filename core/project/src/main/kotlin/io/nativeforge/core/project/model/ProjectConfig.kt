@@ -241,6 +241,12 @@ data class ProjectConfig(
      * programs) over the program when it runs from the IDE. Exported apps never show it.
      */
     val performanceOverlay: Boolean = false,
+    /**
+     * Read-only mode: the IDE shows, builds and runs the project, but its editor, explorer, code
+     * actions and remote IDE do not change the sources. Builds, git, the terminal and the
+     * settings dialogs (which write this file, also to turn the mode off) still work.
+     */
+    val readOnly: Boolean = false,
     /** Icon and colour of the project in the IDE's project list; automatic by default. */
     val appearance: ProjectAppearance = ProjectAppearance(),
     /** The project's home screen widget (see [io.nativeforge.core.project.widget]). */

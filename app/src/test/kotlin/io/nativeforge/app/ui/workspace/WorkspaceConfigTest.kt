@@ -63,6 +63,25 @@ class WorkspaceConfigTest {
     }
 
     @Test
+    fun `read-only mode saves pending edits first, then is written and published`() = runTest {
+        val (host, config) = setUp()
+        val source = host.write("src/extra.c", "int a;", dirty = true)
+        host.type(source, "int b;")
+
+        config.setReadOnly(true)
+        advanceUntilIdle()
+        assertEquals("int b;", source.readText())
+        assertTrue(host.state.value.project!!.config.readOnly)
+        assertTrue("\"readOnly\": true" in host.configFile().readText())
+
+        config.setReadOnly(false)
+        advanceUntilIdle()
+        assertFalse(host.state.value.project!!.config.readOnly)
+        assertTrue("\"readOnly\": false" in host.configFile().readText())
+        assertEquals(2, host.messages.size)
+    }
+
+    @Test
     fun `an invalid file keeps the last values and says why`() = runTest {
         val (host, config) = setUp()
         host.configFile().writeText("{ not json")

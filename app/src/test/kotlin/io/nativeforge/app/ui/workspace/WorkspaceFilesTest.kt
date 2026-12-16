@@ -63,6 +63,26 @@ class WorkspaceFilesTest {
     }
 
     @Test
+    fun `a read-only project refuses new, renamed and deleted files`() = runTest {
+        val (host, files) = setUp()
+        host.setReadOnly(true)
+        val file = host.write("src/main.c", "int main(void) { return 0; }")
+        files.createFile("src/new.c")
+        files.createFolder("src/more")
+        files.rename(file, "other.c")
+        files.delete(file)
+        advanceUntilIdle()
+
+        assertEquals(4, host.messages.size)
+        assertTrue(host.messages.all { "read-only" in it }, host.messages.toString())
+        assertTrue(file.isFile)
+        assertFalse(File(host.root, "src/new.c").exists())
+        assertFalse(File(host.root, "src/more").exists())
+        assertFalse(File(host.root, "src/other.c").exists())
+        assertTrue(host.moved.isEmpty() && host.deleted.isEmpty() && host.opened.isEmpty())
+    }
+
+    @Test
     fun `a new folder opens with its parents in the explorer`() = runTest {
         val (host, files) = setUp()
         files.createFolder("src/game/levels")
