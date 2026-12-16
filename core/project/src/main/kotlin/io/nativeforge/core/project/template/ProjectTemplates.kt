@@ -906,6 +906,11 @@ class SimpleTemplate(
                 files["Makefile"] = TemplateSources.makefile(language, standard, runtime, packages)
                 generatedConfig = config.copy(artifactPath = TemplateSources.makeArtifact(runtime))
             }
+            BuildSystemKind.MESON -> files["meson.build"] = TemplateSources.mesonBuild(
+                language, standard, runtime, packages,
+                files.keys.filter { path -> MESON_SOURCES.any { path.endsWith(it) } },
+                hasIncludeDir = files.keys.any { it.startsWith("include/") },
+            )
             BuildSystemKind.SINGLE, BuildSystemKind.NINJA -> Unit
         }
         files[".gitignore"] = "build/\n"
@@ -914,7 +919,10 @@ class SimpleTemplate(
     }
 
     companion object {
-        /** Every template can be built by NativeForge itself, by CMake or by a generated Makefile. */
-        val DEFAULT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE, BuildSystemKind.MAKE)
+        /** Every template can be built by NativeForge itself, by CMake, by a generated Makefile or by Meson. */
+        val DEFAULT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE, BuildSystemKind.MAKE, BuildSystemKind.MESON)
+
+        /** Files a generated meson.build compiles. */
+        private val MESON_SOURCES = listOf(".c", ".cpp", ".cc", ".cxx")
     }
 }

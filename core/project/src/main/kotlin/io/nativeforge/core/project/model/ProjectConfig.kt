@@ -15,7 +15,15 @@ enum class Language(val defaultStandard: String) {
  * a Makefile and the other way round. New build systems plug in through core:build's registry.
  */
 @Serializable
-enum class BuildSystemKind(val displayName: String, val scriptFile: String?) {
+enum class BuildSystemKind(
+    val displayName: String,
+    val scriptFile: String?,
+    /**
+     * Packages the build system itself needs, installed before every build like the project's
+     * own packages (Meson runs from the bundled `meson` package with Termux's Python).
+     */
+    val toolPackages: List<String> = emptyList(),
+) {
     /** NativeForge compiles every source under the source folder itself; no build script. */
     @SerialName("single") SINGLE("Built-in", null),
 
@@ -27,6 +35,9 @@ enum class BuildSystemKind(val displayName: String, val scriptFile: String?) {
 
     /** Ninja runs the project's build.ninja directly. */
     @SerialName("ninja") NINJA("Ninja", "build.ninja"),
+
+    /** Meson configures the project's meson.build into a build folder, then Ninja builds it. */
+    @SerialName("meson") MESON("Meson", "meson.build", toolPackages = listOf("meson")),
 }
 
 /** Generator CMake writes the build with. */
@@ -202,6 +213,8 @@ data class ProjectConfig(
     val linkerFlags: List<String> = emptyList(),
     /** Extra -D definitions passed to CMake (CMake projects only). */
     val cmakeOptions: Map<String, String> = emptyMap(),
+    /** Extra -D options passed to `meson setup` (Meson projects only), such as `warning_level` = `3`. */
+    val mesonOptions: Map<String, String> = emptyMap(),
     /** Generator used by CMake projects. */
     val cmakeGenerator: CMakeGenerator = CMakeGenerator.NINJA,
     /**
@@ -210,13 +223,14 @@ data class ProjectConfig(
      */
     val cmakeTarget: String = "main",
     /**
-     * CMake target whose program runs (CMake projects only), when it is not [cmakeTarget]: a
+     * Target whose program runs (CMake and Meson projects), when it is not [cmakeTarget]: a
      * project that builds an application and its unit tests picks one of them here. It is
      * built along with [cmakeTarget]. Empty runs [cmakeTarget]'s program; when both are empty,
-     * the build's only program, or the one that is not a test.
+     * the build's only program, or the one that is not a test. Meson projects use [buildTarget]
+     * where CMake projects use [cmakeTarget].
      */
     val runTarget: String = "",
-    /** Target passed to make or ninja; empty builds the default target. */
+    /** Target passed to make or ninja (also for Meson projects); empty builds the default target. */
     val buildTarget: String = "",
     /** Extra arguments for make, ninja or `cmake --build` (for example `-j4` or `VERBOSE=1`). */
     val buildArguments: List<String> = emptyList(),
@@ -241,6 +255,11 @@ data class ProjectConfig(
      * programs) over the program when it runs from the IDE. Exported apps never show it.
      */
     val performanceOverlay: Boolean = false,
+    /**
+     * Opens the project for reading only: the editor and the file explorer change nothing,
+     * while building and running still work. Turned on and off from the project list.
+     */
+    val readOnly: Boolean = false,
     /** Icon and colour of the project in the IDE's project list; automatic by default. */
     val appearance: ProjectAppearance = ProjectAppearance(),
     /** The project's home screen widget (see [io.nativeforge.core.project.widget]). */

@@ -103,6 +103,73 @@ internal object TemplateSources {
         appendLine("endif()")
     }
 
+    /**
+     * A meson.build for a template: Meson has no file globbing, so it lists [sources] (paths
+     * relative to the project). NativeForge passes the Android compiler, flags and libraries
+     * through its native file, which also sets the `nativeforge` property; elsewhere the
+     * graphical branch finds the libraries with `dependency()` (pkg-config).
+     */
+    fun mesonBuild(
+        language: Language,
+        standard: String,
+        runtime: RuntimeKind,
+        packages: List<String>,
+        sources: List<String>,
+        hasIncludeDir: Boolean = false,
+    ): String = buildString {
+        val androidOnly = DesktopLibraries.isAndroidOnly(packages)
+        val languages = if (language == Language.C) "'c'" else "'c', 'cpp'"
+        val standardOption = if (language == Language.C) "c_std=$standard" else "cpp_std=$standard"
+        appendLine("project(${mesonString("@PROJECT_NAME@")}, $languages,")
+        appendLine("  version: '0.1.0',")
+        appendLine("  default_options: [${mesonString(standardOption)}, 'warning_level=2'])")
+        appendLine()
+        if (androidOnly) {
+            appendLine("# Android only (android_native_app_glue): build it in NativeForge.")
+        } else {
+            appendLine("# Builds in NativeForge and on desktop systems:")
+            appendLine("#   meson setup build && meson compile -C build")
+        }
+        appendLine("# Meson does not search for sources: add new files to this list.")
+        appendLine("sources = files(")
+        sources.sorted().forEach { appendLine("  ${mesonString(it)},") }
+        appendLine(")")
+        val includes = listOf("src") + (if (hasIncludeDir) listOf("include") else emptyList())
+        appendLine("inc = include_directories(${includes.joinToString(", ") { mesonString(it) }})")
+        appendLine()
+        appendLine("# NativeForge runs the program of this target and links the libraries from")
+        appendLine("# More › Libraries itself (see Build settings).")
+        if (runtime.producesSharedLibrary) appendLine("nativeforge = meson.get_external_property('nativeforge', false)")
+        when {
+            !runtime.producesSharedLibrary -> appendLine("executable('main', sources, include_directories: inc)")
+            androidOnly -> {
+                appendLine("if not nativeforge")
+                appendLine("  error('This program uses android_native_app_glue (android_main), which only exists on Android. Build it in NativeForge.')")
+                appendLine("endif")
+                appendLine("# Graphical programs are shared libraries loaded by NativeForge's activity.")
+                appendLine("shared_library('main', sources, include_directories: inc)")
+            }
+            else -> {
+                appendLine("if nativeforge")
+                appendLine("  # On Android, graphical programs are shared libraries loaded by an activity.")
+                appendLine("  shared_library('main', sources, include_directories: inc)")
+                appendLine("else")
+                packages.mapNotNull { DesktopLibraries.unsupported[it] }.forEach { appendLine("  error(${mesonString(it)})") }
+                val modules = packages.flatMap { DesktopLibraries.byPackage[it]?.pkgConfig.orEmpty() }
+                    .filter { MESON_NAME.matches(it) }.distinct()
+                val dependencies = modules.joinToString(", ") { "dependency(${mesonString(it)})" }
+                appendLine("  executable('main', sources, include_directories: inc, dependencies: [$dependencies])")
+                appendLine("endif")
+            }
+        }
+    }
+
+    /** pkg-config names written as `dependency()`; Make expressions (`$(...)`) are left out. */
+    private val MESON_NAME = Regex("[A-Za-z0-9_.+-]+")
+
+    /** [text] as a Meson string literal. */
+    fun mesonString(text: String): String = "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
     /** `elseif(ANDROID)` for NDK builds outside NativeForge, and a clear error on desktop. */
     private fun StringBuilder.appendNdkBranch(packages: List<String>) {
         val ndkLibraries = packages.flatMap { DesktopLibraries.androidOnly[it] ?: DesktopLibraries.ndkLibraries[it].orEmpty() }

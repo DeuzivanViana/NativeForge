@@ -1,0 +1,170 @@
+package io.nativeforge.core.build.system
+
+import io.nativeforge.core.build.model.ArtifactKind
+import io.nativeforge.core.build.model.BuildArtifact
+import io.nativeforge.core.build.model.BuildPlan
+import io.nativeforge.core.build.model.BuildRequest
+import io.nativeforge.core.build.model.BuildStep
+import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.process.ProcessSpec
+import io.nativeforge.core.project.model.BuildSystemKind
+import io.nativeforge.core.project.model.BuildType
+import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.toolchain.Toolchain
+import java.io.File
+
+/**
+ * Sets up the project's meson.build in its own build folder with `meson setup`, then builds
+ * it with Ninja.
+ *
+ * Meson comes from the bundled `meson` package ([BuildSystemKind.toolPackages]), a copy of
+ * Meson's source tree run with Termux's Python ([Toolchain.python]). Termux has no Meson
+ * package, and `pip` would fetch unpinned code.
+ *
+ * NativeForge's compiler, flags and package libraries go through a Meson native file
+ * ([NATIVE_FILE]): the project's meson.build needs no change, and its `nativeforge` property
+ * tells NativeForge builds apart from desktop ones. Setup only runs when the folder is not set
+ * up yet or when its arguments or the native file changed (a stamp records the last
+ * successful one); otherwise Ninja re-runs Meson by itself when meson.build changes.
+ *
+ * The program comes from Meson's introspection ([MesonIntrospection]): [ProjectConfig.runTarget],
+ * else [ProjectConfig.buildTarget], else the build's only program (or the one that is not a test).
+ *
+ * [ProjectConfig.runTarget]: io.nativeforge.core.project.model.ProjectConfig.runTarget
+ * [ProjectConfig.buildTarget]: io.nativeforge.core.project.model.ProjectConfig.buildTarget
+ */
+class MesonBuildSystem : BuildSystem {
+
+    override val kind: BuildSystemKind = BuildSystemKind.MESON
+
+    override fun plan(request: BuildRequest): BuildPlan {
+        val project = request.project
+        val toolchain = request.toolchain
+        val config = project.config
+        require(File(project.root, "meson.build").isFile) { "meson.build not found in ${project.root}" }
+        val meson = mesonScript(request)
+        requireNotNull(meson) { "Meson is not installed. Build again to install the meson package, or install it in Packages." }
+        require(toolchain.python.exists()) { "Meson needs python, which is not installed. Install the python package in Packages." }
+
+        val buildDir = buildDirectory(project, request.buildType)
+        buildDir.mkdirs()
+        val env = toolchain.environment() + ("NINJA" to toolchain.ninja.path)
+
+        val nativeFile = File(buildDir, NATIVE_FILE)
+        val nativeText = nativeFile(request)
+        SafeFiles.writeTextIfChanged(nativeFile, nativeText)
+        val arguments = buildList {
+            addAll(listOf("--native-file", nativeFile.path))
+            add("--buildtype=" + if (request.buildType == BuildType.DEBUG) "debug" else "release")
+            config.mesonOptions.forEach { (key, value) -> add("-D$key=$value") }
+            addAll(listOf(buildDir.path, project.root.path))
+        }
+        val stampText = (listOf(meson.path) + arguments + nativeText).joinToString("\n")
+        val stamp = File(buildDir, SETUP_STAMP)
+        val configured = File(buildDir, "meson-private/coredata.dat").isFile && File(buildDir, "build.ninja").isFile
+        val upToDate = configured && runCatching { stamp.readText() == stampText }.getOrDefault(false)
+
+        val steps = mutableListOf<BuildStep>()
+        if (!upToDate) {
+            val pending = File(buildDir, PENDING_STAMP)
+            pending.writeText(stampText)
+            val setup = listOf(toolchain.python.path, meson.path, "setup") + (if (configured) listOf("--reconfigure") else emptyList()) + arguments
+            // The stamp is only moved into place when Meson succeeded, so a failed setup runs again.
+            val command = listOf(toolchain.shell.path, "-c", SETUP_SCRIPT, "meson-setup", pending.path, stamp.path) + setup
+            steps += BuildStep(if (configured) "Reconfiguring with Meson" else "Configuring with Meson", ProcessSpec(command, project.root, env))
+        }
+
+        val target = config.buildTarget.trim().takeUnless { request.allTargets || it.isEmpty() }
+        val build = buildList {
+            addAll(listOf(toolchain.ninja.path, "-C", buildDir.path, "-j", toolchain.parallelJobs.toString()))
+            addAll(config.buildArguments)
+            target?.let(::add)
+        }
+        steps += BuildStep("Building " + (target?.let { "target '$it'" } ?: "all targets"), ProcessSpec(build, project.root, env))
+
+        val kind = CompilerFlags.artifactKind(request)
+        val explicit = config.artifactPath?.takeIf { it.isNotBlank() }?.let { path ->
+            requireNotNull(SafeFiles.resolveInside(project.root, path)) { "The program file must be inside the project: $path" }
+        }
+        val programTarget = config.runTarget.trim().ifEmpty { config.buildTarget.trim() }
+        val artifact = explicit ?: when {
+            programTarget.isEmpty() -> CompilerFlags.artifactFile(request, buildDir)
+            kind == ArtifactKind.SHARED_LIBRARY -> File(buildDir, "lib$programTarget.so")
+            else -> File(buildDir, programTarget)
+        }
+        val resolver = if (explicit != null) null else {
+            { CMakeRunTarget.resolve(MesonIntrospection.programs(buildDir), programTarget, kind, tool = "Meson") }
+        }
+        return BuildPlan(
+            steps = steps,
+            artifact = BuildArtifact(artifact, kind, CompilerFlags.runtimeLibraries(request)),
+            artifactSearchRoot = buildDir,
+            resolveArtifact = resolver,
+            requiresArtifact = !request.allTargets,
+        )
+    }
+
+    /** The Meson machine file with NativeForge's compilers, flags and libraries. */
+    private fun nativeFile(request: BuildRequest): String = buildString {
+        val toolchain = request.toolchain
+        val ccache = CompilerCache.launcher(request)
+        fun compiler(file: File) = if (ccache != null) list(listOf(ccache.path, file.path)) else quote(file.path)
+        val compile = CompilerFlags.compile(request, optimize = false) +
+            if (request.buildType == BuildType.RELEASE) CompilerFlags.RELEASE_SECTION_FLAGS else emptyList()
+        // shared_library() adds -shared itself; the shared-library guards stay (they only
+        // reject undefined symbols, which Meson's b_lundef does too).
+        val link = CompilerFlags.linkOptions(request).filterNot { it == "-shared" } + CompilerFlags.linkLibraries(request)
+        appendLine("# Written by NativeForge before every build; edit Build settings instead.")
+        appendLine("[binaries]")
+        appendLine("c = ${compiler(toolchain.cCompiler)}")
+        appendLine("cpp = ${compiler(toolchain.cxxCompiler)}")
+        appendLine("pkg-config = ${quote(toolchain.pkgConfig.path)}")
+        request.dependencies.firstNotNullOfOrNull { it.tools[CYTHON_TOOL] }?.let { cython ->
+            appendLine("cython = ${list(listOf(toolchain.python.path, cython.path))}")
+        }
+        appendLine()
+        appendLine("[properties]")
+        appendLine("nativeforge = true")
+        appendLine()
+        appendLine("[built-in options]")
+        appendLine("c_args = ${list(compile)}")
+        appendLine("cpp_args = ${list(compile)}")
+        appendLine("c_link_args = ${list(link)}")
+        appendLine("cpp_link_args = ${list(link)}")
+    }
+
+    companion object {
+        /** Meson's machine file in the build folder, rewritten before every build. */
+        const val NATIVE_FILE = "nativeforge-native.ini"
+
+        /** Arguments and native file of the last successful setup. */
+        const val SETUP_STAMP = "nativeforge-setup.txt"
+
+        /** The stamp of the setup that is running; it replaces [SETUP_STAMP] when Meson succeeds. */
+        const val PENDING_STAMP = "nativeforge-setup.pending"
+
+        const val MESON_TOOL = "meson"
+        const val CYTHON_TOOL = "cython"
+
+        private const val SETUP_SCRIPT = "p=\"$1\"; s=\"$2\"; shift 2; \"$@\" && mv -f \"\$p\" \"\$s\""
+
+        /** `meson.py` of the installed meson package among [request]'s dependencies, or null. */
+        fun mesonScript(request: BuildRequest): File? =
+            request.dependencies.firstNotNullOfOrNull { it.tools[MESON_TOOL] }?.takeIf { it.isFile }
+
+        /** The folder [project] is set up in, apart from CMake's folders. */
+        fun buildDirectory(project: Project, buildType: BuildType): File =
+            project.buildDirectory(buildType).let { File(it.parentFile, "${it.name}-meson") }
+
+        /** Runs every test of the build in [buildDir] with `meson test`, showing the logs of the ones that fail. */
+        fun testCommand(toolchain: Toolchain, meson: File, buildDir: File): List<String> = listOf(
+            toolchain.python.path, meson.path, "test", "-C", buildDir.path, "--print-errorlogs",
+            "--num-processes", toolchain.parallelJobs.toString(),
+        )
+
+        /** [text] as a string in a Meson machine file. */
+        fun quote(text: String): String = "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+        private fun list(items: List<String>): String = items.joinToString(", ", "[", "]") { quote(it) }
+    }
+}
