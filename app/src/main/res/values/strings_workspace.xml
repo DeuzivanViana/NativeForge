@@ -8,6 +8,8 @@
     <string name="editor_file_very_large">%1$s is very large: shown without colors</string>
     <string name="editor_split_needs_other_file">Open another file to show two files side by side</string>
     <string name="editor_cannot_open">%1$s cannot be opened in the editor</string>
+    <string name="editor_reloaded_from_disk">Reloaded %1$s: changed outside the editor</string>
+    <string name="editor_changed_on_disk_unsaved">%1$s changed outside the editor. Your unsaved edits are kept; saving replaces the version on disk.</string>
     <string name="editor_save_failed">Could not save %1$s: %2$s. Your changes are still in the editor.</string>
     <string name="workspace_unexpected_error">Something went wrong: %1$s</string>
     <string name="editor_definition_c_only">Go to definition works in C and C++ files</string>
