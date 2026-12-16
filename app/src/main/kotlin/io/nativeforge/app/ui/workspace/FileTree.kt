@@ -31,6 +31,8 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -69,7 +71,7 @@ data class FileTreeActions(
 /**
  * Collapsible project tree (28dp rows) in the style of VS Code's explorer: indent guides,
  * file-type icons, unsaved and git markers. Tap opens a file or folds a folder; a long
- * press offers New file, New folder, Rename and Delete.
+ * press offers New file, New folder, Rename, Copy path and Delete.
  */
 @Composable
 fun FileTree(
@@ -173,6 +175,7 @@ private fun FileRow(
                 Box(Modifier.size(6.dp).background(palette.warning, CircleShape))
             }
         }
+        val clipboard = LocalClipboardManager.current
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             val parent = if (node.isDirectory) node.relativePath else node.relativePath.substringBeforeLast('/', "")
             val item: @Composable (String, () -> Unit) -> Unit = { text, action ->
@@ -185,6 +188,8 @@ private fun FileRow(
             item(stringResource(R.string.explorer_new_file_here)) { actions.onNewFile(parent) }
             item(stringResource(R.string.explorer_new_folder_here)) { actions.onNewFolder(parent) }
             item(stringResource(R.string.explorer_rename)) { actions.onRename(node) }
+            // Relative to the project, as #include lines and CMakeLists.txt want it.
+            item(stringResource(R.string.explorer_copy_path)) { clipboard.setText(AnnotatedString(node.relativePath)) }
             if (change != null) item(stringResource(R.string.explorer_show_changes)) { actions.onShowChanges(node.relativePath) }
             actions.onIgnore?.let { ignore -> item(stringResource(R.string.explorer_add_to_gitignore)) { ignore(node) } }
             item(stringResource(R.string.action_delete)) { actions.onDelete(node) }

@@ -152,6 +152,7 @@
     <string name="git_discard">Discard</string>
     <string name="explorer_collapse">Collapse</string>
     <string name="explorer_expand">Expand</string>
+    <string name="explorer_copy_path">Copy path</string>
     <string name="explorer_new_file_here">New file here</string>
     <string name="explorer_new_folder_here">New folder here</string>
     <string name="explorer_show_changes">Show changes</string>
