@@ -82,6 +82,11 @@ LIBJPEG_TURBO_VERSION=3.2.1
 # Debian's patches, so libpng comes from its release tag (checked against the commit).
 LIBPNG_VERSION=1.6.59
 LIBPNG_COMMIT=cd952f49f95bb27154ae77dbb103032d95f6e580
+# Pure-Python build tools, run on the phone with Termux's python (Termux has no package for
+# them). Source tarballs from PyPI; both run straight from their source tree.
+MESON_VERSION=1.12.1
+CYTHON_VERSION=3.3.2
+PYPI=https://files.pythonhosted.org/packages/source
 # Packages built by ONLY=... runs (names as in the index); empty means everything.
 ONLY=${ONLY:-}
 wanted() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
@@ -273,6 +278,8 @@ PY2
 
 fetch_sources() {
   mkdir -p "$SRC"
+  fetch_python_tools
+  only_python_tools && return
   fetch_new_sources
   [ -n "$ONLY" ] && return
   # Debian repacked 3.4.22 a second time (+ds2).
@@ -879,6 +886,38 @@ stage_headers() {
   cp "$H/stb-LICENSE" "$S/stb/share/licenses/stb/LICENSE"
 }
 
+# Meson and Cython: architecture-independent packages holding each tool's runnable source tree.
+PYTHON_TOOLS="meson cython"
+only_python_tools() { # true for ONLY runs that build nothing but the Python tools
+  [ -n "$ONLY" ] || return 1
+  local n; for n in $ONLY; do [[ " $PYTHON_TOOLS " == *" $n "* ]] || return 1; done
+}
+
+fetch_python_tools() {
+  if wanted meson; then fetch "$PYPI/m/meson/meson-$MESON_VERSION.tar.gz" "meson-$MESON_VERSION"; fi
+  if wanted cython; then fetch "$PYPI/c/cython/cython-$CYTHON_VERSION.tar.gz" "cython-$CYTHON_VERSION"; fi
+}
+
+stage_python_tools() {
+  local S=$WORK/stage/all
+  if wanted meson; then
+    rm -rf "$S/meson"; mkdir -p "$S/meson/share/meson" "$S/meson/share/licenses/meson"
+    cp "$SRC/meson-$MESON_VERSION/meson.py" "$S/meson/share/meson/"
+    cp -r "$SRC/meson-$MESON_VERSION/mesonbuild" "$S/meson/share/meson/"
+    cp "$SRC/meson-$MESON_VERSION/COPYING" "$S/meson/share/licenses/meson/"
+  fi
+  if wanted cython; then
+    rm -rf "$S/cython"; mkdir -p "$S/cython/share/cython" "$S/cython/share/licenses/cython"
+    cp "$SRC/cython-$CYTHON_VERSION/cython.py" "$S/cython/share/cython/"
+    # The compiler and the .pxd declarations of libc, libcpp and CPython; Cython's own tests stay out.
+    cp -r "$SRC/cython-$CYTHON_VERSION/Cython" "$S/cython/share/cython/"
+    find "$S/cython/share/cython/Cython" -type d -name Tests -prune -exec rm -rf {} +
+    cp "$SRC/cython-$CYTHON_VERSION/LICENSE.txt" "$SRC/cython-$CYTHON_VERSION/COPYING.txt" "$S/cython/share/licenses/cython/"
+  fi
+  # Byte-code caches are build-machine files: Python writes its own on the phone.
+  find "$S" -name __pycache__ -prune -exec rm -rf {} +
+}
+
 # Header-only and post-build steps; cheap, so they also run with PACKAGE_ONLY=1.
 finish_abi() { # abi
   local S=$WORK/stage/$1
@@ -937,7 +976,7 @@ package() {
   SDL3_IMAGE_VERSION=$SDL3_IMAGE_VERSION SDL3_TTF_VERSION=$SDL3_TTF_VERSION SDL3_MIXER_VERSION=$SDL3_MIXER_VERSION \
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
-  ALLEGRO_VERSION=$ALLEGRO_VERSION \
+  ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -1033,6 +1072,13 @@ headers = {
     "miniaudio": dict(version=v["MINIAUDIO_VERSION"], description="miniaudio: sound playback and capture in one header (C)",
                       build=dict(linkLibraries=["OpenSLES", "m"])),
     "stb": dict(version="2025", description="stb: image, font, Ogg Vorbis and noise single-file libraries (C)", build={}),
+    # Python tools: no headers or libraries, a script the build system runs with Termux's python.
+    "meson": dict(version=v["MESON_VERSION"], depends=["python"],
+                  description="Meson build system (runs with Termux's python; installed for Meson projects)",
+                  build=dict(includeDirs=[], libDirs=[], tools={"meson": "share/meson/meson.py"})),
+    "cython": dict(version=v["CYTHON_VERSION"], depends=["python"],
+                   description="Cython: Python with C types, compiled to C (for Meson projects; runs with Termux's python)",
+                   build=dict(includeDirs=[], libDirs=[], tools={"cython": "share/cython/cython.py"})),
 }
 packages = []
 if only:
@@ -1043,7 +1089,8 @@ def pack(name, spec, stage_dir, architecture):
     archive = os.path.join(out, rel)
     os.makedirs(os.path.dirname(archive), exist_ok=True)
     os.makedirs(os.path.join(stage_dir, "lib"), exist_ok=True)
-    dirs = ["include", "lib", "share"] + (["bin"] if os.path.isdir(os.path.join(stage_dir, "bin")) else [])
+    # Python tools have no include/ (and an empty lib/).
+    dirs = [d for d in ("include", "lib", "share", "bin") if os.path.isdir(os.path.join(stage_dir, d))]
     subprocess.run(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@0",
                     "-cJf", archive, "-C", stage_dir] + dirs, check=True)
     data = open(archive, "rb").read()
@@ -1112,6 +1159,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
   done
 fi
 [ -z "$ONLY" ] && stage_headers
+if wanted meson || wanted cython; then stage_python_tools; fi
 for abi in $ABIS; do
   [ -z "$ONLY" ] && finish_abi "$abi"
   wanted vulkan && stage_vulkan "$abi"

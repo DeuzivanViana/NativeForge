@@ -2121,6 +2121,48 @@
           "m"
         ]
       }
+    },
+    {
+      "name": "meson",
+      "version": "1.12.1",
+      "description": "Meson build system (runs with Termux's python; installed for Meson projects)",
+      "architecture": "all",
+      "depends": [
+        "python"
+      ],
+      "downloadUrl": "asset:packages/all/meson-1.12.1.tar.xz",
+      "sha256": "ea8fef0531cd83dfebea2d8f55e998e91c652544e94075cfcc8bf73af1f86cff",
+      "sizeBytes": 693872,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [],
+        "libDirs": [],
+        "tools": {
+          "meson": "share/meson/meson.py"
+        }
+      }
+    },
+    {
+      "name": "cython",
+      "version": "3.3.2",
+      "description": "Cython: Python with C types, compiled to C (for Meson projects; runs with Termux's python)",
+      "architecture": "all",
+      "depends": [
+        "python"
+      ],
+      "downloadUrl": "asset:packages/all/cython-3.3.2.tar.xz",
+      "sha256": "229056a6044ed7bf9bcb1abac0cfdfcb32147b0ddc1c6bc8b2326b23dc859945",
+      "sizeBytes": 896504,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [],
+        "libDirs": [],
+        "tools": {
+          "cython": "share/cython/cython.py"
+        }
+      }
     }
   ]
 }
