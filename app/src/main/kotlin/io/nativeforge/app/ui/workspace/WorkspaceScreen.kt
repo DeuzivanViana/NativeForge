@@ -77,8 +77,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.run.ProgramRunner
 import io.nativeforge.core.build.diagnostics.Severity
-import io.nativeforge.core.build.system.CMakeBuildSystem
 import io.nativeforge.core.build.system.CMakeProgram
+import io.nativeforge.core.build.system.ProgramTargets
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.ui.component.CompactTopBar
@@ -189,9 +189,9 @@ fun WorkspaceScreen(
         if (project != null && !container.projectTrust.isTrusted(project.root)) trustRequest = action else action()
     }
     val build: (Boolean) -> Unit = { run -> whenTrusted { startBuild(run) } }
-    val isCMake = state.project?.config?.buildSystem == BuildSystemKind.CMAKE
+    val isCMake = state.project?.config?.buildSystem?.let(ProgramTargets::supports) == true
     val cmakeOnly = stringResource(R.string.run_target_cmake_only)
-    // Builds every target, then runs CTest in the terminal (CMake projects).
+    // Builds every target, then runs CTest or meson test in the terminal (CMake and Meson projects).
     val runTests: () -> Unit = {
         if (!isCMake) viewModel.showMessage(cmakeOnly) else if (state.buildStatus != BuildStatus.RUNNING) whenTrusted(startTests)
     }
@@ -556,7 +556,7 @@ fun WorkspaceScreen(
                 programs = programs,
                 loading = loading,
                 current = project.config.runTarget,
-                buildDir = CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG),
+                buildDir = ProgramTargets.buildDirectory(project, BuildType.DEBUG),
                 onPick = viewModel::setRunTarget,
                 onRunTests = runTests,
                 onDismiss = { runTargetOpen = false },

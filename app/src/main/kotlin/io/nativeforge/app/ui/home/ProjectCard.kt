@@ -168,6 +168,7 @@ private fun buildLabel(kind: BuildSystemKind, generator: CMakeGenerator): String
     BuildSystemKind.CMAKE -> if (generator == CMakeGenerator.NINJA) "CMake" else "CMake·Make"
     BuildSystemKind.MAKE -> "Make"
     BuildSystemKind.NINJA -> "Ninja"
+    BuildSystemKind.MESON -> "Meson"
 }
 
 @Composable
