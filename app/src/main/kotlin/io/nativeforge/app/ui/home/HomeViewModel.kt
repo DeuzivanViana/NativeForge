@@ -337,6 +337,25 @@ class HomeViewModel(
         }
     }
 
+    /** A free name to suggest for a copy of [project]. */
+    suspend fun copyName(project: Project): String = withContext(io) { repository.copyName(project) }
+
+    /**
+     * Copies [project]'s source into a new workspace project called [name] (see
+     * [io.nativeforge.core.project.ProjectRepository.duplicate]); [onCopied] receives its key.
+     */
+    fun duplicateProject(project: Project, name: String, onCopied: (String) -> Unit) {
+        viewModelScope.launch {
+            when (val result = repository.duplicate(project, name.trim())) {
+                is Outcome.Success -> {
+                    refresh()
+                    onCopied(result.value.key)
+                }
+                is Outcome.Failure -> _state.update { it.copy(message = result.error.message) }
+            }
+        }
+    }
+
     /** Deletes a workspace project, or forgets an opened folder (its files stay on the device). */
     fun deleteProject(project: Project) {
         viewModelScope.launch {
