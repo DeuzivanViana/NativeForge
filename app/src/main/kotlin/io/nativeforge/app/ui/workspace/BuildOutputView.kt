@@ -4,7 +4,10 @@ import android.graphics.Typeface
 import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import io.nativeforge.core.common.text.AnsiPalette
+import io.nativeforge.core.common.text.AnsiStyle
 import io.nativeforge.core.ui.theme.CodeTextStyle
 
 /**
@@ -29,6 +34,7 @@ fun BuildOutputView(
     log: List<LogLine>,
     textColor: Color,
     errorColor: Color,
+    backgroundColor: Color,
     selectionColor: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -56,15 +62,22 @@ fun BuildOutputView(
             }
         },
         update = { scroll ->
-            (scroll.tag as OutputState).render(scroll, log, textColor.toArgb(), errorColor.toArgb(), selectionColor.toArgb())
+            (scroll.tag as OutputState).render(
+                scroll,
+                log,
+                OutputColors(textColor.toArgb(), errorColor.toArgb(), backgroundColor.toArgb()),
+                selectionColor.toArgb(),
+            )
         },
     )
 }
 
+/** The colors the output is drawn with; ANSI colors are resolved against them (see [AnsiPalette]). */
+private data class OutputColors(val text: Int, val error: Int, val background: Int)
+
 private class OutputState(val text: TextView) {
     private var shown: List<LogLine> = emptyList()
-    private var textColor = 0
-    private var errorColor = 0
+    private var colors: OutputColors? = null
     private var scrollPending = false
 
     fun scrollIfPending(scroll: ScrollView) {
@@ -73,12 +86,11 @@ private class OutputState(val text: TextView) {
         scroll.scrollTo(0, text.height)
     }
 
-    fun render(scroll: ScrollView, log: List<LogLine>, textColor: Int, errorColor: Int, selectionColor: Int) {
-        if (text.currentTextColor != textColor) text.setTextColor(textColor)
+    fun render(scroll: ScrollView, log: List<LogLine>, colors: OutputColors, selectionColor: Int) {
+        if (text.currentTextColor != colors.text) text.setTextColor(colors.text)
         if (text.highlightColor != selectionColor) text.highlightColor = selectionColor
-        val colorsChanged = errorColor != this.errorColor || textColor != this.textColor
-        this.textColor = textColor
-        this.errorColor = errorColor
+        val colorsChanged = colors != this.colors
+        this.colors = colors
 
         val atBottom = !scroll.canScrollVertically(1)
         val update = if (colorsChanged) LogUpdate.Replace else planLogUpdate(shown, log)
@@ -105,13 +117,30 @@ private class OutputState(val text: TextView) {
     }
 
     private fun appendLines(out: Editable, lines: List<LogLine>, prependNewline: Boolean) {
+        val colors = colors ?: return
         lines.forEachIndexed { index, line ->
             if (index > 0 || prependNewline) out.append('\n')
             val start = out.length
             out.append(line.text)
             if (line.isError && line.text.isNotEmpty()) {
-                out.setSpan(ForegroundColorSpan(errorColor), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                out.setSpan(ForegroundColorSpan(colors.error), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+            // Set after the error color, so a tool's own colors are drawn over it.
+            for (span in line.spans) addStyle(out, start + span.start, start + span.end, span.style, colors)
         }
+    }
+
+    private fun addStyle(out: Editable, start: Int, end: Int, style: AnsiStyle, colors: OutputColors) {
+        if (start >= end) return
+        val resolved = AnsiPalette.resolve(style, colors.text, colors.background)
+        fun set(what: Any) = out.setSpan(what, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        resolved.foreground?.let { set(ForegroundColorSpan(it)) }
+        resolved.background?.let { set(BackgroundColorSpan(it)) }
+        when {
+            resolved.bold && resolved.italic -> set(StyleSpan(Typeface.BOLD_ITALIC))
+            resolved.bold -> set(StyleSpan(Typeface.BOLD))
+            resolved.italic -> set(StyleSpan(Typeface.ITALIC))
+        }
+        if (resolved.underline) set(UnderlineSpan())
     }
 }

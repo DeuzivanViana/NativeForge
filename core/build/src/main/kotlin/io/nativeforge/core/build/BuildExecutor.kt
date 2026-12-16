@@ -12,6 +12,7 @@ import io.nativeforge.core.build.model.BuildStep
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.common.process.ProcessEvent
 import io.nativeforge.core.common.process.ProcessRunner
+import io.nativeforge.core.common.text.AnsiText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -50,8 +51,10 @@ class BuildExecutor(
         // Callers hold [reporting].
         suspend fun sendLines(lines: List<ProcessEvent.Output>) {
             for (line in lines) {
-                send(BuildEvent.Output(line.stream, line.line))
-                diagnosticParser.parse(line.line)?.let {
+                // Tools may color their output (see CompilerFlags.COLOR_DIAGNOSTICS); parsers read it plain.
+                val plain = AnsiText.strip(line.line)
+                send(BuildEvent.Output(line.stream, plain, line.line))
+                diagnosticParser.parse(plain)?.let {
                     diagnostics += it
                     send(BuildEvent.DiagnosticReported(it))
                 }

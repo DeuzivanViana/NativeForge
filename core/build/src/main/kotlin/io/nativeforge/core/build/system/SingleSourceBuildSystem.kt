@@ -42,7 +42,9 @@ class SingleSourceBuildSystem(
 
         val env = toolchain.environment()
         val thinLto = CompilerFlags.usesThinLto(request)
-        val commonFlags = CompilerFlags.compile(request) + if (thinLto) listOf("-flto=thin") else emptyList()
+        // Colors first, so a -fdiagnostics-color in the project's own flags wins.
+        val commonFlags = listOf(CompilerFlags.COLOR_DIAGNOSTICS) + CompilerFlags.compile(request) +
+            if (thinLto) listOf("-flto=thin") else emptyList()
         val usesCpp = project.config.language == Language.CPP || sources.any(SourceFiles::isCppSource)
 
         val steps = mutableListOf<BuildStep>()
@@ -121,6 +123,7 @@ class SingleSourceBuildSystem(
         val artifactFile = CompilerFlags.artifactFile(request, outputDir)
         val linkCommand = buildList {
             add((if (usesCpp) toolchain.cxxCompiler else toolchain.cCompiler).path)
+            add(CompilerFlags.COLOR_DIAGNOSTICS)
             addAll(objects.map { it.path })
             add("-o")
             add(artifactFile.path)

@@ -1,5 +1,18 @@
 # Roadmap
 
+## Unreleased
+
+* **Colored build and program output.** The output panel now shows the ANSI colors that tools
+  and programs print (basic, bright, 256 and RGB colors, bold, faint, italic, underline,
+  inverse), as on a desktop terminal. The built-in build asks clang for colored diagnostics and
+  CMake builds turn on `CMAKE_COLOR_DIAGNOSTICS` with `CLICOLOR_FORCE=1`, so clang errors, Ninja
+  `FAILED:` lines and CMake's Makefile progress keep their colors. Parsers (Problems tab, export
+  errors, remote IDE log) read the same lines with the colors stripped. Plain Makefile and
+  `build.ninja` projects are left without forced colors, since their rules may read the
+  compiler's output. Colors are mapped to a readable set for dark and light themes. A project
+  can turn compiler colors off with `-fdiagnostics-color=never` in its compiler flags (built-in
+  build) or the CMake option `CMAKE_COLOR_DIAGNOSTICS=OFF`.
+
 ## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 
 * **Home screen widgets for projects.** A 1x1 widget builds what changed and runs a project with

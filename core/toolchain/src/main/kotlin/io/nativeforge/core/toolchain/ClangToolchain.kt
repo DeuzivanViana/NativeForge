@@ -80,7 +80,7 @@ class ClangToolchain(
         "GIT_EXEC_PATH" to File(layout.prefix, "libexec/git-core").path,
         "GIT_TEMPLATE_DIR" to File(layout.prefix, "share/git-core/templates").path,
         "TERMUX_PREFIX" to layout.prefix.path,
-        // Colored diagnostics are parsed from plain text; keep them off for tools.
+        // Tool output read by NativeForge stays plain; CMake builds turn colors on (CompilerFlags).
         "CLICOLOR_FORCE" to "0",
         // ccache (when installed): a bounded cache in the app's home. Precompiled headers and
         // __DATE__/__TIME__ would otherwise make every compile that uses them a miss.
@@ -93,7 +93,8 @@ class ClangToolchain(
     override fun baseCompileFlags(): List<String> = listOf(
         "--target=${abi.targetTriple}$apiLevel",
         "--sysroot=${layout.sysroot.path}",
-        "-fdiagnostics-color=never",
+        // No -fdiagnostics-color: clang colors only on a terminal unless a build asks for it
+        // (CompilerFlags.COLOR_DIAGNOSTICS), so Makefiles that read its output still get plain text.
     )
 
     override fun baseLinkFlags(): List<String> = buildList {

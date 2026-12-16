@@ -1,5 +1,8 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.core.common.text.AnsiSpan
+import io.nativeforge.core.common.text.AnsiStyle
+import io.nativeforge.core.common.text.AnsiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -9,7 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class LogLine(val text: String, val isError: Boolean)
+/** One line of the output panel: plain [text], with the [spans] its ANSI colors gave it. */
+data class LogLine(val text: String, val isError: Boolean, val spans: List<AnsiSpan> = emptyList())
 
 /**
  * The output panel's lines. Lines are queued and published at most every [flushMillis]: a build
@@ -26,8 +30,30 @@ internal class BuildLog(
     private val pending = ArrayList<LogLine>()
     private var flushJob: Job? = null
 
+    /** The style a tool left on at the end of its last line, per stream (false: stdout, true: stderr). */
+    private val carried = mutableMapOf<Boolean, AnsiStyle>()
+
+    /**
+     * Appends a line NativeForge wrote itself, shown as is. These come between steps (step
+     * names, results), so a color the previous tool left on ends here.
+     */
     fun append(text: String, isError: Boolean) {
-        pending += logLine(text, isError)
+        carried.clear()
+        add(logLine(text, isError))
+    }
+
+    /**
+     * Appends a line a tool or program printed, showing its ANSI colors. With [carry], a color it
+     * left on continues on the next styled line of the same stream, as in a terminal.
+     */
+    fun appendStyled(text: String, isError: Boolean, carry: Boolean = true) {
+        val parsed = AnsiText.parse(text, if (carry) carried[isError] ?: AnsiStyle.DEFAULT else AnsiStyle.DEFAULT)
+        if (carry) carried[isError] = parsed.endStyle
+        add(logLine(parsed, isError))
+    }
+
+    private fun add(line: LogLine) {
+        pending += line
         if (flushJob?.isActive == true) return
         flushJob = scope.launch {
             delay(flushMillis)
@@ -49,6 +75,7 @@ internal class BuildLog(
         flushJob?.cancel()
         flushJob = null
         pending.clear()
+        carried.clear()
         _lines.value = emptyList()
     }
 
