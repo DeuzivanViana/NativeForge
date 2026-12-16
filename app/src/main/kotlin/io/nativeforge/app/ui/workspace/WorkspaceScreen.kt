@@ -126,6 +126,7 @@ fun WorkspaceScreen(
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val explorerSwipe = rememberExplorerSwipeConfig()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var menuOpen by remember { mutableStateOf(false) }
@@ -284,9 +285,10 @@ fun WorkspaceScreen(
     LaunchedEffect(toggleExplorerRequest) { if (toggleExplorerRequest > 0) toggleExplorer() }
     ModalNavigationDrawer(
         drawerState = drawerState,
-        // Swiping right while scrolling code must not pull the explorer out: by default it
-        // opens only from the toolbar button, and a swipe can still close it.
-        gesturesEnabled = !wide && (drawerState.isOpen || settings.explorerSwipe),
+        // The drawer's own gesture takes any horizontal drag anywhere, so scrolling code would
+        // pull the explorer out. It only closes the drawer; opening by swipe, when turned on,
+        // goes through explorerEdgeSwipe below, which wants a quick swipe from the edge.
+        gesturesEnabled = !wide && drawerState.isOpen,
         drawerContent = {
             if (!wide) {
                 ModalDrawerSheet(
@@ -320,7 +322,12 @@ fun WorkspaceScreen(
             }
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        Box(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
+        Box(
+            Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)
+                .explorerEdgeSwipe(explorerSwipe.takeIf { !wide && settings.explorerSwipe && drawerState.isClosed }) {
+                    scope.launch { drawerState.open() }
+                },
+        ) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 CompactTopBar(
                     title = displayName,
