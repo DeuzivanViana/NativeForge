@@ -59,4 +59,18 @@ class MesonTemplatesTest {
     fun `strings in meson build are quoted`() {
         assertEquals("'it\\'s a \\\\ path'", TemplateSources.mesonString("it's a \\ path"))
     }
+
+    @Test
+    fun `the cython example is a meson project with its own meson build`() {
+        val template = ProjectTemplates.byId("cython-mandelbrot")!!
+        assertEquals(listOf(BuildSystemKind.MESON), template.buildSystems)
+        assertEquals(listOf("cython"), template.requiredPackages)
+        val project = template.generate("mandel", ProjectOptions(language = Language.C))
+        assertEquals(BuildSystemKind.MESON, project.config.buildSystem)
+        val meson = project.files.getValue("meson.build")
+        assertTrue("project('mandel', 'c', 'cython'" in meson, meson)
+        assertTrue("'--embed'" in meson && "py.dependency(embed: true)" in meson, meson)
+        assertTrue("cdef extern from \"stats.h\"" in project.files.getValue("src/main.pyx"))
+        assertTrue(project.files.keys.containsAll(listOf("src/stats.c", "src/stats.h")))
+    }
 }
