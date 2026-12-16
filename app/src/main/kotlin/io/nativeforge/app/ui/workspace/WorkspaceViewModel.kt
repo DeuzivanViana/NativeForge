@@ -695,6 +695,9 @@ class WorkspaceViewModel(
 
     fun cancelBuild() = builds.cancel()
 
+    /** Deletes the outputs of earlier builds so the next one compiles everything. */
+    fun cleanBuild() = builds.clean()
+
     fun openDiagnostic(diagnostic: Diagnostic) = builds.openDiagnostic(diagnostic)
 
     /** Shows why a graphical program closed right after starting, when the runner reported it. */
