@@ -333,6 +333,7 @@ class CodeEditorController {
         val scope = EditorLanguages.scopeFor(document.fileName) ?: return EmptyLanguage()
         val mode = document.highlightMode
         if (mode == HighlightMode.OFF) return EmptyLanguage()
+        TextMateBootstrap.ensureLanguage(scope)
         val textMate = TextMateLanguage.create(scope, mode == HighlightMode.FULL)
         val analyzer = ProgressiveTextMateAnalyzer(textMate, mode).also { highlighter = it }
         return IntelligentLanguage(textMate, document.path, analyzer, { intelligence }, { it == completionRequestedAt })

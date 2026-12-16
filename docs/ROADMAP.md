@@ -1,5 +1,19 @@
 # Roadmap
 
+## Unreleased
+
+* **Syntax colors for the languages around C and C++ code.** The editor now colors Lua,
+  Meson (`meson.build`, `meson.options`), Ninja, assembly (`.s`, `.S`, `.asm`; ARM's `//`
+  comments included), LLVM IR, GLSL's neighbours HLSL and WGSL, Rust, Zig, Java and Kotlin
+  (JNI and Gradle files), JavaScript, HTML and CSS (web exports), Dockerfiles, SQL, Protocol
+  Buffers, Windows batch files, and Cython sources (`.pyx`, `.pxd`) with the Python grammar.
+  Markdown code blocks use them too. "Toggle comment" uses each language's own marker (`--`
+  in Lua and SQL, `;` in LLVM IR, `REM` in batch files).
+* **Grammars load when a file needs them.** The editor used to read every grammar (1.5 MB)
+  on the main thread when it first opened; now opening a C file reads only the C grammar,
+  and Markdown reads the languages its code blocks can use. This also fixes XML and diff
+  code blocks in Markdown, which were mapped before their grammars were registered.
+
 ## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 
 * **Home screen widgets for projects.** A 1x1 widget builds what changed and runs a project with
