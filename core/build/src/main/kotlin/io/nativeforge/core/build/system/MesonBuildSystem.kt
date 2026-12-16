@@ -162,8 +162,12 @@ class MesonBuildSystem : BuildSystem {
             "--num-processes", toolchain.parallelJobs.toString(),
         )
 
-        /** [text] as a string in a Meson machine file. */
-        fun quote(text: String): String = "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
+        /**
+         * [text] as a string in a Meson machine file. Line breaks are escaped too: a flag with a
+         * newline in nativeforge.json must not start a new line (a new section) of the file.
+         */
+        fun quote(text: String): String = "'" + text.replace("\\", "\\\\").replace("'", "\\'")
+            .replace("\n", "\\n").replace("\r", "\\r") + "'"
 
         private fun list(items: List<String>): String = items.joinToString(", ", "[", "]") { quote(it) }
     }

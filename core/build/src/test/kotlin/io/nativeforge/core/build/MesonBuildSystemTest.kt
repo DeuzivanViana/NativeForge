@@ -231,5 +231,6 @@ class MesonBuildSystemTest {
     @Test
     fun `native file strings are escaped`() {
         assertEquals("'a\\'b\\\\c'", MesonBuildSystem.quote("a'b\\c"))
+        assertEquals("'-DX\\n[binaries]'", MesonBuildSystem.quote("-DX\n[binaries]"))
     }
 }
