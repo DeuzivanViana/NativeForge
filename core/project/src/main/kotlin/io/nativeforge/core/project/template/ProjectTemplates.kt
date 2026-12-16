@@ -778,6 +778,32 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "cython-quanta",
+            displayName = "Exact calculator in Cython (Quanta)",
+            description = "C + Cython: exact fractions and big integers, factoring, primes, integrals, Braille plots.",
+            details = "A calculator and number lab for the terminal, in ice blue on black, whose engine is Cython " +
+                "compiled to C and linked into a C program with an embedded Python. Numbers stay exact: 0.1 is " +
+                "1/10, 1/7 shows as 0.(142857), sqrt(8/18) is 2/3, and integers have no size limit. Define " +
+                "variables and functions (f(x) = x^2 - 2), use 70 functions, and integrate, solve, differentiate " +
+                "and sum series. :factor splits numbers with Miller-Rabin, Pollard-Brent and p-1 in typed C " +
+                "without the GIL; :primes runs a segmented sieve; :plot draws up to three curves in Braille with " +
+                "their roots; :bench times one loop as interpreted Python, untyped Cython and typed Cython. The " +
+                "C side is a line editor with live colouring, Tab completion and history. The first build " +
+                "downloads Python from the Termux repository and Cython with pip, so it needs the internet " +
+                "once. Runs in the IDE only: an exported app would not carry Python. Five .pyx modules and two C files.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = listOf(Language.C),
+            buildSystems = listOf(BuildSystemKind.CMAKE),
+            downloadedPackages = listOf("python", "python-pip"),
+            cmakeLists = { TemplateResources.read("cython-quanta/CMakeLists.txt") },
+            sources = {
+                listOf("host.h", "term.h", "mulmod.h").associate { "include/$it" to TemplateResources.read("cython-quanta/$it") } +
+                    listOf("main.c", "term.c", "qnum.pyx", "qexpr.pyx", "qexpr.pxd", "qplot.pyx", "qbench.pyx", "quanta.pyx")
+                        .associate { "src/$it" to TemplateResources.read("cython-quanta/$it") }
+            },
+        ),
+        SimpleTemplate(
             id = "lua-console",
             displayName = "Lua scripting console",
             description = "Embed Lua 5.5 in C; interactive prompt.",
@@ -871,6 +897,8 @@ class SimpleTemplate(
     private val sources: (Language) -> Map<String, String>,
     override val buildSystems: List<BuildSystemKind> = SimpleTemplate.DEFAULT_BUILD_SYSTEMS,
     private val packages: List<String> = emptyList(),
+    /** Termux packages the project also needs, downloaded on the first build (see [ProjectTemplate.downloadedPackages]). */
+    override val downloadedPackages: List<String> = emptyList(),
     private val linkerFlags: List<String> = emptyList(),
     /** Oldest language standard the sources compile with; older choices are raised to it. */
     private val minimumStandard: String? = null,
@@ -894,7 +922,7 @@ class SimpleTemplate(
             standard = standard,
             buildSystem = buildSystem,
             runtime = runtime,
-            packages = packages,
+            packages = packages + downloadedPackages,
             linkerFlags = linkerFlags,
             appearance = options.appearance,
         ).let { it.copy(export = it.export.copy(orientation = options.orientation, permissions = exportPermissions)) }
