@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* **Read-only projects.** A project can be opened to view, build and run it without changing
+  it: "Read-only" in the project card's menu or the workspace menu, or `"readOnly": true` in
+  `nativeforge.json`. The editor, explorer, format, rename and replace in project leave the files
+  alone, and the browser IDE opens them read-only; builds, git and the terminal still work.
 * **Syntax colors for the languages around C and C++ code.** The editor now colors Lua,
   Meson (`meson.build`, `meson.options`), Ninja, assembly (`.s`, `.S`, `.asm`; ARM's `//`
   comments included), LLVM IR, GLSL's neighbours HLSL and WGSL, Rust, Zig, Java and Kotlin

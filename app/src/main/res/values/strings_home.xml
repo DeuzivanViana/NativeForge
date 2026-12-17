@@ -91,6 +91,9 @@
     <string name="folder_access_message_create">To edit and build a project where it is (for example in Documents, Download or on an SD card), NativeForge needs Android\'s permission to access files. The compiler, CMake, Make and git work with ordinary folders, so the files stay where they are and other apps keep seeing your changes. Build outputs go to NativeForge\'s private storage.\n\nNativeForge only reads the folders you open.</string>
     <!-- Project icon and color: dialog opened from a project card's menu and from the new project screen. -->
     <string name="home_project_appearance">Icon and color…</string>
+    <string name="home_project_read_only">Read-only</string>
+    <string name="home_project_read_only_on">%1$s is read-only: it can be viewed and run, not edited</string>
+    <string name="home_project_read_only_off">%1$s can be edited again</string>
     <string name="project_appearance_title">Icon and color</string>
     <string name="project_appearance_icon">Icon</string>
     <string name="project_appearance_color">Color</string>

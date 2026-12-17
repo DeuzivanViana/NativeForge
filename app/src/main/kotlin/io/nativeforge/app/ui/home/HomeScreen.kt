@@ -247,6 +247,7 @@ fun HomeScreen(
                                 onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
                                 onAppearance = { pendingAppearance = summary.project },
                                 onWidget = { widgetProjectKey = summary.project.key },
+                                onToggleReadOnly = { viewModel.setReadOnly(summary.project, !summary.project.config.readOnly) },
                             )
                         }
                         if (shown.isEmpty()) {
