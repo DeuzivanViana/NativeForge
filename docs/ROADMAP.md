@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* Fixed: Meson could not set up projects with android_native_app_glue or SFML (the OpenGL ES,
+  Vulkan and SFML examples): "Compiler ... cannot compile programs". The forced NativeActivity
+  entry point (`-Wl,-u,ANativeActivity_onCreate`) was in the native file's link arguments, so
+  Meson's compiler check linked the glue's entry point, which needs the program's `android_main`.
+  It now goes to the program's own `shared_library()` through the native file property
+  `nativeforge_entry_link_args`, which new projects' meson.build reads. A meson.build that does
+  not read it still gets the flag in the link arguments, as before.
 * Fixed: Meson could not set up full-screen (NativeActivity) projects such as Voxel Sandbox:
   "Executables created by c compiler ... are not runnable". Meson runs a test program linked
   with Android's graphics libraries, and the system's libunwindstack got Termux's `liblzma.so`

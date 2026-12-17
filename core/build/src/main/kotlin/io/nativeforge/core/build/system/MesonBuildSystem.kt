@@ -113,7 +113,14 @@ class MesonBuildSystem : BuildSystem {
             if (request.buildType == BuildType.RELEASE) CompilerFlags.RELEASE_SECTION_FLAGS else emptyList()
         // shared_library() adds -shared itself; the shared-library guards stay (they only
         // reject undefined symbols, which Meson's b_lundef does too).
-        val link = CompilerFlags.linkOptions(request).filterNot { it == "-shared" } + CompilerFlags.linkLibraries(request)
+        val entry = CompilerFlags.entryPoint(request)
+        // Meson links a test program with c_link_args when it checks the compilers. The entry
+        // point would pull in code that needs the program's android_main, so it goes to the
+        // target that asks for it through the property. A meson.build that does not ask (older
+        // projects, imported ones) still gets it here, as before.
+        val entryForTarget = asksForEntryPoint(request)
+        val link = CompilerFlags.linkOptions(request).filterNot { it == "-shared" || (entryForTarget && it in entry) } +
+            CompilerFlags.linkLibraries(request)
         appendLine("# Written by NativeForge before every build; edit Build settings instead.")
         appendLine("[binaries]")
         appendLine("c = ${compiler(toolchain.cCompiler)}")
@@ -125,6 +132,7 @@ class MesonBuildSystem : BuildSystem {
         appendLine()
         appendLine("[properties]")
         appendLine("nativeforge = true")
+        appendLine("$ENTRY_LINK_ARGS_PROPERTY = ${list(if (entryForTarget) entry else emptyList())}")
         appendLine()
         appendLine("[built-in options]")
         appendLine("c_args = ${list(compile)}")
@@ -132,6 +140,10 @@ class MesonBuildSystem : BuildSystem {
         appendLine("c_link_args = ${list(link)}")
         appendLine("cpp_link_args = ${list(link)}")
     }
+
+    /** Whether the project's meson.build passes [ENTRY_LINK_ARGS_PROPERTY] to its program. */
+    private fun asksForEntryPoint(request: BuildRequest): Boolean =
+        runCatching { File(request.project.root, "meson.build").readText() }.getOrDefault("").contains(ENTRY_LINK_ARGS_PROPERTY)
 
     companion object {
         /** Meson's machine file in the build folder, rewritten before every build. */
@@ -142,6 +154,13 @@ class MesonBuildSystem : BuildSystem {
 
         /** The stamp of the setup that is running; it replaces [SETUP_STAMP] when Meson succeeds. */
         const val PENDING_STAMP = "nativeforge-setup.pending"
+
+        /**
+         * Native file property with the link arguments that only the program's own target may
+         * take, such as the forced NativeActivity entry point. NativeForge's meson.build passes
+         * it to `shared_library(..., link_args:)`.
+         */
+        const val ENTRY_LINK_ARGS_PROPERTY = "nativeforge_entry_link_args"
 
         const val MESON_TOOL = "meson"
         const val CYTHON_TOOL = "cython"

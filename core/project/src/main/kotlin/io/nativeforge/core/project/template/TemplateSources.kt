@@ -139,7 +139,11 @@ internal object TemplateSources {
         appendLine()
         appendLine("# NativeForge runs the program of this target and links the libraries from")
         appendLine("# More › Libraries itself (see Build settings).")
-        if (runtime.producesSharedLibrary) appendLine("nativeforge = meson.get_external_property('nativeforge', false)")
+        if (runtime.producesSharedLibrary) {
+            appendLine("nativeforge = meson.get_external_property('nativeforge', false)")
+            appendLine("# Link arguments for this program only, such as its Android entry point.")
+            appendLine("entry = meson.get_external_property('nativeforge_entry_link_args', [])")
+        }
         when {
             !runtime.producesSharedLibrary -> appendLine("executable('main', sources, include_directories: inc)")
             androidOnly -> {
@@ -147,12 +151,12 @@ internal object TemplateSources {
                 appendLine("  error('This program uses android_native_app_glue (android_main), which only exists on Android. Build it in NativeForge.')")
                 appendLine("endif")
                 appendLine("# Graphical programs are shared libraries loaded by NativeForge's activity.")
-                appendLine("shared_library('main', sources, include_directories: inc)")
+                appendLine("shared_library('main', sources, include_directories: inc, link_args: entry)")
             }
             else -> {
                 appendLine("if nativeforge")
                 appendLine("  # On Android, graphical programs are shared libraries loaded by an activity.")
-                appendLine("  shared_library('main', sources, include_directories: inc)")
+                appendLine("  shared_library('main', sources, include_directories: inc, link_args: entry)")
                 appendLine("else")
                 packages.mapNotNull { DesktopLibraries.unsupported[it] }.forEach { appendLine("  error(${mesonString(it)})") }
                 val modules = packages.flatMap { DesktopLibraries.byPackage[it]?.pkgConfig.orEmpty() }
