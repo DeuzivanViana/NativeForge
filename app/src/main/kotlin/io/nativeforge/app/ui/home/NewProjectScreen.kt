@@ -613,6 +613,7 @@ private fun BuildOptions(
                     BuildSystemKind.CMAKE -> stringResource(R.string.new_project_build_cmake_hint)
                     BuildSystemKind.MAKE -> stringResource(R.string.new_project_build_make_hint)
                     BuildSystemKind.NINJA -> stringResource(R.string.new_project_build_ninja_hint)
+                    BuildSystemKind.MESON -> stringResource(R.string.new_project_build_meson_hint)
                 },
             )
         }

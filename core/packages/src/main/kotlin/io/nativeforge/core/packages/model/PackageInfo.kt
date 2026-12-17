@@ -33,6 +33,11 @@ data class BuildMetadata(
     val runtimeLibraries: List<String> = emptyList(),
     /** Code generators the built-in build runs before compiling (for example the Slint compiler). */
     val generators: List<GeneratorMetadata> = emptyList(),
+    /**
+     * Programs the package provides to build systems, by name, relative to the install root:
+     * `"meson": "share/meson/meson.py"`. Python scripts run with the toolchain's Python.
+     */
+    val tools: Map<String, String> = emptyMap(),
 )
 
 /**

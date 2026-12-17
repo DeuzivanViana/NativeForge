@@ -66,6 +66,7 @@ class ProjectTrust(private val file: File) {
             config.buildSystem.scriptFile?.let { script ->
                 val what = when (config.buildSystem) {
                     BuildSystemKind.CMAKE -> "CMake runs $script and every script it includes (it can run any command)"
+                    BuildSystemKind.MESON -> "Meson runs $script and every file it includes (it can run any command)"
                     else -> "${config.buildSystem.displayName} runs the commands written in $script"
                 }
                 add(what)
@@ -74,6 +75,7 @@ class ProjectTrust(private val file: File) {
             if (config.linkerFlags.isNotEmpty()) add("Linker flags: " + shorten(config.linkerFlags))
             if (config.buildArguments.isNotEmpty()) add("Build arguments: " + shorten(config.buildArguments))
             if (config.cmakeOptions.isNotEmpty()) add("CMake options: " + shorten(config.cmakeOptions.map { (k, v) -> "-D$k=$v" }))
+            if (config.mesonOptions.isNotEmpty()) add("Meson options: " + shorten(config.mesonOptions.map { (k, v) -> "-D$k=$v" }))
             if (config.packages.isNotEmpty()) add("Installs packages: " + shorten(config.packages))
             add("The program itself runs with NativeForge's permissions")
         }

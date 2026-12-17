@@ -29,6 +29,11 @@ data class NativeDependency(
      * (`ui.slint` to `ui.h`). Run by the built-in build system; build scripts call them themselves.
      */
     val generators: List<CodeGenerator> = emptyList(),
+    /**
+     * Programs for build systems, by name: `meson` is Meson's `meson.py`, `cython` Cython's
+     * `cython.py` (both run with [Toolchain.python]).
+     */
+    val tools: Map<String, File> = emptyMap(),
 )
 
 /**

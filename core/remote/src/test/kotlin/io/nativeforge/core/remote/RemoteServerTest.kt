@@ -17,6 +17,7 @@ import javax.net.ssl.TrustManagerFactory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -136,6 +137,31 @@ class RemoteServerTest {
         val escape2 = call("GET", "/api/file?project=$key&path=${"%2E%2E%2Fbrowsers.json"}", auth)
         assertEquals(400, escape2.status)
         assertEquals(404, call("GET", "/api/file?project=nope&path=a.c", auth).status)
+    }
+
+    @Test
+    fun `a read-only project can be read but not changed`() {
+        val auth = mapOf("Cookie" to pairedCookie(), "Origin" to origin, "Content-Type" to "application/json")
+        assertEquals(201, call("POST", "/api/projects", auth, """{"name":"locked","template":"console","language":"C"}""".toByteArray()).status)
+        assertEquals(200, call("PUT", "/api/file?project=locked&path=src/a.c", auth, "int a;".toByteArray()).status)
+        val config = File(dir, "projects/locked/nativeforge.json")
+        config.writeText(config.readText().replace("\"readOnly\": false", "\"readOnly\": true"))
+
+        val write = call("PUT", "/api/file?project=locked&path=src/a.c", auth, "int b;".toByteArray())
+        assertEquals(403, write.status, write.text)
+        assertTrue("read-only" in write.text, write.text)
+        listOf(
+            """{"project":"locked","op":"touch","path":"src/new.c"}""",
+            """{"project":"locked","op":"mkdir","path":"more"}""",
+            """{"project":"locked","op":"copy","path":"src/a.c","to":"src/b.c"}""",
+            """{"project":"locked","op":"rename","path":"src/a.c","to":"src/c.c"}""",
+            """{"project":"locked","op":"delete","path":"src/a.c"}""",
+        ).forEach { body -> assertEquals(403, call("POST", "/api/fs", auth, body.toByteArray()).status, body) }
+
+        assertEquals("int a;", File(dir, "projects/locked/src/a.c").readText())
+        listOf("src/new.c", "more", "src/b.c", "src/c.c").forEach { assertFalse(File(dir, "projects/locked/$it").exists(), it) }
+        assertTrue("int a;" in call("GET", "/api/file?project=locked&path=src/a.c", auth).text)
+        assertTrue("\"readOnly\":true" in call("GET", "/api/tree?project=locked", auth).text)
     }
 
     @Test

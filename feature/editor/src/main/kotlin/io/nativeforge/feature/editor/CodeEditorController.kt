@@ -126,6 +126,26 @@ class CodeEditorController {
     var document: EditorDocument? = null
         private set
 
+    /**
+     * Read-only: the text can be read, selected, searched and copied, but neither the keyboard nor
+     * any command here (format, rename, move lines, replace...) changes it.
+     */
+    var readOnly: Boolean = false
+        set(value) {
+            field = value
+            editor?.let { applyReadOnly(it) }
+            refreshUndoState()
+        }
+
+    private fun applyReadOnly(view: CodeEditor) {
+        if (view.isEditable == !readOnly) return
+        view.isEditable = !readOnly
+        if (readOnly) {
+            view.hideSoftInput()
+            dismissPopups()
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     internal fun attach(view: CodeEditor, preferences: EditorPreferences) {
         editor = view
@@ -144,6 +164,7 @@ class CodeEditorController {
         // Pinch zoom stays inside the sizes Settings offers (sora's own limits are 8 to 26 sp).
         view.setScaleTextSizes(spToPx(view, EditorFontSize.RANGE.first.toFloat()), spToPx(view, EditorFontSize.RANGE.last.toFloat()))
         applyPreferences(preferences)
+        applyReadOnly(view)
         // Sora zooms on a pinch by itself; it reports each step as a size change.
         view.subscribeEvent(TextSizeChangeEvent::class.java) { _, _ -> if (!settingSize) pinched = true }
         // Save the pinched size when the fingers lift.
@@ -333,6 +354,7 @@ class CodeEditorController {
         val scope = EditorLanguages.scopeFor(document.fileName) ?: return EmptyLanguage()
         val mode = document.highlightMode
         if (mode == HighlightMode.OFF) return EmptyLanguage()
+        TextMateBootstrap.ensureLanguage(scope)
         val textMate = TextMateLanguage.create(scope, mode == HighlightMode.FULL)
         val analyzer = ProgressiveTextMateAnalyzer(textMate, mode).also { highlighter = it }
         return IntelligentLanguage(textMate, document.path, analyzer, { intelligence }, { it == completionRequestedAt })
@@ -418,6 +440,7 @@ class CodeEditorController {
 
     /** Opens the completion list now (Ctrl+Space). */
     fun requestCompletion() {
+        if (readOnly) return
         completionRequestedAt = caretPosition()
         runCatching { editor?.getComponent(EditorAutoCompletion::class.java)?.requireCompletion() }
     }
@@ -434,6 +457,7 @@ class CodeEditorController {
 
     /** Applies LSP text edits to the open document as one undo step. */
     fun applyEdits(edits: List<TextEdit>) {
+        if (readOnly) return
         val view = editor ?: return
         val text = view.text
         text.beginBatchEdit()
@@ -453,6 +477,7 @@ class CodeEditorController {
 
     /** Applies replacements given as character offsets (clang-format) as one undo step. */
     fun applyReplacements(replacements: List<Triple<Int, Int, String>>) {
+        if (readOnly) return
         val view = editor ?: return
         val text = view.text
         text.beginBatchEdit()
@@ -469,6 +494,7 @@ class CodeEditorController {
 
     /** Moves the caret's line (or the selected lines) up or down by one. */
     fun moveLines(down: Boolean) {
+        if (readOnly) return
         val view = editor ?: return
         val text = view.text
         val cursor = view.cursor
@@ -495,6 +521,7 @@ class CodeEditorController {
 
     /** Deletes the caret's line (Ctrl+Shift+K). */
     fun deleteLine() {
+        if (readOnly) return
         val view = editor ?: return
         val text = view.text
         val line = view.cursor.leftLine
@@ -532,6 +559,7 @@ class CodeEditorController {
 
     /** Inserts [text] at the caret and moves the caret by [caretOffset] characters inside it. */
     fun insert(text: String, caretOffset: Int = text.length) {
+        if (readOnly) return
         editor?.insertText(text, caretOffset)
     }
 
@@ -540,12 +568,13 @@ class CodeEditorController {
      * one indentation step (spaces, [EditorPreferences.tabWidth] wide).
      */
     fun insertTab() {
+        if (readOnly) return
         if (acceptCompletion()) return
         insert(" ".repeat(preferences.tabWidth))
     }
 
-    fun undo() { editor?.undo(); refreshUndoState() }
-    fun redo() { editor?.redo(); refreshUndoState() }
+    fun undo() { if (!readOnly) editor?.undo(); refreshUndoState() }
+    fun redo() { if (!readOnly) editor?.redo(); refreshUndoState() }
 
     fun move(direction: CaretMove) {
         editor?.moveSelection(
@@ -564,10 +593,10 @@ class CodeEditorController {
 
     fun selectAll() { editor?.selectAll() }
     fun copy() { editor?.copyText() }
-    fun cut() { editor?.cutText() }
-    fun paste() { editor?.pasteText() }
-    fun duplicateLine() { editor?.duplicateLine() }
-    fun showKeyboard() { editor?.showSoftInput() }
+    fun cut() { if (readOnly) copy() else editor?.cutText() }
+    fun paste() { if (!readOnly) editor?.pasteText() }
+    fun duplicateLine() { if (!readOnly) editor?.duplicateLine() }
+    fun showKeyboard() { if (!readOnly) editor?.showSoftInput() }
     fun hideKeyboard() { editor?.hideSoftInput() }
 
     /**
@@ -575,6 +604,7 @@ class CodeEditorController {
      * line, as one undo step. Does nothing in languages without line comments (JSON, XML, Markdown).
      */
     fun toggleComment() {
+        if (readOnly) return
         val view = editor ?: return
         val prefix = EditorLanguages.lineComment(document?.fileName.orEmpty()) ?: return
         val text = view.text
@@ -619,11 +649,13 @@ class CodeEditorController {
     fun findPrevious() { runCatching { editor?.searcher?.gotoPrevious() }; refreshSearchState() }
 
     fun replaceCurrent(replacement: String) {
+        if (readOnly) return
         runCatching { editor?.searcher?.replaceCurrentMatch(replacement) }
         refreshSearchState()
     }
 
     fun replaceAll(replacement: String) {
+        if (readOnly) return
         runCatching { editor?.searcher?.replaceAll(replacement) }
         refreshSearchState()
     }
@@ -635,7 +667,7 @@ class CodeEditorController {
 
     private fun refreshUndoState() {
         val view = editor ?: return
-        _state.update { it.copy(canUndo = view.canUndo(), canRedo = view.canRedo()) }
+        _state.update { it.copy(canUndo = !readOnly && view.canUndo(), canRedo = !readOnly && view.canRedo()) }
     }
 
     private fun refreshSearchState() {

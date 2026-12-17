@@ -107,6 +107,28 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "cython-mandelbrot",
+            displayName = "Cython (Meson)",
+            description = "Python with C types, compiled to a C program.",
+            details = "main.pyx draws an ASCII Mandelbrot set with a typed cdef function, times it against the " +
+                "same code in plain Python and calls a C function from stats.c. Meson builds it with Cython; " +
+                "NativeForge installs Python, Meson and Cython on the first build. Runs in the terminal; " +
+                "exporting it as an app is not supported (the app would need Python's library).",
+            category = TemplateCategory.CONSOLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = listOf(Language.C),
+            buildSystems = listOf(BuildSystemKind.MESON),
+            packages = listOf("cython"),
+            sources = {
+                mapOf(
+                    "src/main.pyx" to TemplateResources.read("cython-mandelbrot/main.pyx"),
+                    "src/stats.c" to TemplateResources.read("cython-mandelbrot/stats.c"),
+                    "src/stats.h" to TemplateResources.read("cython-mandelbrot/stats.h"),
+                )
+            },
+            mesonBuild = { TemplateResources.read("cython-mandelbrot/meson.build") },
+        ),
+        SimpleTemplate(
             id = "raylib",
             displayName = "raylib game",
             description = "Game loop with text, shapes and touch input.",
@@ -904,6 +926,8 @@ class SimpleTemplate(
     private val minimumStandard: String? = null,
     /** The template's own CMakeLists.txt, instead of the generated one. */
     private val cmakeLists: (() -> String)? = null,
+    /** The template's own meson.build, instead of the generated one. */
+    private val mesonBuild: (() -> String)? = null,
     /** Android permissions the exported app declares, e.g. NFC for an example that reads tags. */
     private val exportPermissions: List<String> = emptyList(),
 ) : ProjectTemplate {
@@ -934,6 +958,11 @@ class SimpleTemplate(
                 files["Makefile"] = TemplateSources.makefile(language, standard, runtime, packages)
                 generatedConfig = config.copy(artifactPath = TemplateSources.makeArtifact(runtime))
             }
+            BuildSystemKind.MESON -> files["meson.build"] = mesonBuild?.invoke() ?: TemplateSources.mesonBuild(
+                language, standard, runtime, packages,
+                files.keys.filter { path -> MESON_SOURCES.any { path.endsWith(it) } },
+                hasIncludeDir = files.keys.any { it.startsWith("include/") },
+            )
             BuildSystemKind.SINGLE, BuildSystemKind.NINJA -> Unit
         }
         files[".gitignore"] = "build/\n"
@@ -942,7 +971,10 @@ class SimpleTemplate(
     }
 
     companion object {
-        /** Every template can be built by NativeForge itself, by CMake or by a generated Makefile. */
-        val DEFAULT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE, BuildSystemKind.MAKE)
+        /** Every template can be built by NativeForge itself, by CMake, by a generated Makefile or by Meson. */
+        val DEFAULT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE, BuildSystemKind.MAKE, BuildSystemKind.MESON)
+
+        /** Files a generated meson.build compiles. */
+        private val MESON_SOURCES = listOf(".c", ".cpp", ".cc", ".cxx")
     }
 }

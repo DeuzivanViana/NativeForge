@@ -142,6 +142,8 @@ internal object DesktopLibraries {
             cmakeIncludes = listOf("${'$'}{CURSES_INCLUDE_DIRS}"),
             pkgConfig = listOf("ncursesw"),
         ),
+        // A tool, not a library: Meson's "cython" language finds it.
+        "cython" to DesktopLibrary(note = "Cython: pip install cython (and meson); Meson finds it."),
         "glm" to DesktopLibrary(
             cmakeFind = listOf("find_package(glm REQUIRED CONFIG)"),
             cmakeLink = listOf("glm::glm"),

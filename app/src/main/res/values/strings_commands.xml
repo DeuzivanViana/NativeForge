@@ -6,7 +6,7 @@
     <string name="command_save">Save all</string>
     <string name="command_build">Build</string>
     <string name="command_run">Build and run</string>
-    <string name="command_run_tests">Run tests (CTest)</string>
+    <string name="command_run_tests">Run tests</string>
     <string name="command_choose_program">Choose program to run…</string>
     <string name="command_cancel_build">Cancel build</string>
     <string name="command_find">Find</string>
@@ -41,6 +41,7 @@
     <string name="command_zoom_out">Decrease font size</string>
     <string name="command_libraries">Libraries…</string>
     <string name="command_build_settings">Build settings…</string>
+    <string name="command_toggle_read_only">Toggle read-only mode</string>
     <string name="command_program_log">Show program log</string>
     <string name="command_export">Export: Android app or web page</string>
     <string name="command_packages">Open packages</string>

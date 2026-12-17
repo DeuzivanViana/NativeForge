@@ -445,7 +445,7 @@ class Workspace {
   async loadTree() {
     const data = await api('/api/tree', { query: { project: this.key } });
     this.project = data.project;
-    this.titleEl.textContent = this.project.name;
+    this.titleEl.textContent = this.project.readOnly ? `${this.project.name} (read-only)` : this.project.name;
     this.titleEl.title = this.project.path;
     document.title = `${this.project.name} · NativeForge`;
     this.entries = data.entries;
@@ -770,7 +770,7 @@ class Workspace {
       icon('file', 'i s'), h('span', { class: 'label' }, basename(path)),
       h('button', { class: 'close', title: 'Close', onclick: (e) => { e.stopPropagation(); this.closeTab(tab); } }, icon('close', 'i s')));
     tab.editor = new FileEditor(host, file.text, {
-      project: this.key, path, channel: app.channel, theme: app.theme,
+      project: this.key, path, channel: app.channel, theme: app.theme, readOnly: !!this.project?.readOnly,
       onChange: (dirty) => {
         tab.el.classList.toggle('dirty', dirty);
         clearTimeout(tab.autoSave); // Settings › Auto save: a second after the last change

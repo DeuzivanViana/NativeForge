@@ -46,6 +46,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     var runTarget by remember { mutableStateOf(config.runTarget) }
     var buildTarget by remember { mutableStateOf(config.buildTarget) }
     var arguments by remember { mutableStateOf(config.buildArguments.joinToString(" ")) }
+    var mesonOptions by remember { mutableStateOf(config.mesonOptions.entries.joinToString(" ") { (k, v) -> "$k=$v" }) }
     var artifact by remember { mutableStateOf(config.artifactPath.orEmpty()) }
     var sourceDir by remember { mutableStateOf(config.sourceDir) }
     var precompiledHeader by remember { mutableStateOf(config.precompiledHeader.orEmpty()) }
@@ -77,6 +78,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         runTarget = runTarget.trim(),
                         buildTarget = buildTarget.trim(),
                         buildArguments = arguments.split(' ').map(String::trim).filter(String::isNotEmpty),
+                        mesonOptions = parseOptions(mesonOptions),
                         artifactPath = artifact.trim().trimStart('/').ifEmpty { null },
                         sourceDir = sourceDir.trim().trimStart('/').ifEmpty { "." },
                         precompiledHeader = precompiledHeader.trim().trimStart('/').ifEmpty { null },
@@ -107,6 +109,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         BuildSystemKind.CMAKE -> stringResource(R.string.build_settings_cmake_hint)
                         BuildSystemKind.MAKE -> stringResource(R.string.build_settings_make_hint)
                         BuildSystemKind.NINJA -> stringResource(R.string.build_settings_ninja_hint)
+                        BuildSystemKind.MESON -> stringResource(R.string.build_settings_meson_hint)
                     },
                 )
                 if (scripts.values.count { it } < BuildSystemKind.entries.size) {
@@ -134,6 +137,25 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     }
                     BuildSystemKind.MAKE, BuildSystemKind.NINJA ->
                         NfTextField(buildTarget, { buildTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_default_target), monospace = true)
+                    BuildSystemKind.MESON -> {
+                        NfTextField(buildTarget, { buildTarget = it }, label = stringResource(R.string.build_settings_target), placeholder = stringResource(R.string.build_settings_all_targets), monospace = true)
+                        NfTextField(
+                            runTarget,
+                            { runTarget = it },
+                            label = stringResource(R.string.build_settings_run_target),
+                            placeholder = stringResource(R.string.build_settings_run_target_placeholder),
+                            supportingText = stringResource(R.string.build_settings_run_target_meson_hint),
+                            monospace = true,
+                        )
+                        NfTextField(
+                            mesonOptions,
+                            { mesonOptions = it },
+                            label = stringResource(R.string.build_settings_meson_options),
+                            placeholder = "warning_level=3 b_sanitize=address",
+                            supportingText = stringResource(R.string.build_settings_meson_options_hint),
+                            monospace = true,
+                        )
+                    }
                     BuildSystemKind.SINGLE -> {
                         NfTextField(sourceDir, { sourceDir = it }, label = stringResource(R.string.build_settings_source_folder), placeholder = stringResource(R.string.build_settings_source_folder_placeholder), monospace = true)
                         NfTextField(
@@ -211,3 +233,8 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
 private fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** `key=value` pairs separated by spaces (Meson's `-D` options); words without `=` are dropped. */
+internal fun parseOptions(text: String): Map<String, String> =
+    text.split(' ', '\n').map(String::trim).filter { '=' in it && !it.startsWith('=') }
+        .associate { it.substringBefore('=').removePrefix("-D") to it.substringAfter('=') }

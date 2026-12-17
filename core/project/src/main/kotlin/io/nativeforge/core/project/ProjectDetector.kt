@@ -38,6 +38,8 @@ object ProjectDetector {
 
     fun detectBuildSystem(root: File): BuildSystemKind = when {
         File(root, "CMakeLists.txt").isFile -> BuildSystemKind.CMAKE
+        // After CMake: projects that ship both build without Python with CMake.
+        File(root, "meson.build").isFile -> BuildSystemKind.MESON
         listOf("GNUmakefile", "makefile", "Makefile").any { File(root, it).isFile } -> BuildSystemKind.MAKE
         File(root, "build.ninja").isFile -> BuildSystemKind.NINJA
         else -> BuildSystemKind.SINGLE
