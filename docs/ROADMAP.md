@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+* **Colored build and program output.** The output panel now shows the ANSI colors that tools
+  and programs print (basic, bright, 256 and RGB colors, bold, faint, italic, underline,
+  inverse), as on a desktop terminal. The built-in build asks clang for colored diagnostics and
+  CMake builds turn on `CMAKE_COLOR_DIAGNOSTICS` with `CLICOLOR_FORCE=1`, so clang errors, Ninja
+  `FAILED:` lines and CMake's Makefile progress keep their colors. Parsers (Problems tab, export
+  errors, remote IDE log) read the same lines with the colors stripped. Plain Makefile and
+  `build.ninja` projects are left without forced colors, since their rules may read the
+  compiler's output. Colors are mapped to a readable set for dark and light themes. A project
+  can turn compiler colors off with `-fdiagnostics-color=never` in its compiler flags (built-in
+  build) or the CMake option `CMAKE_COLOR_DIAGNOSTICS=OFF`.
 * New example **Exact calculator in Cython (Quanta)** (C + Cython, console, CMake): five `.pyx`
   modules compiled to C and linked into a C program that embeds Python and registers them as
   built-in modules; C calls the `cdef public` API, Cython calls back into C for the clock and

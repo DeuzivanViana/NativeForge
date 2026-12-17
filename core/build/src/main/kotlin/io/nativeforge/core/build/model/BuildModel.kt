@@ -86,7 +86,11 @@ data class BuildResult(
 /** Events streamed to the UI while a build runs. */
 sealed interface BuildEvent {
     data class StepStarted(val index: Int, val total: Int, val step: BuildStep) : BuildEvent
-    data class Output(val stream: OutputStream, val line: String) : BuildEvent
+    /**
+     * One output line. [line] is plain text, for parsers and for anything shown without colors;
+     * [styled] is the line as the tool printed it, with its ANSI color sequences (see AnsiText).
+     */
+    data class Output(val stream: OutputStream, val line: String, val styled: String = line) : BuildEvent
     data class DiagnosticReported(val diagnostic: Diagnostic) : BuildEvent
     data class StepFinished(val step: BuildStep, val exitCode: Int) : BuildEvent
     data class Finished(val result: BuildResult) : BuildEvent

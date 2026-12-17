@@ -31,6 +31,15 @@ internal object CompilerFlags {
      */
     val RELEASE_LINK_FLAGS = listOf("-Wl,--gc-sections", "-s")
 
+    /**
+     * Colored compiler diagnostics, for the builds whose output only the IDE reads (the built-in
+     * build). The output panel shows the colors; BuildExecutor strips them before parsing.
+     */
+    const val COLOR_DIAGNOSTICS = "-fdiagnostics-color=always"
+
+    /** Makes Ninja and CMake's Makefiles keep colors when their output goes to a pipe. */
+    val FORCE_COLOR_ENVIRONMENT = mapOf("CLICOLOR_FORCE" to "1")
+
     /** ThinLTO for the built-in build's release builds, when the linker is lld. */
     fun usesThinLto(request: BuildRequest): Boolean =
         request.buildType == BuildType.RELEASE && request.toolchain.supportsThinLto

@@ -170,7 +170,7 @@ internal class WorkspaceBuild(
     private fun onBuildEvent(event: BuildEvent) {
         when (event) {
             is BuildEvent.StepStarted -> output.append("[${event.index + 1}/${event.total}] ${event.step.description}", false)
-            is BuildEvent.Output -> output.append(event.line, event.stream == OutputStream.STDERR)
+            is BuildEvent.Output -> output.appendStyled(event.styled, event.stream == OutputStream.STDERR)
             is BuildEvent.DiagnosticReported -> state.update {
                 if (it.diagnostics.size >= MAX_DIAGNOSTICS) it else it.copy(diagnostics = it.diagnostics + event.diagnostic)
             }
@@ -199,7 +199,7 @@ internal class WorkspaceBuild(
     fun reportStartError(error: String?) {
         if (error == null) return
         output.append(strings.get(R.string.build_log_program_stopped), true)
-        error.lines().forEach { output.append("  $it", true) }
+        error.lines().forEach { output.appendStyled("  $it", true, carry = false) }
         output.append(strings.get(R.string.build_log_see_program_log), false)
         state.update { it.copy(panelVisible = true) }
     }
@@ -212,7 +212,8 @@ internal class WorkspaceBuild(
             lines.forEach { line ->
                 // logcat "time" format: "MM-DD hh:mm:ss.mmm L/Tag(pid): message"
                 val level = line.substringAfter(' ').substringAfter(' ').firstOrNull()
-                output.append(line, level == 'E' || level == 'F')
+                // Each logcat line stands alone: lines of other tags come in between.
+                output.appendStyled(line, level == 'E' || level == 'F', carry = false)
             }
             state.update { it.copy(panelVisible = true) }
         }

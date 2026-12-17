@@ -1,5 +1,8 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.core.common.text.AnsiColor
+import io.nativeforge.core.common.text.AnsiSpan
+import io.nativeforge.core.common.text.AnsiStyle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -57,5 +60,54 @@ class BuildLogTest {
         log.append("x".repeat(MAX_LOG_LINE_CHARS + 10), false)
         log.flush()
         assertTrue(log.lines.value.single().text.endsWith("(10 more characters)"))
+    }
+
+    @Test
+    fun `styled lines keep their colors as spans over plain text`() = runTest {
+        val log = BuildLog(backgroundScope)
+        log.appendStyled("\u001b[1;31merror:\u001b[0m oops", isError = true)
+        log.flush()
+        val line = log.lines.value.single()
+        assertEquals("error: oops", line.text)
+        assertEquals(listOf(AnsiSpan(0, 6, AnsiStyle(foreground = AnsiColor.Indexed(1), bold = true))), line.spans)
+    }
+
+    @Test
+    fun `a color left on continues on the next line of the same stream only`() = runTest {
+        val log = BuildLog(backgroundScope)
+        log.appendStyled("\u001b[32mgreen", isError = false)
+        log.appendStyled("plain error", isError = true)
+        log.appendStyled("still green\u001b[0m", isError = false)
+        log.append("own message", isError = false)
+        log.flush()
+        val green = AnsiStyle(foreground = AnsiColor.Indexed(2))
+        assertEquals(
+            listOf(
+                listOf(AnsiSpan(0, 5, green)),
+                emptyList(),
+                listOf(AnsiSpan(0, 11, green)),
+                emptyList(),
+            ),
+            log.lines.value.map { it.spans },
+        )
+    }
+
+    @Test
+    fun `clear forgets a color left on`() = runTest {
+        val log = BuildLog(backgroundScope)
+        log.appendStyled("\u001b[35mmagenta", isError = false)
+        log.clear()
+        log.appendStyled("new build", isError = false)
+        log.flush()
+        assertTrue(log.lines.value.single().spans.isEmpty())
+    }
+
+    @Test
+    fun `lines without carry start plain`() = runTest {
+        val log = BuildLog(backgroundScope)
+        log.appendStyled("\u001b[35mone", isError = false, carry = false)
+        log.appendStyled("two", isError = false, carry = false)
+        log.flush()
+        assertTrue(log.lines.value.last().spans.isEmpty())
     }
 }

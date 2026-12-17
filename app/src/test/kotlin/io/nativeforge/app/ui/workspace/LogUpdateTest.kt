@@ -1,5 +1,9 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.core.common.text.AnsiColor
+import io.nativeforge.core.common.text.AnsiSpan
+import io.nativeforge.core.common.text.AnsiStyle
+import io.nativeforge.core.common.text.AnsiText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -73,5 +77,13 @@ class LogUpdateTest {
         assertEquals("x".repeat(10) + " … (20 more characters)", shown.text)
         assertTrue(shown.isError)
         assertEquals("short", logLine("short", false, maxChars = 10).text)
+    }
+
+    @Test
+    fun veryLongStyledLinesKeepOnlyTheSpansOfTheShownPart() {
+        val parsed = AnsiText.parse("ab\u001b[31m" + "x".repeat(20) + "\u001b[32mtail")
+        val shown = logLine(parsed, isError = false, maxChars = 10)
+        assertEquals("ab" + "x".repeat(8) + " … (16 more characters)", shown.text)
+        assertEquals(listOf(AnsiSpan(2, 10, AnsiStyle(foreground = AnsiColor.Indexed(1)))), shown.spans)
     }
 }

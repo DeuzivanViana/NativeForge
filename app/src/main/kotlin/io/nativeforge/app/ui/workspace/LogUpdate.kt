@@ -1,5 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
+import io.nativeforge.core.common.text.AnsiLine
+
 /**
  * How to turn the log text currently shown into the new one without rebuilding it, so that a
  * text selection the user is dragging survives lines being appended or trimmed while a build runs.
@@ -59,6 +61,15 @@ fun appendCapped(log: List<LogLine>, batch: List<LogLine>, max: Int): List<LogLi
  * one huge line that the text view lays out again on every update.
  */
 fun logLine(text: String, isError: Boolean, maxChars: Int = MAX_LOG_LINE_CHARS): LogLine =
-    LogLine(if (text.length <= maxChars) text else text.take(maxChars) + " … (${text.length - maxChars} more characters)", isError)
+    LogLine(if (text.length <= maxChars) text else text.take(maxChars) + more(text.length - maxChars), isError)
+
+/** A line of tool output whose ANSI colors were parsed; shortened like the plain [logLine]. */
+fun logLine(line: AnsiLine, isError: Boolean, maxChars: Int = MAX_LOG_LINE_CHARS): LogLine {
+    if (line.text.length <= maxChars) return LogLine(line.text, isError, line.spans)
+    val clipped = line.clip(maxChars)
+    return LogLine(clipped.text + more(line.text.length - maxChars), isError, clipped.spans)
+}
+
+private fun more(chars: Int) = " … ($chars more characters)"
 
 const val MAX_LOG_LINE_CHARS = 4_000

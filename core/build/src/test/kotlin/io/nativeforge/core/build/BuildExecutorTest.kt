@@ -222,4 +222,30 @@ class BuildExecutorTest {
         assertTrue(result.success)
         assertEquals(null, result.artifact)
     }
+
+    @Test
+    fun `colored output keeps its colors for the log and is parsed as plain text`() = runTest {
+        val esc = "\u001b"
+        val raw = "${esc}[1mmain.c:3:5: ${esc}[0m${esc}[0;1;31merror: ${esc}[0m${esc}[1mexpected ';'${esc}[0m"
+        val runner = ProcessRunner {
+            flow {
+                emit(ProcessEvent.Output(OutputStream.STDERR, raw))
+                emit(ProcessEvent.Exited(1))
+            }
+        }
+        val events = BuildExecutor(runner).execute(plan(listOf(step("clang", parallel = false)), jobs = 1)).toList()
+        val output = events.filterIsInstance<BuildEvent.Output>().single()
+        assertEquals("main.c:3:5: error: expected ';'", output.line)
+        assertEquals(raw, output.styled)
+        val diagnostic = events.filterIsInstance<BuildEvent.DiagnosticReported>().single().diagnostic
+        assertEquals("main.c", diagnostic.file)
+        assertEquals(3, diagnostic.line)
+        assertEquals("expected ';'", diagnostic.message)
+    }
+
+    @Test
+    fun `plain output has the same text in both forms`() {
+        val event = BuildEvent.Output(OutputStream.STDOUT, "hello")
+        assertEquals("hello", event.styled)
+    }
 }

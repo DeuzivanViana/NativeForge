@@ -149,6 +149,7 @@ fun BuildPanel(
                     log = log.collectAsStateWithLifecycle().value,
                     textColor = MaterialTheme.colorScheme.onSurface,
                     errorColor = colors.error,
+                    backgroundColor = panelColor,
                     selectionColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                     modifier = Modifier.fillMaxSize().clipToBounds().padding(horizontal = 8.dp),
                 )

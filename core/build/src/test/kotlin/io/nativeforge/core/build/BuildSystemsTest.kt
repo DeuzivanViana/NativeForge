@@ -3,6 +3,7 @@ package io.nativeforge.core.build
 import io.nativeforge.core.build.model.ArtifactKind
 import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.build.system.CMakeBuildSystem
+import io.nativeforge.core.build.system.CompilerFlags
 import io.nativeforge.core.build.system.MakeBuildSystem
 import io.nativeforge.core.build.system.NinjaBuildSystem
 import io.nativeforge.core.project.model.CMakeGenerator
@@ -375,5 +376,46 @@ class BuildSystemsTest {
         )
         val makefiles = project.copy(config = project.config.copy(cmakeGenerator = CMakeGenerator.MAKEFILES))
         assertEquals("debug-makefiles", CMakeBuildSystem.buildDirectory(makefiles, io.nativeforge.core.project.model.BuildType.DEBUG).name)
+    }
+
+    @Test
+    fun `the built-in build asks clang for colored diagnostics, which the project can turn off`() {
+        val project = project(
+            ProjectConfig(name = "colors", language = Language.C, compilerFlags = listOf("-fdiagnostics-color=never")),
+            "src/main.c" to "int main(){}",
+        )
+        val plan = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain))
+        val compile = plan.steps.first().process.command
+        val link = plan.steps.last().process.command
+        assertTrue(CompilerFlags.COLOR_DIAGNOSTICS in compile && CompilerFlags.COLOR_DIAGNOSTICS in link)
+        // Clang takes the last of the two, so the project's own choice wins.
+        assertTrue(compile.indexOf(CompilerFlags.COLOR_DIAGNOSTICS) < compile.indexOf("-fdiagnostics-color=never"))
+    }
+
+    @Test
+    fun `cmake builds color their output the way cmake itself does`() {
+        val project = project(
+            ProjectConfig(name = "cmcolor", buildSystem = BuildSystemKind.CMAKE),
+            "CMakeLists.txt" to "project(cmcolor)",
+        )
+        val plan = CMakeBuildSystem().plan(BuildRequest(project, toolchain))
+        val cache = cmakeCache(plan)
+        // CMake adds the compiler's color flag to the build only, not to try_compile checks,
+        // whose results come from matching the compiler's plain output.
+        assertEquals("ON", cache["CMAKE_COLOR_DIAGNOSTICS"])
+        assertFalse("diagnostics-color" in cache.getValue("CMAKE_C_FLAGS"))
+        // Ninja and CMake's Makefiles keep colors in a pipe only when forced.
+        plan.steps.forEach { assertEquals("1", it.process.environment["CLICOLOR_FORCE"], it.description) }
+    }
+
+    @Test
+    fun `makefiles and build ninja files get no forced colors`() {
+        File(toolchain.make.path).apply { parentFile.mkdirs(); writeText("") }
+        val project = project(ProjectConfig(name = "mkcolor", buildSystem = BuildSystemKind.MAKE), "Makefile" to "all:\n")
+        val step = MakeBuildSystem().plan(BuildRequest(project, toolchain)).steps.single().process
+        // Their own rules may read the compiler's output ($(shell $(CC) ...)), so it stays plain.
+        assertFalse("diagnostics-color" in step.environment.getValue("CFLAGS"))
+        assertFalse(step.environment["CLICOLOR_FORCE"] == "1")
+        assertFalse("diagnostics-color" in File(project.root, "build/.nativeforge/bin/cc").readText())
     }
 }

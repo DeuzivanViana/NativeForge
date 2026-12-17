@@ -48,7 +48,7 @@ class CMakeBuildSystem : BuildSystem {
         }
 
         val buildDir = buildDirectory(project, request.buildType)
-        val env = toolchain.environment()
+        val env = toolchain.environment() + CompilerFlags.FORCE_COLOR_ENVIRONMENT
 
         val compileFlags = (
             CompilerFlags.compile(request, optimize = false) +
@@ -73,6 +73,9 @@ class CMakeBuildSystem : BuildSystem {
             "CMAKE_C_STANDARD_LIBRARIES" to libraries,
             "CMAKE_CXX_STANDARD_LIBRARIES" to libraries,
             "CMAKE_EXPORT_COMPILE_COMMANDS" to "ON",
+            // CMake 3.24+ adds the compiler's color flag to the build but not to try_compile
+            // checks, which match the compiler's plain output. A -D from the project overrides it.
+            "CMAKE_COLOR_DIAGNOSTICS" to "ON",
             "NATIVEFORGE" to "ON",
             "NATIVEFORGE_RUNTIME" to config.runtime.name,
             // Paths for package libraries, so target_link_libraries() never picks Termux's copies.
