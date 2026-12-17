@@ -1,0 +1,58 @@
+name: Examples on the emulator
+
+# Builds every bundled example (template x language x build system) with the IDE's own build
+# on an x86_64 emulator, and starts what it can. Too long for every pull request: run it from
+# the Actions tab, or it runs when the checker itself changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/examples.yml
+      - .github/scripts/examples-smoke.sh
+      - app/src/main/kotlin/io/nativeforge/app/cli/ExamplesMain.kt
+      - core/usecases/src/main/kotlin/io/nativeforge/core/usecases/CheckExamplesUseCase.kt
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    name: Examples ${{ matrix.shard }}/6
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble the x86_64 APK
+        run: ./gradlew :app:assembleX86_64Release --stacktrace
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build and start the examples on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          disable-animations: true
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: .github/scripts/examples-smoke.sh "$(ls app/build/outputs/apk/x86_64/release/*.apk | head -1)" --shard $(( ${{ matrix.shard }} - 1 ))/6
