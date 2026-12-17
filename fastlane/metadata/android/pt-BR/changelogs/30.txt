@@ -1,0 +1,4 @@
+• Projetos Meson, com exemplos em Cython (Mandelbrot, calculadora exata Quanta)
+• Saída de build e programas colorida; cores de sintaxe para Lua, Meson, assembly, Rust, Zig, Cython e mais
+• Projetos somente leitura, build limpo, duplicar projeto
+• Correções: Meson com OpenGL ES, Vulkan e SFML; conflitos com bibliotecas do Termux; saída do Cython; cores no primeiro arquivo aberto; pacotes não apontam mais para o app Termux
