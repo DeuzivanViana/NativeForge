@@ -44,6 +44,20 @@
   on the main thread when it first opened; now opening a C file reads only the C grammar,
   and Markdown reads the languages its code blocks can use. This also fixes XML and diff
   code blocks in Markdown, which were mapped before their grammars were registered.
+* **Open files follow changes made outside the editor.** A file edited in the terminal, written
+  by a program or by the remote IDE kept its old text in the editor, and the next save (or auto
+  save) silently put the old text back. When NativeForge comes back to the front, open files that
+  changed on disk are read again; a file with unsaved edits keeps them and a message says the
+  disk has another version.
+* **Clean build** (command palette): deletes what earlier builds left in the build folder so the
+  next build configures and compiles from scratch. Code intelligence's index stays. Make and Ninja
+  projects keep the files their own scripts wrote beside the sources.
+* **Duplicate a project** from its menu on the home screen. The copy gets the source files (what
+  Save as .zip packs) under a new name and opens; build output and git history stay behind. A copy
+  of a project that is not trusted yet asks before its first build too.
+* **Copy path** in the explorer's long-press menu copies the path relative to the project.
+* A build no longer ends with an error when a program or script prints a line such as
+  `file:99999999999: error: ...` (the line number was read as a 32-bit number and threw).
 
 ## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 

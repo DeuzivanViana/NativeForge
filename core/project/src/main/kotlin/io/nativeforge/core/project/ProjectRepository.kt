@@ -32,6 +32,16 @@ interface ProjectRepository {
     suspend fun saveConfig(project: Project, config: ProjectConfig): Outcome<Project>
 
     /**
+     * Copies [project]'s source (what [SourceArchive] would pack: no build output, no `.git`,
+     * no compiled files or links) into a new workspace project called [name]. A copy of a
+     * project that is not trusted yet is not trusted either.
+     */
+    suspend fun duplicate(project: Project, name: String): Outcome<Project>
+
+    /** A free, valid name to suggest for a copy of [project]: "Name copy", "Name copy 2"... */
+    fun copyName(project: Project): String
+
+    /**
      * Reads `nativeforge.json` of an open [project] again, so edits made to the file (in the
      * editor, the terminal, git) take effect without reopening it. Keeps the folder, location
      * and build folder; fails with the parse error when the file is invalid. Called on demand

@@ -17,6 +17,7 @@ import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.search.SearchMatch
 import io.nativeforge.core.project.search.SearchQuery
+import io.nativeforge.core.project.tree.DiskChanges
 import io.nativeforge.core.project.tree.ProjectFiles
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
@@ -70,6 +71,9 @@ class WorkspaceViewModel(
     /** Right-hand editor of the split view. */
     val splitEditor = CodeEditorController()
     private val documents = LinkedHashMap<String, EditorDocument>()
+
+    /** Open files changed by something else (terminal, a program, the remote IDE); see [reloadChangedOnDisk]. */
+    private val diskChanges = DiskChanges()
     val intel = CodeIntelService(viewModelScope, container.dispatchers)
 
     /** The editor that has the focus: commands such as format or rename act on it. */
@@ -267,7 +271,11 @@ class WorkspaceViewModel(
             root != null && ProjectFiles.escapesThroughLink(root, file) -> R.string.editor_file_is_link
             file.length() > ProjectFiles.MAX_EDITABLE_BYTES -> R.string.editor_file_too_large
             ProjectFiles.looksBinary(file) -> R.string.editor_file_binary
-            else -> return EditorDocument(file.path, file.readText())
+            else -> {
+                // Stamped before reading: a write in between only causes one extra reload.
+                diskChanges.remember(file.path)
+                return EditorDocument(file.path, file.readText())
+            }
         }
         if (explain) showMessage(container.strings.get(reason, file.name))
         return null
@@ -355,6 +363,7 @@ class WorkspaceViewModel(
             // Closing must not throw unsaved edits away: the tab stays open when the write failed.
             if (!save(path)) return@launch
             documents.remove(path)
+            diskChanges.forget(path)
             intel.closed(path)
             if (path == _state.value.splitFile) {
                 splitEditor.close()
@@ -387,6 +396,7 @@ class WorkspaceViewModel(
         }
         documents.clear()
         documents.putAll(remapped)
+        diskChanges.moved(from, to)
         _state.update { state ->
             state.copy(
                 openFiles = state.openFiles.map(::map),
@@ -407,6 +417,7 @@ class WorkspaceViewModel(
         val gone = _state.value.openFiles.filter { ProjectFiles.isAtOrUnder(it, path) && !File(it).exists() }
         gone.forEach { open ->
             documents.remove(open)
+            diskChanges.forget(open)
             intel.closed(open)
         }
         _state.update { it.copy(openFiles = it.openFiles - gone.toSet(), dirtyFiles = it.dirtyFiles - gone.toSet()) }
@@ -471,7 +482,12 @@ class WorkspaceViewModel(
         val text = document.text()
         val written = withContext(io) {
             // One save of a file at a time: an auto save and an explicit save must not race.
-            saveLock.withLock { runCatching { SafeFiles.writeTextAtomically(File(path), text) } }
+            saveLock.withLock {
+                runCatching {
+                    SafeFiles.writeTextAtomically(File(path), text)
+                    diskChanges.remember(path)
+                }
+            }
         }
         written.exceptionOrNull()?.let { error ->
             if (error is kotlinx.coroutines.CancellationException) throw error
@@ -550,8 +566,35 @@ class WorkspaceViewModel(
     /** The app left the screen (home button, a running program): clangd stops if it stays away. */
     fun onAppHidden() = intel.appHidden()
 
-    /** Back on screen: clangd starts again if it was stopped while away. */
-    fun onAppShown() = intel.appShown()
+    /**
+     * Back on screen: clangd starts again if it was stopped while away, and open files that the
+     * terminal or a program changed meanwhile are read again.
+     */
+    fun onAppShown() {
+        intel.appShown()
+        reloadChangedOnDisk()
+    }
+
+    /**
+     * Re-reads open files that changed on disk since the editor read or saved them. A file with
+     * unsaved edits keeps them (a message says the disk has another version, which the next save
+     * replaces); the others show the new text, so a save no longer puts the old text back.
+     */
+    private fun reloadChangedOnDisk() {
+        safeScope.launch {
+            val changes = withContext(io) { diskChanges.check(_state.value.dirtyFiles) }
+            if (changes.conflicts.isNotEmpty()) {
+                showMessage(container.strings.get(R.string.editor_changed_on_disk_unsaved, names(changes.conflicts)))
+            }
+            val reload = changes.reload.filter { it in documents && it !in _state.value.dirtyFiles }
+            if (reload.isEmpty()) return@launch
+            reload.forEach { documents.remove(it) }
+            reshowEditors()
+            showMessage(container.strings.get(R.string.editor_reloaded_from_disk, names(reload)))
+        }
+    }
+
+    private fun names(paths: List<String>): String = paths.joinToString(", ") { File(it).name }
 
     // ---- Git (WorkspaceGit) ----
 
@@ -669,6 +712,9 @@ class WorkspaceViewModel(
     fun setRunTarget(target: String) = builds.setRunTarget(target)
 
     fun cancelBuild() = builds.cancel()
+
+    /** Deletes the outputs of earlier builds so the next one compiles everything. */
+    fun cleanBuild() = builds.clean()
 
     fun openDiagnostic(diagnostic: Diagnostic) = builds.openDiagnostic(diagnostic)
 

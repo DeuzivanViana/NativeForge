@@ -220,6 +220,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.BUILD -> if (state.buildStatus != BuildStatus.RUNNING) build(false)
             WorkspaceCommand.RUN -> if (state.buildStatus != BuildStatus.RUNNING) build(true)
             WorkspaceCommand.CANCEL_BUILD -> if (state.buildStatus == BuildStatus.RUNNING) viewModel.cancelBuild()
+            WorkspaceCommand.CLEAN_BUILD -> viewModel.cleanBuild()
             WorkspaceCommand.RUN_TESTS -> runTests()
             WorkspaceCommand.CHOOSE_PROGRAM -> chooseProgram()
             WorkspaceCommand.FIND -> { replaceMode = false; findOpen = true }

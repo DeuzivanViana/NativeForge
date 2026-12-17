@@ -26,6 +26,10 @@
     <string name="home_project_external">Folder on the phone</string>
     <string name="home_project_actions">Project actions</string>
     <string name="home_remove_from_list">Remove from list</string>
+    <string name="home_duplicate">Duplicate</string>
+    <string name="home_duplicate_title">Duplicate %1$s</string>
+    <string name="home_duplicate_confirm">Duplicate</string>
+    <string name="home_duplicate_hint">The copy gets the source files; build output and git history stay behind.</string>
     <string name="home_save_zip">Save code as .zip…</string>
     <string name="home_share_zip">Share code…</string>
     <string name="home_share_zip_title">Share %1$s</string>

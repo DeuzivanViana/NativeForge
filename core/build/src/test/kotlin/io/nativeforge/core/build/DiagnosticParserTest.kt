@@ -62,4 +62,14 @@ class DiagnosticParserTest {
         assertNull(parser.parse("[2/3] Building CXX object CMakeFiles/main.dir/src/main.cpp.o"))
         assertNull(parser.parse("    int x = 3;"))
     }
+
+    @Test
+    fun `a line number too big for an Int does not throw`() {
+        // A test or script printing such a line during a build ended the build with an exception.
+        val d = parser.parse("src/main.c:99999999999:5: error: oops")
+        assertEquals(Diagnostic(Severity.ERROR, "oops", "src/main.c", null, 5), d)
+        assertEquals(null, parser.parse("CMake Error at CMakeLists.txt:99999999999:")?.line)
+        parser.parse("error: big")
+        assertEquals(null, parser.parse("   --> /p/a.slint:3:99999999999")?.column)
+    }
 }

@@ -6,6 +6,7 @@
     <string name="command_save">Save all</string>
     <string name="command_build">Build</string>
     <string name="command_run">Build and run</string>
+    <string name="command_clean_build">Clean build</string>
     <string name="command_run_tests">Run tests</string>
     <string name="command_choose_program">Choose program to run…</string>
     <string name="command_cancel_build">Cancel build</string>

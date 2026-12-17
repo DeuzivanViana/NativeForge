@@ -2,6 +2,7 @@ package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
+import io.nativeforge.core.build.BuildCleaner
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
@@ -11,6 +12,7 @@ import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
@@ -143,6 +145,28 @@ internal class WorkspaceBuild(
         return project
     }
 
+    /**
+     * "Clean build": deletes what earlier builds left in the build folder (see [BuildCleaner]),
+     * so the next build compiles everything. Not while a build runs; no build starts meanwhile.
+     */
+    fun clean() {
+        val project = host.project ?: return
+        if (job?.isActive == true) return host.showMessage(strings.get(R.string.build_clean_busy))
+        job = host.scope.launch {
+            val result = withContext(host.io) { BuildCleaner.clean(project) }
+            lastArtifact = null
+            output.clear()
+            state.update { it.copy(buildStatus = BuildStatus.IDLE, diagnostics = emptyList()) }
+            host.showMessage(
+                when {
+                    result.failed.isNotEmpty() -> strings.get(R.string.build_clean_failed, result.failed.joinToString(", ") { File(it).name })
+                    project.config.buildSystem in OWN_SCRIPT -> strings.get(R.string.build_cleaned_own_script)
+                    else -> strings.get(R.string.build_cleaned)
+                },
+            )
+        }
+    }
+
     fun cancel() {
         if (job?.isActive != true) return
         job?.cancel()
@@ -258,5 +282,8 @@ internal class WorkspaceBuild(
 
     private companion object {
         const val MAX_DIAGNOSTICS = 1000
+
+        /** Build systems that run the project's own script, which may write outputs beside the sources. */
+        val OWN_SCRIPT = setOf(BuildSystemKind.MAKE, BuildSystemKind.NINJA)
     }
 }

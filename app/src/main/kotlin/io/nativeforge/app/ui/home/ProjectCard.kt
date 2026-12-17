@@ -49,8 +49,8 @@ import java.util.concurrent.TimeUnit
 /**
  * One project in the home list: its badge (chosen or by runtime), name, a few tags (language, build system,
  * libraries) and a muted line with files, last edit and git branch. Its menu opens, changes the
- * icon and colour, turns read-only mode on or off, exports the source as a .zip (save or share) and
- * deletes or forgets the project. A lock after the name marks a read-only project.
+ * icon and colour, turns read-only mode on or off, duplicates it, exports the source as a .zip (save or
+ * share) and deletes or forgets the project. A lock after the name marks a read-only project.
  */
 @Composable
 fun ProjectCard(
@@ -61,6 +61,7 @@ fun ProjectCard(
     onShareZip: () -> Unit = {},
     onAppearance: () -> Unit = {},
     onWidget: () -> Unit = {},
+    onDuplicate: () -> Unit = {},
     onToggleReadOnly: () -> Unit = {},
 ) {
     val config = summary.project.config
@@ -140,6 +141,11 @@ fun ProjectCard(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.home_project_widget), style = MaterialTheme.typography.bodyMedium) },
                         onClick = { menuOpen = false; onWidget() },
+                        modifier = Modifier.height(36.dp),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_duplicate), style = MaterialTheme.typography.bodyMedium) },
+                        onClick = { menuOpen = false; onDuplicate() },
                         modifier = Modifier.height(36.dp),
                     )
                     DropdownMenuItem(

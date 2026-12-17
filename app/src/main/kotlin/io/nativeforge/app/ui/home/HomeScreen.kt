@@ -94,6 +94,8 @@ import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
+import io.nativeforge.core.ui.component.DialogSecondaryButton
+import io.nativeforge.core.ui.component.NfDialog
 import io.nativeforge.core.ui.component.ProgressBar
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.ToolbarIconButton
@@ -118,6 +120,7 @@ fun HomeScreen(
     var showClone by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Project?>(null) }
     var pendingAppearance by remember { mutableStateOf<Project?>(null) }
+    var pendingDuplicate by remember { mutableStateOf<Project?>(null) }
     // Key of the project whose widget settings are open; the project itself is read from the
     // list, so the dialog shows a newly picked image.
     var widgetProjectKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -247,6 +250,7 @@ fun HomeScreen(
                                 onShareZip = { viewModel.shareSourceZip(summary.project) { zip -> shareSourceZip(context, zip) } },
                                 onAppearance = { pendingAppearance = summary.project },
                                 onWidget = { widgetProjectKey = summary.project.key },
+                                onDuplicate = { pendingDuplicate = summary.project },
                                 onToggleReadOnly = { viewModel.setReadOnly(summary.project, !summary.project.config.readOnly) },
                             )
                         }
@@ -368,6 +372,30 @@ fun HomeScreen(
             },
             onDismiss = { widgetProjectKey = null },
         )
+    }
+    pendingDuplicate?.let { project ->
+        var name by remember(project) { mutableStateOf("") }
+        LaunchedEffect(project) { name = viewModel.copyName(project) }
+        NfDialog(
+            title = stringResource(R.string.home_duplicate_title, project.name),
+            onDismiss = { pendingDuplicate = null },
+            maxWidth = 440.dp,
+            actions = {
+                DialogSecondaryButton(stringResource(R.string.action_cancel)) { pendingDuplicate = null }
+                DialogPrimaryButton(stringResource(R.string.home_duplicate_confirm), onClick = {
+                    pendingDuplicate = null
+                    viewModel.duplicateProject(project, name, onOpenProject)
+                }, enabled = name.isNotBlank())
+            },
+        ) {
+            NfTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = stringResource(R.string.clone_project_name),
+                supportingText = stringResource(R.string.home_duplicate_hint),
+                modifier = Modifier.padding(14.dp),
+            )
+        }
     }
     pendingDelete?.let { project ->
         NfConfirmDialog(

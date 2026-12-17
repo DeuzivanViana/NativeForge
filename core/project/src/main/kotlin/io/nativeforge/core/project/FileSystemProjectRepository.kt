@@ -107,6 +107,34 @@ class FileSystemProjectRepository(
             }
         }
 
+    override suspend fun duplicate(project: Project, name: String): Outcome<Project> = withContext(dispatchers.io) {
+        val dir = when (val target = directoryFor(name)) {
+            is Outcome.Failure -> return@withContext target
+            is Outcome.Success -> target.value
+        }
+        val trusted = trust?.isTrusted(project.root) ?: true
+        val copied = outcomeOf(errorFactory = { NfError.Io("Could not copy ${project.name}: ${it.message}", it) }) {
+            // Marked before any file exists, so even a half-made copy of an untrusted project never builds unasked.
+            if (trusted) trust?.trust(dir) else trust?.markUntrusted(dir)
+            for ((path, file) in SourceArchive.entries(project.root)) {
+                file.copyTo(File(dir, path).apply { parentFile?.mkdirs() })
+            }
+            val config = project.config.copy(name = name)
+            writeConfig(dir, config)
+            Project(dir, config)
+        }
+        if (copied is Outcome.Failure) SafeFiles.deleteTree(dir)
+        copied
+    }
+
+    override fun copyName(project: Project): String {
+        val base = project.name.replace(Regex("[^A-Za-z0-9 _.-]+"), "_").trimStart(' ', '_', '.', '-').take(50).trimEnd()
+            .ifEmpty { "project" } + " copy"
+        val taken = { name: String -> File(workspaceRoot, name).exists() }
+        if (!taken(base)) return base
+        return (2..999).asSequence().map { "$base $it" }.firstOrNull { !taken(it) } ?: "$base ${System.currentTimeMillis()}"
+    }
+
     override suspend fun reload(project: Project): Outcome<Project> = withContext(dispatchers.io) {
         val file = File(project.root, ProjectConfig.FILE_NAME)
         if (!file.isFile) {

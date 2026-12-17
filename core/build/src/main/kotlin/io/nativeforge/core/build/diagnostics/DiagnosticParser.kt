@@ -1,6 +1,6 @@
 package io.nativeforge.core.build.diagnostics
 
-/** Turns raw tool output lines into [Diagnostic]s. */
+/** Turns raw tool output lines into [Diagnostic]s. Never throws: any program can print during a build. */
 fun interface DiagnosticParser {
     fun parse(line: String): Diagnostic?
 }
@@ -20,7 +20,7 @@ class ToolchainDiagnosticParser : DiagnosticParser {
             val (severity, message) = pending ?: return null
             pending = null
             val (file, lineNo, column) = m.destructured
-            return Diagnostic(severity, message, file, lineNo.toInt(), column.toInt())
+            return Diagnostic(severity, message, file, lineNo.toIntOrNull(), column.toIntOrNull())
         }
         RUST_HEADER.matchEntire(line)?.let { m ->
             pending = severity(m.groupValues[1]) to m.groupValues[2]
@@ -29,7 +29,7 @@ class ToolchainDiagnosticParser : DiagnosticParser {
         if (line.isNotBlank() && !line.trimStart().startsWith("|")) pending = null
         CLANG.matchEntire(line)?.let { m ->
             val (file, lineNo, column, severity, message) = m.destructured
-            return Diagnostic(severity(severity), message, file, lineNo.toInt(), column.toIntOrNull())
+            return Diagnostic(severity(severity), message, file, lineNo.toIntOrNull(), column.toIntOrNull())
         }
         LINKER.matchEntire(line)?.let { m ->
             val (severity, message) = m.destructured
@@ -37,7 +37,7 @@ class ToolchainDiagnosticParser : DiagnosticParser {
         }
         CMAKE.matchEntire(line)?.let { m ->
             val (severity, file, lineNo) = m.destructured
-            return Diagnostic(severity(severity), "CMake ${severity.lowercase()}", file, lineNo.toInt())
+            return Diagnostic(severity(severity), "CMake ${severity.lowercase()}", file, lineNo.toIntOrNull())
         }
         return null
     }

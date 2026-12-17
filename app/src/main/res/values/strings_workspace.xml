@@ -8,6 +8,8 @@
     <string name="editor_file_very_large">%1$s is very large: shown without colors</string>
     <string name="editor_split_needs_other_file">Open another file to show two files side by side</string>
     <string name="editor_cannot_open">%1$s cannot be opened in the editor</string>
+    <string name="editor_reloaded_from_disk">Reloaded %1$s: changed outside the editor</string>
+    <string name="editor_changed_on_disk_unsaved">%1$s changed outside the editor. Your unsaved edits are kept; saving replaces the version on disk.</string>
     <string name="editor_save_failed">Could not save %1$s: %2$s. Your changes are still in the editor.</string>
     <string name="workspace_unexpected_error">Something went wrong: %1$s</string>
     <string name="editor_definition_c_only">Go to definition works in C and C++ files</string>
@@ -49,6 +51,10 @@
     <string name="git_push_result">Push: %1$s</string>
     <string name="git_discarding">Discarding…</string>
     <string name="git_discarded">Changes in %1$s discarded</string>
+    <string name="build_cleaned">Build folder cleaned. The next build compiles everything.</string>
+    <string name="build_cleaned_own_script">Build folder cleaned. Files your Makefile or build.ninja wrote next to the sources stay: run its clean target in the terminal.</string>
+    <string name="build_clean_failed">Could not delete %1$s from the build folder</string>
+    <string name="build_clean_busy">Wait for the build to finish before cleaning</string>
     <string name="build_settings_saved">Build settings saved</string>
     <string name="workspace_no_project_open">No project is open</string>
     <string name="build_log_fix_config">Fix %1$s and build again.</string>
@@ -146,6 +152,7 @@
     <string name="git_discard">Discard</string>
     <string name="explorer_collapse">Collapse</string>
     <string name="explorer_expand">Expand</string>
+    <string name="explorer_copy_path">Copy path</string>
     <string name="explorer_new_file_here">New file here</string>
     <string name="explorer_new_folder_here">New folder here</string>
     <string name="explorer_show_changes">Show changes</string>
