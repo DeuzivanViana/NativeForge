@@ -56,6 +56,16 @@ class MesonTemplatesTest {
     }
 
     @Test
+    fun `shared libraries take the entry point link arguments from the native file`() {
+        listOf(generate("opengles", Language.C), generate("sfml"), generate("raylib", Language.C)).forEach { project ->
+            val meson = project.files.getValue("meson.build")
+            assertTrue("entry = meson.get_external_property('nativeforge_entry_link_args', [])" in meson, meson)
+            assertTrue("shared_library('main', sources, include_directories: inc, link_args: entry)" in meson, meson)
+        }
+        assertFalse("nativeforge_entry_link_args" in generate("console", Language.C).files.getValue("meson.build"))
+    }
+
+    @Test
     fun `strings in meson build are quoted`() {
         assertEquals("'it\\'s a \\\\ path'", TemplateSources.mesonString("it's a \\ path"))
     }
