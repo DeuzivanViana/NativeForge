@@ -19,8 +19,9 @@
   expressions compiled to typed trees that run without the GIL, factoring (Miller-Rabin,
   Pollard-Brent, p-1, Baillie-PSW), a segmented prime sieve, Braille plots and a benchmark of
   interpreted Python against untyped and typed Cython. The C side is a line editor with live
-  colouring, completion and history. The first build downloads `python` and `python-pip` from the
-  Termux repository and Cython 3.3.2 with pip; no change to the IDE. Templates can now name such
+  colouring, completion and history. The first build downloads `python` from the Termux
+  repository and uses the bundled `cython` package (pip cannot reach its certificates on the
+  phone); no change to the IDE. Templates can now name such
   packages (`ProjectTemplate.downloadedPackages`), shown as "Downloads" in New project.
 * **Meson projects.** NativeForge detects `meson.build`, offers Meson for new projects and
   builds with `meson setup` + Ninja, with packages, flags and the toolchain passed in a native

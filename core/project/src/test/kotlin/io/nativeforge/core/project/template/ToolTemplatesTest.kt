@@ -146,13 +146,13 @@ class ToolTemplatesTest {
         val template = ProjectTemplates.byId("cython-quanta")!!
         assertEquals(TemplateCategory.EXAMPLE, template.category)
         assertEquals(listOf(BuildSystemKind.CMAKE), template.buildSystems)
-        // Python comes from the Termux repository, not the bundled index.
-        assertEquals(emptyList<String>(), template.requiredPackages)
-        assertEquals(listOf("python", "python-pip"), template.downloadedPackages)
+        // Cython is the bundled package (pip fails on the phone); Python comes from the Termux repository.
+        assertEquals(listOf("cython"), template.requiredPackages)
+        assertEquals(listOf("python"), template.downloadedPackages)
         val project = generate("cython-quanta", Language.C, BuildSystemKind.SINGLE)
         assertEquals(BuildSystemKind.CMAKE, project.config.buildSystem, "only CMake can run Cython")
         assertEquals(RuntimeKind.CONSOLE, project.config.runtime)
-        assertEquals(listOf("python", "python-pip"), project.config.packages)
+        assertEquals(listOf("cython", "python"), project.config.packages)
         val pyx = listOf("qnum", "qexpr", "qplot", "qbench", "quanta").map { "src/$it.pyx" }
         val expected = pyx + listOf("src/main.c", "src/term.c", "src/qexpr.pxd", "include/host.h", "include/term.h", "include/mulmod.h")
         assertEquals(expected.toSet(), sourceFiles(project))
@@ -161,6 +161,9 @@ class ToolTemplatesTest {
         val cmake = project.files.getValue("CMakeLists.txt")
         assertTrue("project(demo LANGUAGES C)" in cmake)
         assertTrue("Development.Embed" in cmake && "Python3::Python" in cmake && "cython==\${QUANTA_CYTHON_VERSION_PIN}" in cmake)
+        // The bundled Cython is found through CMAKE_PREFIX_PATH before pip is tried.
+        val bundled = cmake.indexOf("\${prefix}/share/cython/Cython/__init__.py")
+        assertTrue(bundled in 0 until cmake.indexOf("quanta_find_cython(QUANTA_CYTHON_VERSION)"), "bundled Cython is checked first")
         assertTrue("set(PYX_MODULES qnum qexpr qplot qbench quanta)" in cmake && "add_executable(main" in cmake)
         pyx.forEach { assertTrue("# cython: language_level=3" in project.files.getValue(it), it) }
 

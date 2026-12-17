@@ -106,7 +106,14 @@ data class PtyCommand(
     val arguments: List<String>,
     val workingDirectory: String,
     val environment: Map<String, String>,
-)
+) {
+    /**
+     * The argument array passed to the PTY helper, starting with the full [executable] path as a
+     * shell would pass it. An embedded Python (Cython `--embed`) derives `sys.executable` from
+     * argv[0]; with a bare name it is empty, and CPython on Android then sends `print()` to logcat.
+     */
+    fun argv(): List<String> = listOf(executable) + arguments
+}
 
 fun interface PtyFactory {
     fun start(command: PtyCommand, rows: Int, columns: Int): Pty

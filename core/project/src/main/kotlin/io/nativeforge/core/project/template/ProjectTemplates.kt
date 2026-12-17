@@ -811,13 +811,16 @@ object ProjectTemplates {
                 "without the GIL; :primes runs a segmented sieve; :plot draws up to three curves in Braille with " +
                 "their roots; :bench times one loop as interpreted Python, untyped Cython and typed Cython. The " +
                 "C side is a line editor with live colouring, Tab completion and history. The first build " +
-                "downloads Python from the Termux repository and Cython with pip, so it needs the internet " +
-                "once. Runs in the IDE only: an exported app would not carry Python. Five .pyx modules and two C files.",
+                "downloads Python from the Termux repository, so it needs the internet once; Cython comes " +
+                "with NativeForge. Runs in the IDE only: an exported app would not carry Python. Five .pyx modules and two C files.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.CONSOLE,
             languages = listOf(Language.C),
             buildSystems = listOf(BuildSystemKind.CMAKE),
-            downloadedPackages = listOf("python", "python-pip"),
+            // The bundled Cython, as in the Meson example: pip on the phone cannot read the
+            // certificate store it was built for, so installing Cython with it fails there.
+            packages = listOf("cython"),
+            downloadedPackages = listOf("python"),
             cmakeLists = { TemplateResources.read("cython-quanta/CMakeLists.txt") },
             sources = {
                 listOf("host.h", "term.h", "mulmod.h").associate { "include/$it" to TemplateResources.read("cython-quanta/$it") } +
