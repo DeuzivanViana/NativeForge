@@ -7,6 +7,13 @@ app is stabilised: clean menu labels (no keyboard shortcuts in them), a less sen
 "swipe to open the explorer", colored build output, a read-only project mode, a Cython
 example, more syntax highlighting, simple QOL, a security check and bug fixes. English only.
 
+## Scope of this branch
+
+The other items were split into their own pull requests (#117 labels and swipe, #118 syntax
+highlighting, #119 read-only mode, #121 colored output, #122 Quanta), so this branch carries
+only Meson, the bundled Meson and Cython packages and the Cython (Meson) example. Sections
+below about those other items record the design discussion only.
+
 ## Meson
 
 ### Constraints found
