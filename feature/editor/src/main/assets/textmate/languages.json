@@ -90,7 +90,27 @@
         "meta.embedded.block.makefile": "make",
         "meta.embedded.block.xml": "xml",
         "meta.embedded.block.ini": "ini",
-        "meta.embedded.block.diff": "diff"
+        "meta.embedded.block.diff": "diff",
+        "meta.embedded.block.lua": "lua",
+        "meta.embedded.block.css": "css",
+        "meta.embedded.block.dockerfile": "dockerfile",
+        "meta.embedded.block.dosbatch": "batchfile",
+        "meta.embedded.block.java": "java",
+        "meta.embedded.block.javascript": "javascript",
+        "meta.embedded.block.rust": "rust",
+        "meta.embedded.block.sql": "sql",
+        "meta.embedded.block.cmake": "cmake",
+        "meta.embedded.block.meson": "meson",
+        "meta.embedded.block.ninja": "ninja",
+        "meta.embedded.block.glsl": "glsl",
+        "meta.embedded.block.hlsl": "hlsl",
+        "meta.embedded.block.wgsl": "wgsl",
+        "meta.embedded.block.kotlin": "kotlin",
+        "meta.embedded.block.html": "html",
+        "meta.embedded.block.asm": "asm",
+        "meta.embedded.block.llvm": "llvm",
+        "meta.embedded.block.zig": "zig",
+        "meta.embedded.block.proto": "proto"
       }
     },
     {
@@ -110,6 +130,118 @@
       "name": "diff",
       "scopeName": "source.diff",
       "languageConfiguration": "textmate/plain.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/lua.tmLanguage.json",
+      "name": "lua",
+      "scopeName": "source.lua",
+      "languageConfiguration": "textmate/lua.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/meson.tmLanguage.json",
+      "name": "meson",
+      "scopeName": "source.meson",
+      "languageConfiguration": "textmate/hash-comment.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/ninja.tmLanguage.json",
+      "name": "ninja",
+      "scopeName": "source.ninja",
+      "languageConfiguration": "textmate/hash-comment.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/asm.tmLanguage.json",
+      "name": "asm",
+      "scopeName": "source.asm.x86_64",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/llvm.tmLanguage.json",
+      "name": "llvm",
+      "scopeName": "source.llvm",
+      "languageConfiguration": "textmate/semicolon-comment.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/java.tmLanguage.json",
+      "name": "java",
+      "scopeName": "source.java",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/kotlin.tmLanguage.json",
+      "name": "kotlin",
+      "scopeName": "source.kotlin",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/javascript.tmLanguage.json",
+      "name": "javascript",
+      "scopeName": "source.js",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/css.tmLanguage.json",
+      "name": "css",
+      "scopeName": "source.css",
+      "languageConfiguration": "textmate/css.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/html.tmLanguage.json",
+      "name": "html",
+      "scopeName": "text.html.basic",
+      "languageConfiguration": "textmate/markup.language-configuration.json",
+      "embeddedLanguages": {
+        "source.js": "javascript",
+        "source.css": "css"
+      }
+    },
+    {
+      "grammar": "textmate/grammars/docker.tmLanguage.json",
+      "name": "dockerfile",
+      "scopeName": "source.dockerfile",
+      "languageConfiguration": "textmate/hash-comment.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/rust.tmLanguage.json",
+      "name": "rust",
+      "scopeName": "source.rust",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/zig.tmLanguage.json",
+      "name": "zig",
+      "scopeName": "source.zig",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/hlsl.tmLanguage.json",
+      "name": "hlsl",
+      "scopeName": "source.hlsl",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/wgsl.tmLanguage.json",
+      "name": "wgsl",
+      "scopeName": "source.wgsl",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/sql.tmLanguage.json",
+      "name": "sql",
+      "scopeName": "source.sql",
+      "languageConfiguration": "textmate/sql.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/proto.tmLanguage.json",
+      "name": "proto",
+      "scopeName": "source.proto",
+      "languageConfiguration": "textmate/c-family.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/grammars/bat.tmLanguage.json",
+      "name": "batchfile",
+      "scopeName": "source.batchfile",
+      "languageConfiguration": "textmate/batch.language-configuration.json"
     }
   ]
 }

@@ -287,7 +287,10 @@ also present in LDFLAGS) are left alone apart from that clean-up.
 
 ### Editor highlighting
 
-The editor is sora-editor with TextMate grammars (`feature/editor`). Sora already draws
+The editor is sora-editor with TextMate grammars (`feature/editor`). Grammars are listed in
+`assets/textmate/languages.json` and registered when a file of that language first opens
+(`TextMateBootstrap.ensureLanguage`), after the grammars they include or embed
+(`GrammarDependencies`, checked against the files by a test). Sora already draws
 only the visible lines and lays out long files in the background, but its TextMate
 analyzer tokenizes every line before it shows any color, because a TextMate state
 depends on all the lines above (the C++ grammar runs at about 1 ms per line on a desktop
@@ -470,7 +473,7 @@ and `GitCredentialStore` keeps sign-ins by host.
 | A runtime (e.g. GLFW-style host) | host `Activity` + `RuntimeKind` value | `ProgramLauncher.hostFor()` |
 | A diagnostic format | `DiagnosticParser` | `BuildExecutor` constructor |
 | A code generator (like `slint-compiler`) | `generators` in the package's index entry | nothing: `SingleSourceBuildSystem` runs it for matching files |
-| An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorTheme` |
+| An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorLanguages` (file names, line comment), `GrammarDependencies` (grammars it includes), `EditorTheme` |
 | A screen | Composable + ViewModel | `Routes` / `NativeForgeNavHost` |
 | A workspace feature (panel, command) | a `Workspace<Feature>` part taking `WorkspaceHost` | `WorkspaceViewModel` (one delegating function per screen action) |
 | A remote (browser) API | route in `RemoteServer.authenticated` + UI in `web/js/` | `RemoteBackend` when it needs the app |
