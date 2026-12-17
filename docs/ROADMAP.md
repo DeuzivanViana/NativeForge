@@ -1,7 +1,13 @@
 # Roadmap
 
-## Unreleased
+## 0.16.1 — Meson and Cython, colored build output, more syntax colors, fixes
 
+* Fixed: the first file opened after the app starts had no syntax colors until the project was
+  opened again. Since grammars load when a file needs them, the editor applied its theme before
+  the grammar registry existed, so the registry never got the theme. It is now created first.
+* Fixed: the Meson Cython example ran but showed no output. Programs in the terminal and the
+  remote IDE console were started with a bare `argv[0]`, so an embedded Python had an empty
+  `sys.executable` and sent `print()` to logcat. Programs now get their full path as `argv[0]`.
 * Fixed: Meson could not set up projects with android_native_app_glue or SFML (the OpenGL ES,
   Vulkan and SFML examples): "Compiler ... cannot compile programs". The forced NativeActivity
   entry point (`-Wl,-u,ANativeActivity_onCreate`) was in the native file's link arguments, so
