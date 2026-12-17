@@ -48,7 +48,9 @@ class MesonBuildSystem : BuildSystem {
 
         val buildDir = buildDirectory(project, request.buildType)
         buildDir.mkdirs()
-        val env = toolchain.programEnvironment() + ("NINJA" to toolchain.ninja.path)
+        // Meson builds with -fdiagnostics-color=always (b_colorout); Ninja keeps those colors in
+        // its piped output only when forced, and the toolchain turns forcing off for tools.
+        val env = toolchain.programEnvironment() + ("NINJA" to toolchain.ninja.path) + CompilerFlags.FORCE_COLOR_ENVIRONMENT
 
         val nativeFile = File(buildDir, NATIVE_FILE)
         val nativeText = nativeFile(request)
@@ -68,7 +70,7 @@ class MesonBuildSystem : BuildSystem {
         if (!upToDate) {
             val pending = File(buildDir, PENDING_STAMP)
             pending.writeText(stampText)
-            val setup = listOf(toolchain.python.path, meson.path, "setup") + (if (configured) listOf("--reconfigure") else emptyList()) + arguments
+            val setup = listOf(toolchain.python.path, "-c", COLOR_CONSOLE, meson.path, "setup") + (if (configured) listOf("--reconfigure") else emptyList()) + arguments
             // The stamp is only moved into place when Meson succeeded, so a failed setup runs again.
             val command = listOf(toolchain.shell.path, "-c", SETUP_SCRIPT, "meson-setup", pending.path, stamp.path) + setup
             steps += BuildStep(if (configured) "Reconfiguring with Meson" else "Configuring with Meson", ProcessSpec(command, project.root, env))
@@ -166,6 +168,22 @@ class MesonBuildSystem : BuildSystem {
         const val CYTHON_TOOL = "cython"
 
         private const val SETUP_SCRIPT = "p=\"$1\"; s=\"$2\"; shift 2; \"$@\" && mv -f \"\$p\" \"\$s\""
+
+        /**
+         * `python3 -c` code that runs the meson.py given as first argument, as `python3 meson.py`
+         * does, with its console colors on. Meson colors its messages only when stdout is a
+         * terminal and has no option for it, but it reads the answer from
+         * `sys.stdout.colorize_console` first (mlog.colorize_console), so setting that gives the
+         * output panel the colors a terminal shows.
+         *
+         * `-c` puts the working folder (the project) first on the import path; Meson's folder
+         * takes its place before anything else is imported (os is loaded at startup), so a
+         * project's own .py files cannot replace modules Meson imports.
+         */
+        const val COLOR_CONSOLE = "import os, sys; del sys.argv[0]; " +
+            "sys.path[0] = os.path.dirname(os.path.abspath(sys.argv[0])); " +
+            "sys.stdout.colorize_console = True; " +
+            "import runpy; runpy.run_path(sys.argv[0], run_name='__main__')"
 
         /** `meson.py` of the installed meson package among [request]'s dependencies, or null. */
         fun mesonScript(request: BuildRequest): File? =

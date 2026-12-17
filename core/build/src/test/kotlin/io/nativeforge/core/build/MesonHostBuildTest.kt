@@ -44,7 +44,8 @@ class MesonHostBuildTest {
         override val python = File(bin, "python3")
         override val shell = File("/bin/sh")
         override val parallelJobs = 2
-        override fun environment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "CLICOLOR_FORCE" to "1")
+        // CLICOLOR_FORCE as ClangToolchain sets it for tools on the phone.
+        override fun environment() = mapOf("PATH" to System.getenv("PATH").orEmpty(), "TERM" to "xterm-256color", "CLICOLOR_FORCE" to "0")
         override fun baseCompileFlags() = emptyList<String>()
         override fun baseLinkFlags() = emptyList<String>()
         override fun runtimeLibraries() = emptyList<File>()
@@ -53,13 +54,16 @@ class MesonHostBuildTest {
 
     private val toolchain = HostToolchain(File("/usr/bin"))
 
-    private fun build(project: Project, vararg deps: NativeDependency): BuildEvent.Finished = runBlocking {
+    private fun build(project: Project, vararg deps: NativeDependency): BuildEvent.Finished =
+        assertIs<BuildEvent.Finished>(buildEvents(project, *deps).last())
+
+    private fun buildEvents(project: Project, vararg deps: NativeDependency): List<BuildEvent> = runBlocking {
         val request = BuildRequest(project, toolchain, dependencies = listOf(NativeDependency("meson", tools = mapOf("meson" to meson!!))) + deps)
         val events = BuildExecutor(JvmProcessRunner()).execute(MesonBuildSystem().plan(request)).toList()
         val output = events.filterIsInstance<BuildEvent.Output>().joinToString("\n") { it.line }
         val finished = assertIs<BuildEvent.Finished>(events.last())
         assertTrue(finished.result.success, output)
-        finished
+        events
     }
 
     private fun run(program: File): String =
@@ -89,6 +93,19 @@ class MesonHostBuildTest {
 
         val second = MesonBuildSystem().plan(BuildRequest(project, toolchain, dependencies = listOf(NativeDependency("meson", tools = mapOf("meson" to meson!!)), dep)))
         assertEquals(1, second.steps.size, "the second build only runs ninja")
+    }
+
+    @Test
+    fun `the output keeps meson's and the compiler's colors`() {
+        assumeTrue(meson?.isFile == true)
+        val dir = File(root, "colors").apply { mkdirs() }
+        File(dir, "main.c").writeText("int main(void) { int unused; return 0; }\n")
+        File(dir, "meson.build").writeText("project('colors', 'c', default_options: ['warning_level=2'])\nexecutable('colors', 'main.c')\n")
+        val project = Project(dir, ProjectConfig(name = "colors", language = Language.C, buildSystem = BuildSystemKind.MESON))
+        val output = buildEvents(project).filterIsInstance<BuildEvent.Output>()
+        fun styled(text: String) = output.first { text in it.line }.styled
+        assertTrue('\u001b' in styled("The Meson build system"), "Meson's own messages")
+        assertTrue('\u001b' in styled("unused variable"), "the compiler's warning")
     }
 
     @Test
