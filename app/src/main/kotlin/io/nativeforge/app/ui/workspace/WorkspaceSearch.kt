@@ -87,6 +87,7 @@ internal class WorkspaceSearch(private val host: WorkspaceHost) {
         val search = _state.value
         val files = search.result.files.map { it.file }
         if (files.isEmpty() || search.running) return
+        if (host.refuseIfReadOnly()) return
         job?.cancel()
         host.scope.launch {
             var total = 0

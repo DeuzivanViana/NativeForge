@@ -82,6 +82,9 @@ class ClangToolchain(
         "TERMUX_PREFIX" to layout.prefix.path,
         // Tool output read by NativeForge stays plain; CMake builds turn colors on (CompilerFlags).
         "CLICOLOR_FORCE" to "0",
+        // Termux's Python: a program that embeds it (Cython's --embed) does not live in the
+        // prefix, so it would look for the standard library under Termux's own path.
+        "PYTHONHOME" to layout.prefix.path,
         // ccache (when installed): a bounded cache in the app's home. Precompiled headers and
         // __DATE__/__TIME__ would otherwise make every compile that uses them a miss.
         "CCACHE_DIR" to File(layout.homeDir, ".cache/ccache").path,

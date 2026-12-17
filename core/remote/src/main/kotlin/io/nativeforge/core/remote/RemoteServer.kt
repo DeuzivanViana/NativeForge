@@ -342,6 +342,16 @@ class RemoteServer(
 
     private fun files(project: Project) = ProjectFiles(project.root, setOf(project.buildDirectory))
 
+    /**
+     * The files of [project] for a request that changes them. A read-only project
+     * ([io.nativeforge.core.project.model.ProjectConfig.readOnly]) refuses, as the app's editor does;
+     * the flag is read from nativeforge.json at each request, so turning it off in the app applies at once.
+     */
+    private fun writableFiles(project: Project): ProjectFiles {
+        if (project.config.readOnly) throw FileAccessException(403, "This project is read-only. Turn read-only mode off in the app to change it.")
+        return files(project)
+    }
+
     private fun bootstrap(browser: TrustedBrowser) = Json.obj(
         "app" to backend.appVersion,
         "device" to backend.deviceName,
@@ -367,6 +377,7 @@ class RemoteServer(
         "buildSystem" to project.config.buildSystem.displayName,
         "runtime" to project.config.runtime.name,
         "packages" to project.config.packages,
+        "readOnly" to project.config.readOnly,
         "modified" to project.root.lastModified(),
     )
 
@@ -426,7 +437,7 @@ class RemoteServer(
 
     private fun writeFile(request: HttpRequest): HttpResponse {
         val project = project(request.query["project"])
-        val files = files(project)
+        val files = writableFiles(project)
         val path = request.query["path"].orEmpty()
         val modified = files.write(path, request.body, request.query["expected"]?.toLongOrNull())
         val file = files.resolve(path)
@@ -438,7 +449,7 @@ class RemoteServer(
     private fun fileOperation(request: HttpRequest): HttpResponse {
         val body = bodyJson(request)
         val project = project(body.string("project"))
-        val files = files(project)
+        val files = writableFiles(project)
         val path = body.string("path").orEmpty()
         when (body.string("op")) {
             "mkdir" -> files.createDirectory(path)

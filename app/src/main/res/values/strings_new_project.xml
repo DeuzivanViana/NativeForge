@@ -22,6 +22,8 @@
     <string name="new_project_examples_hint">Complete programs that combine several libraries. Start from one and make it yours.</string>
     <string name="new_project_detail_runs">Runs</string>
     <string name="new_project_detail_libraries">Libraries</string>
+    <string name="new_project_detail_downloads">Downloads</string>
+    <string name="new_project_downloads_suffix">\u0020(from the Termux repository on the first build; needs the internet once)</string>
     <string name="new_project_libraries_bundled_suffix">\u0020(bundled, installed on first build)</string>
     <string name="new_project_detail_files">Files</string>
     <string name="new_project_section_build">Language and build</string>
@@ -32,6 +34,7 @@
     <string name="new_project_build_single_hint">NativeForge compiles every file in src/; nothing to configure.</string>
     <string name="new_project_build_cmake_hint">A CMakeLists.txt you can extend; built with Ninja or Makefiles (Build settings). Also builds on Linux, macOS and Windows.</string>
     <string name="new_project_build_make_hint">A plain Makefile run by GNU Make. Edit the rules freely. Also builds on Linux, macOS and Windows (MSYS2) with pkg-config.</string>
+    <string name="new_project_build_meson_hint">A meson.build that lists the sources; NativeForge installs Meson and Python on the first build. Also builds on Linux, macOS and Windows.</string>
     <string name="new_project_build_ninja_hint">Runs your own build.ninja.</string>
     <string name="new_project_section_display">Display</string>
     <string name="new_project_orientation">Screen orientation</string>

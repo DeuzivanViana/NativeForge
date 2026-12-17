@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The developer tool examples: Bitsmith, Strata, Spacemap, Seismo and Tracer. */
+/** The developer tool examples: Bitsmith, Strata, Spacemap, Seismo, Tracer and Quanta. */
 class ToolTemplatesTest {
 
     private fun generate(id: String, language: Language, buildSystem: BuildSystemKind = BuildSystemKind.SINGLE) =
@@ -139,5 +139,44 @@ class ToolTemplatesTest {
         assertTrue("setInstanceFollowRedirects" in java, "redirects are shown one by one")
         val main = project.files.getValue("src/main.c")
         assertTrue("@PROJECT_NAME@" !in main && "lv_nativeforge_data_dir(\"demo\")" in main)
+    }
+
+    @Test
+    fun `Quanta builds Cython modules with CMake into a C program that embeds Python`() {
+        val template = ProjectTemplates.byId("cython-quanta")!!
+        assertEquals(TemplateCategory.EXAMPLE, template.category)
+        assertEquals(listOf(BuildSystemKind.CMAKE), template.buildSystems)
+        // Python comes from the Termux repository, not the bundled index.
+        assertEquals(emptyList<String>(), template.requiredPackages)
+        assertEquals(listOf("python", "python-pip"), template.downloadedPackages)
+        val project = generate("cython-quanta", Language.C, BuildSystemKind.SINGLE)
+        assertEquals(BuildSystemKind.CMAKE, project.config.buildSystem, "only CMake can run Cython")
+        assertEquals(RuntimeKind.CONSOLE, project.config.runtime)
+        assertEquals(listOf("python", "python-pip"), project.config.packages)
+        val pyx = listOf("qnum", "qexpr", "qplot", "qbench", "quanta").map { "src/$it.pyx" }
+        val expected = pyx + listOf("src/main.c", "src/term.c", "src/qexpr.pxd", "include/host.h", "include/term.h", "include/mulmod.h")
+        assertEquals(expected.toSet(), sourceFiles(project))
+
+        // CMake runs Cython on every module, pinned, and links the embedded Python.
+        val cmake = project.files.getValue("CMakeLists.txt")
+        assertTrue("project(demo LANGUAGES C)" in cmake)
+        assertTrue("Development.Embed" in cmake && "Python3::Python" in cmake && "cython==\${QUANTA_CYTHON_VERSION_PIN}" in cmake)
+        assertTrue("set(PYX_MODULES qnum qexpr qplot qbench quanta)" in cmake && "add_executable(main" in cmake)
+        pyx.forEach { assertTrue("# cython: language_level=3" in project.files.getValue(it), it) }
+
+        // C registers the compiled modules and calls their public API; Cython calls back into C.
+        val main = project.files.getValue("src/main.c")
+        assertTrue("PyImport_AppendInittab(\"quanta\", PyInit_quanta)" in main && "#include \"quanta.h\"" in main)
+        assertTrue("PyConfig_InitIsolatedConfig" in main && "config.install_signal_handlers = 0" in main)
+        val api = project.files.getValue("src/quanta.pyx")
+        assertTrue("cdef public int quanta_run(" in api && "cdef public void quanta_highlight(" in api && "cdef public int quanta_complete(" in api)
+
+        // The fast paths are typed C without the GIL; big numbers fall back to Python integers.
+        val num = project.files.getValue("src/qnum.pyx")
+        assertTrue("cdef bint is_prime_u64(uint64_t n) noexcept nogil" in num && "strong_lucas" in num && "pollard_pm1" in num)
+        assertTrue("unsigned __int128" in project.files.getValue("include/mulmod.h"), "64-bit mulmod without overflow")
+        val expr = project.files.getValue("src/qexpr.pyx")
+        assertTrue("cdef double fv(self, double x) noexcept nogil" in expr && "MAX_BITS" in expr && "MAX_DEPTH" in expr)
+        assertTrue("@PROJECT_NAME@" !in project.files.values.joinToString("\n"))
     }
 }

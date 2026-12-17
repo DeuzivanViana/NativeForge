@@ -82,6 +82,7 @@ enum class WorkspaceCommand(@StringRes val titleRes: Int, val chords: List<KeyCh
     ZOOM_OUT(R.string.command_zoom_out, listOf(KeyChord(KeyEvent.KEYCODE_MINUS, ctrl = true), KeyChord(KeyEvent.KEYCODE_NUMPAD_SUBTRACT, ctrl = true))),
     LIBRARIES(R.string.command_libraries, emptyList()),
     BUILD_SETTINGS(R.string.command_build_settings, emptyList()),
+    TOGGLE_READ_ONLY(R.string.command_toggle_read_only, emptyList()),
     PROGRAM_LOG(R.string.command_program_log, emptyList()),
     EXPORT(R.string.command_export, emptyList()),
     PACKAGES(R.string.command_packages, emptyList()),

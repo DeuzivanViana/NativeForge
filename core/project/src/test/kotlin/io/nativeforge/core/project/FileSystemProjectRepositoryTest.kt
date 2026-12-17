@@ -117,7 +117,7 @@ class FileSystemProjectRepositoryTest {
     @Test
     fun `console templates cover ncurses, modules and unit tests in C and C++`() {
         val console = ProjectTemplates.all.filter { it.category == TemplateCategory.CONSOLE }.map { it.id }
-        assertEquals(listOf("console", "ncurses-tui", "multi-file", "unit-tests"), console)
+        assertEquals(listOf("console", "ncurses-tui", "multi-file", "unit-tests", "cython-mandelbrot"), console)
         assertEquals(listOf("ncursesw"), ProjectTemplates.byId("ncurses-tui")!!.requiredPackages)
         val expected = mapOf(
             "ncurses-tui" to (setOf("src/main.c") to setOf("src/main.cpp")),

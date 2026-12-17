@@ -259,6 +259,7 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 | --- | --- | --- |
 | `SINGLE` | packages' code generators, then clang per file, then link | incremental, sources from `sourceDir`; generated headers in `build/<type>/generated` |
 | `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them; the program comes from the File API reply (`CMakeFileApi`): `runTarget`, else `cmakeTarget`, else the only program or the one that is not a test (`CMakeRunTarget`); CTest runs through `CMakeBuildSystem.testCommand` |
+| `MESON` | `meson setup` (only when the folder is new or its options changed; a stamp records them) with a generated native file, then `ninja` | Meson and Cython are bundled pure-Python packages run by Termux's `python` (`build.tools` in `index.json`); compilers, flags and packages come from `nativeforge-native.ini`; the program comes from `meson-info` introspection (`MesonIntrospection`), chosen like CMake's; `meson test` runs through `MesonBuildSystem.testCommand` |
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
 
@@ -287,7 +288,10 @@ also present in LDFLAGS) are left alone apart from that clean-up.
 
 ### Editor highlighting
 
-The editor is sora-editor with TextMate grammars (`feature/editor`). Sora already draws
+The editor is sora-editor with TextMate grammars (`feature/editor`). Grammars are listed in
+`assets/textmate/languages.json` and registered when a file of that language first opens
+(`TextMateBootstrap.ensureLanguage`), after the grammars they include or embed
+(`GrammarDependencies`, checked against the files by a test). Sora already draws
 only the visible lines and lays out long files in the background, but its TextMate
 analyzer tokenizes every line before it shows any color, because a TextMate state
 depends on all the lines above (the C++ grammar runs at about 1 ms per line on a desktop
@@ -342,6 +346,19 @@ malloc heap, graphics memory from `Debug.MemoryInfo` every few samples) and draw
 FPS comes from the shim's `frame_stats.c`, which PLT-hooks the program's own libraries
 (never system ones) for `eglSwapBuffers`, `SDL_GL_SwapWindow`, `SDL_RenderPresent` and
 `vkQueuePresentKHR`; nothing is hooked while the overlay is off.
+
+### Read-only projects
+
+`readOnly` in `nativeforge.json` (project card menu › Read-only, or the workspace menu) opens
+a project to view, build and run it without changing its sources. The rule is enforced where
+the app writes source files, not in the UI alone: `CodeEditorController.readOnly` turns off
+Sora's input and every editing command (format, rename, replace, move lines, paste);
+`WorkspaceViewModel.save` and auto save refuse to write; the explorer, "Replace in project",
+rename symbol and format refuse through `WorkspaceHost.refuseIfReadOnly`; the remote IDE
+answers 403 to file writes and opens read-only CodeMirror editors. Builds (`build/`), git,
+the terminal and the settings dialogs still work: they are explicit actions, and the settings
+write `nativeforge.json`, which is how the mode is turned off. Turning it on saves pending
+edits first.
 
 ### Asset viewer
 
@@ -464,13 +481,13 @@ and `GitCredentialStore` keeps sign-ins by host.
 
 | To add… | Implement | Register in |
 | --- | --- | --- |
-| A build system (Meson, xmake…) | `BuildSystem` + a `BuildSystemKind` value | `BuildSystemRegistry.default()` |
+| A build system (xmake…) | `BuildSystem` + a `BuildSystemKind` value | `BuildSystemRegistry.default()` |
 | A package repository | `PackageSource` | `AppContainer.packageSources` |
 | A project template | `ProjectTemplate` (or a `SimpleTemplate`) | `ProjectTemplates.all` |
 | A runtime (e.g. GLFW-style host) | host `Activity` + `RuntimeKind` value | `ProgramLauncher.hostFor()` |
 | A diagnostic format | `DiagnosticParser` | `BuildExecutor` constructor |
 | A code generator (like `slint-compiler`) | `generators` in the package's index entry | nothing: `SingleSourceBuildSystem` runs it for matching files |
-| An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorTheme` |
+| An editor language/theme | TextMate grammar/theme JSON | `assets/textmate/languages.json`, `EditorLanguages` (file names, line comment), `GrammarDependencies` (grammars it includes), `EditorTheme` |
 | A screen | Composable + ViewModel | `Routes` / `NativeForgeNavHost` |
 | A workspace feature (panel, command) | a `Workspace<Feature>` part taking `WorkspaceHost` | `WorkspaceViewModel` (one delegating function per screen action) |
 | A remote (browser) API | route in `RemoteServer.authenticated` + UI in `web/js/` | `RemoteBackend` when it needs the app |

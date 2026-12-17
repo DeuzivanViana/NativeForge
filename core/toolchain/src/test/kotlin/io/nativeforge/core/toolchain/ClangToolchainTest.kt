@@ -25,6 +25,12 @@ class ClangToolchainTest {
     }
 
     @Test
+    fun `python finds its standard library`() {
+        // A program that embeds Python (Cython) is not in the prefix, so it cannot find it alone.
+        assertEquals("/data/user/0/io.nativeforge/files/usr", toolchain.environment()["PYTHONHOME"])
+    }
+
+    @Test
     fun `preferred abi follows device order`() {
         assertEquals(Abi.ARM64_V8A, Abi.preferred(listOf("arm64-v8a", "armeabi-v7a")))
         assertEquals(Abi.X86_64, Abi.preferred(listOf("mips", "x86_64")))

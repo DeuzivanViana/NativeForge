@@ -47,6 +47,14 @@ to `org.libsdl.sdl2` (`feature/runner/src/main/java/org/libsdl/sdl2/`) and the
 script renames the JNI symbols in `libSDL2.so` to match. Apply the same rename
 when updating `SDL2_VERSION`.
 
+### Python tools (Meson, Cython)
+
+`meson` and `cython` are architecture-independent packages (`all/`) holding the runnable
+source trees from the PyPI tarballs (`share/meson/meson.py`, `share/cython/cython.py`).
+Termux has no package for either, so they depend on Termux's `python` and declare their
+entry script in `build.tools`, which the build systems read. Rebuild them alone with
+`ONLY="meson cython" packages/build-android-libs.sh` (no NDK work is done for them).
+
 ### Slint (Rust)
 
 Slint is a Rust library with a C++ API, so its step needs `rustup`: the script installs the

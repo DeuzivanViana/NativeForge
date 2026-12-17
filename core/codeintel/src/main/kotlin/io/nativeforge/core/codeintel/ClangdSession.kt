@@ -238,6 +238,9 @@ class ClangdSession private constructor(
 /** Files clangd reads: the compilation database and the user config. */
 object ClangdFiles {
 
+    /** Build systems that write their own compile_commands.json when they configure. */
+    private val GENERATED_DATABASES = setOf(BuildSystemKind.CMAKE, BuildSystemKind.MESON)
+
     /** Folder holding the project's compile_commands.json for clangd. */
     fun databaseDirectory(request: BuildRequest): File = File(request.project.buildDirectory, ".nativeforge")
 
@@ -255,13 +258,14 @@ object ClangdFiles {
     fun clearIndex(request: BuildRequest): Boolean = SafeFiles.deleteTree(indexDirectory(request))
 
     /**
-     * Writes compile_commands.json: CMake's own database when CMake already configured the
-     * project, otherwise one with the flags NativeForge would build with.
+     * Writes compile_commands.json: CMake's or Meson's own database when it already configured
+     * the project, otherwise one with the flags NativeForge would build with.
      */
     fun writeDatabase(request: BuildRequest): File {
         val dir = databaseDirectory(request).apply { mkdirs() }
         val target = File(dir, "compile_commands.json")
-        val cmake = if (request.project.config.buildSystem == BuildSystemKind.CMAKE) CompileDatabase.cmakeDatabase(request) else null
+        val generated = request.project.config.buildSystem in GENERATED_DATABASES
+        val cmake = if (generated) CompileDatabase.cmakeDatabase(request) else null
         val json = cmake?.readText() ?: CompileDatabase.toJson(CompileDatabase.commands(request))
         SafeFiles.writeTextIfChanged(target, json)
         return dir

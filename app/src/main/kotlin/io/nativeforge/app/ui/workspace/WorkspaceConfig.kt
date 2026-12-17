@@ -68,6 +68,23 @@ internal class WorkspaceConfig(
         }
     }
 
+    /**
+     * Turns read-only mode on or off in nativeforge.json. Unsaved edits are written first, so
+     * turning it on never strands them; the editors follow [WorkspaceUiState.readOnly].
+     */
+    fun setReadOnly(enabled: Boolean) {
+        if (host.project == null) return
+        host.scope.launch {
+            if (enabled) host.saveAll()
+            val project = fresh() ?: return@launch
+            if (project.config.readOnly != enabled) save(project, project.config.copy(readOnly = enabled)) ?: return@launch
+            // nativeforge.json open in a tab would otherwise show (and later save) the old value.
+            val configPath = File(project.root, ProjectConfig.FILE_NAME).path
+            if (configPath in host.documents && configPath !in state.value.dirtyFiles) host.reloadOpenDocuments()
+            host.showMessage(host.strings.get(if (enabled) R.string.read_only_on else R.string.read_only_off))
+        }
+    }
+
     /** Writes [config] for [project] and publishes the result; null (with a message) when writing failed. */
     suspend fun save(project: Project, config: ProjectConfig): Project? =
         when (val saved = repository.saveConfig(project, config)) {

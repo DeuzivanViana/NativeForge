@@ -523,7 +523,7 @@ private fun ExampleCard(template: ProjectTemplate, selected: Boolean, modifier: 
                 }
                 Text(template.description, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    template.requiredPackages.take(4).forEach { Tag(it, color = colors.tertiary) }
+                    (template.requiredPackages + template.downloadedPackages).take(4).forEach { Tag(it, color = colors.tertiary) }
                 }
             }
         }
@@ -552,6 +552,12 @@ private fun TemplateDetails(template: ProjectTemplate, files: List<String>) {
                 template.requiredPackages.joinToString().ifEmpty { stringResource(R.string.common_none) } +
                     if (template.requiredPackages.isNotEmpty()) stringResource(R.string.new_project_libraries_bundled_suffix) else "",
             )
+            if (template.downloadedPackages.isNotEmpty()) {
+                DetailLine(
+                    stringResource(R.string.new_project_detail_downloads),
+                    template.downloadedPackages.joinToString() + stringResource(R.string.new_project_downloads_suffix),
+                )
+            }
             DetailLine(stringResource(R.string.new_project_detail_files), files.joinToString())
         }
     }
@@ -607,6 +613,7 @@ private fun BuildOptions(
                     BuildSystemKind.CMAKE -> stringResource(R.string.new_project_build_cmake_hint)
                     BuildSystemKind.MAKE -> stringResource(R.string.new_project_build_make_hint)
                     BuildSystemKind.NINJA -> stringResource(R.string.new_project_build_ninja_hint)
+                    BuildSystemKind.MESON -> stringResource(R.string.new_project_build_meson_hint)
                 },
             )
         }

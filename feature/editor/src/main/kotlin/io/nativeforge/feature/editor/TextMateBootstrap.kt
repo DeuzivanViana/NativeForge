@@ -4,8 +4,11 @@ import android.content.Context
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.model.GrammarDefinition
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import io.github.rosemoe.sora.langs.textmate.registry.provider.FileResolver
+import io.github.rosemoe.sora.langs.textmate.registry.reader.LanguageDefinitionReader
 import org.eclipse.tm4e.core.registry.IThemeSource
 
 /** Editor color themes bundled in `assets/textmate/themes` (VS Code theme format). */
@@ -70,18 +73,40 @@ enum class EditorTheme(val id: String, val displayName: String, val isDark: Bool
     }
 }
 
-/** One-time registration of grammars with Sora's TextMate registries; themes load on first use. */
+/**
+ * Registers the bundled grammars with Sora's TextMate registries. Grammars load on first use,
+ * with the grammars they include ([GrammarDependencies]): opening a C file reads the C grammar,
+ * not the 1.5 MB of every language. Themes also load on first use.
+ */
 object TextMateBootstrap {
     @Volatile private var initialized = false
+    private var definitions: Map<String, GrammarDefinition> = emptyMap()
+    private val loadedScopes = mutableSetOf<String>()
     private val loadedThemes = mutableSetOf<EditorTheme>()
 
     fun ensureInitialized(context: Context) {
         if (initialized) return
+        initialize(AssetsFileResolver(context.applicationContext.assets))
+    }
+
+    /** [ensureInitialized] with any source of the asset files (tests read them from disk). */
+    internal fun initialize(files: FileResolver) {
         synchronized(this) {
             if (initialized) return
-            FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(context.applicationContext.assets))
-            GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+            FileProviderRegistry.getInstance().addFileProvider(files)
+            definitions = LanguageDefinitionReader.read("textmate/languages.json")
+                .mapNotNull { definition -> definition.scopeName?.let { it to definition } }.toMap()
             initialized = true
+        }
+    }
+
+    /** Registers the grammar of [scope] and the grammars it needs; call before creating its language. */
+    fun ensureLanguage(scope: String) {
+        synchronized(this) {
+            val missing = GrammarDependencies.loadOrder(scope).filter { it !in loadedScopes && it in definitions }
+            if (missing.isEmpty()) return
+            GrammarRegistry.getInstance().loadGrammars(missing.map { definitions.getValue(it) })
+            loadedScopes += missing
         }
     }
 
