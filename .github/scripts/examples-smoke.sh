@@ -38,4 +38,13 @@ app ExamplesMain "$@" | tee "$RUNNER_TEMP/examples.txt"
   grep -E '^(PASSED|BUILT|BUILD-FAILED|RUN-FAILED|Done:)' "$RUNNER_TEMP/examples.txt" || true
   echo '```'
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-grep -q '^exit=0$' "$RUNNER_TEMP/examples.txt" || { echo "::error::some examples did not build or start"; exit 1; }
+if ! grep -q '^exit=0$' "$RUNNER_TEMP/examples.txt"; then
+  # Native crashes (a compiler that died with a signal, a program that crashed) leave their
+  # backtrace in the crash log; memory and CPUs say what the emulator had to work with.
+  echo "::group::Crash log, memory and CPUs of the emulator"
+  adb logcat -d -b crash | tr -d '\r' || true
+  adb shell "head -n 3 /proc/meminfo; nproc" | tr -d '\r' || true
+  echo "::endgroup::"
+  echo "::error::some examples did not build or start"
+  exit 1
+fi
