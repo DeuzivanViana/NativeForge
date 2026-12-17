@@ -58,6 +58,11 @@
 * **Copy path** in the explorer's long-press menu copies the path relative to the project.
 * A build no longer ends with an error when a program or script prints a line such as
   `file:99999999999: error: ...` (the line number was read as a 32-bit number and threw).
+* Packages from the Termux repository no longer reach into the Termux app's folder. Links in a
+  package that pointed to `/data/data/com.termux/files/...` now point to the same file in
+  NativeForge's own folder, at install and, for packages installed before, when the app starts.
+  With the Termux app also installed, such links failed with "Permission denied"; this is the
+  likely cause of pip failing to load its certificate bundle in the terminal.
 
 ## 0.16.0 — home screen widgets, git workflow, find references, 50 themes, new tool examples
 

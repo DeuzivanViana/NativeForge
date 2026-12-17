@@ -171,6 +171,25 @@ class PackageManagerInstalledTest {
     }
 
     @Test
+    fun `links into the Termux folder left by older installs are fixed when packages load`() = runBlocking {
+        val layout = ToolchainLayout(root)
+        val cacert = "lib/python3.14/site-packages/pip/_vendor/certifi/cacert.pem"
+        val link = File(layout.prefix, cacert).toPath()
+        Files.createDirectories(link.parent)
+        val linked = runCatching {
+            Files.createSymbolicLink(link, java.nio.file.Paths.get("${ToolchainLayout.TERMUX_PREFIX}/etc/tls/cert.pem"))
+        }.isSuccess
+        if (!linked) return@runBlocking
+        val database = InstalledPackageDatabase(File(root, "installed.json"))
+        val pip = library("python-pip", "0".repeat(64)).copy(target = InstallTarget.PREFIX, sourceId = "termux")
+        database.put(io.nativeforge.core.packages.model.InstalledPackage(pip, layout.prefix.path, listOf(cacert), 0L))
+
+        PackageManager(listOf(source), http, layout, database, Abi.ARM64_V8A).loadInstalled()
+
+        assertEquals(File(layout.prefix, "etc/tls/cert.pem").path, Files.readSymbolicLink(link).toString())
+    }
+
+    @Test
     fun `a reinstall whose archive cannot be unpacked no longer counts as installed`() = runBlocking {
         manager.refreshSource("bundled")
         assertIs<InstallEvent.Completed>(manager.install(listOf("liba")).toList().last())
