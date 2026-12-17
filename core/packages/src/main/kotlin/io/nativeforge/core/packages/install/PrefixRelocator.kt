@@ -1,12 +1,21 @@
 package io.nativeforge.core.packages.install
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
 
 /**
  * Rewrites a hard-coded install prefix inside text files (shell scripts,
- * pkg-config `.pc` files, CMake package configs...). Binary files are left
- * untouched because their string tables cannot change length; binaries are
- * handled through environment variables instead.
+ * pkg-config `.pc` files, CMake package configs...) and in the targets of
+ * absolute symbolic links. Binary files are left untouched because their
+ * string tables cannot change length; binaries are handled through
+ * environment variables instead.
+ *
+ * Links matter as much as text: a link to Termux's own folder (for example a
+ * certificate bundle linked to Termux's `etc/tls/cert.pem`) fails with
+ * "Permission denied" when the Termux app is installed too, because that
+ * folder then exists but belongs to another app.
  */
 class PrefixRelocator(
     private val oldPrefix: String,
@@ -18,10 +27,10 @@ class PrefixRelocator(
     fun relocate(root: File, relativePaths: List<String>): Int {
         if (oldPrefix == newPrefix) return 0
         val needle = oldPrefix.toByteArray()
-        var rewritten = 0
+        var rewritten = relinkAll(root, relativePaths)
         relativePaths.asSequence()
             .map { File(root, it) }
-            .filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) && it.length() <= maxFileSize }
+            .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) && it.length() <= maxFileSize }
             .forEach { file ->
                 val bytes = file.readBytes()
                 if (isText(bytes) && bytes.containsSequence(needle)) {
@@ -30,6 +39,30 @@ class PrefixRelocator(
                 }
             }
         return rewritten
+    }
+
+    /**
+     * Points every absolute link in [relativePaths] whose target is inside [oldPrefix] at the
+     * same place under [newPrefix]. Relative links and links elsewhere are left alone.
+     * @return number of links changed.
+     */
+    fun relinkAll(root: File, relativePaths: List<String>): Int {
+        if (oldPrefix == newPrefix) return 0
+        return relativePaths.count { relink(File(root, it).toPath()) }
+    }
+
+    private fun relink(path: Path): Boolean {
+        if (!Files.isSymbolicLink(path)) return false
+        val target = runCatching { Files.readSymbolicLink(path).toString() }.getOrNull() ?: return false
+        val relocated = when {
+            target == oldPrefix -> newPrefix
+            target.startsWith("$oldPrefix/") -> newPrefix + target.substring(oldPrefix.length)
+            else -> return false
+        }
+        return runCatching {
+            Files.delete(path)
+            Files.createSymbolicLink(path, Paths.get(relocated))
+        }.isSuccess
     }
 
     private fun isText(bytes: ByteArray): Boolean {

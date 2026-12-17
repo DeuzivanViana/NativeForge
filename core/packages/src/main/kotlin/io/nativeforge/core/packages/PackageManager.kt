@@ -99,7 +99,29 @@ class PackageManager(
     private val downloadDir get() = File(layout.filesDir, "cache/packages")
 
     suspend fun loadInstalled() = withContext(dispatchers.io) {
-        mutex.withLock { _installed.value = database.all() }
+        mutex.withLock {
+            val all = database.all()
+            if (!linksRepaired) {
+                linksRepaired = true
+                runCatching { repairTermuxLinks(all) }.onFailure { logger.warn(TAG, "Could not fix package links", it) }
+            }
+            _installed.value = all
+        }
+    }
+
+    /** Set once [repairTermuxLinks] ran in this process. */
+    @Volatile private var linksRepaired = false
+
+    /**
+     * Packages installed before links were relocated still have links into Termux's own folder
+     * (`/data/data/com.termux/files`), which belongs to the Termux app when it is installed too.
+     * Only links are checked: text files were already relocated at install time.
+     */
+    private fun repairTermuxLinks(packages: List<InstalledPackage>) {
+        val relocator = PrefixRelocator(ToolchainLayout.TERMUX_FILES, layout.filesDir.path)
+        val fixed = packages.filter { it.info.target == InstallTarget.PREFIX }
+            .sumOf { relocator.relinkAll(File(it.root), it.files) }
+        if (fixed > 0) logger.info(TAG, "Pointed $fixed package links at the app's own folder")
     }
 
     /** Downloads every source index. Sources that fail are skipped and reported. */
