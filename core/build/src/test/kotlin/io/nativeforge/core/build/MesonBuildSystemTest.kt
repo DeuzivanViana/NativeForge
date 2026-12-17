@@ -34,11 +34,18 @@ class MesonBuildSystemTest {
         toolchain.python.apply { parentFile.mkdirs(); writeText("") }
     }
 
-    private fun project(config: ProjectConfig = ProjectConfig(name = "m", buildSystem = BuildSystemKind.MESON)): Project {
+    private fun project(
+        config: ProjectConfig = ProjectConfig(name = "m", buildSystem = BuildSystemKind.MESON),
+        mesonBuild: String = "project('m', 'c')\nexecutable('main', 'main.c')\n",
+    ): Project {
         val dir = File(root, config.name)
-        File(dir, "meson.build").apply { parentFile.mkdirs(); writeText("project('m', 'c')\nexecutable('main', 'main.c')\n") }
+        File(dir, "meson.build").apply { parentFile.mkdirs(); writeText(mesonBuild) }
         return Project(dir, config)
     }
+
+    private fun nativeFileLine(project: Project, key: String): String =
+        File(MesonBuildSystem.buildDirectory(project, BuildType.DEBUG), MesonBuildSystem.NATIVE_FILE)
+            .readLines().single { it.startsWith("$key = ") }
 
     private fun plan(project: Project, vararg deps: NativeDependency, type: BuildType = BuildType.DEBUG, allTargets: Boolean = false): BuildPlan =
         MesonBuildSystem().plan(BuildRequest(project, toolchain, type, listOf(meson) + deps, allTargets))
@@ -121,6 +128,34 @@ class MesonBuildSystemTest {
         assertTrue("'${File(lib, "libbox2d.a").path}'" in ini, "package libraries are linked by path: $ini")
         assertFalse("'-shared'" in ini, "shared_library() adds -shared itself: $ini")
         assertTrue("cython" !in ini, "no cython without the package: $ini")
+    }
+
+    @Test
+    fun `the entry point goes to the target that asks for it, not to meson's compiler checks`() {
+        // Meson links a test program with c_link_args before anything else. Forcing the
+        // entry point there pulls android_native_app_glue in, whose android_main the test
+        // program lacks, and Meson reports that the compiler cannot compile programs.
+        val mesonBuild = """
+            project('na', 'c')
+            entry = meson.get_external_property('${MesonBuildSystem.ENTRY_LINK_ARGS_PROPERTY}', [])
+            shared_library('main', 'main.c', link_args: entry)
+        """.trimIndent()
+        val project = project(ProjectConfig(name = "na", buildSystem = BuildSystemKind.MESON, runtime = RuntimeKind.NATIVE_ACTIVITY), mesonBuild)
+        plan(project)
+        assertFalse("ANativeActivity_onCreate" in nativeFileLine(project, "c_link_args"))
+        assertFalse("ANativeActivity_onCreate" in nativeFileLine(project, "cpp_link_args"))
+        assertEquals(
+            "${MesonBuildSystem.ENTRY_LINK_ARGS_PROPERTY} = ['-Wl,-u,ANativeActivity_onCreate']",
+            nativeFileLine(project, MesonBuildSystem.ENTRY_LINK_ARGS_PROPERTY),
+        )
+    }
+
+    @Test
+    fun `a meson build that does not ask for the entry point still gets it from the link arguments`() {
+        val project = project(ProjectConfig(name = "old", buildSystem = BuildSystemKind.MESON, runtime = RuntimeKind.NATIVE_ACTIVITY))
+        plan(project)
+        assertTrue("'-Wl,-u,ANativeActivity_onCreate'" in nativeFileLine(project, "c_link_args"))
+        assertEquals("${MesonBuildSystem.ENTRY_LINK_ARGS_PROPERTY} = []", nativeFileLine(project, MesonBuildSystem.ENTRY_LINK_ARGS_PROPERTY))
     }
 
     @Test

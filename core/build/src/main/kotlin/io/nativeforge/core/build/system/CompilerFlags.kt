@@ -92,11 +92,18 @@ internal object CompilerFlags {
             add("-shared")
             addAll(SHARED_LIBRARY_GUARDS)
         }
-        if (request.project.config.runtime == RuntimeKind.NATIVE_ACTIVITY) {
-            // Keep the entry point exported even when it comes from a static library.
-            add("-Wl,-u,ANativeActivity_onCreate")
-        }
+        addAll(entryPoint(request))
     }
+
+    /**
+     * Keeps the NativeActivity entry point exported even when it comes from a static library
+     * (android_native_app_glue, raylib, sfml-main). It pulls in code that needs the program's
+     * own `android_main` or `main`, so it belongs on the program's link only.
+     */
+    fun entryPoint(request: BuildRequest): List<String> =
+        if (request.project.config.runtime == RuntimeKind.NATIVE_ACTIVITY) ENTRY_POINT_LINK_FLAGS else emptyList()
+
+    val ENTRY_POINT_LINK_FLAGS = listOf("-Wl,-u,ANativeActivity_onCreate")
 
     /**
      * Libraries, which must come after the objects that use them. Package libraries are given
