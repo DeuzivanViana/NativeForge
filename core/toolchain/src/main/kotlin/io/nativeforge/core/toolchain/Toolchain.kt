@@ -54,6 +54,13 @@ interface Toolchain {
     /** Environment every toolchain process must run with. */
     fun environment(): Map<String, String>
 
+    /**
+     * [environment] for a process that runs programs built here: a build system's own checks
+     * (Meson runs a test program), test runs and the program itself. [needed] is the program's
+     * `DT_NEEDED` entries when it is known (see [LibraryConflicts]).
+     */
+    fun programEnvironment(needed: Collection<String> = emptyList()): Map<String, String> = environment()
+
     /** Flags added to every compile command (target, sysroot...). */
     fun baseCompileFlags(): List<String>
 

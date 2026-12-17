@@ -40,7 +40,7 @@ class SingleSourceBuildSystem(
         val sources = SourceFiles.collectSources(project.sourceDirectory)
         require(sources.isNotEmpty()) { "No C/C++ source files found in ${project.sourceDirectory}" }
 
-        val env = toolchain.environment()
+        val env = toolchain.programEnvironment()
         val thinLto = CompilerFlags.usesThinLto(request)
         // Colors first, so a -fdiagnostics-color in the project's own flags wins.
         val commonFlags = listOf(CompilerFlags.COLOR_DIAGNOSTICS) + CompilerFlags.compile(request) +

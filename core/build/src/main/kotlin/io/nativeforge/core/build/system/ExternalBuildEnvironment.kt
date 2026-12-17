@@ -17,7 +17,7 @@ internal object ExternalBuildEnvironment {
         // gcc/g++/cc/c++ wrappers come first on PATH: Makefiles that hard-code a compiler
         // name or overwrite CFLAGS/LDFLAGS still build an Android program (see CompilerWrappers).
         val wrappers = CompilerWrappers.write(request)
-        val base = toolchain.environment()
+        val base = toolchain.programEnvironment()
         val path = listOfNotNull(wrappers.path, base["PATH"]).joinToString(":")
         return base + mapOf(
             "PATH" to path,

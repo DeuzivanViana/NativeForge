@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* Fixed: Meson could not set up full-screen (NativeActivity) projects such as Voxel Sandbox:
+  "Executables created by c compiler ... are not runnable". Meson runs a test program linked
+  with Android's graphics libraries, and the system's libunwindstack got Termux's `liblzma.so`
+  (`cannot locate symbol "CrcGenerateTable"`). A new library conflicts module
+  (`LibraryConflicts`) finds the library names that Termux's prefix and Android share, and
+  preloads the system copy when that cannot affect Termux's own programs (another soname, no
+  common symbols). Build steps of every build system, test runs and console runs now use it,
+  so programs can use libraries from both Termux and NativeForge's packages; a program that
+  links Termux's copy keeps it.
 * **Colored build and program output.** The output panel now shows the ANSI colors that tools
   and programs print (basic, bright, 256 and RGB colors, bold, faint, italic, underline,
   inverse), as on a desktop terminal. The built-in build asks clang for colored diagnostics and
