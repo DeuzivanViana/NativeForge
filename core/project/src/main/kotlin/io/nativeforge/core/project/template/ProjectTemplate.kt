@@ -60,8 +60,14 @@ interface ProjectTemplate {
     /** Build systems the template supports; the first is the default. */
     val buildSystems: List<BuildSystemKind> get() = listOf(BuildSystemKind.SINGLE)
 
-    /** Package names (from the package manager) the template needs. */
+    /** Package names (from the package manager) the template needs, all in the bundled index. */
     val requiredPackages: List<String> get() = emptyList()
+
+    /**
+     * Packages the template needs from the Termux repository rather than the bundled index,
+     * e.g. Python: the first build downloads them. Listed in the project's packages too.
+     */
+    val downloadedPackages: List<String> get() = emptyList()
 
     fun defaultOptions(): ProjectOptions = ProjectOptions(language = languages.first(), buildSystem = buildSystems.first())
 
