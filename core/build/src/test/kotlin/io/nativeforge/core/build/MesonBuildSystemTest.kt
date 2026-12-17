@@ -15,6 +15,7 @@ import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.toolchain.NativeDependency
 import java.io.File
 import java.nio.file.Files
+import org.junit.Assume.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -73,7 +74,7 @@ class MesonBuildSystemTest {
         assertEquals("debug-meson", buildDir.name)
 
         val setup = setupCommand(plan)
-        assertEquals(listOf(toolchain.python.path, mesonPy.path, "setup"), setup.take(3))
+        assertEquals(listOf(toolchain.python.path, "-c", MesonBuildSystem.COLOR_CONSOLE, mesonPy.path, "setup"), setup.take(5))
         assertTrue("--native-file" in setup && File(buildDir, MesonBuildSystem.NATIVE_FILE).path in setup, setup.toString())
         assertTrue("--buildtype=debug" in setup)
         assertEquals(listOf(buildDir.path, project.root.path), setup.takeLast(2))
@@ -99,6 +100,37 @@ class MesonBuildSystemTest {
             assertEquals("/system/lib64/liblzma.so", step.process.environment["LD_PRELOAD"], step.description)
             assertEquals(toolchain.environment()["PATH"], step.process.environment["PATH"])
         }
+    }
+
+    @Test
+    fun `ninja keeps the colors meson asks the compiler for`() {
+        // Meson builds with -fdiagnostics-color=always (b_colorout), but Ninja strips colors from
+        // a compiler's output unless CLICOLOR_FORCE is set, and the toolchain turns it off for tools.
+        val toolchain = FakeToolchain(File(root, "toolchain"), programEnvironment = mapOf("CLICOLOR_FORCE" to "0"))
+        val plan = MesonBuildSystem().plan(BuildRequest(project(), toolchain, dependencies = listOf(meson)))
+        assertEquals(2, plan.steps.size)
+        plan.steps.forEach { assertEquals("1", it.process.environment["CLICOLOR_FORCE"], it.description) }
+    }
+
+    @Test
+    fun `meson setup colors its own messages as it does on a terminal`() {
+        val python = listOf("/usr/bin/python3", "/bin/python3").map(::File).firstOrNull { it.canExecute() }
+        assumeTrue(python != null)
+        // Stands in for meson.py: reports what Meson's console logger reads to decide on colors.
+        mesonPy.writeText(
+            "import sys\n" +
+                "print(__name__, getattr(sys.stdout, 'colorize_console', None), sys.argv[0], ' '.join(sys.argv[1:3]), sys.path[0])\n",
+        )
+        val project = project()
+        // Setup runs in the project folder; Python files there must not replace the ones Meson imports.
+        File(project.root, "runpy.py").writeText("raise SystemExit('the project folder was on the import path')\n")
+        val command = setupCommand(plan(project)).toMutableList()
+        command[0] = python!!.path
+        val process = ProcessBuilder(command).directory(project.root).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText().trim()
+        assertEquals(0, process.waitFor(), output)
+        // As `python3 meson.py`: Meson's own folder first on the import path.
+        assertEquals("__main__ True ${mesonPy.path} setup --native-file ${mesonPy.parent}", output)
     }
 
     @Test
