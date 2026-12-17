@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Meson projects.** NativeForge detects `meson.build`, offers Meson for new projects and
+  builds with `meson setup` + Ninja, with packages, flags and the toolchain passed in a native
+  file. Meson 1.12.1 and Cython 3.3.2 ship as pinned, architecture-independent packages that run
+  on Termux's Python. Build settings take a target, a program to run and `-D` options; "Choose
+  program to run" and "Run tests" (`meson test`) work as for CMake.
+* **Cython (Meson) example.** A Mandelbrot in Cython, compiled to a C program with an embedded
+  Python, timing the Python loop against the typed one.
 * **Read-only projects.** A project can be opened to view, build and run it without changing
   it: "Read-only" in the project card's menu or the workspace menu, or `"readOnly": true` in
   `nativeforge.json`. The editor, explorer, format, rename and replace in project leave the files

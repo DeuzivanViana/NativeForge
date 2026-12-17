@@ -57,9 +57,13 @@ class BuildProjectUseCase(
         project = project,
         toolchain = toolchain,
         buildType = buildType,
-        dependencies = packages.nativeDependencies(project.config.packages),
+        dependencies = packages.nativeDependencies(packageNames(project)),
         allTargets = allTargets,
     )
+
+    /** The packages a build of [project] needs: its build system's own (Meson) and the project's. */
+    fun packageNames(project: Project): List<String> =
+        (project.config.buildSystem.toolPackages + project.config.packages).distinct()
 
     /**
      * Updates the bundled libraries and installs those of [names] that are missing. Ends with
@@ -85,7 +89,7 @@ class BuildProjectUseCase(
      */
     fun build(project: Project, buildType: BuildType = BuildType.DEBUG, allTargets: Boolean = false): Flow<ProjectBuildEvent> = flow {
         var failed = false
-        preparePackages(project.config.packages).collect { event ->
+        preparePackages(packageNames(project)).collect { event ->
             emit(event)
             if (event is ProjectBuildEvent.PackagesFailed) failed = true
         }

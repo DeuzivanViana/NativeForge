@@ -57,4 +57,15 @@ class ProjectDetectorTest {
         assertIs<Outcome.Failure>(repository.directoryFor("sdl-demo"))
         assertIs<Outcome.Failure>(repository.importDirectory(File(root, "elsewhere").apply { mkdirs() }))
     }
+
+    @Test
+    fun `meson projects are detected, but cmake wins when a project ships both`() {
+        val meson = folder("mesontool", "meson.build" to "project('t', 'c')", "src/main.c" to "int main(void) { return 0; }")
+        assertEquals(BuildSystemKind.MESON, ProjectDetector.detectBuildSystem(meson))
+        assertEquals(Language.C, ProjectDetector.detect(meson, "mesontool").language)
+        val both = folder("both", "meson.build" to "project('t', 'c')", "CMakeLists.txt" to "project(t)", "Makefile" to "all:\n")
+        assertEquals(BuildSystemKind.CMAKE, ProjectDetector.detectBuildSystem(both))
+        val mesonAndMake = folder("mm", "meson.build" to "project('t', 'c')", "Makefile" to "all:\n")
+        assertEquals(BuildSystemKind.MESON, ProjectDetector.detectBuildSystem(mesonAndMake))
+    }
 }

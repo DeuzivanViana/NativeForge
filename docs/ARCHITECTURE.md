@@ -259,6 +259,7 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 | --- | --- | --- |
 | `SINGLE` | packages' code generators, then clang per file, then link | incremental, sources from `sourceDir`; generated headers in `build/<type>/generated` |
 | `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them; the program comes from the File API reply (`CMakeFileApi`): `runTarget`, else `cmakeTarget`, else the only program or the one that is not a test (`CMakeRunTarget`); CTest runs through `CMakeBuildSystem.testCommand` |
+| `MESON` | `meson setup` (only when the folder is new or its options changed; a stamp records them) with a generated native file, then `ninja` | Meson and Cython are bundled pure-Python packages run by Termux's `python` (`build.tools` in `index.json`); compilers, flags and packages come from `nativeforge-native.ini`; the program comes from `meson-info` introspection (`MesonIntrospection`), chosen like CMake's; `meson test` runs through `MesonBuildSystem.testCommand` |
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
 
@@ -480,7 +481,7 @@ and `GitCredentialStore` keeps sign-ins by host.
 
 | To add… | Implement | Register in |
 | --- | --- | --- |
-| A build system (Meson, xmake…) | `BuildSystem` + a `BuildSystemKind` value | `BuildSystemRegistry.default()` |
+| A build system (xmake…) | `BuildSystem` + a `BuildSystemKind` value | `BuildSystemRegistry.default()` |
 | A package repository | `PackageSource` | `AppContainer.packageSources` |
 | A project template | `ProjectTemplate` (or a `SimpleTemplate`) | `ProjectTemplates.all` |
 | A runtime (e.g. GLFW-style host) | host `Activity` + `RuntimeKind` value | `ProgramLauncher.hostFor()` |

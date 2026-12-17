@@ -92,7 +92,7 @@
     <string name="workspace_menu_libraries">Libraries…</string>
     <string name="workspace_menu_build_settings">Build settings…</string>
     <string name="workspace_menu_choose_program">Choose program to run…</string>
-    <string name="workspace_menu_run_tests">Run tests (CTest)</string>
+    <string name="workspace_menu_run_tests">Run tests</string>
     <string name="workspace_new_file">New file</string>
     <string name="workspace_menu_hide_output">Hide output panel</string>
     <string name="workspace_menu_show_output">Show output panel</string>
@@ -188,8 +188,12 @@
     <string name="build_settings_single_hint">NativeForge compiles every C/C++ file in the source folder. No build script needed.</string>
     <string name="build_settings_cmake_hint">Runs CMakeLists.txt. Libraries from More › Libraries are linked into every target.</string>
     <string name="build_settings_make_hint">Runs the Makefile with GNU Make. CC, CXX, CFLAGS, CXXFLAGS, LDFLAGS and LDLIBS are set for Android; desktop Makefiles calling gcc or g++ get the project\'s libraries and the right program type automatically.</string>
+    <string name="build_settings_meson_hint">Sets up meson.build with Meson (installed with Python on the first build), then builds with Ninja. Libraries from More › Libraries are linked into every target.</string>
+    <string name="build_settings_run_target_meson_hint">A Meson target, for example the unit tests. Empty runs the build target\'s program, or the only program. The menu\'s \"Choose program to run\" lists them.</string>
+    <string name="build_settings_meson_options">Meson options</string>
+    <string name="build_settings_meson_options_hint">Passed to meson setup as -Dkey=value, separated by spaces.</string>
     <string name="build_settings_ninja_hint">Runs build.ninja directly. clang finds the Android sysroot on its own.</string>
-    <string name="build_settings_greyed_hint">Greyed out options need their script (CMakeLists.txt, Makefile or build.ninja) in the project root.</string>
+    <string name="build_settings_greyed_hint">Greyed out options need their script (CMakeLists.txt, Makefile, build.ninja or meson.build) in the project root.</string>
     <string name="build_settings_cmake_generator">CMake generator</string>
     <string name="build_settings_target">Target</string>
     <string name="build_settings_all_targets">all targets</string>
@@ -386,20 +390,20 @@
     <string name="git_deleting_tag">Deleting tag…</string>
     <string name="git_tag_deleted">Deleted tag %1$s</string>
 
-    <!-- Choose program to run (CMake projects) -->
+    <!-- Choose program to run (CMake and Meson projects) -->
     <string name="run_target_title">Program to run</string>
     <string name="run_target_automatic">Automatic</string>
     <string name="run_target_automatic_hint">The build target\'s program; else the only program, or the one that is not a test</string>
     <string name="run_target_loading">Reading the project\'s programs…</string>
-    <string name="run_target_not_configured">Build the project once: CMake lists its programs when it configures.</string>
-    <string name="run_target_none">CMake reported no executables or shared libraries.</string>
+    <string name="run_target_not_configured">Build the project once: CMake and Meson list its programs when they configure it.</string>
+    <string name="run_target_none">The build reported no executables or shared libraries.</string>
     <string name="run_target_missing">\"%1$s\" is no longer a program of this project. Pick another one.</string>
     <string name="run_target_shared_library">shared library</string>
     <string name="run_target_test">test</string>
     <string name="run_target_run_tests">Run tests</string>
     <string name="run_target_saved">Build and run now starts %1$s</string>
     <string name="run_target_saved_automatic">Build and run picks the program automatically</string>
-    <string name="run_target_cmake_only">Only CMake projects have several programs and CTest tests.</string>
+    <string name="run_target_cmake_only">Only CMake and Meson projects have several programs and tests.</string>
     <string name="run_tests_title">Tests · %1$s</string>
     <string name="read_only_refused">This project is read-only. Turn read-only mode off to change it.</string>
     <string name="read_only_unsaved">Read-only mode is on: %1$s was not saved. Turn read-only mode off to keep your changes.</string>

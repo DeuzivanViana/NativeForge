@@ -5,7 +5,7 @@ import android.content.Intent
 import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.model.BuildArtifact
-import io.nativeforge.core.build.system.CMakeBuildSystem
+import io.nativeforge.core.build.system.ProgramTargets
 import io.nativeforge.core.toolchain.ElfDynamicInfo
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.RuntimeKind
@@ -123,12 +123,13 @@ object ProgramRunner {
     }
 
     /**
-     * Runs the tests of a CMake project with CTest in the terminal, in [buildDir] (already
-     * built with every target). The toolchain's environment, as for the build: CTest is a Termux
-     * program and the test programs live in the build folder, which can run them.
+     * Runs the tests of a CMake project with CTest, or of a Meson project with `meson test`, in
+     * the terminal, in [buildDir] (already built with every target). The toolchain's
+     * environment, as for the build: CTest and Python are Termux programs and the test programs
+     * live in the build folder, which can run them.
      */
     fun runTests(context: Context, container: AppContainer, project: Project, buildDir: File) {
-        val command = CMakeBuildSystem.testCommand(container.toolchain, buildDir)
+        val command = ProgramTargets.testCommand(container.buildProject.request(project), buildDir) ?: return
         startConsole(
             context,
             container,

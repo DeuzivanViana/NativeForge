@@ -5,7 +5,7 @@ import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.project.model.BuildSystemKind
 
 /**
- * Turns a project into a [BuildPlan]. New build systems (Meson, xmake...) are
+ * Turns a project into a [BuildPlan]. New build systems (xmake...) are
  * added by implementing this interface and registering it in [BuildSystemRegistry].
  */
 interface BuildSystem {
@@ -22,7 +22,7 @@ class BuildSystemRegistry(systems: List<BuildSystem>) {
 
     companion object {
         fun default() = BuildSystemRegistry(
-            listOf(SingleSourceBuildSystem(), CMakeBuildSystem(), MakeBuildSystem(), NinjaBuildSystem()),
+            listOf(SingleSourceBuildSystem(), CMakeBuildSystem(), MakeBuildSystem(), NinjaBuildSystem(), MesonBuildSystem()),
         )
     }
 }

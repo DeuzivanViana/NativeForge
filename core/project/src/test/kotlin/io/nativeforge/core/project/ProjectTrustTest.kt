@@ -103,4 +103,12 @@ class ProjectTrustTest {
         val single = ProjectTrust.risks(Project(File(workspace, "y"), ProjectConfig(name = "y")))
         assertTrue(single.none { "CMake" in it || "flags" in it }, single.toString())
     }
+
+    @Test
+    fun `meson risks name meson build and its options`() {
+        val config = ProjectConfig(name = "m", buildSystem = BuildSystemKind.MESON, mesonOptions = mapOf("b_sanitize" to "address"))
+        val risks = ProjectTrust.risks(Project(File(workspace, "m"), config)).joinToString("\n")
+        assertTrue("Meson runs meson.build" in risks && "can run any command" in risks, risks)
+        assertTrue("-Db_sanitize=address" in risks, risks)
+    }
 }

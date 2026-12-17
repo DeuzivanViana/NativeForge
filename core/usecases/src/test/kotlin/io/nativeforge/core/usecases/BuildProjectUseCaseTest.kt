@@ -41,6 +41,16 @@ class BuildProjectUseCaseTest {
     }
 
     @Test
+    fun `a meson project installs meson first and the build sees it`() = runTest {
+        val meson = Project(File(root, "m"), ProjectConfig(name = "m", buildSystem = io.nativeforge.core.project.model.BuildSystemKind.MESON, packages = listOf("cython")))
+        val packages = FakePackages()
+        useCase(packages).build(meson).toList()
+
+        assertEquals(listOf(listOf("meson", "cython")), packages.installCalls)
+        assertEquals(listOf("meson", "cython"), builds.requests.single().dependencies.map { it.name })
+    }
+
+    @Test
     fun `updated bundled libraries are reported first`() = runTest {
         val packages = FakePackages(installed = setOf("sdl3", "glm"), outdated = listOf("sdl3"))
         val events = useCase(packages).build(project, BuildType.RELEASE).toList()
