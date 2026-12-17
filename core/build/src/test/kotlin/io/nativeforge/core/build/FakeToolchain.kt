@@ -9,6 +9,8 @@ class FakeToolchain(
     override val compilerCache: File? = null,
     override val supportsSplitDwarf: Boolean = false,
     override val supportsThinLto: Boolean = false,
+    /** Added to [environment] for processes that run built programs. */
+    private val programEnvironment: Map<String, String> = emptyMap(),
 ) : Toolchain {
     override val abi = Abi.ARM64_V8A
     override val apiLevel = 24
@@ -20,6 +22,7 @@ class FakeToolchain(
     override val shell = File("/system/bin/sh")
     override val parallelJobs = 4
     override fun environment() = mapOf("PATH" to "${root.path}/bin")
+    override fun programEnvironment(needed: Collection<String>) = environment() + programEnvironment
     override fun baseCompileFlags() = listOf("--target=aarch64-linux-android24")
     override fun baseLinkFlags() = listOf("--target=aarch64-linux-android24")
     override fun runtimeLibraries() = emptyList<File>()

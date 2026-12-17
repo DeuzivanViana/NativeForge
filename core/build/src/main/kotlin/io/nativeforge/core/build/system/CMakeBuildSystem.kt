@@ -48,7 +48,7 @@ class CMakeBuildSystem : BuildSystem {
         }
 
         val buildDir = buildDirectory(project, request.buildType)
-        val env = toolchain.environment() + CompilerFlags.FORCE_COLOR_ENVIRONMENT
+        val env = toolchain.programEnvironment() + CompilerFlags.FORCE_COLOR_ENVIRONMENT
 
         val compileFlags = (
             CompilerFlags.compile(request, optimize = false) +

@@ -111,6 +111,92 @@ echo "$output"
 grep -q ' 1$' <<< "$output" || { echo "::error::the statically linked ncurses program did not run"; exit 1; }
 echo "::endgroup::"
 
+echo "::group::Meson sets up a full-screen (NativeActivity) project"
+# core/build's MesonBuildSystem writes NativeForge's flags into a Meson native file. Meson builds
+# and RUNS a test program with them before anything else ("sanity check"), so the link arguments
+# of a full-screen program must also give a program that starts. Same order as nativeFile().
+# Python's lzma module and cmake must keep working with the same environment.
+pkg install python meson box3d
+meson=$files/android-libs/meson/share/meson/meson.py
+require "$meson" "Meson"
+require "$prefix/bin/python" "python"
+ray=$files/android-libs/raylib
+box=$files/android-libs/box3d
+proj=$files/home/na-meson
+abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+case "$abi" in x86_64) triple=x86_64-linux-android ;; arm64-v8a) triple=aarch64-linux-android ;; *) triple=$abi ;; esac
+q() { printf "'%s'" "$1"; }
+list() { local out="" a; for a in "$@"; do out="$out${out:+, }$(q "$a")"; done; printf '[%s]' "$out"; }
+compile_args=(--target=${triple}24 --sysroot=$files -fPIC -DNATIVEFORGE=1 -DNATIVEFORGE_RUNTIME_NATIVE_ACTIVITY=1
+  -I$proj/src -isystem $ray/include -isystem $box/include)
+link_args=(-L$box/lib -Wl,-rpath,$box/lib -L$ray/lib -Wl,-rpath,$ray/lib --target=${triple}24 --sysroot=$files
+  -L$prefix/lib -Wl,-rpath,$prefix/lib -fuse-ld=lld -Wl,--no-undefined -Wl,-u,ANativeActivity_onCreate
+  $box/lib/libbox3d.a -lm $ray/lib/libraylib.a -lEGL -lGLESv2 -lOpenSLES -landroid -llog -lm -Wl,--wrap=fopen -lm)
+cat > "$RUNNER_TEMP/native.ini" <<INI
+[binaries]
+c = $(list "$prefix/bin/ccache" "$prefix/bin/clang")
+cpp = $(list "$prefix/bin/ccache" "$prefix/bin/clang++")
+pkg-config = $(q "$prefix/bin/pkg-config")
+
+[properties]
+nativeforge = true
+
+[built-in options]
+c_args = $(list "${compile_args[@]}")
+cpp_args = $(list "${compile_args[@]}")
+c_link_args = $(list "${link_args[@]}")
+cpp_link_args = $(list "${link_args[@]}")
+INI
+cat "$RUNNER_TEMP/native.ini"
+cat > "$RUNNER_TEMP/meson.build" <<'MESON'
+project('na_meson', 'c', 'cpp')
+if meson.get_external_property('nativeforge', false)
+  shared_library('main', 'src/main.c')
+else
+  executable('main', 'src/main.c')
+endif
+MESON
+cat > "$RUNNER_TEMP/main.c" <<'C'
+#include "raylib.h"
+int main(void) { InitWindow(0, 0, "na"); CloseWindow(); return 0; }
+C
+adb shell "rm -rf $proj && mkdir -p $proj/src" 
+adb push "$RUNNER_TEMP/native.ini" "$proj/native.ini" > /dev/null
+adb push "$RUNNER_TEMP/meson.build" "$proj/meson.build" > /dev/null
+adb push "$RUNNER_TEMP/main.c" "$proj/src/main.c" > /dev/null
+# Which system libraries the app preloads for built programs (core/toolchain's LibraryConflicts),
+# decided on this device's own libraries: Meson runs a test program linked with Android's
+# graphics libraries, whose libunwindstack must not get Termux's liblzma.so.
+libs="$RUNNER_TEMP/device-libs"
+rm -rf "$libs" && mkdir -p "$libs/prefix" "$libs/system"
+for name in $(on_device "ls $prefix/lib"); do
+  case "$name" in lib*.so) ;; *) continue ;; esac
+  if adb shell "test -f /system/lib64/$name"; then
+    # exec-out cat follows symlinks (Termux's liblzma.so points to liblzma.so.5.x).
+    adb exec-out cat "$prefix/lib/$name" > "$libs/prefix/$name"
+    adb exec-out cat "/system/lib64/$name" > "$libs/system/$name"
+  fi
+done
+ls "$libs/prefix"
+NF_DEVICE_LIBS="$libs" ./gradlew :core:toolchain:test --tests '*LibraryConflictsDeviceTest*' --rerun --console=plain -q
+preload=$(sed 's|^|/system/lib64/|' "$libs/system-first.txt" | paste -sd: -)
+echo "LD_PRELOAD=$preload"
+menv="cd $proj && LD_PRELOAD=$preload PATH=$prefix/bin:/system/bin LD_LIBRARY_PATH=$prefix/lib TMPDIR=$prefix/tmp PYTHONHOME=$prefix HOME=$files/home"
+on_device "$menv python $meson setup --native-file native.ini build-na; echo setup-exit=\$?" | tee "$RUNNER_TEMP/meson.txt"
+if ! grep -q '^setup-exit=0$' "$RUNNER_TEMP/meson.txt"; then
+  on_device "tail -80 $proj/build-na/meson-logs/meson-log.txt"
+  echo "::error::meson setup failed for a NativeActivity project"
+  exit 1
+fi
+on_device "$menv ninja -C build-na; echo ninja-exit=\$?" | tee "$RUNNER_TEMP/ninja.txt"
+grep -q '^ninja-exit=0$' "$RUNNER_TEMP/ninja.txt" || { echo "::error::ninja failed for a NativeActivity Meson project"; exit 1; }
+# Termux's own programs keep their liblzma (xz) and the rest of the prefix with these preloads.
+on_device "$menv python -c 'import lzma; assert lzma.decompress(lzma.compress(b\"x\")) == b\"x\"'; echo py-exit=\$?" | tee "$RUNNER_TEMP/py.txt"
+grep -q '^py-exit=0$' "$RUNNER_TEMP/py.txt" || { echo "::error::python's lzma module failed with the preloads for built programs"; exit 1; }
+on_device "$menv cmake --version; echo cmake-exit=\$?" | tee "$RUNNER_TEMP/cmake.txt"
+grep -q '^cmake-exit=0$' "$RUNNER_TEMP/cmake.txt" || { echo "::error::cmake failed with the preloads for built programs"; exit 1; }
+echo "::endgroup::"
+
 {
   echo "### Package install smoke test (emulator)"
   echo ""

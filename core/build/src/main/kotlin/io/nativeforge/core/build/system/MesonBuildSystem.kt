@@ -48,7 +48,7 @@ class MesonBuildSystem : BuildSystem {
 
         val buildDir = buildDirectory(project, request.buildType)
         buildDir.mkdirs()
-        val env = toolchain.environment() + ("NINJA" to toolchain.ninja.path)
+        val env = toolchain.programEnvironment() + ("NINJA" to toolchain.ninja.path)
 
         val nativeFile = File(buildDir, NATIVE_FILE)
         val nativeText = nativeFile(request)

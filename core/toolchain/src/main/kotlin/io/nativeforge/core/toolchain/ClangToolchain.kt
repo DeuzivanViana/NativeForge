@@ -15,6 +15,8 @@ class ClangToolchain(
     private val layout: ToolchainLayout,
     override val abi: Abi,
     override val apiLevel: Int = DEFAULT_API_LEVEL,
+    /** Where Android keeps its own libraries; replaced in tests. */
+    private val systemLibraries: File = AndroidSystemLibraries.directory(abi),
 ) : Toolchain {
 
     override val cCompiler: File get() = File(layout.binDir, "clang")
@@ -92,6 +94,10 @@ class ClangToolchain(
         "CCACHE_SLOPPINESS" to "pch_defines,time_macros",
         "CCACHE_TEMPDIR" to layout.tmpDir.path,
     )
+
+    /** [environment] with the system copies of libraries that Termux shadows preloaded (see [LibraryConflicts]). */
+    override fun programEnvironment(needed: Collection<String>): Map<String, String> =
+        LibraryConflicts(layout.libDir, systemLibraries).environment(environment(), needed)
 
     override fun baseCompileFlags(): List<String> = listOf(
         "--target=${abi.targetTriple}$apiLevel",

@@ -10,7 +10,6 @@ import io.nativeforge.core.toolchain.ElfDynamicInfo
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.project.runtime.LaunchSpec
-import io.nativeforge.core.toolchain.ProgramEnvironment
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.feature.runner.LaunchResult
 import io.nativeforge.feature.runner.ProgramLauncher
@@ -51,14 +50,10 @@ object ProgramRunner {
     /**
      * The environment a console program runs with, in the terminal or the remote IDE's: the
      * toolchain's, with system libraries that share a name with Termux's preloaded (see
-     * [ProgramEnvironment.console]).
+     * [io.nativeforge.core.toolchain.LibraryConflicts]).
      */
     fun consoleEnvironment(container: AppContainer, artifact: BuildArtifact): Map<String, String> =
-        ProgramEnvironment.console(
-            container.toolchain.environment(),
-            container.abi,
-            needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty(),
-        )
+        container.toolchain.programEnvironment(needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty())
 
     /** What a runner host needs to start a graphical program (an already staged [artifact]); clears the last start error. */
     fun launchSpec(context: Context, container: AppContainer, project: Project, artifact: BuildArtifact): LaunchSpec {
@@ -138,7 +133,8 @@ object ProgramRunner {
                 workingDirectory = buildDir.path,
                 executable = command.first(),
                 arguments = command.drop(1),
-                environment = container.toolchain.environment(),
+                // Tests are built programs too (see consoleEnvironment).
+                environment = container.toolchain.programEnvironment(),
                 fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
             ),
         )

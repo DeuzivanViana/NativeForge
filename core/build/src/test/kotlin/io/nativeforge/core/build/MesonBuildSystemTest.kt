@@ -87,6 +87,21 @@ class MesonBuildSystemTest {
     }
 
     @Test
+    fun `meson runs its test programs with the environment for built programs`() {
+        // Meson builds and runs a program with the native file's flags before anything else. For
+        // a full-screen project it loads Android's graphics libraries, which need the system's
+        // liblzma.so and not Termux's copy in the prefix (see LibraryConflicts).
+        val toolchain = FakeToolchain(File(root, "toolchain"), programEnvironment = mapOf("LD_PRELOAD" to "/system/lib64/liblzma.so"))
+        val project = project(ProjectConfig(name = "na", buildSystem = BuildSystemKind.MESON, runtime = RuntimeKind.NATIVE_ACTIVITY))
+        val plan = MesonBuildSystem().plan(BuildRequest(project, toolchain, dependencies = listOf(meson)))
+        assertEquals(2, plan.steps.size)
+        plan.steps.forEach { step ->
+            assertEquals("/system/lib64/liblzma.so", step.process.environment["LD_PRELOAD"], step.description)
+            assertEquals(toolchain.environment()["PATH"], step.process.environment["PATH"])
+        }
+    }
+
+    @Test
     fun `the native file carries the compiler, flags and package libraries`() {
         val lib = File(root, "pkgs/sdl3/lib").apply { mkdirs() }
         File(lib, "libbox2d.a").writeText("")

@@ -25,6 +25,21 @@ class ClangToolchainTest {
     }
 
     @Test
+    fun `built programs run with the system copy of libraries Termux shadows`() {
+        val local = ToolchainLayout(kotlin.io.path.createTempDirectory("nf-clang-run").toFile())
+        val system = kotlin.io.path.createTempDirectory("nf-system").toFile()
+        File(local.libDir, "liblzma.so").apply { parentFile.mkdirs() }
+            .writeBytes(TestLibrary.build("liblzma.so.5", listOf("lzma_code")))
+        File(system, "liblzma.so").writeBytes(TestLibrary.build("liblzma.so", listOf("CrcGenerateTable")))
+        val clang = ClangToolchain(local, Abi.ARM64_V8A, systemLibraries = system)
+
+        val env = clang.programEnvironment(needed = listOf("libandroid.so"))
+        assertEquals(File(system, "liblzma.so").path, env["LD_PRELOAD"])
+        assertEquals(clang.environment(), env - "LD_PRELOAD")
+        assertEquals(clang.environment(), clang.programEnvironment(needed = listOf("liblzma.so")))
+    }
+
+    @Test
     fun `python finds its standard library`() {
         // A program that embeds Python (Cython) is not in the prefix, so it cannot find it alone.
         assertEquals("/data/user/0/io.nativeforge/files/usr", toolchain.environment()["PYTHONHOME"])
