@@ -42,7 +42,7 @@
     <string name="settings_auto_save">Auto save</string>
     <string name="settings_auto_save_summary">Save files when leaving a project or the app</string>
     <string name="settings_explorer_swipe">Swipe to open the explorer</string>
-    <string name="settings_explorer_swipe_summary">Off: only the folder button opens it, so scrolling code never pulls it out</string>
+    <string name="settings_explorer_swipe_summary">Swipe quickly to the right from the left edge of the editor. Off: only the folder button opens it</string>
     <string name="settings_section_terminal">Terminal</string>
     <string name="settings_terminal_font_size">Terminal font size</string>
     <string name="settings_terminal_hint">The terminal always uses a black background. Pinch to zoom while it is open; the size is kept here.</string>

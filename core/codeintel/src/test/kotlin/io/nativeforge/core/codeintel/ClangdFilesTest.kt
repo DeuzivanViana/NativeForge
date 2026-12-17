@@ -80,6 +80,15 @@ class ClangdFilesTest {
         assertTrue(config.lastModified() > stamp)
     }
 
+    @Test
+    fun `a meson project gives clangd the database meson wrote`() {
+        val dir = File(root, "mesonproj")
+        val meson = BuildRequest(Project(dir, ProjectConfig(name = "m", buildSystem = io.nativeforge.core.project.model.BuildSystemKind.MESON)), NoToolchain(root))
+        val written = """[{"directory": "x", "file": "main.c", "command": "cc main.c"}]"""
+        File(dir, "build/debug-meson/compile_commands.json").apply { parentFile.mkdirs(); writeText(written) }
+        assertEquals(written, File(ClangdFiles.writeDatabase(meson), "compile_commands.json").readText())
+    }
+
     /** Only paths matter here: nothing is compiled. */
     private class NoToolchain(dir: File) : Toolchain {
         override val abi = Abi.ARM64_V8A

@@ -312,6 +312,7 @@ internal class WorkspaceIntel(
 
     /** F2: renames the symbol under the caret in every project file that uses it. */
     fun renameSymbol(newName: String) {
+        if (host.refuseIfReadOnly()) return
         val controller = host.focusedEditor
         val document = controller.document ?: return
         val position = controller.caretPosition() ?: return
@@ -351,6 +352,7 @@ internal class WorkspaceIntel(
 
     /** Shift+Alt+F: formats the focused file with clang-format. */
     fun formatDocument(quiet: Boolean = false) {
+        if (host.refuseIfReadOnly()) return
         val controller = host.focusedEditor
         val document = controller.document ?: return
         host.scope.launch { formatInPlace(controller, document, quiet) }
@@ -358,6 +360,7 @@ internal class WorkspaceIntel(
 
     /** Formats [document] shown in [controller]; true when clang-format ran. */
     suspend fun formatInPlace(controller: CodeEditorController, document: EditorDocument, quiet: Boolean): Boolean {
+        if (host.readOnly) return false
         val file = File(document.path)
         if (!ClangdSession.supports(file)) {
             if (!quiet) host.showMessage(strings.get(R.string.editor_format_c_only))

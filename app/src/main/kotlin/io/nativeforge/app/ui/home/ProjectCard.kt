@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,7 +49,8 @@ import java.util.concurrent.TimeUnit
 /**
  * One project in the home list: its badge (chosen or by runtime), name, a few tags (language, build system,
  * libraries) and a muted line with files, last edit and git branch. Its menu opens, changes the
- * icon and colour, duplicates it, exports the source as a .zip (save or share) and deletes or forgets the project.
+ * icon and colour, turns read-only mode on or off, duplicates it, exports the source as a .zip (save or
+ * share) and deletes or forgets the project. A lock after the name marks a read-only project.
  */
 @Composable
 fun ProjectCard(
@@ -59,6 +62,7 @@ fun ProjectCard(
     onAppearance: () -> Unit = {},
     onWidget: () -> Unit = {},
     onDuplicate: () -> Unit = {},
+    onToggleReadOnly: () -> Unit = {},
 ) {
     val config = summary.project.config
     val colors = MaterialTheme.colorScheme
@@ -82,6 +86,10 @@ fun ProjectCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (config.readOnly) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Filled.Lock, contentDescription = stringResource(R.string.home_project_read_only), tint = colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                    }
                     Spacer(Modifier.width(6.dp))
                     Tag(if (config.language == Language.C) "C" else "C++", color = palette.secondary)
                     Spacer(Modifier.width(4.dp))
@@ -140,6 +148,16 @@ fun ProjectCard(
                         onClick = { menuOpen = false; onDuplicate() },
                         modifier = Modifier.height(36.dp),
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_project_read_only), style = MaterialTheme.typography.bodyMedium) },
+                        trailingIcon = if (config.readOnly) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else {
+                            null
+                        },
+                        onClick = { menuOpen = false; onToggleReadOnly() },
+                        modifier = Modifier.height(36.dp),
+                    )
                     // The source only, to keep in a file manager or send to someone.
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.home_save_zip), style = MaterialTheme.typography.bodyMedium) },
@@ -174,6 +192,7 @@ private fun buildLabel(kind: BuildSystemKind, generator: CMakeGenerator): String
     BuildSystemKind.CMAKE -> if (generator == CMakeGenerator.NINJA) "CMake" else "CMake·Make"
     BuildSystemKind.MAKE -> "Make"
     BuildSystemKind.NINJA -> "Ninja"
+    BuildSystemKind.MESON -> "Meson"
 }
 
 @Composable

@@ -418,6 +418,12 @@ class PackageManager(
             } else {
                 emptyList()
             },
+            // Like generators: only files inside the package's own folder.
+            tools = if (info.target == InstallTarget.ISOLATED) {
+                build.tools.mapNotNull { (name, path) -> SafeFiles.resolveInside(root, path)?.let { name to it } }.toMap()
+            } else {
+                emptyMap()
+            },
         )
     }
 

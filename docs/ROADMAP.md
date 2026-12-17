@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+* **Meson projects.** NativeForge detects `meson.build`, offers Meson for new projects and
+  builds with `meson setup` + Ninja, with packages, flags and the toolchain passed in a native
+  file. Meson 1.12.1 and Cython 3.3.2 ship as pinned, architecture-independent packages that run
+  on Termux's Python. Build settings take a target, a program to run and `-D` options; "Choose
+  program to run" and "Run tests" (`meson test`) work as for CMake.
+* **Cython (Meson) example.** A Mandelbrot in Cython, compiled to a C program with an embedded
+  Python, timing the Python loop against the typed one.
+* **Read-only projects.** A project can be opened to view, build and run it without changing
+  it: "Read-only" in the project card's menu or the workspace menu, or `"readOnly": true` in
+  `nativeforge.json`. The editor, explorer, format, rename and replace in project leave the files
+  alone, and the browser IDE opens them read-only; builds, git and the terminal still work.
+* **Syntax colors for the languages around C and C++ code.** The editor now colors Lua,
+  Meson (`meson.build`, `meson.options`), Ninja, assembly (`.s`, `.S`, `.asm`; ARM's `//`
+  comments included), LLVM IR, GLSL's neighbours HLSL and WGSL, Rust, Zig, Java and Kotlin
+  (JNI and Gradle files), JavaScript, HTML and CSS (web exports), Dockerfiles, SQL, Protocol
+  Buffers, Windows batch files, and Cython sources (`.pyx`, `.pxd`) with the Python grammar.
+  Markdown code blocks use them too. "Toggle comment" uses each language's own marker (`--`
+  in Lua and SQL, `;` in LLVM IR, `REM` in batch files).
+* **Grammars load when a file needs them.** The editor used to read every grammar (1.5 MB)
+  on the main thread when it first opened; now opening a C file reads only the C grammar,
+  and Markdown reads the languages its code blocks can use. This also fixes XML and diff
+  code blocks in Markdown, which were mapped before their grammars were registered.
 * **Open files follow changes made outside the editor.** A file edited in the terminal, written
   by a program or by the remote IDE kept its old text in the editor, and the next save (or auto
   save) silently put the old text back. When NativeForge comes back to the front, open files that

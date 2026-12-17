@@ -94,6 +94,11 @@ internal class FakeWorkspaceHost(
         deleted += path
     }
 
+    /** Turns the open project's read-only mode on or off (in memory only). */
+    fun setReadOnly(readOnly: Boolean) {
+        state.update { it.copy(project = it.project?.let { p -> p.copy(config = p.config.copy(readOnly = readOnly)) }) }
+    }
+
     /** A file of the project with [text], open with unsaved changes when [dirty]. */
     fun write(relativePath: String, text: String, open: Boolean = false, dirty: Boolean = false): File {
         val file = File(root, relativePath).apply { parentFile?.mkdirs(); writeText(text) }

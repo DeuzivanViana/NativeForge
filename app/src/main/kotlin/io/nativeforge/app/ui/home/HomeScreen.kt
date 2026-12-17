@@ -251,6 +251,7 @@ fun HomeScreen(
                                 onAppearance = { pendingAppearance = summary.project },
                                 onWidget = { widgetProjectKey = summary.project.key },
                                 onDuplicate = { pendingDuplicate = summary.project },
+                                onToggleReadOnly = { viewModel.setReadOnly(summary.project, !summary.project.config.readOnly) },
                             )
                         }
                         if (shown.isEmpty()) {

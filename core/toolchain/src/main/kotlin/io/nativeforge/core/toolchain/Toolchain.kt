@@ -18,6 +18,12 @@ interface Toolchain {
     val ninja: File
     val make: File
 
+    /** Python 3 from Termux's `python` package, which runs Meson and Cython. */
+    val python: File get() = File(cmake.parentFile, "python3")
+
+    /** pkg-config, which Meson's `dependency()` asks for libraries. */
+    val pkgConfig: File get() = File(cmake.parentFile, "pkg-config")
+
     /** clangd language server (part of Termux's clang package), for completion and diagnostics. */
     val clangd: File get() = File(cCompiler.parentFile, "clangd")
 

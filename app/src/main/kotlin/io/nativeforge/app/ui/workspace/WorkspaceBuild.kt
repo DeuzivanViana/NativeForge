@@ -6,9 +6,8 @@ import io.nativeforge.core.build.BuildCleaner
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
-import io.nativeforge.core.build.system.CMakeBuildSystem
-import io.nativeforge.core.build.system.CMakeFileApi
 import io.nativeforge.core.build.system.CMakeProgram
+import io.nativeforge.core.build.system.ProgramTargets
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.PackageManager
@@ -65,16 +64,16 @@ internal class WorkspaceBuild(
         }
 
     /**
-     * Builds every target of a CMake project (the tests too) the same way as [build], then hands
-     * the CMake build folder to [onReady], which runs CTest there.
+     * Builds every target of a CMake or Meson project (the tests too) the same way as [build],
+     * then hands its build folder to [onReady], which runs CTest or `meson test` there.
      */
     fun buildTests(onReady: (Project, File) -> Unit) =
-        launchBuild(allTargets = true) { project -> onReady(project, CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG)) }
+        launchBuild(allTargets = true) { project -> onReady(project, ProgramTargets.buildDirectory(project, BuildType.DEBUG)) }
 
-    /** The programs CMake reported at the project's last configure, or null when it has not been configured yet. */
+    /** The programs CMake or Meson reported at the project's last configure, or null when it has not been configured yet. */
     suspend fun cmakePrograms(): List<CMakeProgram>? {
         val project = host.project ?: return null
-        return withContext(host.io) { CMakeFileApi.programs(CMakeBuildSystem.buildDirectory(project, BuildType.DEBUG)) }
+        return withContext(host.io) { ProgramTargets.programs(project) }
     }
 
     /** Remembers the CMake target whose program runs ("" lets NativeForge pick). */

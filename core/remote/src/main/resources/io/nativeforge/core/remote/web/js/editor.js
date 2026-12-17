@@ -49,8 +49,9 @@ function applyEdits(view, edits) {
 }
 
 /**
- * One editor per open file. ctx: { project, path, channel, theme, onChange(dirty), onSave(),
- * onDefinition(location), commands, menuItems() (extra right-click entries) }.
+ * One editor per open file. ctx: { project, path, channel, theme, readOnly, onChange(dirty), onSave(),
+ * onDefinition(location), commands, menuItems() (extra right-click entries) }. A read-only editor
+ * (the project is in read-only mode) can be read, searched and copied, but not changed.
  */
 export class FileEditor {
   constructor(parent, text, ctx) {
@@ -113,6 +114,7 @@ export class FileEditor {
         },
       }),
     ];
+    if (ctx.readOnly) extensions.push(EditorState.readOnly.of(true));
     const language = languageFor(ctx.path);
     if (language) extensions.push(language);
     if (this.clangd) {
@@ -259,7 +261,7 @@ export class FileEditor {
 
   /** Formats with clang-format; [timeoutMs] keeps format-on-save from holding a save for long. */
   async format(timeoutMs) {
-    if (!this.clangd) return;
+    if (!this.clangd || this.ctx.readOnly) return;
     try {
       const state = this.view.state;
       const pos = lspPosition(state.doc, state.selection.main.head);

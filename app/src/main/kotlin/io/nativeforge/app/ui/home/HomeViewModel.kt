@@ -285,6 +285,15 @@ class HomeViewModel(
     }
 
     /**
+     * Turns [project]'s read-only mode on or off: opened, it can be viewed, built and run, but
+     * the editor does not change it (`readOnly` in `nativeforge.json`).
+     */
+    fun setReadOnly(project: Project, enabled: Boolean) {
+        val message = strings.get(if (enabled) R.string.home_project_read_only_on else R.string.home_project_read_only_off, project.name)
+        updateConfig(project, savedMessage = message) { it.copy(readOnly = enabled) }
+    }
+
+    /**
      * Uses a picked picture for [project]'s home screen widget: [import] writes it (decoded and
      * scaled) to the project's [WidgetSettings.DEFAULT_IMAGE] and returns false when it is not
      * an image. The project then records it in `nativeforge.json`.
@@ -312,7 +321,12 @@ class HomeViewModel(
      * first so edits made since the list loaded are kept, and its modification time is put back:
      * a new look is not an edit, so the card keeps its place and "edited" time.
      */
-    private fun updateConfig(project: Project, imageChanged: Boolean = false, change: (ProjectConfig) -> ProjectConfig) {
+    private fun updateConfig(
+        project: Project,
+        imageChanged: Boolean = false,
+        savedMessage: String? = null,
+        change: (ProjectConfig) -> ProjectConfig,
+    ) {
         viewModelScope.launch {
             val configFile = File(project.root, ProjectConfig.FILE_NAME)
             val modified = withContext(io) { configFile.lastModified() }
@@ -329,6 +343,7 @@ class HomeViewModel(
                                 if (summary.project.key == project.key) summary.copy(project = result.value) else summary
                             },
                             widgetImageVersion = if (imageChanged) state.widgetImageVersion + 1 else state.widgetImageVersion,
+                            message = savedMessage ?: state.message,
                         )
                     }
                 }

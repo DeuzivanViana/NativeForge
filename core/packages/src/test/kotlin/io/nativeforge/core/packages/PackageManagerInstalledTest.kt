@@ -91,6 +91,8 @@ class PackageManagerInstalledTest {
                         // A program outside the package's folder is never run.
                         GeneratorMetadata(inputExtension = "evil", program = "../../usr/bin/sh"),
                     ),
+                    // Tools (Meson, Cython): scripts inside the package, never outside it.
+                    tools = mapOf("meson" to "share/meson/meson.py", "evil" to "../../usr/bin/sh"),
                 ),
             ),
         )
@@ -128,6 +130,16 @@ class PackageManagerInstalledTest {
         assertEquals(File(root, "android-libs/gen/bin/slint-compiler").canonicalPath, generator.program.canonicalPath)
         assertEquals(listOf("{input}", "-o", "{output}"), generator.arguments)
         assertEquals("{name}.h", generator.output)
+    }
+
+    @Test
+    fun `tools of a package are files inside its own folder`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("gen")).toList().last())
+
+        val tools = manager.nativeDependencies(listOf("gen")).single().tools
+        assertEquals(setOf("meson"), tools.keys)
+        assertEquals(File(root, "android-libs/gen/share/meson/meson.py").canonicalPath, tools.getValue("meson").canonicalPath)
     }
 
     @Test

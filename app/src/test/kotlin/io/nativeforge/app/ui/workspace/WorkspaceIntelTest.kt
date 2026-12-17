@@ -54,6 +54,23 @@ class WorkspaceIntelTest {
     }
 
     @Test
+    fun `a read-only project is neither formatted nor renamed`() = runTest {
+        val (host, intel) = setUp()
+        host.setReadOnly(true)
+        val file = host.write("src/main.c", "int  main(void){return 0;}", open = true)
+        host.editor.open(host.documents.getValue(file.path))
+
+        intel.formatDocument()
+        intel.renameSymbol("start")
+        advanceUntilIdle()
+
+        assertEquals(2, host.messages.size)
+        assertTrue(host.messages.all { "read-only" in it }, host.messages.toString())
+        assertFalse(intel.formatInPlace(host.editor, host.documents.getValue(file.path), quiet = true))
+        assertEquals("int  main(void){return 0;}", file.readText())
+    }
+
+    @Test
     fun `with code intelligence off clangd is not started`() = runTest {
         val (host, intel) = setUp()
         settings.value = AppSettings(codeIntelligence = false)

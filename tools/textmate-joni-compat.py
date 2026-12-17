@@ -26,6 +26,16 @@ LITERALS = [
     (r"(?<=\.\*?|->\*??)", r"(?<=\.|\.\*|->|->\*)"),
     # Markdown strikethrough: a back-reference (any number of ~) inside a look-behind.
     (r"(?!(?<=_\1)\w)", r"(?!(?<=_~~)\w)"),
+    # HLSL semantics after `:` or `: `.
+    (r"(?<=:\s?)", r"(?<=:|:\s)"),
+    # Rust paths: `::` not after super or self.
+    (r"((?<!s(?:uper|elf))::)", r"((?<!super|self)::)"),
+    # JavaScript `using` declarations: `\s+` cannot be in a look-behind, so `await using`
+    # is recognized with one whitespace character between the words.
+    (
+        r"(?<!(?:^|[^$._[:alnum:]]|^await\s+|[^$._[:alnum:]]await\s+)using)",
+        r"(?<!^using|[^$._[:alnum:]]using|^await\susing|[^$._[:alnum:]]await\susing)",
+    ),
 ]
 
 # (?<=(?:^until| until|\tuntil) ) in the shell grammar: the shared suffix is moved into
@@ -48,10 +58,34 @@ def expand(m: re.Match) -> str:
     return f"(?<{m.group(1)}" + "|".join(alternatives) + ")"
 
 
+# (?<!(?:^|[^$._[:alnum:]])import) in the JavaScript grammar: same as WORD_LIST with
+# another "not part of a name" class.
+JS_WORD = re.compile(r"\(\?<([=!])\(\?:\^\|\[\^\$\._\[:alnum:\]\]\)([A-Za-z]+)\)")
+
+
+def expand_js(m: re.Match) -> str:
+    return f"(?<{m.group(1)}^{m.group(2)}|[^$._[:alnum:]]{m.group(2)})"
+
+
+# CSS selectors: (?<=^|(^|[^:])\s|[;{}]|\*/|\\(?:\h{1,6}|.)) has a nested group of two lengths
+# and a CSS escape of 1 to 6 hex digits. The alternatives are spelled out; the empty group
+# in front keeps the numbers of the capture groups that follow.
+CSS_SELECTOR_START = re.compile(
+    r"\(\?<=\^\|\(\^\|\[\^:\]\)\\s\|(\[[^\]]*\])\|\\\*/\|\\\\\(\?:\\h\{1,6\}\|\.\)\)"
+)
+
+
+def expand_css(m: re.Match) -> str:
+    escapes = "|".join("\\\\" + "\\h" * n for n in range(1, 7))
+    return rf"()(?<=^|^\s|[^:]\s|{m.group(1)}|\*/|{escapes}|\\.)"
+
+
 def fix(pattern: str) -> str:
     for old, new in LITERALS:
         pattern = pattern.replace(old, new)
     pattern = GROUP_THEN_SUFFIX.sub(distribute, pattern)
+    pattern = JS_WORD.sub(expand_js, pattern)
+    pattern = CSS_SELECTOR_START.sub(expand_css, pattern)
     return WORD_LIST.sub(expand, pattern)
 
 

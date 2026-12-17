@@ -92,6 +92,24 @@ class WorkspaceSearchTest {
     }
 
     @Test
+    fun `a read-only project is searched but not replaced in`() = runTest {
+        val (host, search) = setUp()
+        val onDisk = host.write("src/a.c", "int score = 0;")
+        search.search(SearchQuery("score"))
+        advanceUntilIdle()
+        host.setReadOnly(true)
+
+        search.setReplacement("points")
+        search.replaceAll()
+        advanceUntilIdle()
+
+        assertEquals("int score = 0;", onDisk.readText())
+        assertEquals(1, host.messages.size)
+        assertTrue("read-only" in host.messages.single())
+        assertEquals(1, search.state.value.result.files.size)
+    }
+
+    @Test
     fun `opening a match in a closed file opens it`() = runTest {
         val (host, search) = setUp()
         val file = host.write("src/a.c", "int score;")
