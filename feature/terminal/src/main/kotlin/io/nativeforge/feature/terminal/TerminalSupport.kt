@@ -17,10 +17,19 @@ internal object TerminalSessionFactory {
     fun create(request: ConsoleRequest, client: TerminalSessionClient): TerminalSession {
         val executable = request.executable ?: request.shell
         File(request.workingDirectory).mkdirs()
-        // argv[0] is part of the argument array passed to the PTY helper.
-        val argv = (listOf(File(executable).name) + request.arguments).toTypedArray()
         val environment = (systemEnvironment() + DEFAULT_ENVIRONMENT + request.environment).map { (k, v) -> "$k=$v" }.toTypedArray()
-        return TerminalSession(executable, request.workingDirectory, argv, environment, TRANSCRIPT_ROWS, client)
+        return TerminalSession(executable, request.workingDirectory, argv(request), environment, TRANSCRIPT_ROWS, client)
+    }
+
+    /**
+     * The argument array passed to the PTY helper; argv[0] is part of it. A program gets its full
+     * path there, as a shell would pass it: an embedded Python (Cython `--embed`) derives
+     * `sys.executable` from argv[0], and with a bare name it is empty, which CPython on Android
+     * takes as "running inside an app" and sends `print()` output to logcat instead of the terminal.
+     */
+    fun argv(request: ConsoleRequest): Array<String> {
+        val argv0 = request.executable ?: File(request.shell).name
+        return (listOf(argv0) + request.arguments).toTypedArray()
     }
 
     /**

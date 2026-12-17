@@ -6,21 +6,30 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Python with its headers and libpython. In NativeForge: the project's python and
-# python-pip packages (Termux's CPython, installed on the first build). On a desktop: any
-# CPython 3.9 or newer with its development files (python3-dev on Debian and Ubuntu).
+# Python with its headers and libpython. In NativeForge: the project's python package
+# (Termux's CPython, installed on the first build). On a desktop: any CPython 3.9 or newer
+# with its development files (python3-dev on Debian and Ubuntu).
 find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter Development.Embed)
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -c "import sys; print(sys.base_prefix)"
     OUTPUT_VARIABLE QUANTA_PYTHON_HOME OUTPUT_STRIP_TRAILING_WHITESPACE)
 
-# Cython runs at build time only, to turn the .pyx files into C. When this Python does not
-# have it, it is installed once with pip into QUANTA_CYTHON_DIR (outside the project and
-# outside Python's own folders). The pinned version is a pure-Python wheel: no compiler
-# needed for Cython itself.
+# Cython runs at build time only, to turn the .pyx files into C. In NativeForge it is the
+# project's cython package, a runnable source tree that CMAKE_PREFIX_PATH points to; pip is
+# not used on the phone. Elsewhere, when this Python does not have Cython, it is installed
+# once with pip into QUANTA_CYTHON_DIR (outside the project and outside Python's own
+# folders). The pinned version is a pure-Python wheel: no compiler needed for Cython itself.
 set(QUANTA_CYTHON_VERSION_PIN "3.3.2")
 set(QUANTA_CYTHON_DIR "$ENV{HOME}/.cache/quanta/cython-${QUANTA_CYTHON_VERSION_PIN}"
     CACHE PATH "Where Cython is installed when Python does not have it")
+foreach(prefix ${CMAKE_PREFIX_PATH})
+    if(EXISTS "${prefix}/share/cython/Cython/__init__.py")
+        # NativeForge's cython package: cython.py and the Cython folder sit side by side, so
+        # PYTHONPATH=<this folder> makes both "import Cython" and "python -m cython" work.
+        set(QUANTA_CYTHON_DIR "${prefix}/share/cython")
+        break()
+    endif()
+endforeach()
 
 function(quanta_find_cython result)
     execute_process(

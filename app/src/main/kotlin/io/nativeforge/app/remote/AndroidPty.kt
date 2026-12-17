@@ -46,7 +46,7 @@ class AndroidPty private constructor(private val fd: Int, private val pid: Int) 
             val system = System.getenv().filterKeys { it.startsWith("ANDROID_") || it in SYSTEM_VARIABLES }
             val env = (system + DEFAULT_ENVIRONMENT + command.environment).map { (k, v) -> "$k=$v" }.toTypedArray()
             // argv[0] is part of the argument array the native helper passes to execvp.
-            val argv = (listOf(java.io.File(command.executable).name) + command.arguments).toTypedArray()
+            val argv = command.argv().toTypedArray()
             val fd = PtyBridge.createSubprocess(
                 command.executable,
                 command.workingDirectory,
