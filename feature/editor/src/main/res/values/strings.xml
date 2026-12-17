@@ -16,9 +16,9 @@
     <string name="editor_cut">Cut</string>
     <string name="editor_paste">Paste</string>
     <string name="editor_find_replace">Find and replace</string>
-    <string name="editor_suggestions">Suggestions (Ctrl+Space)</string>
+    <string name="editor_suggestions">Suggestions</string>
     <string name="editor_find_references">Find references (Shift+F12)</string>
-    <string name="editor_parameter_hints">Parameter hints (Ctrl+Shift+Space)</string>
+    <string name="editor_parameter_hints">Parameter hints</string>
     <string name="editor_go_to_definition">Go to definition (F12)</string>
     <string name="editor_rename_symbol">Rename symbol (F2)</string>
     <string name="editor_format_document">Format document (Shift+Alt+F)</string>
