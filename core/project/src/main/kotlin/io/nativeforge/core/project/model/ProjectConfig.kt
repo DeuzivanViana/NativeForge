@@ -258,6 +258,9 @@ data class ProjectConfig(
     /**
      * Opens the project for reading only: the editor and the file explorer change nothing,
      * while building and running still work. Turned on and off from the project list.
+     * Read-only mode: the IDE shows, builds and runs the project, but its editor, explorer, code
+     * actions and remote IDE do not change the sources. Builds, git, the terminal and the
+     * settings dialogs (which write this file, also to turn the mode off) still work.
      */
     val readOnly: Boolean = false,
     /** Icon and colour of the project in the IDE's project list; automatic by default. */

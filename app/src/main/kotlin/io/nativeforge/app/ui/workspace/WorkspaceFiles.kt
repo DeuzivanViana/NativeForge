@@ -53,6 +53,7 @@ internal class WorkspaceFiles(private val host: WorkspaceHost) {
     }
 
     fun createFile(relativePath: String) {
+        if (host.refuseIfReadOnly()) return
         val project = host.project ?: return
         val file = ProjectFiles.newEntry(project.root, relativePath) ?: return host.showMessage(strings.get(R.string.explorer_invalid_file_name))
         host.scope.launch {
@@ -66,6 +67,7 @@ internal class WorkspaceFiles(private val host: WorkspaceHost) {
     }
 
     fun createFolder(relativePath: String) {
+        if (host.refuseIfReadOnly()) return
         val project = host.project ?: return
         val dir = ProjectFiles.newEntry(project.root, relativePath) ?: return host.showMessage(strings.get(R.string.explorer_invalid_folder_name))
         host.scope.launch {
@@ -78,6 +80,7 @@ internal class WorkspaceFiles(private val host: WorkspaceHost) {
 
     /** Renames a file or folder in place; open editors follow the new path. */
     fun rename(file: File, newName: String) {
+        if (host.refuseIfReadOnly()) return
         val project = host.project ?: return
         val name = newName.trim()
         if (!ProjectFiles.isValidName(name)) return host.showMessage(strings.get(R.string.explorer_invalid_name))
@@ -96,6 +99,7 @@ internal class WorkspaceFiles(private val host: WorkspaceHost) {
 
     /** Deletes a file or folder (with its contents) and closes its editors. */
     fun delete(file: File) {
+        if (host.refuseIfReadOnly()) return
         val project = host.project ?: return
         if (file.canonicalFile == project.root.canonicalFile || file.name == ProjectConfig.FILE_NAME) {
             return host.showMessage(strings.get(R.string.explorer_cannot_delete, file.name))

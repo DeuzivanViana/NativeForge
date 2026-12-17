@@ -78,10 +78,10 @@
     <string name="workspace_cancel_build">Cancel build</string>
     <string name="workspace_build">Build</string>
     <string name="workspace_build_and_run">Build and run</string>
-    <string name="workspace_menu_command_palette">Command palette (Ctrl+Shift+P)</string>
-    <string name="workspace_menu_go_to_file">Go to file (Ctrl+P)</string>
+    <string name="workspace_menu_command_palette">Command palette</string>
+    <string name="workspace_menu_go_to_file">Go to file</string>
     <string name="workspace_menu_find_replace">Find and replace</string>
-    <string name="workspace_menu_search_project">Search in project (Ctrl+Shift+F)</string>
+    <string name="workspace_menu_search_project">Search in project</string>
     <string name="workspace_menu_format">Format document</string>
     <string name="workspace_menu_go_to_definition">Go to definition</string>
     <string name="workspace_menu_rename_symbol">Rename symbol</string>
@@ -405,4 +405,10 @@
     <string name="run_target_saved_automatic">Build and run picks the program automatically</string>
     <string name="run_target_cmake_only">Only CMake and Meson projects have several programs and tests.</string>
     <string name="run_tests_title">Tests · %1$s</string>
+    <string name="read_only_refused">This project is read-only. Turn read-only mode off to change it.</string>
+    <string name="read_only_unsaved">Read-only mode is on: %1$s was not saved. Turn read-only mode off to keep your changes.</string>
+    <string name="read_only_on">Read-only: the project can be viewed and run, not edited</string>
+    <string name="read_only_off">Read-only mode off: the project can be edited</string>
+    <string name="read_only_badge">Read-only</string>
+    <string name="workspace_menu_read_only">Read-only mode</string>
 </resources>

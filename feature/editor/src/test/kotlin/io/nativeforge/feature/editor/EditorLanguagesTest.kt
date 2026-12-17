@@ -33,6 +33,38 @@ class EditorLanguagesTest {
             "AndroidManifest.xml" to "text.xml",
             "shaders/light.frag" to "source.glsl",
             "fix.patch" to "source.diff",
+            // Languages that often live next to C and C++ code.
+            "scripts/init.lua" to "source.lua",
+            "meson.build" to "source.meson",
+            "sub/meson.build" to "source.meson",
+            "meson_options.txt" to "source.meson",
+            "meson.options" to "source.meson",
+            "build.ninja" to "source.ninja",
+            "rules.ninja" to "source.ninja",
+            "start.S" to "source.asm.x86_64",
+            "memcpy.s" to "source.asm.x86_64",
+            "boot.asm" to "source.asm.x86_64",
+            "kernel.ll" to "source.llvm",
+            "MainActivity.java" to "source.java",
+            "Bridge.kt" to "source.kotlin",
+            "build.gradle.kts" to "source.kotlin",
+            "web/shell.js" to "source.js",
+            "web/glue.mjs" to "source.js",
+            "web/index.html" to "text.html.basic",
+            "web/style.css" to "source.css",
+            "Dockerfile" to "source.dockerfile",
+            "Dockerfile.android" to "source.dockerfile",
+            "Containerfile" to "source.dockerfile",
+            "src/lib.rs" to "source.rust",
+            "build.zig" to "source.zig",
+            "build.zig.zon" to "source.zig",
+            "shaders/blur.hlsl" to "source.hlsl",
+            "shaders/sky.wgsl" to "source.wgsl",
+            "schema.sql" to "source.sql",
+            "msg.proto" to "source.proto",
+            "build.bat" to "source.batchfile",
+            "fast.pyx" to "source.python",
+            "fast.pxd" to "source.python",
         )
         expected.forEach { (file, scope) -> assertEquals(scope, EditorLanguages.scopeFor(file), file) }
         assertNull(EditorLanguages.scopeFor("notes.txt"))
@@ -48,6 +80,20 @@ class EditorLanguagesTest {
         assertEquals("//", EditorLanguages.lineComment("notes.txt"))
         assertNull(EditorLanguages.lineComment("nativeforge.json"))
         assertNull(EditorLanguages.lineComment("README.md"))
+        assertEquals("--", EditorLanguages.lineComment("init.lua"))
+        assertEquals("--", EditorLanguages.lineComment("schema.sql"))
+        assertEquals("#", EditorLanguages.lineComment("meson.build"))
+        assertEquals("#", EditorLanguages.lineComment("build.ninja"))
+        assertEquals("#", EditorLanguages.lineComment("Dockerfile"))
+        assertEquals("#", EditorLanguages.lineComment("fast.pyx"))
+        // .S files go through the C preprocessor, so // works on every architecture.
+        assertEquals("//", EditorLanguages.lineComment("start.S"))
+        assertEquals(";", EditorLanguages.lineComment("kernel.ll"))
+        assertEquals("//", EditorLanguages.lineComment("lib.rs"))
+        assertEquals("//", EditorLanguages.lineComment("Bridge.kt"))
+        assertEquals("REM ", EditorLanguages.lineComment("build.bat"))
+        assertNull(EditorLanguages.lineComment("index.html"))
+        assertNull(EditorLanguages.lineComment("style.css"))
     }
 
     @Test

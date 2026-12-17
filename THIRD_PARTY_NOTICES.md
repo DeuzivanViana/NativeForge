@@ -7,6 +7,11 @@
 | TextMate grammars for C, C++ and C++ macros ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py` | Syntax highlighting | MIT |
 | TextMate grammar for CMake ([twxs/vs.language.cmake](https://github.com/twxs/vs.language.cmake)) | Syntax highlighting | MIT |
 | TextMate grammars for JSON, JSON with comments, Makefile, Markdown (code blocks limited to the bundled languages), shell, INI, XML, diff and Python ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py`, and the XML grammar's malformed `<%--` comment rule repaired (tm4e rejects it) | Syntax highlighting | MIT |
+| TextMate grammars for Lua, Java, JavaScript, HTML, CSS, Dockerfile, Rust, HLSL, SQL and batch files ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py`; Markdown code blocks for these and the other bundled languages added | Syntax highlighting | MIT |
+| TextMate grammar for x86-64 assembly ([13xforever/x86_64-assembly-vscode](https://github.com/13xforever/x86_64-assembly-vscode)), with `//` line comments added for ARM | Syntax highlighting | MIT |
+| TextMate grammars for Kotlin ([fwcd/vscode-kotlin](https://github.com/fwcd/vscode-kotlin)), Zig ([ziglang/vscode-zig](https://github.com/ziglang/vscode-zig)), WGSL ([PolyMeilex/vscode-wgsl](https://github.com/PolyMeilex/vscode-wgsl)) and Protocol Buffers ([zxh0/vscode-proto3](https://github.com/zxh0/vscode-proto3)) | Syntax highlighting | MIT |
+| TextMate grammar for LLVM IR ([llvm/llvm-project](https://github.com/llvm/llvm-project), `llvm/utils/vscode`) | Syntax highlighting | Apache-2.0 WITH LLVM-exception |
+| TextMate grammar for Meson ([mesonbuild/vscode-meson](https://github.com/mesonbuild/vscode-meson), commit `55958a5`) | Syntax highlighting | Apache-2.0 |
 | TextMate grammars for YAML and TOML ([textmate/yaml.tmbundle](https://github.com/textmate/yaml.tmbundle), [textmate/toml.tmbundle](https://github.com/textmate/toml.tmbundle)) | Syntax highlighting | TextMate bundle license ("Permission to copy, use, modify, sell and distribute this software is granted") |
 | Editor themes via [tm-themes](https://github.com/shikijs/textmate-grammars-themes): One Dark Pro, One Light, Dracula/Dracula Soft, Monokai, Nord, Tokyo Night, Catppuccin Mocha/Macchiato/Frappé/Latte, Gruvbox Dark Medium/Hard/Soft, Gruvbox Light Medium, GitHub Dark/Dark Dimmed/Dark High Contrast/Light, Solarized Dark/Light, Ayu Dark/Mirage, Night Owl/Night Owl Light, Dark+ and Light+ (VS Code), Rosé Pine/Rosé Pine Moon/Rosé Pine Dawn, Kanagawa Wave/Dragon, Everforest Dark/Light, Horizon, Houston, Andromeda (`andromeeda`), LaserWave, Poimandres, Synthwave '84, Vitesse Dark/Black/Light, Vesper | Editor themes and the colors of the matching app themes (`nativeforge-black.json` is One Dark Pro with black backgrounds; short `#RGB` colors are written out as `#RRGGBB`) | MIT (each theme's own copyright holders) |
 | Material Theme, Material Theme Ocean/Darker/Lighter/Palenight via tm-themes ([material-theme/vsc-material-theme](https://github.com/material-theme/vsc-material-theme)) | Editor theme and app theme colors | Apache-2.0 |
@@ -52,7 +57,8 @@
 | Packages downloaded at run time from the [Termux repository](https://github.com/termux/termux-packages) | Toolchain and libraries | Per package |
 
 Grammar and theme JSON files were taken from the `tm-grammars` 1.32.22 and
-`tm-themes` 1.12.12 npm packages.
+`tm-themes` 1.12.12 npm packages, except Meson (from its repository) and Ninja
+(`ninja.tmLanguage.json`, written for NativeForge).
 
 The Android libraries in `app/bundled-packages/` are built from the
 Ubuntu source packages of each project (Box3D, LVGL, Slint and libpng from their git tags, commits checked; Slint's Rust crates from crates.io, checked against its `Cargo.lock`) by `packages/build-android-libs.sh`.

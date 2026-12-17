@@ -29,6 +29,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -144,6 +146,13 @@ class WorkspaceViewModel(
                 editor.document?.path?.let { path -> editor.setDiagnostics(path, all[path].orEmpty()) }
                 splitEditor.document?.path?.let { path -> splitEditor.setDiagnostics(path, all[path].orEmpty()) }
                 codeIntel.refreshLiveCounts()
+            }
+        }
+        safeScope.launch {
+            // Read-only mode (nativeforge.json) locks both editors; it can change while open.
+            _state.map { it.readOnly }.distinctUntilChanged().collect { readOnly ->
+                editor.readOnly = readOnly
+                splitEditor.readOnly = readOnly
             }
         }
         safeScope.launch {
@@ -450,6 +459,12 @@ class WorkspaceViewModel(
     private suspend fun save(path: String, format: Boolean = true): Boolean {
         val document = documents[path] ?: return true
         if (path !in _state.value.dirtyFiles) return true
+        if (_state.value.readOnly) {
+            // Only edits made before the mode was turned on from outside (a terminal, git) get
+            // here: they stay in the tab rather than be written or thrown away.
+            showMessage(container.strings.get(R.string.read_only_unsaved, File(path).name))
+            return false
+        }
         if (format && container.settings.settings.value.formatOnSave) {
             host.editorShowing(path)?.let { controller -> codeIntel.formatInPlace(controller, document, quiet = true) }
         }
@@ -480,7 +495,7 @@ class WorkspaceViewModel(
      * formatting it: no work while typing, and little to lose if the app is killed.
      */
     private fun scheduleAutoSave(path: String) {
-        if (!container.settings.settings.value.autoSave) return
+        if (!container.settings.settings.value.autoSave || _state.value.readOnly) return
         autoSaves.remove(path)?.cancel()
         autoSaves[path] = safeScope.launch {
             delay(AUTO_SAVE_DELAY_MS)
@@ -627,6 +642,9 @@ class WorkspaceViewModel(
 
     // ---- nativeforge.json (WorkspaceConfig) ----
 
+    /** Turns read-only mode on (after saving pending edits) or off. */
+    fun setReadOnly(enabled: Boolean) = config.setReadOnly(enabled)
+
     /** Applies changes made in the Build settings dialog. */
     fun updateConfig(transform: (ProjectConfig) -> ProjectConfig) = config.update(transform)
 
@@ -692,7 +710,8 @@ class WorkspaceViewModel(
 
     override fun onCleared() {
         intel.stop()
-        // Persist unsaved edits when the screen goes away.
+        // Persist unsaved edits when the screen goes away (never in read-only mode: see save()).
+        if (_state.value.readOnly) return
         documents.forEach { (path, document) ->
             if (path in _state.value.dirtyFiles) runCatching { SafeFiles.writeTextAtomically(File(path), document.text()) }
         }
