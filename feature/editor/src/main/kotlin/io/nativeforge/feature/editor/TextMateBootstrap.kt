@@ -111,6 +111,11 @@ object TextMateBootstrap {
     }
 
     fun applyTheme(theme: EditorTheme) {
+        // GrammarRegistry starts listening for theme changes only when it is first created.
+        // Grammars now load lazily, so in a fresh process the first editor sets its theme before
+        // any grammar exists; create the registry first so it hears this theme. Otherwise the
+        // first file opened after app start stays uncolored until the editor is attached again.
+        GrammarRegistry.getInstance()
         synchronized(this) {
             if (theme !in loadedThemes) {
                 val stream = FileProviderRegistry.getInstance().tryGetInputStream(theme.assetPath)

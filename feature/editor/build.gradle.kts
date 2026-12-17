@@ -22,4 +22,9 @@ dependencies {
 }
 
 // GrammarJoniTest reads the grammars from disk; rerun it when they change.
-tasks.withType<Test>().configureEach { inputs.dir("src/main/assets/textmate").withPropertyName("textmateGrammars") }
+// sora's grammar and theme registries are process-wide singletons, so each test class gets its
+// own JVM and starts like a fresh app process (TextMateThemeOrderTest depends on it).
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/main/assets/textmate").withPropertyName("textmateGrammars")
+    forkEvery = 1L
+}
