@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
@@ -39,8 +38,6 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -265,9 +262,15 @@ fun WorkspaceScreen(
             WorkspaceCommand.SETTINGS -> onOpenSettings()
         }
     }
-    val dialogOpen = paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
+    val dialogOpen = menuOpen || paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
         librariesOpen || buildSettingsOpen || runTargetOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
         state.references != null || state.gitSheet != null || state.gitSignIn != null
+    KeyboardPanelEffect(
+        enabled = settings.collapseOutputOnKeyboard,
+        panelVisible = state.panelVisible,
+        dialogOpen = dialogOpen,
+        onHidePanel = viewModel::hidePanel,
+    )
     DisposableEffect(Unit) { onDispose { KeyboardShortcuts.handler = null } }
     KeyboardShortcuts.handler = handler@{ event ->
         // Dialogs handle their own keys (Enter, Esc, arrows).
@@ -357,40 +360,7 @@ fun WorkspaceScreen(
                             ToolbarIconButton(Icons.Filled.Build, stringResource(R.string.workspace_build), { build(false) })
                             ToolbarIconButton(Icons.Filled.PlayArrow, stringResource(R.string.workspace_build_and_run), { build(true) }, tint = LocalDiagnosticColors.current.success)
                         }
-                        Box {
-                            ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.action_more), { menuOpen = true })
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                val item: @Composable (String, () -> Unit) -> Unit = { text, action ->
-                                    MenuItem(text) { menuOpen = false; action() }
-                                }
-                                item(stringResource(R.string.workspace_menu_command_palette)) { paletteOpen = true }
-                                item(stringResource(R.string.workspace_menu_go_to_file)) { quickOpen = true }
-                                item(stringResource(R.string.workspace_menu_find_replace)) { replaceMode = true; findOpen = true }
-                                item(stringResource(R.string.workspace_menu_search_project)) { projectSearchOpen = true }
-                                item(stringResource(R.string.workspace_menu_format)) { viewModel.formatDocument() }
-                                item(stringResource(R.string.workspace_menu_go_to_definition)) { viewModel.goToDefinition() }
-                                item(stringResource(R.string.workspace_menu_rename_symbol)) { renameFrom = viewModel.focusedEditor.wordAtCaret() }
-                                item(stringResource(R.string.workspace_menu_reanalyze)) { viewModel.reanalyzeProject() }
-                                item(if (state.splitOpen) stringResource(R.string.workspace_close_split) else stringResource(R.string.workspace_menu_split)) { viewModel.toggleSplit() }
-                                item(stringResource(R.string.workspace_menu_libraries)) { viewModel.refreshConfig { librariesOpen = true } }
-                                item(stringResource(R.string.workspace_menu_build_settings)) { viewModel.refreshConfig { buildSettingsOpen = true } }
-                                CheckMenuItem(stringResource(R.string.workspace_menu_read_only), checked = state.readOnly) {
-                                    menuOpen = false
-                                    viewModel.setReadOnly(!state.readOnly)
-                                }
-                                if (isCMake) {
-                                    item(stringResource(R.string.workspace_menu_choose_program)) { chooseProgram() }
-                                    item(stringResource(R.string.workspace_menu_run_tests)) { runTests() }
-                                }
-                                item(stringResource(R.string.workspace_new_file)) { newFileDialog = true }
-                                item(if (state.panelVisible) stringResource(R.string.workspace_menu_hide_output) else stringResource(R.string.workspace_menu_show_output)) { viewModel.togglePanel() }
-                                item(stringResource(R.string.workspace_menu_program_log)) { viewModel.showProgramLog { ProgramRunner.readProgramLog() } }
-                                item(stringResource(R.string.common_terminal)) { ProgramRunner.openShell(context, container) }
-                                item(stringResource(R.string.common_packages)) { onOpenPackages() }
-                                item(stringResource(R.string.workspace_menu_export)) { viewModel.saveAll(); onExport() }
-                                item(stringResource(R.string.settings_title)) { onOpenSettings() }
-                            }
-                        }
+                        ToolbarIconButton(Icons.Filled.MoreVert, stringResource(R.string.action_more), { menuOpen = true })
                     },
                 )
                 if (state.openFiles.isNotEmpty()) {
@@ -535,6 +505,10 @@ fun WorkspaceScreen(
         )
     }
 
+    if (menuOpen) {
+        WorkspaceMenuSheet(workspaceMenu(state, hasTargets = isCMake), onCommand = runCommand, onDismiss = { menuOpen = false })
+    }
+
     if (paletteOpen) {
         val items = remember { WorkspaceCommand.entries.filter { it != WorkspaceCommand.COMMAND_PALETTE }.map { PickerItem(it, context.getString(it.titleRes), it.shortcutLabel) } }
         PickerDialog(
@@ -650,30 +624,6 @@ private fun SplitHeader(file: String?, dirty: Boolean, focused: Boolean, onClose
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-private fun MenuItem(text: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
-        onClick = onClick,
-        modifier = Modifier.height(36.dp),
-    )
-}
-
-/** A menu entry with a check mark at the end while [checked]. */
-@Composable
-private fun CheckMenuItem(text: String, checked: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
-        trailingIcon = if (checked) {
-            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        } else {
-            null
-        },
-        onClick = onClick,
-        modifier = Modifier.height(36.dp),
-    )
 }
 
 /** Slim editor tabs (32dp) with a close button and an accent line under the active tab. */

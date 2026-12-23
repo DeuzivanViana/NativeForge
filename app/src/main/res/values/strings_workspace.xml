@@ -87,7 +87,11 @@
     <string name="workspace_cancel_build">Cancel build</string>
     <string name="workspace_build">Build</string>
     <string name="workspace_build_and_run">Build and run</string>
-    <string name="workspace_menu_command_palette">Command palette</string>
+    <string name="workspace_menu_search_commands">Search commands</string>
+    <string name="workspace_menu_group_code">Code</string>
+    <string name="workspace_menu_group_build">Build and run</string>
+    <string name="workspace_menu_group_view">View</string>
+    <string name="workspace_menu_group_tools">Tools</string>
     <string name="workspace_menu_go_to_file">Go to file</string>
     <string name="workspace_menu_find_replace">Find and replace</string>
     <string name="workspace_menu_search_project">Search in project</string>
@@ -103,8 +107,7 @@
     <string name="workspace_menu_choose_program">Choose program to run…</string>
     <string name="workspace_menu_run_tests">Run tests</string>
     <string name="workspace_new_file">New file</string>
-    <string name="workspace_menu_hide_output">Hide output panel</string>
-    <string name="workspace_menu_show_output">Show output panel</string>
+    <string name="workspace_menu_output">Output panel</string>
     <string name="workspace_menu_program_log">Program log</string>
     <string name="workspace_menu_export">Export (Android, Web)</string>
     <string name="workspace_commands_title">Commands</string>

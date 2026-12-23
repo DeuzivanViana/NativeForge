@@ -18,6 +18,7 @@ import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.project.template.ProjectTemplates
 import kotlinx.coroutines.runBlocking
 import io.nativeforge.app.testing.UncaughtErrors
+import io.nativeforge.app.testing.clickInSheet
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -67,7 +68,7 @@ class FontSizeInAppTest {
         fun step() = if (stepMs == 0L) settle() else { compose.mainClock.advanceTimeBy(stepMs); compose.mainClock.autoAdvance = false }
         compose.onNodeWithContentDescription("More").performClick()
         settle()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Settings").clickInSheet()
         step()
         while (savedSp.toInt() != target) {
             val button = if (savedSp < target) "Larger" else "Smaller"

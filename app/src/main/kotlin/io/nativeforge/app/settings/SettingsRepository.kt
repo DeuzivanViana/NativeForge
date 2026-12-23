@@ -24,6 +24,8 @@ data class AppSettings(
     val autoSave: Boolean = true,
     /** Open the explorer by swiping from the left edge (it always opens with the toolbar button). */
     val explorerSwipe: Boolean = false,
+    /** Opening the on-screen keyboard closes the output panel, and showing the panel closes the keyboard. */
+    val collapseOutputOnKeyboard: Boolean = true,
     /** Author written into git commits. */
     val gitName: String = "",
     val gitEmail: String = "",
@@ -99,6 +101,7 @@ class SettingsRepository(context: Context) {
             terminalFontSizeSp = prefs.getInt(KEY_TERMINAL_FONT, terminalDefault).coerceIn(AppSettings.TERMINAL_FONT_SIZES),
             autoSave = prefs.getBoolean(KEY_AUTO_SAVE, defaults.autoSave),
             explorerSwipe = prefs.getBoolean(KEY_EXPLORER_SWIPE, defaults.explorerSwipe),
+            collapseOutputOnKeyboard = prefs.getBoolean(KEY_COLLAPSE_OUTPUT, defaults.collapseOutputOnKeyboard),
             gitName = prefs.getString(KEY_GIT_NAME, null).orEmpty(),
             gitEmail = prefs.getString(KEY_GIT_EMAIL, null).orEmpty(),
             codeIntelligence = prefs.getBoolean(KEY_CODE_INTEL, defaults.codeIntelligence),
@@ -128,6 +131,7 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_TERMINAL_FONT, settings.terminalFontSizeSp)
             .putBoolean(KEY_AUTO_SAVE, settings.autoSave)
             .putBoolean(KEY_EXPLORER_SWIPE, settings.explorerSwipe)
+            .putBoolean(KEY_COLLAPSE_OUTPUT, settings.collapseOutputOnKeyboard)
             .putString(KEY_GIT_NAME, settings.gitName)
             .putString(KEY_GIT_EMAIL, settings.gitEmail)
             .putBoolean(KEY_CODE_INTEL, settings.codeIntelligence)
@@ -155,6 +159,7 @@ class SettingsRepository(context: Context) {
         const val KEY_TERMINAL_FONT = "terminal_font_size"
         const val KEY_AUTO_SAVE = "auto_save"
         const val KEY_EXPLORER_SWIPE = "explorer_swipe"
+        const val KEY_COLLAPSE_OUTPUT = "collapse_output_on_keyboard"
         const val KEY_GIT_NAME = "git_name"
         const val KEY_GIT_EMAIL = "git_email"
         const val KEY_CODE_INTEL = "code_intelligence"
