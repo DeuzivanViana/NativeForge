@@ -30,6 +30,8 @@ class FileSystemProjectRepository(
     private val externalBuildRoot: File = File(workspaceRoot, ".external-builds"),
     /** Records projects that came from outside (clones, copies, opened folders); null keeps no record. */
     private val trust: ProjectTrust? = null,
+    /** Spaces per indentation step in the sources of new projects: the tab width from Settings. */
+    private val tabWidth: () -> Int = { DEFAULT_TAB_WIDTH },
 ) : ProjectRepository {
 
     private val linkedMutex = Mutex()
@@ -82,7 +84,7 @@ class FileSystemProjectRepository(
             }
             val created = outcomeOf(errorFactory = { NfError.Io("Could not create project: ${it.message}", it) }) {
                 val generated = template.generate(name, options)
-                generated.files.forEach { (relativePath, content) ->
+                ProjectIndentation.apply(generated.files, tabWidth()).forEach { (relativePath, content) ->
                     File(dir, relativePath).apply {
                         parentFile?.mkdirs()
                         writeText(content)
@@ -287,6 +289,7 @@ class FileSystemProjectRepository(
 
     private companion object {
         const val MAX_CONFIG_BYTES = 1024L * 1024
+        const val DEFAULT_TAB_WIDTH = 4
     }
 }
 

@@ -508,7 +508,7 @@ and `GitCredentialStore` keeps sign-ins by host.
 
 A screen with many features keeps one view model as its API but no feature logic in one
 file. The workspace is the model: `WorkspaceViewModel` owns the screen state, open documents
-and editors and implements `WorkspaceHost`; `WorkspaceFiles`, `WorkspaceGit`, `WorkspaceSearch`,
+and editors and implements `WorkspaceHost`; `WorkspaceFiles`, `WorkspaceGit`, `WorkspaceSearch`, `WorkspaceIndentation`,
 `WorkspaceIntel`, `WorkspaceConfig` and `WorkspaceBuild` each take the host plus only the
 services they use (never the whole `AppContainer`), and are tested with `FakeWorkspaceHost`.
 Other view models get only what they use too, built by the factories in

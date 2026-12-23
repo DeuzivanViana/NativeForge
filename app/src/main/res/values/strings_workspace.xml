@@ -32,6 +32,11 @@
     <string name="editor_indentation_converted">Indentation set to %1$d spaces</string>
     <string name="editor_indentation_unchanged">The indentation already uses %1$d spaces</string>
     <string name="editor_indentation_tabs">This file is indented with tabs, shown %1$d columns wide</string>
+    <string name="editor_indentation_project_title">Convert the whole project?</string>
+    <string name="editor_indentation_project_text">Every source file, libraries copied into the project included, gets %1$d spaces per indentation step, the tab width from Settings. Files indented with tabs stay as they are. Only the files shown in the editor can be undone.</string>
+    <string name="editor_indentation_project_confirm">Convert</string>
+    <string name="editor_indentation_project_converted">Indentation set to %1$d spaces in %2$s</string>
+    <string name="editor_indentation_project_unchanged">The project already uses %1$d spaces</string>
     <string name="editor_already_formatted">Already formatted</string>
     <string name="editor_formatted">Formatted</string>
     <string name="editor_clang_format_failed">clang-format failed</string>

@@ -73,6 +73,7 @@ class AppContainer(context: Context) {
         externalBuildRoot = File(appContext.filesDir, "external-builds"),
         trust = projectTrust,
         dispatchers = dispatchers,
+        tabWidth = { settings.settings.value.editor.tabWidth },
     )
 
     /** Home screen widgets that run projects (app/.../widget); the list lives in private storage. */

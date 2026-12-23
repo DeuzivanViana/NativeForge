@@ -1,6 +1,7 @@
 package io.nativeforge.core.project
 
 import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.common.text.Indent
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.RuntimeKind
@@ -39,6 +40,37 @@ class FileSystemProjectRepositoryTest {
             assertTrue(reopened.root.walkTopDown().none { it.readTextOrEmpty().contains("@PROJECT_NAME@") })
         }
         assertEquals(ProjectTemplates.all.size, repository.listProjects().size)
+    }
+
+    @Test
+    fun `new projects use the tab width from Settings`() = runBlocking<Unit> {
+        var width = 2
+        val repository = FileSystemProjectRepository(workspace, tabWidth = { width })
+        for (wanted in listOf(2, 4, 8)) {
+            width = wanted
+            ProjectTemplates.all.forEachIndexed { index, template ->
+                val project = repository.create("W$wanted $index", template).getOrNull()!!
+                for (file in ProjectIndentation.sourceFiles(project.root)) {
+                    val lines = file.readText().lineSequence()
+                    if (Indent.usesTabs(lines)) continue
+                    assertEquals(wanted, Indent.detectWidth(lines) ?: wanted, "${template.id} ${file.name}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tab width changes only the indentation of the sources`() {
+        fun content(text: String) = text.lines().map { it.trimStart(' ') }
+        for (template in ProjectTemplates.all) for (language in template.languages) for (build in template.buildSystems) {
+            val files = template.generate("demo", ProjectOptions(language = language, buildSystem = build)).files
+            val converted = ProjectIndentation.apply(files, 2)
+            assertEquals(files.keys, converted.keys)
+            for ((path, text) in files) {
+                assertEquals(content(text), content(converted.getValue(path)), "${template.id} $path")
+                if (!ProjectIndentation.isSource(path.substringAfterLast('/'))) assertEquals(text, converted[path])
+            }
+        }
     }
 
     @Test
