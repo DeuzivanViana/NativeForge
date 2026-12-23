@@ -1,0 +1,7 @@
+• CMake projects use their CMakePresets.json
+• New project menu with command search
+• Cython programs export to the web with Python inside
+• Smarter C/C++ indentation that follows the tab width in Settings
+• Examples listed from the most complex to the simplest
+• Output panel makes room for the keyboard
+• Fixes: remote access freezes, interrupted library installs, signing key safety, syntax colors that stopped mid-file

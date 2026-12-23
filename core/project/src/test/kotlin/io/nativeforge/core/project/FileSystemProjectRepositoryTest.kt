@@ -187,9 +187,6 @@ class FileSystemProjectRepositoryTest {
         for (part in parts.drop(1) + "main.cpp") assertTrue("#include \"game.hpp\"" in generated.files.getValue("src/$part"), part)
         assertTrue(generated.files.values.none { "@PROJECT_NAME@" in it })
         assertEquals(listOf("raylib", "box3d"), generated.config.packages)
-        // Listed right after the other Box3D example in the New project screen.
-        val ids = ProjectTemplates.all.map { it.id }
-        assertEquals(ids.indexOf("raylib-3d-physics") + 1, ids.indexOf("voxel-sandbox"))
     }
 
     @Test

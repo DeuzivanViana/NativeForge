@@ -1,0 +1,7 @@
+• Projetos CMake usam seu CMakePresets.json
+• Novo menu do projeto com busca de comandos
+• Programas Cython exportam para a web com Python incluso
+• Indentação de C/C++ mais inteligente, na largura de tab das configurações
+• Exemplos do mais complexo ao mais simples
+• Painel de saída abre espaço para o teclado
+• Correções: travamentos do acesso remoto, instalações interrompidas, segurança da chave de assinatura, cores que paravam no meio do arquivo

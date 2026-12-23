@@ -22,6 +22,25 @@ class NewProjectChoicesTest {
         assertEquals(ProjectTemplates.all.count { it.category == TemplateCategory.EXAMPLE }, examples.size)
     }
 
+    /** The most complete projects come first, so they are found without scrolling. New examples go where their size fits. */
+    @Test
+    fun examplesGoFromMostToLeastComplex() {
+        assertEquals(
+            listOf(
+                // Complete tools and games, split into several files.
+                "sdl3-inode", "voxel-sandbox", "raylib-netscan", "sdl3-tagshell", "raylib-bluetooth", "cython-quanta",
+                "ncurses-bitsmith", "sdl3-spacemap", "imgui-strata", "lvgl-tracer", "raylib-seismo",
+                // Whole apps around one subject.
+                "sdl3-nfc", "slint-dashboard", "sdl3-file-explorer", "sdl3-documents", "android-raylib", "sdl3-snake",
+                "lvgl-tasks", "android-console", "sdl3-synth",
+                // Short demos of a library.
+                "raylib-3d-physics", "gles-cube", "sqlite-todo", "raylib-paint", "lua-console", "lvgl-calculator",
+                "json-contacts", "raylib-physics", "ecs-particles", "lvgl-widgets-demo",
+            ),
+            ProjectTemplates.search("", TemplateCategory.EXAMPLE).map { it.id },
+        )
+    }
+
     @Test
     fun queryMatchesNamesAndLibrariesIgnoringCase() {
         val raylib = ProjectTemplates.search("RAYLIB")
