@@ -77,4 +77,16 @@ interface ProjectRepository {
      * language and libraries are detected from its files.
      */
     suspend fun importDirectory(directory: java.io.File): Outcome<Project>
+
+    /**
+     * [importDirectory] for a folder the app has just filled (a clone, a copy). When it cannot
+     * become a project it is deleted: it would not be listed, yet its name would be taken.
+     */
+    suspend fun importNewDirectory(directory: java.io.File): Outcome<Project>
+
+    /**
+     * Turns clones whose import failed or was interrupted into projects. They are in the
+     * workspace without a `nativeforge.json`, so nothing lists them. Returns the recovered ones.
+     */
+    suspend fun recoverImports(): List<Project>
 }

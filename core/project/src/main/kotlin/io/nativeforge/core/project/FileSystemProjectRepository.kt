@@ -6,11 +6,13 @@ import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.coroutines.DefaultDispatcherProvider
 import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.outcomeOf
+import io.nativeforge.core.common.reason
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.ProjectLocation
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -82,7 +84,7 @@ class FileSystemProjectRepository(
             if (dir.exists()) {
                 return@withContext Outcome.Failure(NfError.Validation("A folder named '$name' already exists there"))
             }
-            val created = outcomeOf(errorFactory = { NfError.Io("Could not create project: ${it.message}", it) }) {
+            val created = outcomeOf(errorFactory = { NfError.Io("Could not create project: ${it.reason}", it) }) {
                 val generated = template.generate(name, options)
                 ProjectIndentation.apply(generated.files, tabWidth()).forEach { (relativePath, content) ->
                     File(dir, relativePath).apply {
@@ -104,7 +106,7 @@ class FileSystemProjectRepository(
 
     override suspend fun saveConfig(project: Project, config: ProjectConfig): Outcome<Project> =
         withContext(dispatchers.io) {
-            outcomeOf(errorFactory = { NfError.Io("Could not save project: ${it.message}", it) }) {
+            outcomeOf(errorFactory = { NfError.Io("Could not save project: ${it.reason}", it) }) {
                 writeConfig(project.root, config)
                 project.copy(config = config)
             }
@@ -116,7 +118,7 @@ class FileSystemProjectRepository(
             is Outcome.Success -> target.value
         }
         val trusted = trust?.isTrusted(project.root) ?: true
-        val copied = outcomeOf(errorFactory = { NfError.Io("Could not copy ${project.name}: ${it.message}", it) }) {
+        val copied = outcomeOf(errorFactory = { NfError.Io("Could not copy ${project.name}: ${it.reason}", it) }) {
             // Marked before any file exists, so even a half-made copy of an untrusted project never builds unasked.
             if (trusted) trust?.trust(dir) else trust?.markUntrusted(dir)
             for ((path, file) in SourceArchive.entries(project.root)) {
@@ -143,7 +145,7 @@ class FileSystemProjectRepository(
         if (!file.isFile) {
             return@withContext Outcome.Failure(NfError.NotFound("${ProjectConfig.FILE_NAME} of ${project.name} is missing"))
         }
-        outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME}: ${it.message}", it) }) {
+        outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME}: ${it.reason}", it) }) {
             project.copy(config = readConfig(file))
         }
     }
@@ -167,16 +169,31 @@ class FileSystemProjectRepository(
     }
 
     override suspend fun importDirectory(directory: File): Outcome<Project> = withContext(dispatchers.io) {
-        if (directory.canonicalFile.parentFile != workspaceRoot.canonicalFile || !directory.isDirectory) {
+        if (!isInWorkspace(directory) || !directory.isDirectory) {
             return@withContext Outcome.Failure(NfError.Validation("${directory.name} is not a folder of the workspace"))
         }
-        outcomeOf(errorFactory = { NfError.Io("Could not import ${directory.name}: ${it.message}", it) }) {
+        outcomeOf(errorFactory = { NfError.Io("Could not import ${directory.name}: ${it.reason}", it) }) {
             // A cloned or copied folder: its build scripts are someone else's until the user says otherwise.
             trust?.markUntrusted(directory)
             val config = configFor(directory)
             writeConfig(directory, config)
             Project(directory, config)
         }
+    }
+
+    // Not cancellable: leaving the screen halfway would keep a folder that is not a project yet.
+    override suspend fun importNewDirectory(directory: File): Outcome<Project> = withContext(NonCancellable + dispatchers.io) {
+        val imported = importDirectory(directory)
+        if (imported is Outcome.Failure && isInWorkspace(directory)) SafeFiles.deleteTree(directory)
+        imported
+    }
+
+    override suspend fun recoverImports(): List<Project> = withContext(dispatchers.io) {
+        workspaceRoot.listFiles().orEmpty()
+            .filter { File(it, ".git").isDirectory && !File(it, ProjectConfig.FILE_NAME).exists() }
+            // Marked when its import started, so a clone still being downloaded is left alone.
+            .filter { trust?.isTrusted(it) == false }
+            .mapNotNull { importDirectory(it).getOrNull() }
     }
 
     override suspend fun openFolder(directory: File): Outcome<Project> = withContext(dispatchers.io) {
@@ -186,7 +203,7 @@ class FileSystemProjectRepository(
             return@withContext if (File(dir, ProjectConfig.FILE_NAME).isFile) readProject(dir) else importDirectory(dir)
         }
         externalFolderProblem(dir)?.let { return@withContext Outcome.Failure(NfError.Validation(it)) }
-        val opened = outcomeOf(errorFactory = { NfError.Io("Could not open ${dir.path}: ${it.message}", it) }) {
+        val opened = outcomeOf(errorFactory = { NfError.Io("Could not open ${dir.path}: ${it.reason}", it) }) {
             // An existing nativeforge.json is kept as it is (an invalid one is reported below).
             if (!File(dir, ProjectConfig.FILE_NAME).isFile) writeConfig(dir, ProjectDetector.detect(dir, dir.name))
         }
@@ -203,6 +220,8 @@ class FileSystemProjectRepository(
         SafeFiles.deleteTree(buildRootFor(project.root))
         Outcome.Success(Unit)
     }
+
+    private fun isInWorkspace(directory: File): Boolean = directory.canonicalFile.parentFile == workspaceRoot.canonicalFile
 
     /** A workspace project's key is the name of a folder directly inside [workspaceRoot]. */
     private fun isWorkspaceKey(key: String): Boolean =
@@ -259,7 +278,7 @@ class FileSystemProjectRepository(
     }
 
     private fun readProject(dir: File, location: ProjectLocation = ProjectLocation.WORKSPACE): Outcome<Project> =
-        outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME} in ${dir.name}: ${it.message}", it) }) {
+        outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME} in ${dir.name}: ${it.reason}", it) }) {
             val config = readConfig(File(dir, ProjectConfig.FILE_NAME))
             if (location == ProjectLocation.EXTERNAL) {
                 Project(dir, config, ProjectLocation.EXTERNAL, buildRootFor(dir))

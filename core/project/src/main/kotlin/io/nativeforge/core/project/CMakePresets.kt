@@ -78,7 +78,8 @@ class CMakePresets private constructor(
         private const val MAX_BYTES = 1024 * 1024L
         private const val MAX_FILES = 64
         private val OPTIMIZED = setOf("release", "relwithdebinfo", "minsizerel")
-        private val MACRO = Regex("""\$(env|penv)?\{([^}]*)}""")
+        /** `\}` stays escaped: Android's engine refuses a bare `}`, which the JVM of the tests accepts. */
+        private val MACRO = Regex("""\$(env|penv)?\{([^}]*)\}""")
 
         /** Keys a preset does not take from the ones it inherits. */
         private val NOT_INHERITED = setOf("name", "hidden", "inherits", "description", "displayName")

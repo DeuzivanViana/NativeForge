@@ -111,7 +111,10 @@ class HomeViewModel(
     private val summaryDispatcher = dispatchers.background
 
     init {
-        refresh()
+        viewModelScope.launch {
+            repository.recoverImports()
+            refresh()
+        }
         // Write the terminal's start-up files now, so opening the terminal later only starts bash.
         viewModelScope.launch(io) {
             val shell = ShellSetup(layout)
@@ -198,7 +201,7 @@ class HomeViewModel(
                 _state.update { it.copy(clone = CloneState("", error = error)) }
                 return@launch
             }
-            when (val imported = repository.importDirectory(target)) {
+            when (val imported = repository.importNewDirectory(target)) {
                 is Outcome.Success -> {
                     _state.update { it.copy(clone = null) }
                     refresh()
@@ -268,7 +271,7 @@ class HomeViewModel(
                 _state.update { it.copy(message = strings.get(R.string.home_copy_failed, error.message)) }
                 return@launch
             }
-            when (val imported = repository.importDirectory(target)) {
+            when (val imported = repository.importNewDirectory(target)) {
                 is Outcome.Success -> {
                     refresh()
                     _state.update { it.copy(message = strings.plural(R.plurals.home_copied_files, copied.getOrDefault(0), copied.getOrDefault(0))) }
