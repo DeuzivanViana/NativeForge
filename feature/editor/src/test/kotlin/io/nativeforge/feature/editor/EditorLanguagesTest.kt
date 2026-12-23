@@ -2,7 +2,10 @@ package io.nativeforge.feature.editor
 
 import com.google.gson.JsonParser
 import java.io.File
+import io.nativeforge.core.common.text.Indent
+import io.nativeforge.core.common.text.IndentRules
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -107,6 +110,31 @@ class EditorLanguagesTest {
             assertTrue(grammar.isFile, grammar.path)
             assertEquals(language["scopeName"].asString, JsonParser.parseString(grammar.readText()).asJsonObject["scopeName"].asString)
             language["languageConfiguration"]?.let { assertTrue(File(assets, it.asString).isFile, it.asString) }
+        }
+    }
+
+    @Test
+    fun indentationRulesFollowTheLanguage() {
+        assertEquals(IndentRules.C_LIKE, EditorLanguages.indentRules("src/window.hpp"))
+        assertEquals(IndentRules.PYTHON, EditorLanguages.indentRules("setup.py"))
+        assertEquals(IndentRules.BRACKETS, EditorLanguages.indentRules("CMakeLists.txt"))
+        assertEquals(IndentRules.MAKE, EditorLanguages.indentRules("Makefile"))
+        // Lua's own rules know `then ... end`.
+        assertNull(EditorLanguages.indentRules("main.lua"))
+        assertNull(EditorLanguages.indentRules("notes.txt"))
+    }
+
+    @Test
+    fun onlyMakefilesRequireTabs() {
+        assertTrue(EditorLanguages.requiresTabs("rules.mk"))
+        assertFalse(EditorLanguages.requiresTabs("main.c"))
+    }
+
+    @Test
+    fun everySymbolKeyTypesItsLabel() {
+        for ((label, template) in SYMBOLS) {
+            val snippet = Indent(4).expand(template, "")
+            assertEquals(label, snippet.text.take(snippet.caret), "key $label")
         }
     }
 }

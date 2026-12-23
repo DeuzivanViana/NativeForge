@@ -236,6 +236,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.RENAME -> renameFrom = editor.wordAtCaret()
             WorkspaceCommand.SHOW_HOVER -> viewModel.showHover()
             WorkspaceCommand.FORMAT -> viewModel.formatDocument()
+            WorkspaceCommand.CONVERT_INDENTATION -> viewModel.convertIndentation()
             WorkspaceCommand.REANALYZE -> viewModel.reanalyzeProject()
             WorkspaceCommand.TOGGLE_COMMENT -> editor.toggleComment()
             WorkspaceCommand.DUPLICATE_LINE -> editor.duplicateLine()
@@ -767,7 +768,7 @@ private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tab
             Spacer(Modifier.weight(1f))
             CaretPosition(editor)
             Spacer(Modifier.width(12.dp))
-            StatusText(stringResource(R.string.workspace_status_spaces, tabWidth))
+            IndentationLabel(editor, tabWidth)
             Spacer(Modifier.width(12.dp))
             StatusText(languageOf(state.activeFile))
         }
@@ -787,6 +788,13 @@ private fun UndoRedoButtons(editor: CodeEditorController, tint: Color) {
 private fun CaretPosition(editor: CodeEditorController) {
     val editorState by editor.state.collectAsStateWithLifecycle()
     StatusText(stringResource(R.string.workspace_status_position, editorState.line, editorState.column))
+}
+
+/** Reads the editor's state here, like [CaretPosition], so that opening a file recomposes only this. */
+@Composable
+private fun IndentationLabel(editor: CodeEditorController, tabWidth: Int) {
+    val editorState by editor.state.collectAsStateWithLifecycle()
+    StatusText(stringResource(if (editorState.usesTabs) R.string.workspace_status_tabs else R.string.workspace_status_spaces, tabWidth))
 }
 
 @Composable
