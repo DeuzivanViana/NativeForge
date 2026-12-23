@@ -32,6 +32,10 @@ import java.io.File
  * NativeForge's variables go through an initial-cache script ([CMakeInitialCache]) so CMake
  * does not warn about the ones a project ignores; the project's own options
  * ([ProjectConfig.cmakeOptions]) stay `-D` options and win.
+ *
+ * With a preset ([ProjectConfig.cmakePreset]), `cmake --preset` applies it before that script:
+ * the compilers stay NativeForge's, flags and prefixes of both are joined, and the preset
+ * decides the build type (see [CMakePresetChoice]).
  */
 class CMakeBuildSystem : BuildSystem {
 
@@ -42,13 +46,15 @@ class CMakeBuildSystem : BuildSystem {
         val toolchain = request.toolchain
         val config = project.config
         require(File(project.root, "CMakeLists.txt").isFile) { "CMakeLists.txt not found in ${project.root}" }
-        val generator = config.cmakeGenerator
+        val choice = CMakePresetChoice.of(request)
+        val preset = choice?.preset
+        val generator = preset?.generator?.let { name -> CMakeGenerator.entries.firstOrNull { it.cmakeName == name } } ?: config.cmakeGenerator
         if (generator == CMakeGenerator.MAKEFILES) {
             require(toolchain.make.exists()) { "make is not installed. Reinstall the toolchain from Settings." }
         }
 
-        val buildDir = buildDirectory(project, request.buildType)
-        val env = toolchain.programEnvironment() + CompilerFlags.FORCE_COLOR_ENVIRONMENT
+        val buildDir = choice?.buildDirectory(project) ?: buildDirectory(project, request.buildType)
+        val env = toolchain.programEnvironment() + CompilerFlags.FORCE_COLOR_ENVIRONMENT + ExternalBuildEnvironment.identity(request)
 
         val compileFlags = (
             CompilerFlags.compile(request, optimize = false) +
@@ -88,7 +94,14 @@ class CMakeBuildSystem : BuildSystem {
             definitions["CMAKE_C_COMPILER_LAUNCHER"] = ccache.path
             definitions["CMAKE_CXX_COMPILER_LAUNCHER"] = ccache.path
         }
-        val initialCache = CMakeInitialCache.write(File(buildDir, INITIAL_CACHE), definitions)
+        val presetVariables = preset?.variables.orEmpty()
+        if (choice != null) {
+            definitions[PRESET_VARIABLE] = choice.name
+            // A preset's "ccache" or "sccache" may not be installed; NativeForge knows what is.
+            LAUNCHERS.filter { it in presetVariables }.forEach { definitions.putIfAbsent(it, "") }
+            if (!choice.forceRelease) PRESET_WINS.filter { it in presetVariables }.forEach(definitions::remove)
+        }
+        val initialCache = CMakeInitialCache.write(File(buildDir, INITIAL_CACHE), definitions, extended = presetVariables intersect EXTENDED)
         // The configure then reports every target's output file (see CMakeFileApi).
         CMakeFileApi.writeQuery(buildDir)
         val runTarget = config.runTarget.trim()
@@ -96,6 +109,9 @@ class CMakeBuildSystem : BuildSystem {
 
         val configure = buildList {
             add(toolchain.cmake.path)
+            choice?.let { add("--preset=${it.name}") }
+            if (needsFreshConfigure(buildDir, generator, choice?.name.orEmpty())) add("--fresh")
+            // These replace the generator and binaryDir of a preset.
             addAll(listOf("-G", generator.cmakeName, "-S", project.root.path, "-B", buildDir.path))
             // -C before -D: CMake applies them in order, so the project's options override ours.
             addAll(listOf("-C", initialCache.path))
@@ -128,7 +144,7 @@ class CMakeBuildSystem : BuildSystem {
         val targetName = targets.joinToString(", ").ifEmpty { "all" }
         return BuildPlan(
             steps = listOf(
-                BuildStep("Configuring with CMake (${generator.cmakeName})", ProcessSpec(configure, project.root, env)),
+                BuildStep("Configuring with CMake (${listOfNotNull(choice?.let { "preset ${it.name}" }, generator.cmakeName).joinToString()})", ProcessSpec(configure, project.root, env)),
                 BuildStep("Building target '$targetName'", ProcessSpec(build, project.root, env)),
             ),
             artifact = BuildArtifact(artifact, kind, CompilerFlags.runtimeLibraries(request)),
@@ -142,9 +158,47 @@ class CMakeBuildSystem : BuildSystem {
         /** Initial-cache script in the build folder, rewritten before every configure. */
         const val INITIAL_CACHE = "nativeforge-init.cmake"
 
-        /** The folder [project] is configured in: one per generator, since CMake refuses to switch generators in place. */
-        fun buildDirectory(project: Project, buildType: BuildType): File = project.buildDirectory(buildType).let {
-            if (project.config.cmakeGenerator == CMakeGenerator.NINJA) it else File(it.parentFile, "${it.name}-makefiles")
+        /** Cache entry naming the preset a build folder was configured with. */
+        const val PRESET_VARIABLE = "NATIVEFORGE_PRESET"
+
+        private val LAUNCHERS = listOf("CMAKE_C_COMPILER_LAUNCHER", "CMAKE_CXX_COMPILER_LAUNCHER")
+
+        /** NativeForge's defaults, left out when the preset sets them. */
+        private val PRESET_WINS = listOf("CMAKE_BUILD_TYPE", "CMAKE_COLOR_DIAGNOSTICS")
+
+        /** Variables that hold NativeForge's value and then the preset's. */
+        private val EXTENDED = setOf(
+            "CMAKE_C_FLAGS", "CMAKE_CXX_FLAGS",
+            "CMAKE_EXE_LINKER_FLAGS", "CMAKE_SHARED_LINKER_FLAGS", "CMAKE_MODULE_LINKER_FLAGS",
+            "CMAKE_C_STANDARD_LIBRARIES", "CMAKE_CXX_STANDARD_LIBRARIES", "CMAKE_PREFIX_PATH",
+        )
+
+        /**
+         * The folder [project] is configured in: one per preset, or one per build type and
+         * generator without presets, since CMake refuses to switch generators in place.
+         */
+        fun buildDirectory(project: Project, buildType: BuildType): File =
+            CMakePresetChoice.name(project.config, buildType)?.buildDirectory(project)
+                ?: project.buildDirectory(buildType).let {
+                    if (project.config.cmakeGenerator == CMakeGenerator.NINJA) it else File(it.parentFile, "${it.name}-makefiles")
+                }
+
+        /** The folder the debug build with every test is in: a preset project may have a preset for them. Blocking I/O. */
+        fun testBuildDirectory(project: Project): File =
+            CMakePresetChoice.of(project, BuildType.DEBUG, allTargets = true)?.buildDirectory(project)
+                ?: buildDirectory(project, BuildType.DEBUG)
+
+        /**
+         * True when [buildDir] was last configured with another generator, which CMake refuses to
+         * change, or another preset, whose variables would stay in the cache.
+         */
+        internal fun needsFreshConfigure(buildDir: File, generator: CMakeGenerator, preset: String): Boolean {
+            val cache = File(buildDir, "CMakeCache.txt").takeIf { it.isFile } ?: return false
+            val entries = cache.useLines { lines ->
+                lines.filter { it.startsWith("CMAKE_GENERATOR:") || it.startsWith("$PRESET_VARIABLE:") }
+                    .associate { it.substringBefore(':') to it.substringAfter('=') }
+            }
+            return entries["CMAKE_GENERATOR"].let { it != null && it != generator.cmakeName } || entries[PRESET_VARIABLE].orEmpty() != preset
         }
 
         /** Runs every test of the build in [buildDir] with CTest, showing the output of the ones that fail. */

@@ -214,6 +214,14 @@
     <string name="build_settings_ninja_hint">Runs build.ninja directly. clang finds the Android sysroot on its own.</string>
     <string name="build_settings_greyed_hint">Greyed out options need their script (CMakeLists.txt, Makefile, build.ninja or meson.build) in the project root.</string>
     <string name="build_settings_cmake_generator">CMake generator</string>
+    <string name="build_settings_cmake_preset">CMake preset</string>
+    <string name="build_settings_cmake_preset_none">None</string>
+    <string name="build_settings_cmake_preset_none_hint">This project has CMakePresets.json. Without a preset, only CMakeLists.txt and the settings here apply.</string>
+    <string name="build_settings_cmake_preset_hint">Configures as cmake --preset does. NativeForge\'s compiler and libraries are added to the preset\'s flags.</string>
+    <string name="build_settings_cmake_preset_unavailable">No preset of this project can be used on Android: they are hidden, or limited to other systems.</string>
+    <string name="build_settings_cmake_release_preset">Preset for release builds</string>
+    <string name="build_settings_cmake_release_preset_same">Same, as Release</string>
+    <string name="build_settings_cmake_release_preset_hint">Used by exports.</string>
     <string name="build_settings_target">Target</string>
     <string name="build_settings_all_targets">all targets</string>
     <string name="build_settings_run_target">Program to run (target)</string>

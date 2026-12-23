@@ -218,6 +218,16 @@ data class ProjectConfig(
     /** Generator used by CMake projects. */
     val cmakeGenerator: CMakeGenerator = CMakeGenerator.NINJA,
     /**
+     * Configure preset of the project's `CMakePresets.json` (or `CMakeUserPresets.json`) CMake
+     * configures with (CMake projects only). Empty configures the CMakeLists.txt without one.
+     */
+    val cmakePreset: String = "",
+    /**
+     * Configure preset for release builds, such as exports, when [cmakePreset] is set. Empty
+     * uses [cmakePreset] with the build type changed to Release.
+     */
+    val cmakeReleasePreset: String = "",
+    /**
      * CMake target producing the program (CMake projects only). It must be an
      * executable for [RuntimeKind.CONSOLE] and a SHARED library otherwise.
      */

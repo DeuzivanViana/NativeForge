@@ -5,6 +5,7 @@
 // In a plain .tar the data between headers is skipped with a seek; in a .tar.gz everything has
 // to be decompressed, so the scanner below takes the stream in pieces of any size.
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>

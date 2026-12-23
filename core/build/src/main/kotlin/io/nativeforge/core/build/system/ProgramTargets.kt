@@ -20,6 +20,12 @@ object ProgramTargets {
         else -> CMakeBuildSystem.buildDirectory(project, buildType)
     }
 
+    /** The folder "Run tests" builds [project] in and runs its tests from. Blocking I/O. */
+    fun testBuildDirectory(project: Project): File = when (project.config.buildSystem) {
+        BuildSystemKind.CMAKE -> CMakeBuildSystem.testBuildDirectory(project)
+        else -> buildDirectory(project)
+    }
+
     /** The programs of the last configure of [project], or null when it was not configured yet. */
     fun programs(project: Project): List<CMakeProgram>? = when (project.config.buildSystem) {
         BuildSystemKind.MESON -> MesonIntrospection.programs(buildDirectory(project))

@@ -10,16 +10,22 @@ import io.nativeforge.core.project.model.BuildType
  */
 internal object ExternalBuildEnvironment {
 
+    /** Tells build scripts (and CMake presets, as `$env{NATIVEFORGE}`) that NativeForge runs them, and for what. */
+    fun identity(request: BuildRequest): Map<String, String> = mapOf(
+        "NATIVEFORGE" to "1",
+        "NATIVEFORGE_RUNTIME" to request.project.config.runtime.name,
+        "NATIVEFORGE_BUILD_TYPE" to if (request.buildType == BuildType.DEBUG) "debug" else "release",
+    )
+
     fun create(request: BuildRequest): Map<String, String> {
         val toolchain = request.toolchain
-        val config = request.project.config
         val compile = CompilerFlags.compile(request).joinToString(" ")
         // gcc/g++/cc/c++ wrappers come first on PATH: Makefiles that hard-code a compiler
         // name or overwrite CFLAGS/LDFLAGS still build an Android program (see CompilerWrappers).
         val wrappers = CompilerWrappers.write(request)
         val base = toolchain.programEnvironment()
         val path = listOfNotNull(wrappers.path, base["PATH"]).joinToString(":")
-        return base + mapOf(
+        return base + identity(request) + mapOf(
             "PATH" to path,
             // The target and sysroot are inside the wrappers, so they survive Makefiles that
             // overwrite CFLAGS.
@@ -30,9 +36,6 @@ internal object ExternalBuildEnvironment {
             "LDFLAGS" to CompilerFlags.linkOptions(request).joinToString(" "),
             "LDLIBS" to CompilerFlags.linkLibraries(request).joinToString(" "),
             "SHELL" to toolchain.shell.path,
-            "NATIVEFORGE" to "1",
-            "NATIVEFORGE_RUNTIME" to config.runtime.name,
-            "NATIVEFORGE_BUILD_TYPE" to if (request.buildType == BuildType.DEBUG) "debug" else "release",
             "NATIVEFORGE_INCLUDE_DIRS" to request.dependencies.flatMap { it.includeDirectories }.joinToString(":") { it.path },
             "NATIVEFORGE_LIB_DIRS" to request.dependencies.flatMap { it.libraryDirectories }.joinToString(":") { it.path },
         )
