@@ -36,6 +36,20 @@ fun <T> T.asSuccess(): Outcome<T> = Outcome.Success(this)
 fun NfError.asFailure(): Outcome<Nothing> = Outcome.Failure(this)
 
 /**
+ * Why this error happened, for messages: its message, else the one of what caused it, else the
+ * type of the root cause. `message` alone is null for many errors (a class that failed to
+ * initialize, for example), which showed the user "Could not import x: null".
+ */
+val Throwable.reason: String
+    get() {
+        val chain = generateSequence(this) { it.cause }.take(MAX_CAUSES).toList()
+        return chain.firstNotNullOfOrNull { error -> error.message?.takeIf(String::isNotBlank) } ?: chain.last().javaClass.simpleName
+    }
+
+/** Causes can form a loop. */
+private const val MAX_CAUSES = 16
+
+/**
  * Runs [block] and converts any thrown exception into an [Outcome.Failure].
  * Cancellation is never swallowed.
  */

@@ -109,6 +109,8 @@ and verification before claiming work is done.
 * Module build files only declare namespace and dependencies; shared Gradle
   setup goes in `build-logic`. Versions in `gradle/libs.versions.toml`.
 * Every logic change in `core/*` comes with a JVM test.
+* Escape `}` and `]` in regular expressions: Android's engine refuses patterns the JVM tests accept
+  (`.github/scripts/check-android-regex.py` compiles them all with ICU; CI runs it).
 * `.gitignore` ignores `build/` only per module: `core/build` is a source module.
 
 ## Constraints (don't break these)

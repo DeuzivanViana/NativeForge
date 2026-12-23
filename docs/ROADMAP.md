@@ -8,6 +8,12 @@
   compiler, sysroot and libraries stay NativeForge's and are joined with the preset's flags, so
   the project's CMake files need no change; `$env{NATIVEFORGE}` tells a preset it runs here. "Run
   tests" uses the preset of the project's test presets when the chosen one does not build them.
+* Fixed: cloning or opening a project with a `CMakePresets.json` failed with "Could not import …: null".
+  Android refused a regular expression of the presets reader that the JVM of the tests accepts; CI now
+  compiles every pattern with Android's engine (ICU).
+* Fixed: a clone or copy that could not become a project stayed as an invisible folder, so trying again
+  said the project already existed. It is now deleted, and clones left behind by earlier versions
+  appear in the project list. Messages give the cause instead of "null".
 * Fixed: the Inode example did not compile with C++ libraries that do not include `<unistd.h>`
   on their own.
 * **New project menu.** The ⋮ menu inside a project had grown to more than twenty lines. It is now

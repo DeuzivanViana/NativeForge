@@ -31,6 +31,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew test --stacktrace
 
+      # The tests run on the JVM, whose regex engine accepts patterns that Android refuses.
+      - name: Check the regular expressions with Android's engine
+        run: python3 .github/scripts/check-android-regex.py
+
       # The remote web IDE's browser libraries are copied from npm: prove they match the pinned tarballs.
       - name: Check vendored web libraries
         run: core/remote/web/vendor.sh --check
