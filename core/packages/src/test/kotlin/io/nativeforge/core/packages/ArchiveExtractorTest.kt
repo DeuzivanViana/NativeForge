@@ -109,17 +109,20 @@ class ArchiveExtractorTest {
     fun `a program that is running can be replaced`() {
         // `pkg upgrade` in the terminal replaces bash and its libraries while bash runs them.
         val destination = File(temp, "running").apply { mkdirs() }
-        val tool = File(destination, "tool")
-        File("/bin/sleep").copyTo(tool)
+        val tool = File(destination, "sh")
+        // A shell under its own name: where coreutils is one program with many names, a renamed
+        // copy of `sleep` exits at once.
+        File("/bin/sh").copyTo(tool)
         tool.setExecutable(true)
-        val running = ProcessBuilder(tool.path, "30").start()
+        val running = ProcessBuilder(tool.path, "-c", "read line").start() // waits for input that never comes
         try {
-            val archive = File(temp, "tool.tar.xz").apply { writeBytes(tarXz { file("tool", "new version", program) }) }
+            assertTrue(running.isAlive)
+            val archive = File(temp, "tool.tar.xz").apply { writeBytes(tarXz { file("sh", "new version", program) }) }
             ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, destination)
             assertEquals("new version", tool.readText())
             assertTrue(tool.canExecute())
             assertTrue(running.isAlive)
-            assertEquals(listOf("tool"), destination.list()!!.toList(), "no temporary file is left")
+            assertEquals(listOf("sh"), destination.list()!!.toList(), "no temporary file is left")
         } finally {
             running.destroyForcibly()
         }
