@@ -6,7 +6,10 @@ import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.model.RuntimeKind
 
-/** Built-in templates. Order is the order shown in the "New project" screen. */
+/**
+ * Built-in templates. Order is the order shown in the "New project" screen: basic templates first, then the
+ * examples from the most to the least complex.
+ */
 object ProjectTemplates {
 
     private val C_AND_CPP = listOf(Language.C, Language.CPP)
@@ -285,30 +288,27 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "raylib-physics",
-            displayName = "2D physics playground",
-            description = "raylib + Box2D physics + raygui buttons.",
-            details = "A starting point for a complete game that combines three libraries: raylib draws, Box2D " +
-                "simulates falling crates and raygui adds buttons and a slider. Tap to drop crates. " +
-                "Add more libraries (Lua, EnTT, JSON...) from More › Libraries.",
+            id = "sdl3-inode",
+            displayName = "Expert file manager (Inode)",
+            description = "SDL3: two panes, copy/move/rename/delete, archives (zip, APK, tar, gz), viewers.",
+            details = "A file manager for people who know their way around a file system, in black with an amber " +
+                "accent. Two side-by-side panes (one on narrow screens) with multi-select, copy and move between " +
+                "them with conflict handling, rename, delete, new file or folder, properties with permissions and " +
+                "owners, sorting and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
+                "with its own DEFLATE decoder (no zlib), and extracts them safely (no '..' paths, no symlinks). " +
+                "Viewers for images (pinch to zoom, swipe between pictures), text and hex; Open with and Share " +
+                "hand files to other apps. Long jobs run on a worker thread with progress and Cancel. Split into " +
+                "thirteen C++ files. Exported apps ask for All files access on Android 11 and newer.",
             category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            runtime = RuntimeKind.SDL3,
             languages = listOf(Language.CPP),
-            packages = listOf("raylib", "raygui", "box2d"),
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-physics/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "raylib-3d-physics",
-            displayName = "3D physics playground",
-            description = "raylib 3D + Box3D physics + raygui.",
-            details = "A 3D scene with a pyramid of boxes simulated by Box3D 0.1 (the 3D engine by the author of " +
-                "Box2D) and drawn by raylib. Drag to orbit, pinch to zoom, tap the floor to drop a box or a ball " +
-                "and press Shoot to fire one from the camera.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.NATIVE_ACTIVITY,
-            languages = listOf(Language.CPP),
-            packages = listOf("raylib", "raygui", "box3d"),
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-3d-physics/main.cpp")) },
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                INODE_HEADERS.associate { "include/$it.h" to TemplateResources.read("sdl3-inode/$it.h") } +
+                    INODE_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("sdl3-inode/$it.cpp") }
+            },
         ),
         SimpleTemplate(
             id = "voxel-sandbox",
@@ -332,191 +332,6 @@ object ProjectTemplates {
                     "src/things.cpp" to TemplateResources.read("voxel-sandbox/things.cpp"),
                     "src/ui.cpp" to TemplateResources.read("voxel-sandbox/ui.cpp"),
                 )
-            },
-        ),
-        SimpleTemplate(
-            id = "lvgl-widgets-demo",
-            displayName = "LVGL widgets demo",
-            description = "LVGL's showcase: forms, charts and a shop page.",
-            details = "Runs lv_demo_widgets(), LVGL's own demo with a profile form, an analytics dashboard " +
-                "and a shop page in tabs. A quick way to see what LVGL apps look like on your phone.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL2,
-            languages = C_AND_CPP,
-            packages = listOf("sdl2", "lvgl"),
-            sources = { language -> resourceSources(language, "lvgl-widgets-demo") },
-        ),
-        SimpleTemplate(
-            id = "lvgl-tasks",
-            displayName = "To-do list app",
-            description = "LVGL: tabs, check boxes, keyboard, chart; saves its data.",
-            details = "A complete small app with LVGL (C or C++): add tasks with the on-screen keyboard, tick them off, " +
-                "delete them, and follow your progress on an arc and a bar chart. Tasks are saved in the app's " +
-                "private folder and loaded at the next start.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL2,
-            languages = C_AND_CPP,
-            packages = listOf("sdl2", "lvgl"),
-            sources = { language -> resourceSources(language, "lvgl-tasks") },
-        ),
-        SimpleTemplate(
-            id = "lvgl-calculator",
-            displayName = "Calculator app",
-            description = "LVGL in C++: button matrix and large display.",
-            details = "A calculator written in C++ with LVGL: the keys are one lv_buttonmatrix, the logic is a " +
-                "plain C++ class with no LVGL code, which keeps it easy to test. Dark theme, orange accents.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL2,
-            languages = listOf(Language.CPP),
-            packages = listOf("sdl2", "lvgl"),
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("lvgl-calculator/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "gles-cube",
-            displayName = "3D cube with shaders",
-            description = "OpenGL ES 3 + GLM math on an SDL3 window.",
-            details = "A lit, spinning cube drawn with your own GLSL shaders, vertex buffers and GLM matrices " +
-                "(glm::perspective, glm::lookAt, glm::rotate). Drag to spin it. The base for learning 3D graphics " +
-                "without an engine.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = listOf(Language.CPP),
-            packages = listOf("sdl3", "opengles", "glm"),
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("gles-cube/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "sdl3-synth",
-            displayName = "Touch synthesizer",
-            description = "SDL3 audio: play notes with up to 10 fingers.",
-            details = "Generates sound in real time with an SDL3 audio stream: each finger plays a note of a " +
-                "pentatonic scale, brighter towards the top of the screen. Shows multi-touch, audio callbacks " +
-                "and SDL's built-in debug text. No sound files needed.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = C_AND_CPP,
-            packages = listOf("sdl3"),
-            sources = { language -> resourceSources(language, "sdl3-synth") },
-        ),
-        SimpleTemplate(
-            id = "sdl3-snake",
-            displayName = "Snake game",
-            description = "SDL3 2D renderer: swipe to steer, best score saved.",
-            details = "A complete little game with SDL3's 2D renderer: swipe or use the arrow keys to steer, eat to " +
-                "grow, and the game speeds up. The board and text are sized from the screen, so it fits every phone " +
-                "upright or sideways. The best score is saved in the app's private folder. The same source builds " +
-                "as C or C++.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = C_AND_CPP,
-            packages = listOf("sdl3"),
-            // Written in the common part of C and C++: the same file serves both languages.
-            sources = { language ->
-                mapOf((if (language == Language.C) "src/main.c" else "src/main.cpp") to TemplateResources.read("sdl3-snake/main.c"))
-            },
-        ),
-        SimpleTemplate(
-            id = "raylib-paint",
-            displayName = "Finger painting",
-            description = "raylib + raygui: colours, brush size, undo.",
-            details = "Paint with your finger on a canvas kept in a raylib render texture. raygui provides the brush " +
-                "size slider and the Undo and Clear buttons. Strokes are stored as point lists in C++ vectors, so " +
-                "Undo just paints the others again and the drawing survives turning the phone.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.NATIVE_ACTIVITY,
-            languages = listOf(Language.CPP),
-            packages = listOf("raylib", "raygui"),
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-paint/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "ecs-particles",
-            displayName = "Particles with EnTT",
-            description = "raylib + EnTT entity-component-system.",
-            details = "Thousands of particles stored as EnTT entities with position, velocity, lifetime and colour " +
-                "components, updated by small systems and drawn by raylib. Touch and drag to spray more. " +
-                "Shows how games organise data with an ECS.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.NATIVE_ACTIVITY,
-            languages = listOf(Language.CPP),
-            packages = listOf("raylib", "entt"),
-            minimumStandard = "c++20",  // EnTT 4 needs C++20
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("ecs-particles/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "android-console",
-            displayName = "Android APIs (terminal)",
-            description = "Device info, live sensors and the Android log, from C in the terminal.",
-            details = "A terminal program that calls the Android NDK's C functions directly, with no Java: the device " +
-                "model and Android version from system properties, CPU and memory, a list of the phone's sensors " +
-                "and live accelerometer, gyroscope and light readings (ASensorManager), and lines written to " +
-                "the Android log. Links -landroid and -llog. The same source builds as C or C++.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.CONSOLE,
-            languages = C_AND_CPP,
-            linkerFlags = ANDROID_LIBRARIES,
-            // Written in the common part of C and C++: the same file serves both languages.
-            sources = { language ->
-                mapOf((if (language == Language.C) "src/main.c" else "src/main.cpp") to TemplateResources.read("android-console/main.c"))
-            },
-        ),
-        SimpleTemplate(
-            id = "android-raylib",
-            displayName = "Android APIs (raylib)",
-            description = "raylib + NDK + JNI: sensors, battery, Intents.",
-            details = "A raylib screen that talks to Android in both ways native code can: NDK C APIs for the " +
-                "accelerometer and light sensor (tilt the phone to roll a ball), the language, dark mode and " +
-                "density, and the log; and Java APIs through JNI for the device name (android.os.Build), the " +
-                "battery level and temperature, and Intents that open a web page or share text with another app.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.NATIVE_ACTIVITY,
-            languages = listOf(Language.CPP),
-            packages = listOf("raylib"),
-            linkerFlags = ANDROID_LIBRARIES,
-            sources = { mapOf("src/main.cpp" to TemplateResources.read("android-raylib/main.cpp")) },
-        ),
-        SimpleTemplate(
-            id = "sdl3-nfc",
-            displayName = "NFC tag reader",
-            description = "SDL3 + JNI: dump NFC tags and cards at the byte level, terminal style.",
-            details = "Hold an NFC tag, card, sticker or phone to the back of the phone for a low-level dump in a " +
-                "green-on-black terminal: UID size and chip maker, NFC-A ATQA/SAK bits with a chip guess, NFC-B " +
-                "frame limits, FeliCa IDm/PMm, ISO-DEP historical bytes, and the NDEF message as a hex dump with " +
-                "each record's header bits, TNF, type and decoded payload (text, URI prefix, smart poster, Wi-Fi, " +
-                "Bluetooth, Android app). Then it talks to the tag with transceive() and shows the trace: " +
-                "GET_VERSION, READ_SIG and a page dump on Ultralight/NTAG, a MIFARE Classic sector dump with the " +
-                "public default keys and decoded access bits, ISO 15693 system info and blocks, and APDUs on smart " +
-                "cards (DESFire GetVersion, SELECT PPSE as a BER-TLV tree, Type 4 CC file). Read-only: nothing is " +
-                "written to the tag. Reading runs on its own thread; text size buttons and COPY to the clipboard. " +
-                "Says so when the phone has no NFC or it is off, with a button to the NFC settings. Exported apps " +
-                "get the NFC permission.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = C_AND_CPP,
-            packages = listOf("sdl3"),
-            exportPermissions = AppPermission.NFC.androidNames,
-            sources = { language -> resourceSources(language, "sdl3-nfc") },
-        ),
-        SimpleTemplate(
-            id = "sdl3-tagshell",
-            displayName = "NFC toolkit (TagShell)",
-            description = "SDL3 + JNI: read, write, edit, copy, lock and password-protect NFC tags, read bank cards (EMV), hacker style.",
-            details = "A full NFC tool with a green terminal look, animations and synthesized sound effects. READ shows " +
-                "the tag type, technologies, serial number, ATQA/SAK, the NXP originality signature (checked with " +
-                "ECDSA), password protection, memory, NDEF size and every record (open, details with hex, copy). " +
-                "WRITE builds records: text, URL, phone, e-mail, SMS, location, Wi-Fi, contact, app, custom MIME, " +
-                "Bluetooth and small images (drawn in a pixel editor or imported from a picture and dithered into a " +
-                "tiny PNG); batch mode writes many tags. MEM is the colour-coded memory map, where user pages can be " +
-                "edited. TASKS: copy, erase, format, lock read-only, set or remove a password (NTAG21x, Ultralight " +
-                "EV1), unlock and read, and raw commands in hex; irreversible actions need a button held for 3 s. " +
-                "LOG traces every command. A virtual NTAG215 lets phones without NFC try everything. Split into " +
-                "several files: UI, drawing, sound, NDEF, PNG, tags, signature. Exported apps get the NFC permission.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = listOf(Language.C),
-            packages = listOf("sdl3", "stb"),
-            exportPermissions = AppPermission.NFC.androidNames,
-            sources = {
-                listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc", "emv").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
-                    ("include/tagshell.h" to TemplateResources.read("sdl3-tagshell/tagshell.h"))
             },
         ),
         SimpleTemplate(
@@ -553,6 +368,30 @@ object ProjectTemplates {
                     "src/platform.cpp" to TemplateResources.read("raylib-netscan/platform.cpp"),
                     "src/oui.cpp" to TemplateResources.read("raylib-netscan/oui.cpp"),
                 )
+            },
+        ),
+        SimpleTemplate(
+            id = "sdl3-tagshell",
+            displayName = "NFC toolkit (TagShell)",
+            description = "SDL3 + JNI: read, write, edit, copy, lock and password-protect NFC tags, read bank cards (EMV), hacker style.",
+            details = "A full NFC tool with a green terminal look, animations and synthesized sound effects. READ shows " +
+                "the tag type, technologies, serial number, ATQA/SAK, the NXP originality signature (checked with " +
+                "ECDSA), password protection, memory, NDEF size and every record (open, details with hex, copy). " +
+                "WRITE builds records: text, URL, phone, e-mail, SMS, location, Wi-Fi, contact, app, custom MIME, " +
+                "Bluetooth and small images (drawn in a pixel editor or imported from a picture and dithered into a " +
+                "tiny PNG); batch mode writes many tags. MEM is the colour-coded memory map, where user pages can be " +
+                "edited. TASKS: copy, erase, format, lock read-only, set or remove a password (NTAG21x, Ultralight " +
+                "EV1), unlock and read, and raw commands in hex; irreversible actions need a button held for 3 s. " +
+                "LOG traces every command. A virtual NTAG215 lets phones without NFC try everything. Split into " +
+                "several files: UI, drawing, sound, NDEF, PNG, tags, signature. Exported apps get the NFC permission.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "stb"),
+            exportPermissions = AppPermission.NFC.androidNames,
+            sources = {
+                listOf("main", "gfx", "sound", "ndef", "image", "tag", "ecc", "emv").associate { "src/$it.c" to TemplateResources.read("sdl3-tagshell/$it.c") } +
+                    ("include/tagshell.h" to TemplateResources.read("sdl3-tagshell/tagshell.h"))
             },
         ),
         SimpleTemplate(
@@ -598,80 +437,32 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "sdl3-documents",
-            displayName = "Save text to Documents",
-            description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",
-            details = "Type a note with the on-screen keyboard and save it as a new file or add it to a journal in " +
-                "Documents/<project name>, outside the app's own storage: the Files app, a computer over USB and " +
-                "other apps see it, and it stays when the app is uninstalled. Files are written with plain fopen() " +
-                "(std::ofstream in C++); JNI only finds the Documents folder. Asks for the storage permission where " +
-                "Android needs it (Android 10 and older, and inside NativeForge). Exported apps get the Shared " +
-                "storage permission.",
+            id = "cython-quanta",
+            displayName = "Exact calculator in Cython (Quanta)",
+            description = "C + Cython: exact fractions and big integers, factoring, primes, integrals, Braille plots.",
+            details = "A calculator and number lab for the terminal, in ice blue on black, whose engine is Cython " +
+                "compiled to C and linked into a C program with an embedded Python. Numbers stay exact: 0.1 is " +
+                "1/10, 1/7 shows as 0.(142857), sqrt(8/18) is 2/3, and integers have no size limit. Define " +
+                "variables and functions (f(x) = x^2 - 2), use 70 functions, and integrate, solve, differentiate " +
+                "and sum series. :factor splits numbers with Miller-Rabin, Pollard-Brent and p-1 in typed C " +
+                "without the GIL; :primes runs a segmented sieve; :plot draws up to three curves in Braille with " +
+                "their roots; :bench times one loop as interpreted Python, untyped Cython and typed Cython. The " +
+                "C side is a line editor with live colouring, Tab completion and history. The first build " +
+                "downloads Python from the Termux repository, so it needs the internet once; Cython comes " +
+                "with NativeForge. Runs in the IDE and exports to the web with Python inside the page; an exported app would not carry Python. Five .pyx modules and two C files.",
             category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = C_AND_CPP,
-            packages = listOf("sdl3"),
-            exportPermissions = AppPermission.STORAGE.androidNames,
-            sources = { language -> resourceSources(language, "sdl3-documents") },
-        ),
-        SimpleTemplate(
-            id = "sdl3-file-explorer",
-            displayName = "Mini file explorer",
-            description = "SDL3: browse the phone's folders, preview files, create and delete.",
-            details = "A touch file manager for the phone's shared storage: shortcuts to Download, Documents, DCIM and " +
-                "the app's private folder, folders first with sizes and dates, Back to return, hidden files on " +
-                "demand, a preview of text files or a hex dump of others, New folder, and Delete with a " +
-                "confirmation. Uses opendir(), stat() and fopen() in C, std::filesystem in C++. Exported apps on " +
-                "Android 11 and newer open the All files access setting so they can see every file.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = C_AND_CPP,
-            packages = listOf("sdl3"),
-            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
-            sources = { language -> resourceSources(language, "sdl3-file-explorer") },
-        ),
-        SimpleTemplate(
-            id = "sdl3-inode",
-            displayName = "Expert file manager (Inode)",
-            description = "SDL3: two panes, copy/move/rename/delete, archives (zip, APK, tar, gz), viewers.",
-            details = "A file manager for people who know their way around a file system, in black with an amber " +
-                "accent. Two side-by-side panes (one on narrow screens) with multi-select, copy and move between " +
-                "them with conflict handling, rename, delete, new file or folder, properties with permissions and " +
-                "owners, sorting and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
-                "with its own DEFLATE decoder (no zlib), and extracts them safely (no '..' paths, no symlinks). " +
-                "Viewers for images (pinch to zoom, swipe between pictures), text and hex; Open with and Share " +
-                "hand files to other apps. Long jobs run on a worker thread with progress and Cancel. Split into " +
-                "thirteen C++ files. Exported apps ask for All files access on Android 11 and newer.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = listOf(Language.CPP),
-            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf"),
-            minimumStandard = "c++20",
-            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            runtime = RuntimeKind.CONSOLE,
+            languages = listOf(Language.C),
+            buildSystems = listOf(BuildSystemKind.CMAKE),
+            // The bundled Cython, as in the Meson example: pip on the phone cannot read the
+            // certificate store it was built for, so installing Cython with it fails there.
+            packages = listOf("cython"),
+            downloadedPackages = listOf("python"),
+            cmakeLists = { TemplateResources.read("cython-quanta/CMakeLists.txt") },
             sources = {
-                INODE_HEADERS.associate { "include/$it.h" to TemplateResources.read("sdl3-inode/$it.h") } +
-                    INODE_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("sdl3-inode/$it.cpp") }
-            },
-        ),
-        SimpleTemplate(
-            id = "slint-dashboard",
-            displayName = "Phone dashboard (Slint)",
-            description = "Live battery, CPU, RAM, storage and temperatures; black theme.",
-            details = "A dark, monochrome dashboard written with Slint: a battery ring with temperature, voltage and " +
-                "current, CPU usage with a one-minute graph and a bar per core, RAM, swap, storage, the thermal " +
-                "status, the temperature sensors and the screen. The data comes from Android through JNI " +
-                "(BatteryManager, PowerManager), NDK functions and Linux files, read on a background thread once " +
-                "a second. The screen is described in dashboard.slint, compiled on the phone.",
-            category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
-            languages = listOf(Language.CPP),
-            buildSystems = SLINT_BUILD_SYSTEMS,
-            packages = listOf("sdl3", "slint"),
-            minimumStandard = "c++20",
-            cmakeLists = { slintCmake("src/main.cpp src/device_stats.cpp", "src/dashboard.slint") },
-            sources = {
-                listOf("main.cpp", "device_stats.cpp", "device_stats.h", "dashboard.slint")
-                    .associate { "src/$it" to TemplateResources.read("slint-dashboard/$it") }
+                listOf("host.h", "term.h", "mulmod.h").associate { "include/$it" to TemplateResources.read("cython-quanta/$it") } +
+                    listOf("main.c", "term.c", "qnum.pyx", "qexpr.pyx", "qexpr.pxd", "qplot.pyx", "qbench.pyx", "quanta.pyx")
+                        .associate { "src/$it" to TemplateResources.read("cython-quanta/$it") }
             },
         ),
         SimpleTemplate(
@@ -695,6 +486,29 @@ object ProjectTemplates {
             sources = {
                 listOf("bitsmith", "ui").associate { "include/$it.h" to TemplateResources.read("ncurses-bitsmith/$it.h") } +
                     listOf("main", "ui", "crypto", "codec", "tools").associate { "src/$it.c" to TemplateResources.read("ncurses-bitsmith/$it.c") }
+            },
+        ),
+        SimpleTemplate(
+            id = "sdl3-spacemap",
+            displayName = "Disk space map (Spacemap)",
+            description = "SDL3 + SDL_ttf: scan storage, see it as a treemap, find the largest files and duplicates, free space.",
+            details = "A storage analyzer in C, drawn with SDL3's renderer and the phone's fonts. Pick the whole storage, " +
+                "DCIM, Download or another folder and a worker thread measures it with lstat (symbolic links are " +
+                "never followed and other file systems are not entered) while the screen counts files and bytes. " +
+                "The map is a squarified treemap coloured by kind (images, video, audio, documents, archives, apps, " +
+                "code, databases) with folders nested two levels deep: tap a tile to select it, tap again to open, " +
+                "Back goes up, and breadcrumbs jump to any folder above. Panels list the contents with their share, " +
+                "the 200 largest files, the space per kind, and duplicates (same size, same first 64 KiB, then byte " +
+                "for byte) with the space they waste. Deleting needs the button held for two seconds. Landscape puts " +
+                "the panel beside the map. Split into six C files. Exported apps ask for storage access.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "sdl3-ttf"),
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = {
+                mapOf("include/spacemap.h" to TemplateResources.read("sdl3-spacemap/spacemap.h")) +
+                    listOf("main", "ui", "scan", "treemap", "dupes", "platform").associate { "src/$it.c" to TemplateResources.read("sdl3-spacemap/$it.c") }
             },
         ),
         SimpleTemplate(
@@ -723,26 +537,25 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "sdl3-spacemap",
-            displayName = "Disk space map (Spacemap)",
-            description = "SDL3 + SDL_ttf: scan storage, see it as a treemap, find the largest files and duplicates, free space.",
-            details = "A storage analyzer in C, drawn with SDL3's renderer and the phone's fonts. Pick the whole storage, " +
-                "DCIM, Download or another folder and a worker thread measures it with lstat (symbolic links are " +
-                "never followed and other file systems are not entered) while the screen counts files and bytes. " +
-                "The map is a squarified treemap coloured by kind (images, video, audio, documents, archives, apps, " +
-                "code, databases) with folders nested two levels deep: tap a tile to select it, tap again to open, " +
-                "Back goes up, and breadcrumbs jump to any folder above. Panels list the contents with their share, " +
-                "the 200 largest files, the space per kind, and duplicates (same size, same first 64 KiB, then byte " +
-                "for byte) with the space they waste. Deleting needs the button held for two seconds. Landscape puts " +
-                "the panel beside the map. Split into six C files. Exported apps ask for storage access.",
+            id = "lvgl-tracer",
+            displayName = "Network diagnostics (Tracer)",
+            description = "LVGL: DNS lookups, ping with a chart, traceroute, port scan, TLS certificates, HTTP headers, whois.",
+            details = "A network toolbox in the style of dig, ping and traceroute, written in C with LVGL. DNS sends its " +
+                "own queries (A, AAAA, MX, TXT, NS, SOA, CAA, SRV, PTR, DS and more) to a chosen resolver over UDP with " +
+                "EDNS, falls back to TCP when the answer is truncated, and prints the sections like dig. Ping uses " +
+                "unprivileged ICMP sockets and draws the round-trip times on a chart. Trace shows each router on the " +
+                "way, with names. Ports checks TCP services in parallel. TLS shows the protocol, cipher and the whole " +
+                "certificate chain with expiry dates; HTTP shows redirects, headers and missing security headers; " +
+                "whois follows the registry referrals. The tools run on their own thread, the log can be copied, and " +
+                "the settings are saved. Split into five C files.",
             category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL3,
+            runtime = RuntimeKind.SDL2,
             languages = listOf(Language.C),
-            packages = listOf("sdl3", "sdl3-ttf"),
-            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            packages = listOf("sdl2", "lvgl"),
+            exportPermissions = AppPermission.INTERNET.androidNames,
             sources = {
-                mapOf("include/spacemap.h" to TemplateResources.read("sdl3-spacemap/spacemap.h")) +
-                    listOf("main", "ui", "scan", "treemap", "dupes", "platform").associate { "src/$it.c" to TemplateResources.read("sdl3-spacemap/$it.c") }
+                mapOf("include/tracer.h" to TemplateResources.read("lvgl-tracer/tracer.h")) +
+                    listOf("main", "ui", "dns", "probe", "java").associate { "src/$it.c" to TemplateResources.read("lvgl-tracer/$it.c") }
             },
         ),
         SimpleTemplate(
@@ -778,55 +591,207 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "lvgl-tracer",
-            displayName = "Network diagnostics (Tracer)",
-            description = "LVGL: DNS lookups, ping with a chart, traceroute, port scan, TLS certificates, HTTP headers, whois.",
-            details = "A network toolbox in the style of dig, ping and traceroute, written in C with LVGL. DNS sends its " +
-                "own queries (A, AAAA, MX, TXT, NS, SOA, CAA, SRV, PTR, DS and more) to a chosen resolver over UDP with " +
-                "EDNS, falls back to TCP when the answer is truncated, and prints the sections like dig. Ping uses " +
-                "unprivileged ICMP sockets and draws the round-trip times on a chart. Trace shows each router on the " +
-                "way, with names. Ports checks TCP services in parallel. TLS shows the protocol, cipher and the whole " +
-                "certificate chain with expiry dates; HTTP shows redirects, headers and missing security headers; " +
-                "whois follows the registry referrals. The tools run on their own thread, the log can be copied, and " +
-                "the settings are saved. Split into five C files.",
+            id = "sdl3-nfc",
+            displayName = "NFC tag reader",
+            description = "SDL3 + JNI: dump NFC tags and cards at the byte level, terminal style.",
+            details = "Hold an NFC tag, card, sticker or phone to the back of the phone for a low-level dump in a " +
+                "green-on-black terminal: UID size and chip maker, NFC-A ATQA/SAK bits with a chip guess, NFC-B " +
+                "frame limits, FeliCa IDm/PMm, ISO-DEP historical bytes, and the NDEF message as a hex dump with " +
+                "each record's header bits, TNF, type and decoded payload (text, URI prefix, smart poster, Wi-Fi, " +
+                "Bluetooth, Android app). Then it talks to the tag with transceive() and shows the trace: " +
+                "GET_VERSION, READ_SIG and a page dump on Ultralight/NTAG, a MIFARE Classic sector dump with the " +
+                "public default keys and decoded access bits, ISO 15693 system info and blocks, and APDUs on smart " +
+                "cards (DESFire GetVersion, SELECT PPSE as a BER-TLV tree, Type 4 CC file). Read-only: nothing is " +
+                "written to the tag. Reading runs on its own thread; text size buttons and COPY to the clipboard. " +
+                "Says so when the phone has no NFC or it is off, with a button to the NFC settings. Exported apps " +
+                "get the NFC permission.",
             category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.SDL2,
-            languages = listOf(Language.C),
-            packages = listOf("sdl2", "lvgl"),
-            exportPermissions = AppPermission.INTERNET.androidNames,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.NFC.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-nfc") },
+        ),
+        SimpleTemplate(
+            id = "slint-dashboard",
+            displayName = "Phone dashboard (Slint)",
+            description = "Live battery, CPU, RAM, storage and temperatures; black theme.",
+            details = "A dark, monochrome dashboard written with Slint: a battery ring with temperature, voltage and " +
+                "current, CPU usage with a one-minute graph and a bar per core, RAM, swap, storage, the thermal " +
+                "status, the temperature sensors and the screen. The data comes from Android through JNI " +
+                "(BatteryManager, PowerManager), NDK functions and Linux files, read on a background thread once " +
+                "a second. The screen is described in dashboard.slint, compiled on the phone.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            buildSystems = SLINT_BUILD_SYSTEMS,
+            packages = listOf("sdl3", "slint"),
+            minimumStandard = "c++20",
+            cmakeLists = { slintCmake("src/main.cpp src/device_stats.cpp", "src/dashboard.slint") },
             sources = {
-                mapOf("include/tracer.h" to TemplateResources.read("lvgl-tracer/tracer.h")) +
-                    listOf("main", "ui", "dns", "probe", "java").associate { "src/$it.c" to TemplateResources.read("lvgl-tracer/$it.c") }
+                listOf("main.cpp", "device_stats.cpp", "device_stats.h", "dashboard.slint")
+                    .associate { "src/$it" to TemplateResources.read("slint-dashboard/$it") }
             },
         ),
         SimpleTemplate(
-            id = "cython-quanta",
-            displayName = "Exact calculator in Cython (Quanta)",
-            description = "C + Cython: exact fractions and big integers, factoring, primes, integrals, Braille plots.",
-            details = "A calculator and number lab for the terminal, in ice blue on black, whose engine is Cython " +
-                "compiled to C and linked into a C program with an embedded Python. Numbers stay exact: 0.1 is " +
-                "1/10, 1/7 shows as 0.(142857), sqrt(8/18) is 2/3, and integers have no size limit. Define " +
-                "variables and functions (f(x) = x^2 - 2), use 70 functions, and integrate, solve, differentiate " +
-                "and sum series. :factor splits numbers with Miller-Rabin, Pollard-Brent and p-1 in typed C " +
-                "without the GIL; :primes runs a segmented sieve; :plot draws up to three curves in Braille with " +
-                "their roots; :bench times one loop as interpreted Python, untyped Cython and typed Cython. The " +
-                "C side is a line editor with live colouring, Tab completion and history. The first build " +
-                "downloads Python from the Termux repository, so it needs the internet once; Cython comes " +
-                "with NativeForge. Runs in the IDE and exports to the web with Python inside the page; an exported app would not carry Python. Five .pyx modules and two C files.",
+            id = "sdl3-file-explorer",
+            displayName = "Mini file explorer",
+            description = "SDL3: browse the phone's folders, preview files, create and delete.",
+            details = "A touch file manager for the phone's shared storage: shortcuts to Download, Documents, DCIM and " +
+                "the app's private folder, folders first with sizes and dates, Back to return, hidden files on " +
+                "demand, a preview of text files or a hex dump of others, New folder, and Delete with a " +
+                "confirmation. Uses opendir(), stat() and fopen() in C, std::filesystem in C++. Exported apps on " +
+                "Android 11 and newer open the All files access setting so they can see every file.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-file-explorer") },
+        ),
+        SimpleTemplate(
+            id = "sdl3-documents",
+            displayName = "Save text to Documents",
+            description = "SDL3 + JNI: write .txt files to the phone's Documents folder.",
+            details = "Type a note with the on-screen keyboard and save it as a new file or add it to a journal in " +
+                "Documents/<project name>, outside the app's own storage: the Files app, a computer over USB and " +
+                "other apps see it, and it stays when the app is uninstalled. Files are written with plain fopen() " +
+                "(std::ofstream in C++); JNI only finds the Documents folder. Asks for the storage permission where " +
+                "Android needs it (Android 10 and older, and inside NativeForge). Exported apps get the Shared " +
+                "storage permission.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            exportPermissions = AppPermission.STORAGE.androidNames,
+            sources = { language -> resourceSources(language, "sdl3-documents") },
+        ),
+        SimpleTemplate(
+            id = "android-raylib",
+            displayName = "Android APIs (raylib)",
+            description = "raylib + NDK + JNI: sensors, battery, Intents.",
+            details = "A raylib screen that talks to Android in both ways native code can: NDK C APIs for the " +
+                "accelerometer and light sensor (tilt the phone to roll a ball), the language, dark mode and " +
+                "density, and the log; and Java APIs through JNI for the device name (android.os.Build), the " +
+                "battery level and temperature, and Intents that open a web page or share text with another app.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib"),
+            linkerFlags = ANDROID_LIBRARIES,
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("android-raylib/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "sdl3-snake",
+            displayName = "Snake game",
+            description = "SDL3 2D renderer: swipe to steer, best score saved.",
+            details = "A complete little game with SDL3's 2D renderer: swipe or use the arrow keys to steer, eat to " +
+                "grow, and the game speeds up. The board and text are sized from the screen, so it fits every phone " +
+                "upright or sideways. The best score is saved in the app's private folder. The same source builds " +
+                "as C or C++.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            // Written in the common part of C and C++: the same file serves both languages.
+            sources = { language ->
+                mapOf((if (language == Language.C) "src/main.c" else "src/main.cpp") to TemplateResources.read("sdl3-snake/main.c"))
+            },
+        ),
+        SimpleTemplate(
+            id = "lvgl-tasks",
+            displayName = "To-do list app",
+            description = "LVGL: tabs, check boxes, keyboard, chart; saves its data.",
+            details = "A complete small app with LVGL (C or C++): add tasks with the on-screen keyboard, tick them off, " +
+                "delete them, and follow your progress on an arc and a bar chart. Tasks are saved in the app's " +
+                "private folder and loaded at the next start.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL2,
+            languages = C_AND_CPP,
+            packages = listOf("sdl2", "lvgl"),
+            sources = { language -> resourceSources(language, "lvgl-tasks") },
+        ),
+        SimpleTemplate(
+            id = "android-console",
+            displayName = "Android APIs (terminal)",
+            description = "Device info, live sensors and the Android log, from C in the terminal.",
+            details = "A terminal program that calls the Android NDK's C functions directly, with no Java: the device " +
+                "model and Android version from system properties, CPU and memory, a list of the phone's sensors " +
+                "and live accelerometer, gyroscope and light readings (ASensorManager), and lines written to " +
+                "the Android log. Links -landroid and -llog. The same source builds as C or C++.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.CONSOLE,
-            languages = listOf(Language.C),
-            buildSystems = listOf(BuildSystemKind.CMAKE),
-            // The bundled Cython, as in the Meson example: pip on the phone cannot read the
-            // certificate store it was built for, so installing Cython with it fails there.
-            packages = listOf("cython"),
-            downloadedPackages = listOf("python"),
-            cmakeLists = { TemplateResources.read("cython-quanta/CMakeLists.txt") },
-            sources = {
-                listOf("host.h", "term.h", "mulmod.h").associate { "include/$it" to TemplateResources.read("cython-quanta/$it") } +
-                    listOf("main.c", "term.c", "qnum.pyx", "qexpr.pyx", "qexpr.pxd", "qplot.pyx", "qbench.pyx", "quanta.pyx")
-                        .associate { "src/$it" to TemplateResources.read("cython-quanta/$it") }
+            languages = C_AND_CPP,
+            linkerFlags = ANDROID_LIBRARIES,
+            // Written in the common part of C and C++: the same file serves both languages.
+            sources = { language ->
+                mapOf((if (language == Language.C) "src/main.c" else "src/main.cpp") to TemplateResources.read("android-console/main.c"))
             },
+        ),
+        SimpleTemplate(
+            id = "sdl3-synth",
+            displayName = "Touch synthesizer",
+            description = "SDL3 audio: play notes with up to 10 fingers.",
+            details = "Generates sound in real time with an SDL3 audio stream: each finger plays a note of a " +
+                "pentatonic scale, brighter towards the top of the screen. Shows multi-touch, audio callbacks " +
+                "and SDL's built-in debug text. No sound files needed.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = C_AND_CPP,
+            packages = listOf("sdl3"),
+            sources = { language -> resourceSources(language, "sdl3-synth") },
+        ),
+        SimpleTemplate(
+            id = "raylib-3d-physics",
+            displayName = "3D physics playground",
+            description = "raylib 3D + Box3D physics + raygui.",
+            details = "A 3D scene with a pyramid of boxes simulated by Box3D 0.1 (the 3D engine by the author of " +
+                "Box2D) and drawn by raylib. Drag to orbit, pinch to zoom, tap the floor to drop a box or a ball " +
+                "and press Shoot to fire one from the camera.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib", "raygui", "box3d"),
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-3d-physics/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "gles-cube",
+            displayName = "3D cube with shaders",
+            description = "OpenGL ES 3 + GLM math on an SDL3 window.",
+            details = "A lit, spinning cube drawn with your own GLSL shaders, vertex buffers and GLM matrices " +
+                "(glm::perspective, glm::lookAt, glm::rotate). Drag to spin it. The base for learning 3D graphics " +
+                "without an engine.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl3", "opengles", "glm"),
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("gles-cube/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "sqlite-todo",
+            displayName = "To-do list (SQLite)",
+            description = "Console app that keeps its data in an SQLite database.",
+            details = "A terminal to-do list stored in todo.db with SQLite 3: create a table, add, finish, find and " +
+                "remove tasks with prepared statements, and type any SQL query to see its rows. The C++ version " +
+                "wraps the connection and statements in small RAII classes.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.CONSOLE,
+            languages = C_AND_CPP,
+            packages = listOf("sqlite3"),
+            sources = { language -> resourceSources(language, "sqlite-todo") },
+        ),
+        SimpleTemplate(
+            id = "raylib-paint",
+            displayName = "Finger painting",
+            description = "raylib + raygui: colours, brush size, undo.",
+            details = "Paint with your finger on a canvas kept in a raylib render texture. raygui provides the brush " +
+                "size slider and the Undo and Clear buttons. Strokes are stored as point lists in C++ vectors, so " +
+                "Undo just paints the others again and the drawing survives turning the phone.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib", "raygui"),
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-paint/main.cpp")) },
         ),
         SimpleTemplate(
             id = "lua-console",
@@ -849,17 +814,16 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "sqlite-todo",
-            displayName = "To-do list (SQLite)",
-            description = "Console app that keeps its data in an SQLite database.",
-            details = "A terminal to-do list stored in todo.db with SQLite 3: create a table, add, finish, find and " +
-                "remove tasks with prepared statements, and type any SQL query to see its rows. The C++ version " +
-                "wraps the connection and statements in small RAII classes.",
+            id = "lvgl-calculator",
+            displayName = "Calculator app",
+            description = "LVGL in C++: button matrix and large display.",
+            details = "A calculator written in C++ with LVGL: the keys are one lv_buttonmatrix, the logic is a " +
+                "plain C++ class with no LVGL code, which keeps it easy to test. Dark theme, orange accents.",
             category = TemplateCategory.EXAMPLE,
-            runtime = RuntimeKind.CONSOLE,
-            languages = C_AND_CPP,
-            packages = listOf("sqlite3"),
-            sources = { language -> resourceSources(language, "sqlite-todo") },
+            runtime = RuntimeKind.SDL2,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl2", "lvgl"),
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("lvgl-calculator/main.cpp")) },
         ),
         SimpleTemplate(
             id = "json-contacts",
@@ -872,6 +836,45 @@ object ProjectTemplates {
             languages = listOf(Language.CPP),
             packages = listOf("nlohmann-json"),
             sources = { mapOf("src/main.cpp" to TemplateResources.read("json-contacts/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "raylib-physics",
+            displayName = "2D physics playground",
+            description = "raylib + Box2D physics + raygui buttons.",
+            details = "A starting point for a complete game that combines three libraries: raylib draws, Box2D " +
+                "simulates falling crates and raygui adds buttons and a slider. Tap to drop crates. " +
+                "Add more libraries (Lua, EnTT, JSON...) from More › Libraries.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib", "raygui", "box2d"),
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-physics/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "ecs-particles",
+            displayName = "Particles with EnTT",
+            description = "raylib + EnTT entity-component-system.",
+            details = "Thousands of particles stored as EnTT entities with position, velocity, lifetime and colour " +
+                "components, updated by small systems and drawn by raylib. Touch and drag to spray more. " +
+                "Shows how games organise data with an ECS.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.CPP),
+            packages = listOf("raylib", "entt"),
+            minimumStandard = "c++20",  // EnTT 4 needs C++20
+            sources = { mapOf("src/main.cpp" to TemplateResources.read("ecs-particles/main.cpp")) },
+        ),
+        SimpleTemplate(
+            id = "lvgl-widgets-demo",
+            displayName = "LVGL widgets demo",
+            description = "LVGL's showcase: forms, charts and a shop page.",
+            details = "Runs lv_demo_widgets(), LVGL's own demo with a profile form, an analytics dashboard " +
+                "and a shop page in tabs. A quick way to see what LVGL apps look like on your phone.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL2,
+            languages = C_AND_CPP,
+            packages = listOf("sdl2", "lvgl"),
+            sources = { language -> resourceSources(language, "lvgl-widgets-demo") },
         ),
     )
 

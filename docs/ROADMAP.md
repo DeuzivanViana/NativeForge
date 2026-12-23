@@ -1,7 +1,9 @@
 # Roadmap
 
-## Unreleased
+## 0.17.0 — CMake presets, new project menu, Python in web exports, smarter indentation
 
+* **Examples ordered by complexity.** New project lists the complete tools and games first (Inode, Voxel
+  sandbox, NetSpecter, TagShell...) and the short library demos last, also in the browser IDE.
 * **CMake presets.** CMake projects with a `CMakePresets.json` (or `CMakeUserPresets.json`) can be
   configured with one of its presets: Build settings › CMake preset, and another one for release
   builds. Cloned and opened projects get their debug and release presets on their own. The

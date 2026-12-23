@@ -43,7 +43,7 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
 ## Where things live
 
 * Templates and examples: `core/project/.../template/ProjectTemplates.kt`
-  (list, order = UI order); short sources inline in `TemplateSources.kt`, larger
+  (list, order = UI order; examples from most to least complex); short sources inline in `TemplateSources.kt`, larger
   ones as files in `core/project/src/main/resources/io/nativeforge/core/project/templates/<id>/`
   read with `TemplateResources.read("<id>/main.c")`.
 * Bundled Android libraries (~15 MB of `.tar.xz` per ABI + `index.json`):
