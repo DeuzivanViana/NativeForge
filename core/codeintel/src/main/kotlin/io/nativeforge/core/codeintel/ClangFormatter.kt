@@ -34,7 +34,7 @@ class ClangFormatter(
     fun format(text: String, file: File, projectRoot: File, fallback: FormatStyle, indentWidth: Int): List<Replacement> {
         require(isAvailable) { "clang-format is not installed (it comes with the clang package)" }
         val style = if (hasStyleFile(file, projectRoot)) "file" else
-            "{BasedOnStyle: ${fallback.clangName}, IndentWidth: $indentWidth, TabWidth: $indentWidth, UseTab: Never, ColumnLimit: 100}"
+            fallbackStyle(fallback, indentWidth)
         val command = listOf(clangFormat.path, "--assume-filename=${file.path}", "--style=$style", "--output-replacements-xml")
         val process = ProcessBuilder(command)
             .directory(file.parentFile ?: projectRoot)
@@ -63,6 +63,17 @@ class ClangFormatter(
     }
 
     companion object {
+        /**
+         * [style] with the user's [indentWidth]. Each style's own `AccessModifierOffset` assumes its
+         * own width: LLVM's -2 would leave `public:` half a step in with 4 spaces, not at the class.
+         */
+        internal fun fallbackStyle(style: FormatStyle, indentWidth: Int): String {
+            // Google and Chromium write ` public:`, one space in, at any width.
+            val inset = if (style == FormatStyle.GOOGLE || style == FormatStyle.CHROMIUM) 1 else 0
+            return "{BasedOnStyle: ${style.clangName}, IndentWidth: $indentWidth, TabWidth: $indentWidth, UseTab: Never, " +
+                "AccessModifierOffset: ${inset - indentWidth}, ColumnLimit: 100}"
+        }
+
         val STYLE_FILES = listOf(".clang-format", "_clang-format")
 
         fun hasStyleFile(file: File, projectRoot: File): Boolean {

@@ -29,6 +29,9 @@
     <string name="editor_cannot_rename_symbol">This symbol cannot be renamed</string>
     <string name="editor_renamed_symbol">Renamed to \'%1$s\' in %2$s</string>
     <string name="editor_format_c_only">Format document works in C and C++ files</string>
+    <string name="editor_indentation_converted">Indentation set to %1$d spaces</string>
+    <string name="editor_indentation_unchanged">The indentation already uses %1$d spaces</string>
+    <string name="editor_indentation_tabs">This file is indented with tabs, shown %1$d columns wide</string>
     <string name="editor_already_formatted">Already formatted</string>
     <string name="editor_formatted">Formatted</string>
     <string name="editor_clang_format_failed">clang-format failed</string>
@@ -119,6 +122,7 @@
     <string name="workspace_warnings">Warnings</string>
     <string name="workspace_status_position">Ln %1$d, Col %2$d</string>
     <string name="workspace_status_spaces">Spaces: %1$d</string>
+    <string name="workspace_status_tabs">Tabs: %1$d</string>
     <string name="workspace_language_c_header">C/C++ Header</string>
     <string name="workspace_language_cpp_header">C++ Header</string>
     <string name="workspace_language_plain">Plain Text</string>

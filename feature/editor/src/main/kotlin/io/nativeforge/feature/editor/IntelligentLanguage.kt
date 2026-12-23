@@ -9,12 +9,15 @@ import io.github.rosemoe.sora.lang.completion.CompletionItemKind
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
 import io.github.rosemoe.sora.lang.completion.SimpleCompletionIconDrawer
 import io.github.rosemoe.sora.lang.format.Formatter
+import io.github.rosemoe.sora.lang.smartEnter.NewlineHandleResult
 import io.github.rosemoe.sora.lang.smartEnter.NewlineHandler
+import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.SymbolPairMatch
+import io.nativeforge.core.common.text.SmartIndent
 import io.nativeforge.core.lsp.CompletionKind
 import io.nativeforge.core.lsp.CompletionTriggers
 import io.nativeforge.core.lsp.CompletionResult
@@ -50,6 +53,8 @@ internal class IntelligentLanguage(
     private val intelligence: () -> EditorIntelligence?,
     /** True when the user asked for completion at this caret position (Ctrl+Space, toolbar). */
     private val requestedAt: (Position) -> Boolean = { false },
+    /** Indentation of the line that Enter starts, or null to leave it to the base language. */
+    private val smartIndent: () -> SmartIndent? = { null },
 ) : Language {
 
     override fun requireAutoComplete(
@@ -107,9 +112,20 @@ internal class IntelligentLanguage(
     override fun useTab(): Boolean = base.useTab()
     override fun getFormatter(): Formatter = base.formatter
     override fun getSymbolPairs(): SymbolPairMatch = base.symbolPairs
-    override fun getNewlineHandlers(): Array<NewlineHandler>? = base.newlineHandlers
+    override fun getNewlineHandlers(): Array<NewlineHandler> = arrayOf(SmartNewlineHandler(), *base.newlineHandlers.orEmpty())
     override fun getQuickQuoteHandler(): QuickQuoteHandler? = base.quickQuoteHandler
     override fun destroy() = base.destroy()
+
+    /** Sora asks each handler in turn, so the base language's run where [smartIndent] has no rules. */
+    private inner class SmartNewlineHandler : NewlineHandler {
+        override fun matchesRequirement(text: Content, position: CharPosition, style: Styles?): Boolean = smartIndent() != null
+
+        override fun handleNewline(text: Content, position: CharPosition, style: Styles?, tabSize: Int): NewlineHandleResult {
+            val rules = smartIndent() ?: return NewlineHandleResult("\n", 0)
+            val result = rules.newLine(text::getLineString, position.line, position.column)
+            return NewlineHandleResult(result.text, result.caretBack)
+        }
+    }
 }
 
 /** A completion from the language server; applies its text edit (and #include insertions). */

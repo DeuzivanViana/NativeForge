@@ -1,5 +1,35 @@
 # Roadmap
 
+## Unreleased
+
+* Fixed: the tab width in Settings did not reach new lines. Enter always indented by 4 spaces,
+  because the TextMate language keeps its own width and nothing set it. Enter, Tab, Shift+Tab,
+  snippets and folding now follow the setting, also in files already open.
+* Fixed: Backspace in a line's indentation deleted one space at a time. It now goes back to the
+  previous tab stop, so it undoes one Tab, and on a blank line it takes one step instead of the
+  whole line.
+* Fixed: syntax colors could stop after some lines and stay plain to the end of the file. The
+  highlighter gives up on a line after two seconds; on a slow or busy phone the first C++ file
+  could reach that while the grammar was still being compiled, and the half-read line colored
+  everything below it. Such a line is now done again, and a line that fails is shown plain
+  without affecting the others (`SteadyTokenizer`).
+* Fixed: Enter and Tab put spaces in Makefiles, which make rejects. Makefiles get tabs, and files
+  already indented with tabs keep them (also in the browser IDE). The status bar shows which.
+* Fixed: the `\` key of the symbol row typed `\|`; Tab with a selection replaced it with spaces;
+  "Libraries ready" was shown after an install that failed.
+* **Indentation while typing C and C++** (`SmartIndent`). Enter after `public:`, `private:`,
+  `protected:`, `case` and `default:` indents what follows; the labels themselves line up with
+  their class or with the `case` above. Enter between `{}` opens the block, the body of an `if`,
+  `for` or `while` without braces is indented and the next line goes back, and `}` lines up with
+  its block. Brackets in strings and comments do not count. Python blocks and Makefile rules are
+  indented too.
+* Closing brackets and quotes that the editor inserted are typed over instead of doubled, and
+  Backspace between an empty pair removes both.
+* New: "Convert file indentation to the tab width" in the command palette, a button that
+  decreases the indentation, and a `class` snippet. Snippets follow the line's indentation.
+* "Format document" without a `.clang-format` puts `public:` at the class's column at every tab
+  width; LLVM's style left it half a step in with 4 spaces.
+
 ## 0.16.1 — Meson and Cython, colored build output, more syntax colors, fixes
 
 * Fixed: the first file opened after the app starts had no syntax colors until the project was

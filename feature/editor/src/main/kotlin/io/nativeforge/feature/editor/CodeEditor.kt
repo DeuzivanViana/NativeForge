@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.automirrored.filled.ManageSearch
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
@@ -66,9 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.collectAsState
+import io.nativeforge.core.common.text.Indent
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.core.ui.theme.CodeTextStyle
-import io.github.rosemoe.sora.widget.CodeEditor as SoraCodeEditor
 
 /** Compose wrapper around Sora's code editor with TextMate highlighting. */
 @Composable
@@ -84,7 +85,7 @@ fun CodeEditor(
         modifier = modifier,
         factory = { context ->
             TextMateBootstrap.ensureInitialized(context)
-            SoraCodeEditor(context).also { controller.attach(it, preferences) }
+            IndentingCodeEditor(context).also { controller.attach(it, preferences) }
         },
         update = { controller.applyPreferences(preferences) },
         onRelease = { it.release() },
@@ -98,34 +99,27 @@ fun CodeEditor(
     }
 }
 
-/** Symbols that are awkward to type on a phone keyboard. `|` marks where the caret lands. */
-private val SYMBOLS = listOf(
-    "{" to "{|}", "}" to "}|", "(" to "(|)", ")" to ")|", ";" to ";|", "[" to "[|]", "]" to "]|",
-    "<" to "<|>", ">" to ">|", "\"" to "\"|\"", "'" to "'|'", "#" to "#|", "&" to "&|", "*" to "*|",
-    "=" to "=|", "+" to "+|", "-" to "-|", "/" to "/|", "\\" to "\\\\|", "|" to "\\||", ":" to ":|",
-    "!" to "!|", "%" to "%|", "^" to "^|", "~" to "~|", "," to ",|", "." to ".|", "_" to "_|", "->" to "->|",
-    "::" to "::|",
+/** Symbols that are awkward to type on a phone keyboard. [Indent.CARET] (`¦`) marks where the caret lands. */
+internal val SYMBOLS = listOf(
+    "{" to "{¦}", "}" to "}¦", "(" to "(¦)", ")" to ")¦", ";" to ";¦", "[" to "[¦]", "]" to "]¦",
+    "<" to "<¦>", ">" to ">¦", "\"" to "\"¦\"", "'" to "'¦'", "#" to "#¦", "&" to "&¦", "*" to "*¦",
+    "=" to "=¦", "+" to "+¦", "-" to "-¦", "/" to "/¦", "\\" to "\\¦", "|" to "|¦", ":" to ":¦",
+    "!" to "!¦", "%" to "%¦", "^" to "^¦", "~" to "~¦", "," to ",¦", "." to ".¦", "_" to "_¦",
+    "->" to "->¦", "::" to "::¦",
 )
 
-/** Common C/C++ snippets. */
-private val SNIPPETS = listOf(
-    "#include" to "#include <|>",
-    "printf" to "printf(\"|\\n\");",
-    "cout" to "std::cout << | << std::endl;",
-    "if" to "if (|) {\n}",
-    "for" to "for (int i = 0; i < |; i++) {\n}",
-    "while" to "while (|) {\n}",
-    "main" to "int main(void) {\n    |\n    return 0;\n}",
-    "struct" to "struct | {\n};",
+/** Common C/C++ snippets; `\t` is one indentation step. */
+internal val SNIPPETS = listOf(
+    "#include" to "#include <¦>",
+    "printf" to "printf(\"¦\\n\");",
+    "cout" to "std::cout << ¦ << std::endl;",
+    "if" to "if (¦) {\n}",
+    "for" to "for (int i = 0; i < ¦; i++) {\n}",
+    "while" to "while (¦) {\n}",
+    "main" to "int main(void) {\n\t¦\n\treturn 0;\n}",
+    "struct" to "struct ¦ {\n};",
+    "class" to "class ¦ {\npublic:\n\t\nprivate:\n\t\n};",
 )
-
-private fun insertTemplate(controller: CodeEditorController, template: String) {
-    // "\|" is a literal pipe; a single "|" is the caret marker.
-    val literal = template.replace("\\|", "\u0000")
-    val caret = literal.indexOf('|').coerceAtLeast(0)
-    val text = literal.replace("|", "").replace('\u0000', '|')
-    controller.insert(text, caret)
-}
 
 /**
  * Two-row keyboard accessory: editing actions (with prominent undo/redo) on
@@ -159,6 +153,7 @@ fun EditorAccessoryBar(
                 if (showCompletionButton) TextAction("{…}", stringResource(R.string.editor_suggestions), controller::requestCompletion)
                 BarDivider()
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardTab, stringResource(R.string.editor_tab), controller::insertTab)
+                ToolbarIconButton(Icons.AutoMirrored.Filled.FormatIndentDecrease, stringResource(R.string.editor_outdent), controller::outdent)
                 ToolbarIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.editor_left), { controller.move(CaretMove.LEFT) })
                 ToolbarIconButton(Icons.Filled.KeyboardArrowDown, stringResource(R.string.editor_down), { controller.move(CaretMove.DOWN) })
                 ToolbarIconButton(Icons.Filled.KeyboardArrowUp, stringResource(R.string.editor_up), { controller.move(CaretMove.UP) })
@@ -192,7 +187,7 @@ fun EditorAccessoryBar(
                 ) {
                     val items = if (showSnippets) SNIPPETS else SYMBOLS
                     items.forEach { (label, template) ->
-                        KeyCap(label) { insertTemplate(controller, template) }
+                        KeyCap(label) { controller.insertTemplate(template) }
                     }
                 }
             }

@@ -272,8 +272,13 @@ internal class WorkspaceBuild(
             if (missing.isNotEmpty()) {
                 output.append(strings.get(R.string.build_log_installing, missing.joinToString()), false)
                 state.update { it.copy(panelVisible = true) }
-                buildProject.preparePackages(saved.config.packages).collect(::onPrepareEvent)
-                output.append(strings.get(R.string.build_log_libraries_ready), false)
+                var failed = false
+                buildProject.preparePackages(saved.config.packages).collect { event ->
+                    if (event is ProjectBuildEvent.PackagesFailed) failed = true
+                    onPrepareEvent(event)
+                }
+                // The reason of a failure was shown by its event.
+                if (!failed) output.append(strings.get(R.string.build_log_libraries_ready), false)
             }
             // Once, with the libraries that are installed now (not again for the install).
             intel.refresh()

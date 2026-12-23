@@ -3,6 +3,7 @@
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_tab">Tab</string>
+    <string name="editor_outdent">Decrease indentation</string>
     <string name="editor_left">Left</string>
     <string name="editor_down">Down</string>
     <string name="editor_up">Up</string>
