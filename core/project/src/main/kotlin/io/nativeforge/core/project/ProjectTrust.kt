@@ -74,6 +74,10 @@ class ProjectTrust(private val file: File) {
             if (config.compilerFlags.isNotEmpty()) add("Compiler flags: " + shorten(config.compilerFlags))
             if (config.linkerFlags.isNotEmpty()) add("Linker flags: " + shorten(config.linkerFlags))
             if (config.buildArguments.isNotEmpty()) add("Build arguments: " + shorten(config.buildArguments))
+            if (config.buildSystem == BuildSystemKind.CMAKE) {
+                val presets = listOf(config.cmakePreset, config.cmakeReleasePreset).filter(String::isNotBlank).distinct()
+                if (presets.isNotEmpty()) add("CMake presets (they set flags, variables and the environment): " + shorten(presets))
+            }
             if (config.cmakeOptions.isNotEmpty()) add("CMake options: " + shorten(config.cmakeOptions.map { (k, v) -> "-D$k=$v" }))
             if (config.mesonOptions.isNotEmpty()) add("Meson options: " + shorten(config.mesonOptions.map { (k, v) -> "-D$k=$v" }))
             if (config.packages.isNotEmpty()) add("Installs packages: " + shorten(config.packages))

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* **CMake presets.** CMake projects with a `CMakePresets.json` (or `CMakeUserPresets.json`) can be
+  configured with one of its presets: Build settings › CMake preset, and another one for release
+  builds. Cloned and opened projects get their debug and release presets on their own. The
+  compiler, sysroot and libraries stay NativeForge's and are joined with the preset's flags, so
+  the project's CMake files need no change; `$env{NATIVEFORGE}` tells a preset it runs here. "Run
+  tests" uses the preset of the project's test presets when the chosen one does not build them.
+* Fixed: the Inode example did not compile with C++ libraries that do not include `<unistd.h>`
+  on their own.
 * **New project menu.** The ⋮ menu inside a project had grown to more than twenty lines. It is now
   a sheet at the bottom of the screen: a command search, four large buttons (go to file, find and
   replace, search in project, new file) and the rest in groups (Code, Build and run, View, Tools)

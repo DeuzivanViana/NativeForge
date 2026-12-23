@@ -269,10 +269,20 @@ Graphical runtimes (SDL, raylib, OpenGL ES) are not exported to the web.
 | Kind | Command | Notes |
 | --- | --- | --- |
 | `SINGLE` | packages' code generators, then clang per file, then link | incremental, sources from `sourceDir`; generated headers in `build/<type>/generated` |
-| `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them; the program comes from the File API reply (`CMakeFileApi`): `runTarget`, else `cmakeTarget`, else the only program or the one that is not a test (`CMakeRunTarget`); CTest runs through `CMakeBuildSystem.testCommand` |
+| `CMAKE` | `cmake -G Ninja` or `-G "Unix Makefiles"`, then `cmake --build` | packages are added through `CMAKE_<LANG>_STANDARD_LIBRARIES`, so any CMakeLists links them; the program comes from the File API reply (`CMakeFileApi`): `runTarget`, else `cmakeTarget`, else the only program or the one that is not a test (`CMakeRunTarget`); CTest runs through `CMakeBuildSystem.testCommand`; with `cmakePreset`, `cmake --preset` applies first (see below) |
 | `MESON` | `meson setup` (only when the folder is new or its options changed; a stamp records them) with a generated native file, then `ninja` | Meson and Cython are bundled pure-Python packages run by Termux's `python` (`build.tools` in `index.json`); compilers, flags and packages come from `nativeforge-native.ini`; the program comes from `meson-info` introspection (`MesonIntrospection`), chosen like CMake's; `meson test` runs through `MesonBuildSystem.testCommand` |
 | `MAKE` | `make -C <root> -jN SHELL=/system/bin/sh` | `CC`, `CXX`, `CFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LDLIBS` in the environment |
 | `NINJA` | `ninja -C <root>` | `clang.cfg`/`clang++.cfg` next to the compilers carry the target and sysroot |
+
+A CMake project with `cmakePreset` set is configured with `cmake --preset=<name>` plus the same
+`-C` script as any other. CMake puts the preset's variables in the cache first, then runs the
+script, then applies `-D`, on every configure. So the script forces the compilers, appends the
+preset's flags, libraries and `CMAKE_PREFIX_PATH` to NativeForge's (`$CACHE{...}`), and leaves
+`CMAKE_BUILD_TYPE` to the preset (`CMakeInitialCache`). The folder is always `build/<preset>`,
+whatever `binaryDir` says (`CMakePresetChoice`), and the build runs `cmake --build <folder>`: build
+and test presets are only read to find which configure preset has the tests. `CMakePresets`
+(core/project) lists the presets for the IDE; CMake stays the judge of the file. CMake on the phone
+says `${hostSystemName}` is `Android`, so presets limited to `Linux` are disabled there.
 
 The CMakeLists.txt and Makefile that templates generate are portable: NativeForge
 sets `NATIVEFORGE` (a CMake cache entry, an environment variable for Make) and

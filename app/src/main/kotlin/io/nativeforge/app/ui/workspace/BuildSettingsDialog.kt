@@ -41,6 +41,8 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     val config = project.config
     var buildSystem by remember { mutableStateOf(config.buildSystem) }
     var generator by remember { mutableStateOf(config.cmakeGenerator) }
+    var cmakePreset by remember { mutableStateOf(config.cmakePreset) }
+    var cmakeReleasePreset by remember { mutableStateOf(config.cmakeReleasePreset) }
     var runtime by remember { mutableStateOf(config.runtime) }
     var cmakeTarget by remember { mutableStateOf(config.cmakeTarget) }
     var runTarget by remember { mutableStateOf(config.runTarget) }
@@ -73,6 +75,8 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     it.copy(
                         buildSystem = buildSystem,
                         cmakeGenerator = generator,
+                        cmakePreset = cmakePreset.trim(),
+                        cmakeReleasePreset = cmakeReleasePreset.trim(),
                         runtime = runtime,
                         cmakeTarget = cmakeTarget.trim(),
                         runTarget = runTarget.trim(),
@@ -103,7 +107,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     enabled = { scripts.getValue(it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Hint(
+                SettingsHint(
                     when (buildSystem) {
                         BuildSystemKind.SINGLE -> stringResource(R.string.build_settings_single_hint)
                         BuildSystemKind.CMAKE -> stringResource(R.string.build_settings_cmake_hint)
@@ -113,10 +117,17 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     },
                 )
                 if (scripts.values.count { it } < BuildSystemKind.entries.size) {
-                    Hint(stringResource(R.string.build_settings_greyed_hint))
+                    SettingsHint(stringResource(R.string.build_settings_greyed_hint))
                 }
                 when (buildSystem) {
                     BuildSystemKind.CMAKE -> {
+                        CMakePresetFields(
+                            root = project.root,
+                            preset = cmakePreset,
+                            onPreset = { cmakePreset = it },
+                            releasePreset = cmakeReleasePreset,
+                            onReleasePreset = { cmakeReleasePreset = it },
+                        )
                         FieldLabel(stringResource(R.string.build_settings_cmake_generator))
                         SegmentedChoice(
                             options = CMakeGenerator.entries,
@@ -199,7 +210,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Hint(
+                SettingsHint(
                     if (runtime == RuntimeKind.CONSOLE) {
                         stringResource(R.string.build_settings_run_console_hint)
                     } else {
@@ -230,7 +241,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun SettingsHint(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

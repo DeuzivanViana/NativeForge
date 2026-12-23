@@ -111,4 +111,11 @@ class ProjectTrustTest {
         assertTrue("Meson runs meson.build" in risks && "can run any command" in risks, risks)
         assertTrue("-Db_sanitize=address" in risks, risks)
     }
+
+    @Test
+    fun `the CMake presets of the configuration are listed`() {
+        val config = ProjectConfig(name = "p", buildSystem = BuildSystemKind.CMAKE, cmakePreset = "debug", cmakeReleasePreset = "release")
+        val risks = ProjectTrust.risks(Project(File("/tmp/p"), config)).joinToString("\n")
+        assertTrue("debug release" in risks, risks)
+    }
 }

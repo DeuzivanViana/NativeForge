@@ -78,7 +78,7 @@ object ProjectDetector {
             sourceDir = sourceDir,
             // Third-party CMake projects rarely name their program "main"; build everything.
             cmakeTarget = if (buildSystem == BuildSystemKind.CMAKE) "" else "main",
-        )
+        ).let { if (buildSystem == BuildSystemKind.CMAKE) it.withDefaultPresets(root) else it }
     }
 
     private val GRAPHICAL = setOf("raylib", "sfml", "native-app-glue", "opengles")

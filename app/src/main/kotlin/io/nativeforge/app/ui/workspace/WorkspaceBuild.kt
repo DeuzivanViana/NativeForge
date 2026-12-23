@@ -13,7 +13,6 @@ import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.BuildSystemKind
-import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.usecases.BuildProjectUseCase
@@ -68,7 +67,7 @@ internal class WorkspaceBuild(
      * then hands its build folder to [onReady], which runs CTest or `meson test` there.
      */
     fun buildTests(onReady: (Project, File) -> Unit) =
-        launchBuild(allTargets = true) { project -> onReady(project, ProgramTargets.buildDirectory(project, BuildType.DEBUG)) }
+        launchBuild(allTargets = true) { project -> onReady(project, withContext(host.io) { ProgramTargets.testBuildDirectory(project) }) }
 
     /** The programs CMake or Meson reported at the project's last configure, or null when it has not been configured yet. */
     suspend fun cmakePrograms(): List<CMakeProgram>? {
@@ -90,7 +89,7 @@ internal class WorkspaceBuild(
     }
 
     /** Saves and builds (see [build]); [onSucceeded] follows a successful build. */
-    private fun launchBuild(allTargets: Boolean, onSucceeded: (Project) -> Unit) {
+    private fun launchBuild(allTargets: Boolean, onSucceeded: suspend (Project) -> Unit) {
         if (host.project == null) return
         if (job?.isActive == true) return
         job = host.scope.launch {
