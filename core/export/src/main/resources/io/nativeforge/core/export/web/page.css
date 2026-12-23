@@ -38,6 +38,7 @@ main {
 }
 #screen { white-space: pre-wrap; word-break: break-word; tab-size: 8; }
 #screen .line { min-height: 1.45em; }
+#screen .cell { display: inline-block; width: 1ch; height: 1.45em; vertical-align: top; overflow: hidden; text-align: center; }
 #screen .err { color: var(--error); }
 #screen .in { color: var(--accent); }
 #screen .sys { color: var(--muted); font-style: italic; }

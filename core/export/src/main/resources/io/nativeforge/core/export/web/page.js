@@ -103,7 +103,14 @@
     flush: function () {
       if (!this.text) return;
       var span = document.createElement("span");
-      span.textContent = this.text;
+      // Braille plots only line up when each character takes one cell, which fallback fonts ignore.
+      this.text.split(/([\u2800-\u28ff])/).forEach(function (part, i) {
+        if (i % 2 === 0) { if (part) span.appendChild(document.createTextNode(part)); return; }
+        var cell = document.createElement("span");
+        cell.className = "cell";
+        cell.textContent = part;
+        span.appendChild(cell);
+      });
       this.text = "";
       if (this.kind) span.className = this.kind;
       paint(span, this.style);
@@ -140,6 +147,8 @@
         else if (p === "25") screen.cursorOn = on;
         else if (p === "1000" || p === "1002" || p === "1003") screen.mouse = on;
         else if (p === "1006") screen.sgrMouse = on;
+        // Private: the program's termios ECHO flag (NativeForge's termios.h for web builds).
+        else if (p === "7012" && run) run.echo = on;
       });
     },
     write: function (chunk, kind) {
@@ -166,7 +175,14 @@
       }
       if (screen.active) { screen.render(); return; }
       this.flush();
-      main.scrollTop = main.scrollHeight;
+      this.scroll();
+    },
+    // Once per frame: measuring the page for every printed line would take most of the time.
+    scrolling: false,
+    scroll: function () {
+      if (this.scrolling) return;
+      this.scrolling = true;
+      requestAnimationFrame(function () { term.scrolling = false; main.scrollTop = main.scrollHeight; });
     },
     lastLine: function () { return this.line ? this.line.textContent : ""; },
   };
@@ -388,7 +404,7 @@
 
   // ---- Running the program. ----
   var compiled = null;
-  var run = null; // the current run: { stop, queue, waiting, notify, sleeping, size }
+  var run = null; // the current run: { stopped, echo, queue, waiting, notify, sleeping, size }
 
   function setStatus(text, kind) { statusEl.textContent = text; statusEl.className = "pill " + (kind || ""); }
 
@@ -401,7 +417,14 @@
   }
 
   function loadModule() {
-    if (!compiled) compiled = WebAssembly.compile(decodeBase64($("nf-wasm").textContent));
+    if (!compiled) {
+      var element = $("nf-wasm"), bytes = decodeBase64(element.textContent);
+      // Large modules (Python) are compressed; see WebExporter.
+      compiled = element.dataset.encoding === "gzip"
+        ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+          .then(function (module) { return WebAssembly.compile(module); })
+        : WebAssembly.compile(bytes);
+    }
     return compiled;
   }
 
@@ -432,7 +455,7 @@
     if (run) return;
     term.reset();
     var size = screen.measure();
-    var current = run = { stopped: false, queue: [], waiting: null, notify: null, sleeping: null, lastYield: performance.now(), size: size };
+    var current = run = { stopped: false, echo: true, queue: [], waiting: null, notify: null, sleeping: null, lastYield: performance.now(), size: size };
     setStatus("Running…", "running");
     runButton.disabled = true;
     stopButton.hidden = !suspending;
@@ -468,7 +491,7 @@
         if (current.queue.length) return current.queue.shift();
         var answer = window.prompt(term.lastLine() || "Input for " + config.title, "");
         if (answer === null) return null;
-        term.write(answer + "\n", "in");
+        if (current.echo) term.write(answer + "\n", "in");
         return encoder.encode(answer + "\n");
       },
       waitInput: suspending ? function (ms) {
@@ -536,7 +559,7 @@
     if (!run) return;
     var text = input.value;
     input.value = "";
-    term.write(text + "\n", "in");
+    if (run.echo) term.write(text + "\n", "in");
     deliver(run, encoder.encode(text + "\n"));
   });
   input.addEventListener("keydown", function (event) {

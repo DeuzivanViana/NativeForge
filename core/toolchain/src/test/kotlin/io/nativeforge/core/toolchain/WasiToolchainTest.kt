@@ -144,4 +144,65 @@ class WasiToolchainTest {
             toolchain.webLinkerFlags(listOf("-lncursesw", "-lm", "-lpanelw", "-ltinfo", "-Wl,--export=foo", "-lcurses")),
         )
     }
+
+    @Test
+    fun `programs that use termios, the terminal size or sigaction get the web terminal headers`() {
+        val src = File(files, "project/src").apply { mkdirs() }
+        listOf("termios.h", "sys/ioctl.h", "signal.h").forEach { header ->
+            val source = File(src, "term.c").apply { writeText("#include <$header>\n") }
+            val terminal = toolchain.webDependencies(emptyList(), listOf(source)).single()
+            assertEquals(WasiToolchain.WEB_TERMINAL, terminal.name)
+            assertTrue(File(terminal.includeDirectories.single(), header).isFile, header)
+        }
+    }
+
+    private val runtime = NativeDependency(
+        name = WasiToolchain.PYTHON_PACKAGE,
+        includeDirectories = listOf(File(files, "android-libs/python-wasi/include/python3.14")),
+        libraryDirectories = listOf(File(files, "android-libs/python-wasi/lib")),
+        linkLibraries = listOf("python3.14"),
+    )
+    private val cython = File(files, "android-libs/cython/share/cython/cython.py")
+
+    private fun source(name: String, text: String) = File(files, "project/src/$name").apply { parentFile.mkdirs(); writeText(text) }
+
+    private fun installPython() {
+        toolchain.python.apply { parentFile.mkdirs(); writeText("") }
+        File(files, "android-libs/python-wasi/lib/libpython3.14.a").apply { parentFile.mkdirs(); writeText("") }
+    }
+
+    @Test
+    fun `cython modules are compiled to C and linked with python for wasm`() {
+        installPython()
+        val main = source("main.pyx", "print('hi')")
+        val helper = source("helper.pyx", "")
+        val python = toolchain.webPython(runtime, cython, main.parentFile, listOf(helper, main), listOf(source("stats.c", "double mean(void) { return 0; }")))
+
+        assertEquals(runtime.includeDirectories, python.includeDirectories)
+        // No library folders: they would add an -rpath, which wasm-ld refuses.
+        assertTrue(python.libraryDirectories.isEmpty())
+        assertEquals(File(files, "android-libs/python-wasi/lib/libpython3.14.a").path, python.linkFlags.first())
+        val generator = python.generators.single()
+        assertEquals(toolchain.python, generator.program)
+        assertTrue(generator.compileOutput)
+        // main.pyx is the program; helper.pyx only a module.
+        assertEquals(listOf(cython.path, "--embed"), generator.inputArguments[main])
+        assertEquals(listOf(cython.path), generator.inputArguments[helper])
+    }
+
+    @Test
+    fun `a C program that starts python itself keeps its own main`() {
+        installPython()
+        val module = source("engine.pyx", "")
+        val main = source("main.c", "#include <Python.h>\n\nint main(int argc, char **argv) {\n}\n")
+        val python = toolchain.webPython(runtime, cython, main.parentFile, listOf(module), listOf(main))
+        assertEquals(listOf(cython.path), python.generators.single().inputArguments[module])
+    }
+
+    @Test
+    fun `python is used by cython modules and by C that includes its header`() {
+        assertFalse(toolchain.usesPython(emptyList(), listOf(source("a.c", "#include <stdio.h>\n"))))
+        assertTrue(toolchain.usesPython(emptyList(), listOf(source("b.c", "#include <Python.h>\n"))))
+        assertTrue(toolchain.usesPython(listOf(source("c.pyx", "")), emptyList()))
+    }
 }

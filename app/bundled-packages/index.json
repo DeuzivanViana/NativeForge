@@ -2163,6 +2163,29 @@
           "cython": "share/cython/cython.py"
         }
       }
+    },
+    {
+      "name": "python-wasi",
+      "version": "3.14.9",
+      "description": "Python for WebAssembly: the interpreter and standard library that web exports of Cython programs contain",
+      "architecture": "all",
+      "depends": [],
+      "downloadUrl": "asset:packages/all/python-wasi-3.14.9.tar.xz",
+      "sha256": "0c0522f339dfdcbb9e0411f1f80f18a16d04b60eac8991b7f05633a876c5c49b",
+      "sizeBytes": 3735384,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include/python3.14"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "python3.14"
+        ]
+      }
     }
   ]
 }

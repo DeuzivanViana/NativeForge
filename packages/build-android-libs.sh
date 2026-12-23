@@ -87,6 +87,11 @@ LIBPNG_COMMIT=cd952f49f95bb27154ae77dbb103032d95f6e580
 MESON_VERSION=1.12.1
 CYTHON_VERSION=3.3.2
 PYPI=https://files.pythonhosted.org/packages/source
+# CPython for WebAssembly (WASI), linked into programs exported to the web. The release tag,
+# checked against its commit, built with the wasi-sdk release that CPython 3.14 supports.
+PYTHON_WASI_VERSION=3.14.9
+PYTHON_WASI_COMMIT=ead82c07db1f111d613926ed1b6667411d768125
+WASI_SDK_VERSION=24
 # Packages built by ONLY=... runs (names as in the index); empty means everything.
 ONLY=${ONLY:-}
 wanted() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
@@ -886,9 +891,10 @@ stage_headers() {
   cp "$H/stb-LICENSE" "$S/stb/share/licenses/stb/LICENSE"
 }
 
-# Meson and Cython: architecture-independent packages holding each tool's runnable source tree.
-PYTHON_TOOLS="meson cython"
-only_python_tools() { # true for ONLY runs that build nothing but the Python tools
+# Architecture-independent packages that need no NDK: Meson and Cython hold each tool's runnable
+# source tree, python-wasi is CPython built for WebAssembly.
+PYTHON_TOOLS="meson cython python-wasi"
+only_python_tools() { # true for ONLY runs that build nothing but these packages
   [ -n "$ONLY" ] || return 1
   local n; for n in $ONLY; do [[ " $PYTHON_TOOLS " == *" $n "* ]] || return 1; done
 }
@@ -896,6 +902,68 @@ only_python_tools() { # true for ONLY runs that build nothing but the Python too
 fetch_python_tools() {
   if wanted meson; then fetch "$PYPI/m/meson/meson-$MESON_VERSION.tar.gz" "meson-$MESON_VERSION"; fi
   if wanted cython; then fetch "$PYPI/c/cython/cython-$CYTHON_VERSION.tar.gz" "cython-$CYTHON_VERSION"; fi
+  if wanted python-wasi; then
+    fetch "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-$WASI_SDK_VERSION/$(wasi_sdk).tar.gz" "$(wasi_sdk)"
+    clone_tag https://github.com/python/cpython "v$PYTHON_WASI_VERSION" "cpython-$PYTHON_WASI_VERSION" "$PYTHON_WASI_COMMIT"
+  fi
+}
+
+wasi_sdk() { # folder (and archive name) of the wasi-sdk release for this machine
+  case $(uname -m) in aarch64 | arm64) echo "wasi-sdk-$WASI_SDK_VERSION.0-arm64-linux" ;; *) echo "wasi-sdk-$WASI_SDK_VERSION.0-x86_64-linux" ;; esac
+}
+
+# One static library with the interpreter, its C extension modules and the frozen standard
+# library: a web program that embeds Python is then a single module that needs no files.
+build_python_wasi() {
+  local P=$SRC/cpython-$PYTHON_WASI_VERSION B=$WORK/build/python-wasi S=$WORK/stage/all/python-wasi
+  local V=${PYTHON_WASI_VERSION%.*}
+  rm -rf "$B"; mkdir -p "$B/host" "$B/wasi"
+  # Cross-compiling needs the same Python for this machine; it also compiles the standard library.
+  (cd "$B/host" && "$P/configure" --disable-test-modules --without-ensurepip > configure.log &&
+    make -j"$JOBS" python > make.log 2>&1) || { tail -n 40 "$B"/host/*.log; exit 1; }
+
+  # No modules for what WASI lacks (sockets, terminals, processes), nor the big CJK tables.
+  local m off=()
+  for m in _codecs_cn _codecs_hk _codecs_iso2022 _codecs_jp _codecs_kr _codecs_tw _multibytecodec \
+    _curses _lsprof _remote_debugging _socket _sqlite3 _ssl _zstd fcntl mmap termios; do off+=("py_cv_module_$m=n/a"); done
+  (
+    cd "$B/wasi"
+    # No build paths or times in the objects, so builds are reproducible.
+    export WASI_SDK_PATH=$SRC/$(wasi_sdk) SOURCE_DATE_EPOCH=1704067200
+    export CONFIG_SITE=$P/Tools/wasm/wasi/config.site-wasm32-wasi
+    export ac_cv_func_dlopen=no # no shared libraries: use CPython's stub instead of wasi-libc's libdl
+    export CFLAGS="-g0 -ffile-prefix-map=$P=python -ffile-prefix-map=$B=build"
+    env=$P/Tools/wasm/wasi-env
+    sh "$env" "$P/configure" --host=wasm32-unknown-wasip1 --build="$("$P/config.guess")" \
+      --with-build-python="$B/host/python" --prefix=/python --disable-test-modules --without-doc-strings \
+      --without-ensurepip "${off[@]}" > configure.log 2>&1
+    # The frozen standard library (freeze_stdlib.py) takes the place of an empty table.
+    PYTHONHASHSEED=0 "$B/host/python" "$REPO/packages/python-wasi/freeze_stdlib.py" "$P/Lib" stdlib.c
+    mkdir -p Python
+    grep -q '^const struct _frozen \*PyImport_FrozenModules = NULL;$' "$P/Python/frozen.c" ||
+      { echo "Python/frozen.c changed upstream" >&2; exit 1; }
+    sed 's/^const struct _frozen \*PyImport_FrozenModules = NULL;$/extern const struct _frozen nativeforge_python_stdlib[];\nconst struct _frozen *PyImport_FrozenModules = nativeforge_python_stdlib;/' \
+      "$P/Python/frozen.c" > frozen_nativeforge.c
+    sh "$env" make -j"$JOBS" libpython"$V".a Modules/_decimal/libmpdec/libmpdec.a Modules/expat/libexpat.a > make.log 2>&1
+    cc() { "$WASI_SDK_PATH/bin/clang" --sysroot="$WASI_SDK_PATH/share/wasi-sysroot" -O2 -g0 -DNDEBUG \
+      -ffile-prefix-map="$P=python" -ffile-prefix-map="$B=build" -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID \
+      -D_WASI_EMULATED_PROCESS_CLOCKS -DPy_BUILD_CORE -I. -I"$P/Include" -I"$P/Include/internal" -I"$P/Python" -IPython "$@"; }
+    cc -c frozen_nativeforge.c -o frozen_nativeforge.o
+    cc -Wno-deprecated-declarations -c stdlib.c -o stdlib.o
+
+    local ar=$WASI_SDK_PATH/bin/llvm-ar
+    rm -rf "$S"; mkdir -p "$S/lib" "$S/include/python$V" "$S/share/licenses/python-wasi"
+    { echo "create $S/lib/libpython$V.a"; echo "addlib libpython$V.a"
+      find Modules -name '*.a' | LC_ALL=C sort | sed 's/^/addlib /'
+      echo "addmod frozen_nativeforge.o"; echo "addmod stdlib.o"; echo save; echo end; } | "$ar" -M
+    "$ar" dD "$S/lib/libpython$V.a" frozen.o
+    "$ar" sD "$S/lib/libpython$V.a"
+    # Include/internal too: the code Cython generates uses a few of those headers.
+    cp "$P"/Include/*.h pyconfig.h "$S/include/python$V/"
+    cp -r "$P/Include/cpython" "$P/Include/internal" "$S/include/python$V/"
+  ) || { tail -n 40 "$B"/wasi/*.log; exit 1; }
+  cp "$P/LICENSE" "$S/share/licenses/python-wasi/LICENSE"
+  cp "$P/Modules/expat/COPYING" "$S/share/licenses/python-wasi/expat-COPYING"
 }
 
 stage_python_tools() {
@@ -976,7 +1044,7 @@ package() {
   SDL3_IMAGE_VERSION=$SDL3_IMAGE_VERSION SDL3_TTF_VERSION=$SDL3_TTF_VERSION SDL3_MIXER_VERSION=$SDL3_MIXER_VERSION \
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
-  ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION \
+  ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION PYTHON_WASI_VERSION=$PYTHON_WASI_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -1079,6 +1147,11 @@ headers = {
     "cython": dict(version=v["CYTHON_VERSION"], depends=["python"],
                    description="Cython: Python with C types, compiled to C (for Meson projects; runs with Termux's python)",
                    build=dict(includeDirs=[], libDirs=[], tools={"cython": "share/cython/cython.py"})),
+    # Installed by the web export for projects with Cython sources (WasiToolchain.PYTHON_PACKAGE).
+    "python-wasi": dict(version=v["PYTHON_WASI_VERSION"],
+                        description="Python for WebAssembly: the interpreter and standard library that web exports of Cython programs contain",
+                        build=dict(includeDirs=["include/python" + v["PYTHON_WASI_VERSION"].rsplit(".", 1)[0]],
+                                   linkLibraries=["python" + v["PYTHON_WASI_VERSION"].rsplit(".", 1)[0]])),
 }
 packages = []
 if only:
@@ -1160,6 +1233,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
 fi
 [ -z "$ONLY" ] && stage_headers
 if wanted meson || wanted cython; then stage_python_tools; fi
+if [ -z "${PACKAGE_ONLY:-}" ] && wanted python-wasi; then build_python_wasi; fi
 for abi in $ABIS; do
   [ -z "$ONLY" ] && finish_abi "$abi"
   wanted vulkan && stage_vulkan "$abi"

@@ -225,6 +225,16 @@ downloaded once after a consent dialog):
    It keeps windows in memory and draws the changes with ANSI sequences on the
    alternate screen; `getch()` polls stdin with its timeout and decodes xterm
    keys, SGR mouse reports and `CSI 8;rows;cols t` size reports.
+   Programs that include `<termios.h>`, `<sys/ioctl.h>` or `<signal.h>` get headers for what
+   wasi-libc leaves out (`resources/.../toolchain/wasm/terminal/`): the terminal size,
+   `sigaction()` and termios settings, of which only ECHO has an effect: a private mode
+   (`CSI ? 7012 l`) tells the page not to show typed lines that the program draws itself.
+   Projects with `.pyx` files or `#include <Python.h>` get Python (`webPython`): the bundled
+   `python-wasi` package (CPython and its standard library as one static library, see
+   `packages/README.md`), plus a `CodeGenerator` that runs Cython on the device to turn each
+   `.pyx` into C. The project's CMake or Meson files are not read: a `.pyx` gets Cython's
+   `--embed` (its own `main()`) when no C file has a `main()` and it is the only one or is
+   called `main.pyx`.
 2. The export screen builds with the built-in build system into
    `build/web/<type>/`, so web objects never replace Android ones. A failed
    build shows every error (`BuildFailureLog`, undefined symbols summed up) instead
@@ -239,7 +249,8 @@ downloaded once after a consent dialog):
    a key bar for phones, taps as mouse reports and size reports on resize; the
    size at start goes in `LINES`/`COLUMNS`). Its
    Content-Security-Policy allows only that script and style by SHA-256 plus
-   `'wasm-unsafe-eval'`, with no network access.
+   `'wasm-unsafe-eval'`, with no network access. Modules over 4 MB (Python) are embedded
+   gzip-compressed.
 4. Programs run on the page's thread. With JavaScript Promise Integration
    (Chromium 137+, Android WebView) `fd_read`, `fd_write` and `poll_oneoff` are
    `WebAssembly.Suspending` imports: input is typed in the terminal, output

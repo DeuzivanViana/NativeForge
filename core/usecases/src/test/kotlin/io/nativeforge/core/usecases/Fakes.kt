@@ -27,6 +27,7 @@ class FakePackages(
     private val outdated: List<String> = emptyList(),
     private val failing: Set<String> = emptySet(),
     private val sizes: Map<String, Long> = emptyMap(),
+    private val tools: Map<String, Map<String, File>> = emptyMap(),
 ) : ProjectPackages {
     val installed = installed.toMutableSet()
     val installCalls = mutableListOf<List<String>>()
@@ -58,7 +59,9 @@ class FakePackages(
 
     /** One dependency per installed package, so a test sees which packages the build got. */
     override fun nativeDependencies(names: List<String>) =
-        names.filter { it in installed }.map { NativeDependency(name = it, includeDirectories = listOf(File("/libs/$it/include"))) }
+        names.filter { it in installed }.map {
+            NativeDependency(name = it, includeDirectories = listOf(File("/libs/$it/include")), tools = tools[it].orEmpty())
+        }
 
     override fun downloadSize(name: String): Long? = sizes[name]
 

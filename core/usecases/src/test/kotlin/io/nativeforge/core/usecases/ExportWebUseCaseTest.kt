@@ -117,4 +117,29 @@ class ExportWebUseCaseTest {
         assertTrue(reason.missingLibrary, "undefined symbols point to a library without a web version")
         assertTrue(requests.isEmpty())
     }
+
+    @Test
+    fun `a cython project gets python for wasm and its modules compiled`() = runTest {
+        installCompiler()
+        installWasi()
+        host.python.apply { parentFile.mkdirs(); writeText("") }
+        val module = File(project.root, "src/main.pyx").apply { parentFile.mkdirs(); writeText("print('hi')") }
+        val packages = FakePackages(tools = mapOf("cython" to mapOf("cython" to File("/libs/cython/cython.py"))))
+        val builds = FakeBuilds(File(root, "hello.wasm"))
+        val events = useCase(packages, builds).export(project, settings, File(root, "exports")).toList()
+
+        assertEquals(WebExportEvent.Done(page), events.last())
+        assertEquals(listOf(listOf(WasiToolchain.PYTHON_PACKAGE, WasiToolchain.CYTHON_PACKAGE)), packages.installCalls)
+        val python = builds.requests.single().dependencies.single { it.name == WasiToolchain.WEB_PYTHON }
+        assertEquals(listOf("/libs/cython/cython.py", "--embed"), python.generators.single().inputArguments[module])
+    }
+
+    @Test
+    fun `projects without python do not install it`() = runTest {
+        installCompiler()
+        installWasi()
+        val packages = FakePackages()
+        useCase(packages).export(project, settings, File(root, "exports")).toList()
+        assertTrue(packages.installCalls.isEmpty())
+    }
 }

@@ -73,7 +73,7 @@
     <string name="export_other_permission">Other permission</string>
     <string name="export_permissions_hint">None are declared by default. Camera, microphone and location are asked from the user when the app opens.</string>
     <string name="web_console_only">Only console programs can be exported for the web. Graphical programs (SDL, raylib, OpenGL ES) would need Emscripten, which does not run on Android.</string>
-    <string name="web_missing_library">These functions come from a compiled library, and the libraries NativeForge installs are built for Android only. A web build can use the C and C++ standard libraries, header-only libraries (glm, nlohmann-json, stb...) and ncurses, which NativeForge provides for the web page\'s terminal.</string>
+    <string name="web_missing_library">These functions come from a compiled library, and the libraries NativeForge installs are built for Android only. A web build can use the C and C++ standard libraries, header-only libraries (glm, nlohmann-json, stb...), ncurses and Python for Cython, which NativeForge provides for the web page.</string>
     <string name="export_icon_failed">Could not use that image: %1$s</string>
     <string name="export_key_open_failed">Could not open the signing key</string>
     <string name="export_building_release">Building release…</string>
@@ -129,7 +129,7 @@
     <string name="signing_alias">Alias %1$s</string>
     <string name="signing_remember_on_device">Remember on this device</string>
     <string name="export_section_web">Web page (WebAssembly)</string>
-    <string name="export_web_description">Runs the program in any browser: a page with a terminal (index.html) and the .wasm module, in a zip. Every C/C++ file in the source folder is compiled with clang for WASI. Full-screen ncurses programs work: the page shows their screen and sends keys, taps and rotations. Open index.html from the zip, or put the folder on any static web host.</string>
+    <string name="export_web_description">Runs the program in any browser: a page with a terminal (index.html) and the .wasm module, in a zip. Every C/C++ file in the source folder is compiled with clang for WASI. Cython files (.pyx) are compiled too, and the page then carries Python inside. Full-screen ncurses programs work: the page shows their screen and sends keys, taps and rotations. Open index.html from the zip, or put the folder on any static web host.</string>
     <string name="export_web_ready">Web page ready</string>
     <string name="export_web_preview">Preview</string>
     <string name="export_web_save_zip">Save zip to…</string>

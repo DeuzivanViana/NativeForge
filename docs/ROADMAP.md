@@ -1,5 +1,16 @@
 # Roadmap
 
+## Unreleased
+
+* Fixed: the Cython examples (Cython with Meson, and Quanta) could not be exported to the web.
+  The web build compiled only the project's C files, so the first one had no program at all and
+  the second stopped at `Python.h`. Web builds now run Cython on every `.pyx` file and link
+  CPython 3.14 for WebAssembly with its standard library (new bundled package `python-wasi`,
+  3.7 MB): the page and the `.wasm` file run Python with nothing to install or download.
+* Web exports: programs can use `<termios.h>`, the terminal size (`TIOCGWINSZ`) and
+  `sigaction()`; `isatty()` is now true in the page, so programs show their colors and prompts,
+  and printed lines appear at once. Pages with modules over 4 MB are compressed.
+
 ## 0.16.1 — Meson and Cython, colored build output, more syntax colors, fixes
 
 * Fixed: the first file opened after the app starts had no syntax colors until the project was

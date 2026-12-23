@@ -7,9 +7,11 @@ import io.nativeforge.core.common.outcomeOf
 import io.nativeforge.core.project.runtime.LaunchSpec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -125,12 +127,16 @@ class WebExporter(private val limits: Limits = Limits()) {
             "base-uri 'none'",
             "form-action 'none'",
         ).joinToString("; ")
+        // A program with Python inside is over 10 MB, and base64 adds a third: such a page is
+        // compressed to about a third. Small modules stay as they are, for older browsers.
+        val compressed = module.size >= COMPRESSED_MODULE_BYTES
         val values = mapOf(
             "CSP" to csp,
             "TITLE" to escapeHtml(title.ifBlank { config.program }),
             "STYLE" to style,
             "CONFIG" to scriptJson(json.encodeToString(PageConfig.serializer(), config)),
-            "WASM" to base64(module),
+            "WASM_ENCODING" to if (compressed) "gzip" else "none",
+            "WASM" to base64(if (compressed) gzip(module) else module),
             "SCRIPT" to script,
         )
         // One pass over the template, so text inside a value is never taken for a placeholder.
@@ -153,8 +159,8 @@ class WebExporter(private val limits: Limits = Limits()) {
         |
         |The page's scripts are under the zlib license (NativeForge runtime exception). The
         |module statically links wasi-libc (MIT, BSD-2-Clause, Apache-2.0), for C++
-        |libc++ (Apache-2.0 WITH LLVM-exception) and, for curses programs, NativeForge's
-        |web curses (zlib).
+        |libc++ (Apache-2.0 WITH LLVM-exception), for curses programs NativeForge's web
+        |curses (zlib) and, for programs with Cython modules, CPython (PSF-2.0).
         |""".trimMargin()
 
     companion object {
@@ -164,8 +170,11 @@ class WebExporter(private val limits: Limits = Limits()) {
         private val ENVIRONMENT = listOf("TERM=xterm-256color", "HOME=/", "PWD=/", "LANG=en_US.UTF-8")
         private const val ZIP_TIME = 1_704_067_200_000L // 2024-01-01
 
+        /** Modules from this size on are gzip-compressed in the page. */
+        internal const val COMPRESSED_MODULE_BYTES = 4 shl 20
+
         private val json = Json { encodeDefaults = true }
-        private val PLACEHOLDER = Regex("""\{\{(CSP|TITLE|STYLE|CONFIG|WASM|SCRIPT)\}\}""")
+        private val PLACEHOLDER = Regex("""\{\{(CSP|TITLE|STYLE|CONFIG|WASM_ENCODING|WASM|SCRIPT)\}\}""")
 
         /** True for a binary WebAssembly module (`\0asm`, version 1). */
         fun isWasiModule(bytes: ByteArray): Boolean =
@@ -193,6 +202,9 @@ class WebExporter(private val limits: Limits = Limits()) {
             text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
         private fun base64(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
+
+        private fun gzip(bytes: ByteArray): ByteArray =
+            ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
 
         private fun sha256(text: String) =
             Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))

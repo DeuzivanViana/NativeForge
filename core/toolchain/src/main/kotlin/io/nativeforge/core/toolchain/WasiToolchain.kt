@@ -56,7 +56,10 @@ class WasiToolchain(
      *
      * ncurses is the exception: programs that use it (by package, or by including a curses
      * header in one of [sources]) get [webCurses], an implementation for the web page's
-     * terminal that is compiled with the program.
+     * terminal that is compiled with the program. In the same way, programs that include
+     * `<termios.h>`, `<sys/ioctl.h>` or `<signal.h>` get [webTerminal].
+     *
+     * Python is the other exception; it takes more than the project's packages: [webPython].
      */
     fun webDependencies(dependencies: List<NativeDependency>, sources: List<File> = emptyList()): List<NativeDependency> {
         val curses = dependencies.any { it.name in CURSES_PACKAGES } || usesCurses(sources)
@@ -64,8 +67,53 @@ class WasiToolchain(
             val dirs = dep.includeDirectories.filterNot { it.toPath().normalize().startsWith(layout.prefix.toPath().normalize()) }
             if (dirs.isEmpty()) null else NativeDependency(dep.name, includeDirectories = dirs)
         }
-        return if (curses) listOf(webCurses()) + headers else headers
+        return buildList {
+            if (curses) add(webCurses())
+            if (includes(sources, TERMINAL_INCLUDE)) add(webTerminal())
+            addAll(headers)
+        }
     }
+
+    /**
+     * Python for a web build: [runtime] (the [PYTHON_PACKAGE] package) holds the interpreter and
+     * its standard library as one static library, and Cython, run from [cython] (its `cython.py`)
+     * with the device's Python, turns each of the project's [modules] (`.pyx` files, below
+     * [sourceDirectory]) into C that is compiled with the program.
+     *
+     * The program is a Cython module (Cython writes its `main()`) unless one of the project's C or
+     * C++ [sources] has a `main()`: then it is a C program that starts Python itself.
+     */
+    fun webPython(runtime: NativeDependency, cython: File?, sourceDirectory: File, modules: List<File>, sources: List<File>): NativeDependency {
+        val generators = if (modules.isEmpty()) {
+            emptyList()
+        } else {
+            val script = requireNotNull(cython) { "The cython package is not installed" }
+            require(python.exists()) { "Cython needs python, which is not installed. Install the python package in Packages." }
+            val program = if (includes(sources, MAIN_FUNCTION)) null else modules.singleOrNull() ?: modules.firstOrNull { it.nameWithoutExtension == "main" }
+            listOf(
+                CodeGenerator(
+                    inputExtension = CYTHON_EXTENSION,
+                    program = python,
+                    arguments = listOf("-3", "--fast-fail", "-M", "-I", sourceDirectory.path, "{input}", "-o", "{output}"),
+                    output = "{name}.c",
+                    compileOutput = true,
+                    depFile = "{output}.dep",
+                    inputArguments = modules.associateWith { listOf(script.path) + if (it == program) listOf("--embed") else emptyList() },
+                ),
+            )
+        }
+        val libraries = runtime.linkLibraries.flatMap { name -> runtime.libraryDirectories.map { File(it, "lib$name.a") } }.filter { it.isFile }
+        return NativeDependency(
+            name = WEB_PYTHON,
+            includeDirectories = runtime.includeDirectories,
+            // By path: library folders would add an rpath, which wasm-ld does not know.
+            linkFlags = libraries.map { it.path } + "-Wl,-z,stack-size=$PYTHON_STACK_SIZE",
+            generators = generators,
+        )
+    }
+
+    /** True when a web build of the project needs [webPython]: it has Cython modules or includes `<Python.h>`. */
+    fun usesPython(modules: List<File>, sources: List<File>): Boolean = modules.isNotEmpty() || includes(sources, PYTHON_INCLUDE)
 
     /**
      * Linker flags of the project without the Android curses libraries (`-lncursesw`,
@@ -80,16 +128,7 @@ class WasiToolchain(
      */
     fun webCurses(): NativeDependency {
         val root = webCursesDirectory
-        CURSES_FILES.forEach { path ->
-            val bytes = requireNotNull(WasiToolchain::class.java.getResourceAsStream("$CURSES_RESOURCES/$path")) {
-                "Missing web curses file $path"
-            }.use { it.readBytes() }
-            val target = File(root, path)
-            if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
-                target.parentFile.mkdirs()
-                target.writeBytes(bytes)
-            }
-        }
+        unpack("curses", CURSES_FILES, root)
         return NativeDependency(
             name = WEB_CURSES,
             includeDirectories = listOf(File(root, "include")),
@@ -98,6 +137,29 @@ class WasiToolchain(
     }
 
     val webCursesDirectory: File get() = File(layout.filesDir, "wasm-libs/curses")
+
+    /**
+     * Headers for what wasi-libc leaves out and terminal programs use: `<termios.h>`, the
+     * terminal size in `<sys/ioctl.h>` and `sigaction()` in `<signal.h>`. Turning ECHO off
+     * tells the web page to stop showing what is typed.
+     */
+    fun webTerminal(): NativeDependency {
+        val root = File(layout.filesDir, "wasm-libs/terminal")
+        unpack("terminal", TERMINAL_FILES, root)
+        return NativeDependency(name = WEB_TERMINAL, includeDirectories = listOf(File(root, "include")))
+    }
+
+    /** Copies the app's [files] for web builds to [root], rewriting only those that changed. */
+    private fun unpack(library: String, files: List<String>, root: File) = files.forEach { path ->
+        val bytes = requireNotNull(WasiToolchain::class.java.getResourceAsStream("$RESOURCES/$library/$path")) {
+            "Missing web $library file $path"
+        }.use { it.readBytes() }
+        val target = File(root, path)
+        if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
+            target.parentFile.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
 
     private fun targetFlags() = listOf("--no-default-config", "--target=$TARGET", "--sysroot=${sysroot.path}")
 
@@ -145,19 +207,40 @@ class WasiToolchain(
         /** Name of the [webCurses] dependency. */
         const val WEB_CURSES = "curses (web)"
 
+        /** Name of the [webTerminal] dependency. */
+        const val WEB_TERMINAL = "terminal (web)"
+
+        /** Name of the [webPython] dependency. */
+        const val WEB_PYTHON = "python (web)"
+
+        /** Bundled package with CPython built for WASI, and the one with Cython. */
+        const val PYTHON_PACKAGE = "python-wasi"
+        const val CYTHON_PACKAGE = "cython"
+
+        const val CYTHON_EXTENSION = "pyx"
+
+        /** CPython stops recursion (RecursionError) at about 4 MB of stack: it needs more than that. */
+        const val PYTHON_STACK_SIZE = 8 * 1024 * 1024
+
         /** Packages that provide ncurses on Android (bundled, or from Termux). */
         val CURSES_PACKAGES = setOf("ncursesw", "ncurses", "ncurses-ui-libs", "pdcurses")
 
         private val CURSES_LIBRARY_FLAG = Regex("""-l(ncurses|ncursesw|curses|tinfo|tinfow|panel|panelw)""")
         private val CURSES_INCLUDE = Regex("""^\s*#\s*include\s*[<"](?:ncursesw?/)?(?:n?curses|panel)\.h[>"]""", RegexOption.MULTILINE)
-        private const val CURSES_RESOURCES = "/io/nativeforge/core/toolchain/wasm/curses"
+        private val TERMINAL_INCLUDE = Regex("""^\s*#\s*include\s*[<"](?:termios|sys/ioctl|signal)\.h[>"]""", RegexOption.MULTILINE)
+        private val PYTHON_INCLUDE = Regex("""^\s*#\s*include\s*[<"](?:python3\.\d+/)?Python\.h[>"]""", RegexOption.MULTILINE)
+        private val MAIN_FUNCTION = Regex("""^\s*(?:extern\s+"C"\s+)?(?:int|auto)\s+main\s*\(""", RegexOption.MULTILINE)
+        private const val RESOURCES = "/io/nativeforge/core/toolchain/wasm"
+        private val TERMINAL_FILES = listOf("include/termios.h", "include/sys/ioctl.h", "include/signal.h")
         private val CURSES_FILES = listOf("", "ncursesw/", "ncurses/").flatMap { dir ->
             listOf("curses.h", "ncurses.h", "panel.h", "menu.h", "form.h").map { "include/$dir$it" }
         } + listOf("src/nfcurses.c", "src/nfpanel.c")
 
         /** True when one of [sources] includes a curses header (`<ncurses.h>`, `<curses.h>`, `<ncursesw/ncurses.h>`...). */
-        fun usesCurses(sources: List<File>): Boolean = sources.any { file ->
-            file.isFile && file.length() < 4L shl 20 && CURSES_INCLUDE.containsMatchIn(file.readText())
+        fun usesCurses(sources: List<File>): Boolean = includes(sources, CURSES_INCLUDE)
+
+        private fun includes(sources: List<File>, pattern: Regex): Boolean = sources.any { file ->
+            file.isFile && file.length() < 4L shl 20 && pattern.containsMatchIn(file.readText())
         }
     }
 }

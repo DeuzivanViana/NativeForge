@@ -75,7 +75,8 @@ sealed interface WebExportFailure {
 /**
  * Exports a console program to the web: builds it for WebAssembly (`wasm32-wasip1`) with
  * every source in its source folder, in a build folder of its own, then packages it as a
- * page and a zip (see [WebExporter]).
+ * page and a zip (see [WebExporter]). Cython modules (`.pyx`) are compiled too, and the page
+ * then contains Python (see [WasiToolchain.webPython]).
  *
  * @param wasi the WASI toolchain, created when first needed.
  * @param packageWeb packages the module, normally [WebExporter.export].
@@ -104,7 +105,15 @@ class ExportWebUseCase(
      * The page and the zip are written in [outputDirectory].
      */
     fun export(project: Project, settings: ExportSettings, outputDirectory: File): Flow<WebExportEvent> = flow {
-        val missing = missingPackages()
+        val sources = withContext(dispatchers.io) {
+            runCatching { SourceFiles.collectSources(project.sourceDirectory) }.getOrDefault(emptyList())
+        }
+        val cythonModules = withContext(dispatchers.io) {
+            runCatching { SourceFiles.collectFiles(project.sourceDirectory) { it.extension == WasiToolchain.CYTHON_EXTENSION } }.getOrDefault(emptyList())
+        }
+        val usesPython = withContext(dispatchers.io) { wasi().usesPython(cythonModules, sources) }
+        if (usesPython) packages.updateBundled()
+        val missing = missingPackages() + if (usesPython) missingPythonPackages(cythonModules.isNotEmpty()) else emptyList()
         if (missing.isNotEmpty()) {
             emit(WebExportEvent.Downloading)
             var failure: NfError? = null
@@ -124,8 +133,10 @@ class ExportWebUseCase(
         val wasi = wasi()
         emit(WebExportEvent.Compiling)
         val dependencies = withContext(dispatchers.io) {
-            val sources = runCatching { SourceFiles.collectSources(project.sourceDirectory) }.getOrDefault(emptyList())
-            runCatching { wasi.webDependencies(packages.nativeDependencies(project.config.packages), sources) }
+            runCatching {
+                val libraries = wasi.webDependencies(packages.nativeDependencies(project.config.packages), sources)
+                if (usesPython) libraries + python(wasi, project, cythonModules, sources) else libraries
+            }
         }
         val request = BuildRequest(
             project = webProject(project, wasi),
@@ -170,6 +181,23 @@ class ExportWebUseCase(
             },
         )
     }
+
+    /**
+     * Python for WebAssembly, and Cython with the Python that runs it when there are `.pyx`
+     * files. Installed without asking, like the project's packages when it is built.
+     */
+    private fun missingPythonPackages(cython: Boolean): List<String> = buildList {
+        add(WasiToolchain.PYTHON_PACKAGE)
+        if (cython) add(WasiToolchain.CYTHON_PACKAGE)
+    }.filterNot(packages::isInstalled) + if (cython && !toolchain.python.exists()) listOf("python") else emptyList()
+
+    private fun python(wasi: WasiToolchain, project: Project, modules: List<File>, sources: List<File>) = wasi.webPython(
+        runtime = packages.nativeDependencies(listOf(WasiToolchain.PYTHON_PACKAGE)).first { it.name == WasiToolchain.PYTHON_PACKAGE },
+        cython = packages.nativeDependencies(listOf(WasiToolchain.CYTHON_PACKAGE)).firstNotNullOfOrNull { it.tools["cython"] },
+        sourceDirectory = project.sourceDirectory,
+        modules = modules,
+        sources = sources,
+    )
 
     /** The WASI sysroot and the wasm linker, when not installed. */
     private fun missingPackages(): List<String> {

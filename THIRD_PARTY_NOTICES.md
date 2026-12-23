@@ -52,6 +52,7 @@
 | [flecs](https://github.com/SanderMertens/flecs) 4.2.0 | Bundled Android library | MIT |
 | [stb](https://github.com/nothings/stb) and [miniaudio](https://miniaud.io/) 0.11.26 | Bundled header-only libraries | Public domain / MIT(-0) |
 | [Meson](https://mesonbuild.com/) 1.12.1 and [Cython](https://cython.org/) 3.3.2 (source trees from PyPI, run with Termux's Python) | Bundled build tools: Meson projects, Cython sources | Apache-2.0 |
+| [CPython](https://www.python.org/) 3.14.9 built for WebAssembly, with its bundled expat, libmpdec and HACL* | Bundled `python-wasi` package, linked into web exports of Cython programs | PSF-2.0, MIT, BSD-2-Clause |
 | EGL, OpenGL ES and KHR headers from the Android NDK r27c (Khronos Group) | Bundled `opengles` package | Khronos (MIT-style) / Apache-2.0 |
 | clangd, clang-format and clang-tidy ([LLVM](https://llvm.org/), from the Termux `clang` package, downloaded at run time) | Code intelligence and formatting | Apache-2.0 WITH LLVM-exception |
 | Packages downloaded at run time from the [Termux repository](https://github.com/termux/termux-packages) | Toolchain and libraries | Per package |

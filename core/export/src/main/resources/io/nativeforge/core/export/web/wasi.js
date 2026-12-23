@@ -8,6 +8,8 @@ var NFWasi = (function () {
   var FILETYPE = { CHAR: 2, DIR: 3, FILE: 4 };
   var O_CREAT = 1, O_DIRECTORY = 2, O_EXCL = 4, O_TRUNC = 8, FD_APPEND = 1;
   var ALL_RIGHTS = 0xFFFFFFFFFFFFFFFFn;
+  // A character device without the seek and tell rights is what isatty() takes for a terminal.
+  var TERMINAL_RIGHTS = ALL_RIGHTS & ~(1n << 2n) & ~(1n << 5n);
   var encoder = new TextEncoder();
   var decoder = new TextDecoder();
 
@@ -290,8 +292,9 @@ var NFWasi = (function () {
         var view = self.view();
         view.setUint8(out, entry.type === "stdio" ? FILETYPE.CHAR : entry.type === "dir" ? FILETYPE.DIR : FILETYPE.FILE);
         view.setUint16(out + 2, entry.append ? FD_APPEND : 0, true);
-        view.setBigUint64(out + 8, ALL_RIGHTS, true);
-        view.setBigUint64(out + 16, ALL_RIGHTS, true);
+        var rights = entry.type === "stdio" ? TERMINAL_RIGHTS : ALL_RIGHTS;
+        view.setBigUint64(out + 8, rights, true);
+        view.setBigUint64(out + 16, rights, true);
         return E.SUCCESS;
       },
       fd_fdstat_set_flags: function (fd, flags) {

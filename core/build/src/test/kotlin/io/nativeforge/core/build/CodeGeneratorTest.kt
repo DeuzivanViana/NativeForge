@@ -100,4 +100,62 @@ class CodeGeneratorTest {
         val error = assertFailsWith<IllegalArgumentException> { SingleSourceBuildSystem().plan(request(project)) }
         assertTrue("rename one of them" in error.message.orEmpty())
     }
+
+    private fun cython(vararg program: File) = NativeDependency(
+        name = "python (web)",
+        generators = listOf(
+            CodeGenerator(
+                inputExtension = "pyx",
+                program = File("/bin/python3"),
+                arguments = listOf("{input}", "-o", "{output}"),
+                output = "{name}.c",
+                compileOutput = true,
+                depFile = "{output}.dep",
+                inputArguments = program.associateWith { listOf("cython.py", "--embed") },
+            ),
+        ),
+    )
+
+    @Test
+    fun `generated C files are compiled and linked, also in a project without C files`() {
+        val project = project("src/app.pyx" to "print('hi')")
+        val input = File(project.root, "src/app.pyx")
+        val plan = SingleSourceBuildSystem().plan(BuildRequest(project, toolchain, dependencies = listOf(cython(input))))
+
+        assertEquals(listOf("Generating app.c from app.pyx", "Compiling generated/app.c", "Linking libmain.so"), plan.steps.map { it.description })
+        val generated = File(project.buildDirectory, "debug/generated/app.c").path
+        assertEquals(listOf("/bin/python3", "cython.py", "--embed", input.path, "-o", generated), plan.steps[0].process.command)
+        assertTrue("-w" in plan.steps[1].process.command, "warnings in generated code are not shown")
+        assertTrue(generated in plan.steps[1].process.command)
+        assertTrue(File(project.buildDirectory, "debug/obj/generated/app.c.o").path in plan.steps[2].process.command)
+    }
+
+    @Test
+    fun `a depfile with paths relative to the project keeps generated C up to date`() {
+        val project = project("src/main.c" to "#include \"app.h\"", "src/app.pyx" to "", "src/defs.pxd" to "")
+        val system = SingleSourceBuildSystem()
+        val request = BuildRequest(project, toolchain, dependencies = listOf(cython()))
+        val first = system.plan(request)
+        assertEquals(4, first.steps.size)
+
+        // Simulate Cython, which lists paths relative to its working folder and writes app.h too, and clang.
+        val past = System.currentTimeMillis() - 60_000
+        listOf("src/main.c", "src/app.pyx", "src/defs.pxd").forEach { File(project.root, it).setLastModified(past) }
+        val out = File(project.buildDirectory, "debug")
+        listOf("app.c", "app.h").forEach { File(out, "generated/$it").apply { writeText(""); setLastModified(past + 1000) } }
+        File(out, "generated/app.c.dep").writeText("build/debug/generated/app.c: \\\n  src/app.pyx \\\n  src/defs.pxd\n")
+        listOf("main.c" to "${out.path}/generated/app.h", "generated/app.c" to "").forEach { (name, header) ->
+            File(out, "obj/$name.o").apply { writeText(""); setLastModified(past + 2000) }
+            File(out, "obj/$name.d").writeText("x.o: $header\n")
+        }
+        first.artifact.file.apply { writeText("elf"); setLastModified(past + 3000) }
+        assertEquals(emptyList(), system.plan(request).steps.map { it.description })
+
+        // A changed .pxd regenerates app.c, and with it the header main.c includes.
+        File(project.root, "src/defs.pxd").setLastModified(past + 5000)
+        assertEquals(
+            listOf("Generating app.c from app.pyx", "Compiling main.c", "Compiling generated/app.c", "Linking libmain.so"),
+            system.plan(request).steps.map { it.description },
+        )
+    }
 }
