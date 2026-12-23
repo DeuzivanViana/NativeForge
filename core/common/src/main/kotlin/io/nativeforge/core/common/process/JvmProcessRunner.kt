@@ -77,14 +77,17 @@ class JvmProcessRunner(
          * Ends a process that is no longer wanted. SIGTERM first: make, ninja and cmake catch it
          * and stop the compilers they started, which a SIGKILL of the parent alone would leave
          * running (orphaned clang processes kept the CPU busy after "Stop"). Whatever still runs
-         * after [graceMillis] is killed. Returns at once; the wait happens on a daemon thread.
+         * after [graceMillis] is killed. Returns at once, or after [graceMillis] when a thread is
+         * stuck writing to the process's input.
          */
         fun stop(process: Process, graceMillis: Long = STOP_GRACE_MILLIS) {
             if (!process.isAlive) return
-            process.destroy()
+            // Before destroy(), which closes the process's input after the signal and so waits for a
+            // thread blocked in a write to it: only the kill below ends that write.
             BackgroundThreads.start("nf-process-stop") {
                 if (!process.waitFor(graceMillis, TimeUnit.MILLISECONDS)) process.destroyForcibly()
             }
+            process.destroy()
         }
     }
 }

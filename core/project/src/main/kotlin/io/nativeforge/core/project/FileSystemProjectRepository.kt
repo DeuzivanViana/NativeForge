@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
@@ -141,7 +142,7 @@ class FileSystemProjectRepository(
             return@withContext Outcome.Failure(NfError.NotFound("${ProjectConfig.FILE_NAME} of ${project.name} is missing"))
         }
         outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME}: ${it.message}", it) }) {
-            project.copy(config = ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText()))
+            project.copy(config = readConfig(file))
         }
     }
 
@@ -224,7 +225,7 @@ class FileSystemProjectRepository(
     /** Existing configuration of [directory] (with its folder name), or one detected from its files. */
     private fun configFor(directory: File): ProjectConfig {
         val existing = File(directory, ProjectConfig.FILE_NAME).takeIf { it.isFile }?.let { file ->
-            runCatching { ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText()) }.getOrNull()
+            runCatching { readConfig(file) }.getOrNull()
         }
         return existing?.copy(name = directory.name) ?: ProjectDetector.detect(directory, directory.name)
     }
@@ -257,16 +258,22 @@ class FileSystemProjectRepository(
 
     private fun readProject(dir: File, location: ProjectLocation = ProjectLocation.WORKSPACE): Outcome<Project> =
         outcomeOf(errorFactory = { NfError.Io("Invalid ${ProjectConfig.FILE_NAME} in ${dir.name}: ${it.message}", it) }) {
-            val config = ProjectJson.decodeFromString(
-                ProjectConfig.serializer(),
-                File(dir, ProjectConfig.FILE_NAME).readText(),
-            )
+            val config = readConfig(File(dir, ProjectConfig.FILE_NAME))
             if (location == ProjectLocation.EXTERNAL) {
                 Project(dir, config, ProjectLocation.EXTERNAL, buildRootFor(dir))
             } else {
                 Project(dir, config)
             }
         }
+
+    /**
+     * The file comes with cloned and imported projects, and every project's is read whenever the
+     * home screen opens: one too large to be a configuration is refused before it fills the memory.
+     */
+    private fun readConfig(file: File): ProjectConfig {
+        if (file.length() > MAX_CONFIG_BYTES) throw IOException("the file is too large (${file.length() / 1024} KB)")
+        return ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText())
+    }
 
     /**
      * Atomic, with a temporary file of its own per write: the export screen and the workspace
@@ -276,6 +283,10 @@ class FileSystemProjectRepository(
     private fun writeConfig(dir: File, config: ProjectConfig) {
         dir.mkdirs()
         SafeFiles.writeTextAtomically(File(dir, ProjectConfig.FILE_NAME), ProjectJson.encodeToString(ProjectConfig.serializer(), config))
+    }
+
+    private companion object {
+        const val MAX_CONFIG_BYTES = 1024L * 1024
     }
 }
 

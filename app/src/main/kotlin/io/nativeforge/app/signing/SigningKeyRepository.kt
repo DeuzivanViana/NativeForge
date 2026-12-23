@@ -1,5 +1,6 @@
 package io.nativeforge.app.signing
 
+import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.export.signing.CertificateGenerator
 import io.nativeforge.core.export.signing.DistinguishedName
 import io.nativeforge.core.export.signing.KeystoreException
@@ -128,8 +129,9 @@ class SigningKeyRepository(
     @Synchronized
     fun delete(id: String) {
         val entry = find(id) ?: return
-        file(entry).delete()
+        // The index first: if it cannot be written, the key is still listed and still there.
         writeIndex(_keystores.value.filterNot { it.id == id })
+        file(entry).delete()
     }
 
     fun fileName(entry: SavedKeystore): String =
@@ -162,7 +164,8 @@ class SigningKeyRepository(
         )
         checkIndexWritable() // Before the key file, which would otherwise stay with no entry.
         directory.mkdirs()
-        file(entry).writeBytes(bytes)
+        // Synced before the index names it: after a power cut the index must not list a key whose file is empty.
+        SafeFiles.writeBytesAtomically(file(entry), bytes)
         writeIndex(_keystores.value + entry)
         return entry
     }
@@ -214,7 +217,7 @@ class SigningKeyRepository(
         checkIndexWritable()
         directory.mkdirs()
         // Synced and renamed into place: a torn index would forget every saved key.
-        io.nativeforge.core.common.SafeFiles.writeTextAtomically(indexFile, json.encodeToString(entries))
+        SafeFiles.writeTextAtomically(indexFile, json.encodeToString(entries))
         _keystores.value = entries
     }
 

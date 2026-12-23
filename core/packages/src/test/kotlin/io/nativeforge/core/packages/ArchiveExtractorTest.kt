@@ -3,11 +3,6 @@ package io.nativeforge.core.packages
 import io.nativeforge.core.packages.install.ArchiveExtractor
 import io.nativeforge.core.packages.install.PrefixRelocator
 import io.nativeforge.core.packages.model.ArchiveFormat
-import org.apache.commons.compress.archivers.ar.ArArchiveEntry
-import org.apache.commons.compress.archivers.ar.ArArchiveOutputStream
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
-import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -16,6 +11,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import org.apache.commons.compress.archivers.ar.ArArchiveEntry
+import org.apache.commons.compress.archivers.ar.ArArchiveOutputStream
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 
 class ArchiveExtractorTest {
 
@@ -100,5 +100,61 @@ class ArchiveExtractorTest {
         ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, destination)
         assertEquals("original", outside.readText())
         assertEquals("overwritten", File(destination, "lib/evil").readText())
+    }
+
+    /** The mode bits of a program: rwxr-xr-x. */
+    private val program = 0b111_101_101
+
+    @Test
+    fun `a program that is running can be replaced`() {
+        // `pkg upgrade` in the terminal replaces bash and its libraries while bash runs them.
+        val destination = File(temp, "running").apply { mkdirs() }
+        val tool = File(destination, "sh")
+        // A shell under its own name: where coreutils is one program with many names, a renamed
+        // copy of `sleep` exits at once.
+        File("/bin/sh").copyTo(tool)
+        tool.setExecutable(true)
+        val running = ProcessBuilder(tool.path, "-c", "read line").start() // waits for input that never comes
+        try {
+            assertTrue(running.isAlive)
+            val archive = File(temp, "tool.tar.xz").apply { writeBytes(tarXz { file("sh", "new version", program) }) }
+            ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, destination)
+            assertEquals("new version", tool.readText())
+            assertTrue(tool.canExecute())
+            assertTrue(running.isAlive)
+            assertEquals(listOf("sh"), destination.list()!!.toList(), "no temporary file is left")
+        } finally {
+            running.destroyForcibly()
+        }
+    }
+
+    @Test
+    fun `a file whose extraction fails keeps its old version`() {
+        val destination = File(temp, "torn").apply { mkdirs() }
+        val library = File(destination, "lib.so").apply { writeText("old version") }
+        val random = java.util.Random(1)
+        val noise = String(CharArray(400_000) { ' ' + random.nextInt(90) }) // does not compress away
+        val whole = tarXz { file("lib.so", noise) }
+        val archive = File(temp, "cut.tar.xz").apply { writeBytes(whole.copyOf(whole.size / 2)) }
+        assertFailsWith<IOException> { ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, destination) }
+        assertEquals("old version", library.readText())
+        assertEquals(listOf("lib.so"), destination.list()!!.toList(), "no temporary file is left")
+    }
+
+    @Test
+    fun `a hard link to a program is a program too`() {
+        val archive = File(temp, "links.tar.xz").apply {
+            writeBytes(
+                tarXz {
+                    file("bin/perl", "#!/bin/sh\n", program)
+                    putArchiveEntry(TarArchiveEntry("bin/perl5", TarArchiveEntry.LF_LINK).apply { linkName = "bin/perl" })
+                    closeArchiveEntry()
+                },
+            )
+        }
+        val destination = File(temp, "links")
+        ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, destination)
+        assertEquals("#!/bin/sh\n", File(destination, "bin/perl5").readText())
+        assertTrue(File(destination, "bin/perl5").canExecute())
     }
 }

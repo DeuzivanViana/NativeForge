@@ -53,6 +53,17 @@ class ExternalProjectsTest {
     }
 
     @Test
+    fun `a huge configuration file is refused instead of filling the memory`() = runBlocking<Unit> {
+        // Valid JSON, and a few KB inside a compressed repository.
+        val padded = """{"name":"bomb",${" ".repeat(2 * 1024 * 1024)}"buildSystem":"make"}"""
+        val project = repository.openFolder(folderWithMakefile("padded")).getOrNull()!!
+        File(project.root, ProjectConfig.FILE_NAME).writeText(padded)
+        assertIs<Outcome.Failure>(repository.reload(project))
+        assertIs<Outcome.Failure>(repository.open(project.key))
+        assertEquals(emptyList(), repository.listProjects())
+    }
+
+    @Test
     fun `external projects build into private storage`() = runBlocking<Unit> {
         val project = repository.openFolder(folderWithMakefile("game")).getOrNull()!!
         val build = project.buildDirectory(BuildType.DEBUG).canonicalPath

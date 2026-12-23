@@ -14,6 +14,7 @@ import io.nativeforge.core.lsp.TextEdit
 import io.nativeforge.core.lsp.WorkspaceEdit
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.process.BackgroundThreads
+import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.toolchain.BuildParallelism
 import java.io.File
@@ -165,14 +166,24 @@ class ClangdSession private constructor(
         return client.formatting(DocumentUri.of(file), tabSize)
     }
 
+    /**
+     * Asks clangd to exit and makes sure it does; returns after a few seconds at most. The goodbye
+     * is sent from a thread of its own: a clangd that hangs no longer reads its input, and writing
+     * to a full pipe (or waiting for the editor's thread stuck in such a write) never ends while
+     * the process lives. One that ignores SIGTERM is killed, or it would keep hundreds of MB.
+     */
     fun stop() {
-        runCatching { client.shutdown() }
-        if (!runCatching { process.waitFor(1, TimeUnit.SECONDS) }.getOrDefault(false)) process.destroy()
+        val goodbye = BackgroundThreads.start("clangd-goodbye") { client.shutdown() }
+        runCatching { goodbye.join(GOODBYE_MILLIS) }
+        if (!runCatching { process.waitFor(1, TimeUnit.SECONDS) }.getOrDefault(false)) JvmProcessRunner.stop(process)
     }
 
     companion object {
         /** File extensions clangd understands. */
         val SUPPORTED_EXTENSIONS = setOf("c", "h", "cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "inl", "ipp", "m", "mm")
+
+        /** Longer than [LspClient.shutdown] waits for clangd's answer. */
+        private const val GOODBYE_MILLIS = 2_000L
 
         fun supports(file: File): Boolean = file.extension.lowercase() in SUPPORTED_EXTENSIONS
 

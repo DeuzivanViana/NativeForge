@@ -12,22 +12,30 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 
 /**
  * Extracts package archives. Every entry path is passed through a mapper (to strip
  * prefixes such as `data/data/com.termux/files/usr/`) and checked so that no
  * entry escapes the destination directory.
+ *
+ * A file is written beside its target and renamed over it. An upgrade replaces programs and
+ * libraries that are running (bash, libc++, clangd): writing into those files fails with "Text
+ * file busy" or crashes whoever has them mapped, while after a rename they keep the old file.
+ * An install cut short leaves the old or the new version of each file, never half of one.
  */
-class ArchiveExtractor {
+open class ArchiveExtractor {
 
     /**
      * @param pathMapper maps an archive path to a path relative to [destination],
      *   or returns null to skip the entry.
      * @return installed paths relative to [destination].
      */
-    fun extract(
+    open fun extract(
         archive: File,
         format: ArchiveFormat,
         destination: File,
@@ -94,19 +102,15 @@ class ArchiveExtractor {
                         if (!linked.canonicalPath.startsWith(root.path + File.separator)) {
                             throw IOException("Archive hard link points outside the destination: ${entry.linkName}")
                         }
-                        removeLink(target)
-                        linked.copyTo(target, overwrite = true)
+                        target.parentFile?.mkdirs()
+                        replace(target, executable = linked.canExecute()) { out -> linked.inputStream().use { it.copyTo(out) } }
                         installed += relative
                     }
                 }
                 else -> {
                     target.parentFile?.mkdirs()
-                    // A previous entry may have planted a link with this name; writing
-                    // through it would land outside the destination.
-                    removeLink(target)
-                    target.outputStream().use { archive.copyTo(it) }
                     val mode = (entry as? TarArchiveEntry)?.mode ?: 0
-                    if (mode and EXECUTE_BITS != 0) target.setExecutable(true, false)
+                    replace(target, executable = mode and EXECUTE_BITS != 0) { archive.copyTo(it) }
                     installed += relative
                 }
             }
@@ -114,8 +118,20 @@ class ArchiveExtractor {
         return installed
     }
 
-    private fun removeLink(target: File) {
-        if (Files.isSymbolicLink(target.toPath())) Files.delete(target.toPath())
+    /**
+     * Writes a new file and renames it to [target]. A link with that name (a previous entry may
+     * have planted one) is replaced, not followed: writing through it would land outside the
+     * destination.
+     */
+    private fun replace(target: File, executable: Boolean, write: (OutputStream) -> Unit) {
+        val temp = File(target.parentFile, ".nf-${System.nanoTime().toString(36)}.install").toPath()
+        try {
+            Files.newOutputStream(temp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use(write)
+            if (executable) temp.toFile().setExecutable(true, false)
+            Files.move(temp, target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temp)
+        }
     }
 
     private fun normalize(path: String): String = path.removePrefix("./").trimStart('/')

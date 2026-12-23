@@ -318,12 +318,15 @@ class PackageManager(
     suspend fun uninstall(name: String): Outcome<Unit> = withContext(dispatchers.io) {
         mutex.withLock {
             val pkg = database.get(name) ?: return@withLock Outcome.Failure(NfError.NotFound("$name is not installed"))
-            val root = File(pkg.root)
-            pkg.files.sortedByDescending { it.length }.forEach { File(root, it).delete() }
-            if (pkg.info.target == InstallTarget.ISOLATED) SafeFiles.deleteTree(root) // packages hold links: never follow them out
-            database.remove(name)
-            _installed.value = database.all()
-            Outcome.Success(Unit)
+            outcomeOf(errorFactory = { NfError.Io("Could not uninstall $name: ${it.message}", it) }) {
+                val root = File(pkg.root)
+                // First the record, then the files: an app killed (or a disk full) in between leaves
+                // some unused files, not a package that looks installed and is not there.
+                database.remove(name)
+                pkg.files.sortedByDescending { it.length }.forEach { File(root, it).delete() }
+                if (pkg.info.target == InstallTarget.ISOLATED) SafeFiles.deleteTree(root) // packages hold links: never follow them out
+                _installed.value = database.all()
+            }
         }
     }
 
@@ -387,8 +390,13 @@ class PackageManager(
     private fun extract(pkg: PackageInfo, archive: File) {
         val root = installRoot(pkg)
         val isolated = pkg.target == InstallTarget.ISOLATED
-        // A reinstall of an isolated package starts from an empty directory.
-        if (isolated && database.get(pkg.name) != null) SafeFiles.deleteTree(root)
+        // An isolated package starts from an empty directory (a killed install may have left
+        // files). While a reinstall runs, or when it fails, the package is not installed: left in
+        // the list, it would look installed (and up to date) without its headers.
+        if (isolated) {
+            if (database.get(pkg.name) != null) database.remove(pkg.name)
+            SafeFiles.deleteTree(root)
+        }
         val strip = pkg.stripPrefix.trim('/').let { if (it.isEmpty()) "" else "$it/" }
         val files = try {
             extractor.extract(archive, pkg.format, root) { path ->
@@ -399,12 +407,7 @@ class PackageManager(
                 }
             }
         } catch (e: Exception) {
-            // The folder of an isolated package is gone or half there: it is not installed any
-            // more. Left in the list, it looked installed (and up to date) without its headers.
-            if (isolated) {
-                SafeFiles.deleteTree(root)
-                if (database.get(pkg.name) != null) database.remove(pkg.name)
-            }
+            if (isolated) SafeFiles.deleteTree(root)
             throw e
         }
         if (pkg.target == InstallTarget.PREFIX) {
@@ -417,30 +420,34 @@ class PackageManager(
 
     private fun installRoot(pkg: PackageInfo): File = when (pkg.target) {
         InstallTarget.PREFIX -> layout.prefix
-        InstallTarget.ISOLATED -> File(layout.androidLibrariesDir, pkg.name)
+        InstallTarget.ISOLATED -> {
+            require(PackageInfo.isValidName(pkg.name)) { "'${pkg.name}' is not a package name" }
+            File(layout.androidLibrariesDir, pkg.name)
+        }
     }
 
     private fun InstalledPackage.toNativeDependency(): NativeDependency {
         val root = File(this.root)
         val build = info.build
+        // Paths come from the package's index: only what lies inside its own folder counts. A
+        // runtime library goes into exported apps, and a generator is a program run on the phone.
+        fun inside(paths: List<String>) = paths.mapNotNull { SafeFiles.resolveInside(root, it) }
         return NativeDependency(
             name = info.name,
-            includeDirectories = if (info.target == InstallTarget.ISOLATED) build.includeDirs.map { File(root, it) } else emptyList(),
-            libraryDirectories = if (info.target == InstallTarget.ISOLATED) build.libDirs.map { File(root, it) } else emptyList(),
+            includeDirectories = if (info.target == InstallTarget.ISOLATED) inside(build.includeDirs) else emptyList(),
+            libraryDirectories = if (info.target == InstallTarget.ISOLATED) inside(build.libDirs) else emptyList(),
             linkLibraries = build.linkLibraries,
             compileFlags = build.compileFlags,
             linkFlags = build.linkFlags,
             cmakePrefixes = if (info.target == InstallTarget.ISOLATED) listOf(root) else emptyList(),
-            runtimeLibraries = build.runtimeLibraries.map { File(root, it) },
+            runtimeLibraries = inside(build.runtimeLibraries),
             generators = if (info.target == InstallTarget.ISOLATED) {
-                // A generator is a program run on the phone: only one inside the package's own folder.
                 build.generators.mapNotNull { gen ->
                     SafeFiles.resolveInside(root, gen.program)?.let { CodeGenerator(gen.inputExtension, it, gen.arguments, gen.output) }
                 }
             } else {
                 emptyList()
             },
-            // Like generators: only files inside the package's own folder.
             tools = if (info.target == InstallTarget.ISOLATED) {
                 build.tools.mapNotNull { (name, path) -> SafeFiles.resolveInside(root, path)?.let { name to it } }.toMap()
             } else {

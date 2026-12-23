@@ -1,5 +1,9 @@
 package io.nativeforge.core.remote
 
+import io.nativeforge.core.remote.http.HttpResponse
+import io.nativeforge.core.remote.http.HttpServer
+import io.nativeforge.core.remote.http.HttpServerOptions
+import io.nativeforge.core.remote.http.Respond
 import io.nativeforge.core.remote.security.AccessControl
 import io.nativeforge.core.remote.security.TlsIdentity
 import java.io.BufferedInputStream
@@ -89,6 +93,47 @@ class RemoteHardeningTest {
         val auth = mapOf("Cookie" to cookie, "Origin" to origin)
         assertEquals(201, status("POST", "/api/projects", auth, """{"name":"big","template":"console","language":"C"}""".toByteArray()))
         assertEquals(200, status("PUT", "/api/file?project=big&path=src/big.c", auth, big))
+    }
+
+    @Test
+    fun `the TLS handshake must finish within the deadline, however it trickles in`() {
+        val socket = identity.serverSocket(0, InetAddress.getLoopbackAddress())
+        val http = HttpServer(socket, { Respond(HttpResponse.text(200, "ok")) }, SilentLogger, HttpServerOptions(requestTimeoutMillis = 1_000))
+        http.start()
+        try {
+            java.net.Socket(InetAddress.getLoopbackAddress(), socket.localPort).use { slow ->
+                // A ClientHello of 512 bytes, one byte every 100 ms: each read is well within the socket's timeout.
+                val hello = byteArrayOf(0x16, 3, 1, 2, 0, 1, 0, 1, 0xFC.toByte(), 3, 3) + ByteArray(501)
+                val start = System.nanoTime()
+                val sent = hello.takeWhile { byte ->
+                    Thread.sleep(100)
+                    runCatching { slow.getOutputStream().write(byte.toInt()) }.isSuccess && (System.nanoTime() - start) / 1_000_000 < 8_000
+                }
+                assertTrue(sent.size in 5..60, "the connection stayed open for ${sent.size} bytes")
+            }
+        } finally {
+            http.stop()
+        }
+    }
+
+    @Test
+    fun `stopping does not wait for a browser that stopped reading`() {
+        val cookie = pairedCookie()
+        connect().use { socket ->
+            val key = Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+            socket.outputStream.write(
+                ("GET /ws HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\nCookie: $cookie\r\nUpgrade: websocket\r\n" +
+                    "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: $key\r\n\r\n").toByteArray(),
+            )
+            assertTrue(readLine(BufferedInputStream(socket.inputStream)).contains("101"))
+            // Theme messages stand for the build log lines a sleeping laptop no longer reads.
+            val sending = java.util.concurrent.atomic.AtomicLong()
+            kotlin.concurrent.thread(isDaemon = true) { while (sending.incrementAndGet() < 200_000) server.themeChanged() }
+            var before = -1L
+            while (sending.get() != before) { before = sending.get(); Thread.sleep(500) }
+            assertTrue(before < 200_000, "the sender never blocked")
+            java.util.concurrent.CompletableFuture.runAsync { server.stop() }.get(10, java.util.concurrent.TimeUnit.SECONDS)
+        }
     }
 
     @Test

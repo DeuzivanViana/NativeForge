@@ -5,10 +5,13 @@ import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** Receives the messages of one [WebSocket]. Called on the connection's thread. */
 interface WebSocketListener {
@@ -21,16 +24,21 @@ interface WebSocketListener {
 /**
  * Server side of an RFC 6455 WebSocket, without extensions. Client frames must be masked,
  * control frames are answered in place (ping/pong/close) and fragmented messages are joined
- * up to [maxMessageBytes]. Sending is thread safe.
+ * up to [maxMessageBytes]. Sending is thread safe; it fails, and the connection ends, when the
+ * browser stops reading (see [HttpServerOptions.writeTimeoutMillis]).
  */
 class WebSocket internal constructor(
-    private val socket: Socket,
+    private val connection: GuardedConnection,
     private val input: InputStream,
     private val output: OutputStream,
     private val maxMessageBytes: Int,
 ) {
     @Volatile var isOpen: Boolean = true
         private set
+    private val closing = AtomicBoolean()
+
+    /** Held while a frame is written: frames of different threads must not mix. */
+    private val sending = ReentrantLock()
 
     /** Free slot for whoever handles the socket (for example a session id). */
     @Volatile var attachment: Any? = null
@@ -39,33 +47,68 @@ class WebSocket internal constructor(
 
     fun sendBinary(data: ByteArray, offset: Int = 0, length: Int = data.size) = send(OP_BINARY, data, offset, length)
 
+    /**
+     * Says goodbye and closes the connection. Does not wait for a peer that stopped reading: the
+     * close frame is skipped when another thread is stuck sending to it.
+     */
     fun close(code: Int = 1000, reason: String = "") {
-        if (!isOpen) return
+        if (!isOpen || !closing.compareAndSet(false, true)) return
+        connection.closing()
         val reasonBytes = reason.toByteArray(StandardCharsets.UTF_8).take(120).toByteArray()
         val payload = byteArrayOf((code shr 8).toByte(), code.toByte()) + reasonBytes
-        runCatching { send(OP_CLOSE, payload) }
-        isOpen = false
-        runCatching { socket.close() }
+        val free = try {
+            sending.tryLock(GuardedConnection.CLOSING_MILLIS.toLong(), TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!free) {
+            isOpen = false
+            connection.abort()
+            return
+        }
+        try {
+            runCatching { write(OP_CLOSE, payload, 0, payload.size) }
+            isOpen = false
+            connection.close()
+        } finally {
+            sending.unlock()
+        }
     }
 
-    /** Sends a ping; the browser answers with a pong, which keeps idle connections alive. */
-    fun ping() = send(OP_PING, ByteArray(0))
-
-    private fun send(opcode: Int, data: ByteArray, offset: Int = 0, length: Int = data.size) {
+    /**
+     * Sends a ping; the browser answers with a pong, which keeps idle connections alive. Skipped
+     * while another thread is sending: the connection is not idle then, and whoever pings every
+     * browser must not wait for a slow one.
+     */
+    fun ping() {
         if (!isOpen) throw IOException("WebSocket is closed")
-        synchronized(output) {
-            output.write(writeFrameHeader(opcode, length))
-            output.write(data, offset, length)
-            output.flush()
+        if (!sending.tryLock()) return
+        try {
+            write(OP_PING, ByteArray(0), 0, 0)
+        } finally {
+            sending.unlock()
         }
+    }
+
+    private fun send(opcode: Int, data: ByteArray, offset: Int = 0, length: Int = data.size) = sending.withLock {
+        if (!isOpen || closing.get()) throw IOException("WebSocket is closed")
+        write(opcode, data, offset, length)
+    }
+
+    /** Writes one frame; the caller holds [sending]. */
+    private fun write(opcode: Int, data: ByteArray, offset: Int, length: Int) {
+        output.write(writeFrameHeader(opcode, length))
+        output.write(data, offset, length)
+        output.flush()
     }
 
     /** Reads messages until the connection closes; blocks the calling thread. */
     internal fun run(listener: WebSocketListener) {
-        listener.onOpen(this)
         val message = ByteArrayOutputStream()
         var messageOpcode = -1
         try {
+            listener.onOpen(this)
             while (isOpen) {
                 val frame = readFrame()
                 when (frame.opcode) {
@@ -101,7 +144,7 @@ class WebSocket internal constructor(
             if (isOpen) runCatching { close(1011, "Internal error") }
         } finally {
             isOpen = false
-            runCatching { socket.close() }
+            connection.close()
             runCatching { listener.onClose(this) }
         }
     }

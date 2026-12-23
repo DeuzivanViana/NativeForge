@@ -37,6 +37,16 @@ class SigningKeyRepositoryTest {
     }
 
     @Test
+    fun `a key whose removal cannot be saved is not deleted`() {
+        val repo = SigningKeyRepository(dir, vault = null)
+        val key = repo.create("Game", "upload", "hunter22".toCharArray(), DistinguishedName("Ana"), 30, rememberPassword = false)
+        // Stands for a full disk: the index cannot be replaced.
+        java.io.File(dir, "keystores.json").run { delete(); java.io.File(this, "blocked").mkdirs() }
+        assertFailsWith<java.io.IOException> { repo.delete(key.id) }
+        assertEquals(key.fingerprint, repo.load(key.id, KeystorePasswords("hunter22".toCharArray())).sha256Fingerprint)
+    }
+
+    @Test
     fun `a damaged index is kept aside instead of being overwritten`() {
         java.io.File(dir, "keystores.json").writeText("{ not json")
         val repo = SigningKeyRepository(dir, vault = null)

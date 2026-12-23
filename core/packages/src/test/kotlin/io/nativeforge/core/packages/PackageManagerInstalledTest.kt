@@ -1,5 +1,7 @@
 package io.nativeforge.core.packages
 
+import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.packages.install.ArchiveExtractor
 import io.nativeforge.core.packages.install.Checksums
 import io.nativeforge.core.packages.install.InstalledPackageDatabase
 import io.nativeforge.core.packages.model.ArchiveFormat
@@ -12,8 +14,6 @@ import io.nativeforge.core.packages.net.HttpClient
 import io.nativeforge.core.packages.source.PackageSource
 import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.ToolchainLayout
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -24,6 +24,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 
 /**
  * [PackageManager.installed] is what the editor follows to notice that a project's libraries
@@ -85,7 +87,9 @@ class PackageManagerInstalledTest {
             library(
                 "gen", sha256(archives.getValue("https://example.invalid/gen.zip")),
                 build = BuildMetadata(
-                    includeDirs = listOf("include/slint"),
+                    includeDirs = listOf("include/slint", "../../projects"),
+                    // Bundled into exported apps: never a file from outside the package.
+                    runtimeLibraries = listOf("lib/libgen.so", "../../signing/export.p12"),
                     generators = listOf(
                         GeneratorMetadata(inputExtension = "slint", program = "bin/slint-compiler"),
                         // A program outside the package's folder is never run.
@@ -98,12 +102,23 @@ class PackageManagerInstalledTest {
         )
     }
 
+    /** Runs instead of the next extraction, to look at the disk (or fail) in the middle of an install. */
+    private var duringExtraction: (() -> Unit)? = null
+
+    private val extractor = object : ArchiveExtractor() {
+        override fun extract(archive: File, format: ArchiveFormat, destination: File, pathMapper: (String) -> String?): List<String> {
+            duringExtraction?.invoke()
+            return super.extract(archive, format, destination, pathMapper)
+        }
+    }
+
     private val manager = PackageManager(
         sources = listOf(source),
         http = http,
         layout = ToolchainLayout(root).also { it.androidLibrariesDir.mkdirs() },
         database = InstalledPackageDatabase(File(root, "installed.json")),
         abi = Abi.ARM64_V8A,
+        extractor = extractor,
     )
 
     @Test
@@ -257,4 +272,37 @@ class PackageManagerInstalledTest {
         assertEquals(emptyList(), updater.updateOutdated("bundled"), "once updated, it is up to date")
     }
 
+    @Test
+    fun `include folders and runtime libraries of a package are inside its own folder`() = runBlocking {
+        manager.refreshSource("bundled")
+        assertIs<InstallEvent.Completed>(manager.install(listOf("gen")).toList().last())
+
+        val dependency = manager.nativeDependencies(listOf("gen")).single()
+        val own = File(root, "android-libs/gen").canonicalFile
+        assertEquals(listOf(File(own, "include/slint")), dependency.includeDirectories.map { it.canonicalFile })
+        assertEquals(listOf(File(own, "lib/libgen.so")), dependency.runtimeLibraries.map { it.canonicalFile })
+    }
+
+    @Test
+    fun `a library being reinstalled is not recorded as installed meanwhile`() = runBlocking {
+        manager.refreshSource("bundled")
+        manager.install(listOf("liba")).toList()
+        // What an app killed at this point finds when it starts again.
+        var recorded: Set<String>? = null
+        duringExtraction = { recorded = InstalledPackageDatabase(File(root, "installed.json")).names() }
+        assertIs<InstallEvent.Completed>(manager.update(listOf("liba")).toList().last())
+        assertEquals(emptySet(), recorded)
+        assertEquals(listOf("liba"), manager.installed.value.map { it.info.name })
+    }
+
+    @Test
+    fun `an uninstall that cannot be recorded removes nothing`() = runBlocking {
+        manager.refreshSource("bundled")
+        manager.install(listOf("liba")).toList()
+        // Stands for a full disk: the list of packages cannot be changed.
+        File(root, "installed.json.lock").run { delete(); mkdirs() }
+
+        assertIs<Outcome.Failure>(manager.uninstall("liba"))
+        assertTrue(File(root, "android-libs/liba/include/a.h").isFile)
+    }
 }

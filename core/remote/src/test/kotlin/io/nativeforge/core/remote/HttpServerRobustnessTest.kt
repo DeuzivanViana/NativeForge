@@ -16,7 +16,12 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.Base64
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,11 +49,12 @@ class HttpServerRobustnessTest {
         listener: WebSocketListener = object : WebSocketListener {},
         acceptLocal: (InetAddress) -> Boolean = { true },
         options: HttpServerOptions = HttpServerOptions(),
+        socket: ServerSocket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()),
+        answer: () -> HttpResponse = { HttpResponse.text(200, "ok") },
     ): Int {
-        val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         val server = HttpServer(
             serverSocket = socket,
-            handler = { request -> if (request.isWebSocketUpgrade) Upgrade(listener) else Respond(HttpResponse.text(200, "ok")) },
+            handler = { request -> if (request.isWebSocketUpgrade) Upgrade(listener) else Respond(answer()) },
             logger = SilentLogger,
             options = options,
             acceptLocal = acceptLocal,
@@ -117,6 +123,96 @@ class HttpServerRobustnessTest {
         assertTrue("ok" in get(port))
         Thread.sleep(100)
         assertTrue(uncaught.isEmpty(), uncaught.toString())
+    }
+
+    /** A listener that hands over its socket, to send from the test's threads. */
+    private class Capture : WebSocketListener {
+        val opened = LinkedBlockingQueue<WebSocket>()
+        val closed = CountDownLatch(1)
+        override fun onOpen(socket: WebSocket) { opened += socket }
+        override fun onClose(socket: WebSocket) = closed.countDown()
+    }
+
+    /** Sends to [socket] on another thread until sending fails; the result completes then. */
+    private fun flood(socket: WebSocket): CompletableFuture<Unit> = CompletableFuture<Unit>().also { done ->
+        thread(isDaemon = true) {
+            val block = ByteArray(1024 * 1024)
+            while (runCatching { socket.sendBinary(block) }.isSuccess) Unit
+            done.complete(Unit)
+        }
+    }
+
+    @Test
+    fun `a browser that stops reading is dropped instead of blocking the sender forever`() {
+        val capture = Capture()
+        val port = start(capture, options = HttpServerOptions(writeTimeoutMillis = 500))
+        upgrade(port) {
+            val sending = flood(capture.opened.poll(5, TimeUnit.SECONDS)!!)
+            sending.get(10, TimeUnit.SECONDS)
+            assertTrue(capture.closed.await(5, TimeUnit.SECONDS), "the connection was not released")
+        }
+    }
+
+    @Test
+    fun `closing a socket does not wait for a sender blocked on it`() {
+        val capture = Capture()
+        val port = start(capture, options = HttpServerOptions(writeTimeoutMillis = 600_000))
+        upgrade(port) {
+            val socket = capture.opened.poll(5, TimeUnit.SECONDS)!!
+            val sending = flood(socket)
+            Thread.sleep(500)
+            CompletableFuture.runAsync { socket.ping(); socket.close() }.get(10, TimeUnit.SECONDS)
+            sending.get(10, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test
+    fun `a response nobody reads gives its connection back`() {
+        val port = start(
+            options = HttpServerOptions(maxConnections = 1, writeTimeoutMillis = 500),
+            answer = { HttpResponse(200, "application/octet-stream", ByteArray(32 * 1024 * 1024)) },
+        )
+        Socket(InetAddress.getLoopbackAddress(), port).use { s ->
+            s.getOutputStream().write("GET / HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+            val server = servers.last()
+            val deadline = System.currentTimeMillis() + 10_000
+            Thread.sleep(200)
+            while (server.trackedPeers != 0 && System.currentTimeMillis() < deadline) Thread.sleep(20)
+            assertEquals(0, server.trackedPeers)
+        }
+    }
+
+    @Test
+    fun `a socket whose opening fails is still closed for its listener`() {
+        val closed = CountDownLatch(1)
+        val port = start(
+            object : WebSocketListener {
+                override fun onOpen(socket: WebSocket) = throw java.io.IOException("the browser went away during the replay")
+                override fun onClose(socket: WebSocket) = closed.countDown()
+            },
+        )
+        upgrade(port) { assertTrue(closed.await(5, TimeUnit.SECONDS)) }
+    }
+
+    @Test
+    fun `an error in a handler ends its connection, not the app`() {
+        var fail = true
+        val port = start(answer = { if (fail) throw StackOverflowError() else HttpResponse.text(200, "ok") })
+        runCatching { get(port) }
+        fail = false
+        assertTrue("ok" in get(port))
+        Thread.sleep(100)
+        assertTrue(uncaught.isEmpty(), uncaught.toString())
+    }
+
+    @Test
+    fun `a failed accept does not end the server`() {
+        // accept() fails when the process has no file descriptor left, and works again later.
+        val flaky = object : ServerSocket(0, 50, InetAddress.getLoopbackAddress()) {
+            var failures = 2
+            override fun accept(): Socket = if (failures-- > 0) throw java.io.IOException("Too many open files") else super.accept()
+        }
+        assertTrue("ok" in get(start(socket = flaky)))
     }
 
     @Test

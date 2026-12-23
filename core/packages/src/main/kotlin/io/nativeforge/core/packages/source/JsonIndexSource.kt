@@ -30,7 +30,7 @@ class JsonIndexSource(
         return index.packages
             .filter { it.architecture == abi.debianArch || it.architecture == "all" }
             .map { it.copy(sourceId = id, downloadUrl = resolve(it.downloadUrl)) }
-            .filter(::isVerifiable)
+            .filter { PackageInfo.isValidName(it.name) && isVerifiable(it) }
     }
 
     /**
