@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* **New project menu.** The ⋮ menu inside a project had grown to more than twenty lines. It is now
+  a sheet at the bottom of the screen: a command search, four large buttons (go to file, find and
+  replace, search in project, new file) and the rest in groups (Code, Build and run, View, Tools)
+  with icons, in two columns or four on wide screens. Split editor, output panel and read-only
+  show whether they are on.
+* **The output panel makes room for the keyboard.** Opening the on-screen keyboard closes the
+  panel, and a build started while typing closes the keyboard, so the code is not squeezed between
+  both. Settings › Workspace › "Hide output while the keyboard is open" turns it off.
 * Fixed: the Cython examples (Cython with Meson, and Quanta) could not be exported to the web.
   The web build compiled only the project's C files, so the first one had no program at all and
   the second stopped at `Python.h`. Web builds now run Cython on every `.pyx` file and link

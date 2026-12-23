@@ -171,6 +171,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     subtitle = stringResource(R.string.settings_auto_save_summary))
                 SwitchRow(stringResource(R.string.settings_explorer_swipe), settings.explorerSwipe, { on -> update { it.copy(explorerSwipe = on) } },
                     subtitle = stringResource(R.string.settings_explorer_swipe_summary))
+                SwitchRow(stringResource(R.string.settings_collapse_output), settings.collapseOutputOnKeyboard, { on -> update { it.copy(collapseOutputOnKeyboard = on) } },
+                    subtitle = stringResource(R.string.settings_collapse_output_summary))
             }
 
             FormSection(stringResource(R.string.settings_section_terminal)) {
