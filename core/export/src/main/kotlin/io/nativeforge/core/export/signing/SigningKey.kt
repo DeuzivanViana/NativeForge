@@ -1,5 +1,7 @@
 package io.nativeforge.core.export.signing
 
+import io.nativeforge.core.common.SafeFiles
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -24,26 +26,32 @@ class SigningKey(
 /**
  * The IDE's own signing key: a PKCS#12 keystore generated on first use. Keeping the
  * same key across exports lets users install updates of their exported apps without
- * uninstalling them first.
+ * uninstalling them first. A key that is lost or replaced cannot be made again, so the file is
+ * written whole or not at all, and an existing one is never overwritten.
  */
 class SigningKeyStore(
     private val file: File,
     private val password: CharArray,
     private val alias: String = "nativeforge",
 ) {
+    /** Synchronized: two exports at the same time must not each make a key, the second replacing the first. */
+    @Synchronized
     fun loadOrCreate(commonName: String = "NativeForge User"): SigningKey {
-        if (file.isFile) load()?.let { return it }
+        // An empty file is what an interrupted first export of an older version left: no key was in it.
+        if (file.isFile && file.length() > 0) return load()
         val key = CertificateGenerator.generate(DistinguishedName(commonName = commonName, organization = "NativeForge"))
-        file.parentFile?.mkdirs()
-        file.outputStream().use { Keystores.writePkcs12(it, key, alias, password) }
+        val bytes = ByteArrayOutputStream().also { Keystores.writePkcs12(it, key, alias, password) }.toByteArray()
+        SafeFiles.writeBytesAtomically(file, bytes)
         return key
     }
 
-    private fun load(): SigningKey? {
+    private fun load(): SigningKey {
         val store = KeyStore.getInstance("PKCS12")
         file.inputStream().use { store.load(it, password) }
-        val key = store.getKey(alias, password) as? PrivateKey ?: return null
-        val certificate = store.getCertificate(alias) as? X509Certificate ?: return null
+        val key = store.getKey(alias, password) as? PrivateKey ?: throw missingKey()
+        val certificate = store.getCertificate(alias) as? X509Certificate ?: throw missingKey()
         return SigningKey(key, certificate)
     }
+
+    private fun missingKey() = KeystoreException("${file.name} does not contain the export key '$alias'")
 }

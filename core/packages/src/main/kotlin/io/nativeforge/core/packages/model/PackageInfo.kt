@@ -75,7 +75,18 @@ data class PackageInfo(
     val sourceId: String = "",
     /** Archive path prefix stripped on extraction (e.g. the Termux prefix inside .deb files). */
     val stripPrefix: String = "",
-)
+) {
+    companion object {
+        private val VALID_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._+-]*")
+
+        /**
+         * Whether [name] is a plain name such as `libc++` or `python3.14`. An isolated package is
+         * installed into (and later deleted from) a folder of that name, so an index must not be
+         * able to say `../../home`.
+         */
+        fun isValidName(name: String): Boolean = VALID_NAME.matches(name)
+    }
+}
 
 /** A package recorded in the local database after installation. */
 @Serializable

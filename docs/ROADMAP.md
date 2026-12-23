@@ -45,6 +45,20 @@
   decreases the indentation, and a `class` snippet. Snippets follow the line's indentation.
 * "Format document" without a `.clang-format` puts `public:` at the class's column at every tab
   width; LLVM's style left it half a step in with 4 spaces.
+* Security and stability review of the critical parts (packages, remote access, signing keys,
+  clangd, project files). Fixed:
+  * Remote access froze when a browser stopped reading (a laptop that went to sleep): the build,
+    the terminals, the idle stop and the Stop button waited for it forever. Such a browser is now
+    dropped after 15 seconds, a slow TLS handshake after 20, and Stop no longer waits.
+  * Remote access stopped answering for good, while still shown as on, after one failed `accept`.
+  * `pkg upgrade` failed with "Text file busy", or crashed the running shell or clangd, because it
+    wrote into programs in use. Hard-linked programs lost their execute permission.
+  * A library whose reinstall or removal was interrupted still looked installed.
+  * A package index could name folders and files outside the package.
+  * The key that signs exported apps could be lost (app killed during the first export) or made
+    twice (two exports at once). Deleting a key with a full disk closed the app.
+  * A clangd that hung was never ended and kept its memory.
+  * A huge `nativeforge.json` in a cloned project is refused instead of read into memory.
 
 ## 0.16.1 — Meson and Cython, colored build output, more syntax colors, fixes
 

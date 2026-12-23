@@ -60,6 +60,11 @@ data class HttpServerOptions(
     val keepAliveMillis: Int = 75_000,
     /** Read timeout of WebSockets; the server pings more often than this. */
     val webSocketTimeoutMillis: Int = 120_000,
+    /**
+     * How long a write may make no progress (a peer that stopped reading: a sleeping laptop, a
+     * lost Wi-Fi, a hostile client) before the connection is dropped.
+     */
+    val writeTimeoutMillis: Int = 15_000,
 )
 
 /**
@@ -88,7 +93,7 @@ class HttpServer(
     private val workers: ExecutorService = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "nf-http-${threadIds.incrementAndGet()}").apply { isDaemon = true }
     }
-    private val openSockets = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<Socket, Boolean>())
+    private val connections = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<GuardedConnection, Boolean>())
     /** Open connections per address; an address leaves the map with its last connection. */
     private val perPeer = java.util.concurrent.ConcurrentHashMap<InetAddress, Int>()
     @Volatile private var running = false
@@ -101,13 +106,32 @@ class HttpServer(
     fun start() {
         running = true
         Thread(::acceptLoop, "nf-http-accept").apply { isDaemon = true }.start()
+        Thread(::watchdog, "nf-http-watchdog").apply { isDaemon = true }.start()
     }
 
     fun stop() {
         running = false
         runCatching { serverSocket.close() }
-        openSockets.toList().forEach { runCatching { it.close() } }
+        connections.toList().forEach { it.abort() }
         workers.shutdownNow()
+    }
+
+    /** Drops connections stuck in a TLS handshake or a write (see [GuardedConnection]). */
+    private fun watchdog() {
+        val pause = (minOf(options.writeTimeoutMillis, options.requestTimeoutMillis) / 4L).coerceIn(50L, WATCHDOG_MILLIS)
+        while (running) {
+            try {
+                Thread.sleep(pause)
+            } catch (_: InterruptedException) {
+                return
+            }
+            for (connection in connections) {
+                if (!connection.isOverdue) continue
+                logger.info(TAG, "Dropped ${connection.socket.inetAddress?.hostAddress}: it stopped answering")
+                // On a worker: closing one socket must not hold up the check of the others.
+                runCatching { workers.execute(connection::abort) }
+            }
+        }
     }
 
     private fun acceptLoop() {
@@ -115,8 +139,12 @@ class HttpServer(
             val socket = try {
                 serverSocket.accept()
             } catch (e: IOException) {
-                if (running) logger.warn(TAG, "accept failed", e)
-                break
+                if (!running || serverSocket.isClosed) break
+                // The process ran out of file descriptors, or the peer was gone already. Ending
+                // here would leave a server that looks running and never answers again.
+                logger.warn(TAG, "accept failed", e)
+                Thread.sleep(ACCEPT_RETRY_MILLIS)
+                continue
             }
             val peer = socket.inetAddress
             val accepted = runCatching { acceptPeer(peer) && acceptLocal(socket.localAddress) }.getOrDefault(false)
@@ -134,21 +162,22 @@ class HttpServer(
                 runCatching { socket.close() }
                 continue
             }
-            openSockets += socket
+            val connection = GuardedConnection(socket, options.writeTimeoutMillis)
+            connections += connection
             try {
                 workers.execute {
                     try {
-                        serve(socket)
+                        serve(connection)
                     } finally {
-                        openSockets -= socket
-                        runCatching { socket.close() }
+                        connection.close()
+                        connections -= connection
                         releasePeerSlot(peer)
                         slots.release()
                     }
                 }
             } catch (e: java.util.concurrent.RejectedExecutionException) {
                 // Stopping.
-                openSockets -= socket
+                connections -= connection
                 runCatching { socket.close() }
                 releasePeerSlot(peer)
                 slots.release()
@@ -175,13 +204,14 @@ class HttpServer(
         perPeer.computeIfPresent(peer) { _, open -> if (open <= 1) null else open - 1 }
     }
 
-    private fun serve(socket: Socket) {
+    private fun serve(connection: GuardedConnection) {
+        val socket = connection.socket
         try {
             socket.soTimeout = options.requestTimeoutMillis
             socket.tcpNoDelay = true
-            (socket as? SSLSocket)?.startHandshake()
+            (socket as? SSLSocket)?.let { tls -> connection.within(options.requestTimeoutMillis) { tls.startHandshake() } }
             val input = BufferedInputStream(socket.getInputStream(), 16 * 1024)
-            val output = BufferedOutputStream(socket.getOutputStream(), 16 * 1024)
+            val output = BufferedOutputStream(connection.output(), 16 * 1024)
             var first = true
             while (running) {
                 if (!first) socket.soTimeout = options.keepAliveMillis
@@ -211,7 +241,7 @@ class HttpServer(
                     is Respond -> writeResponse(output, request, reply.response, keepAlive)
                     is RespondStream -> writeStream(output, request, reply)
                     is Upgrade -> {
-                        upgrade(socket, input, output, request, reply)
+                        upgrade(connection, input, output, request, reply)
                         return
                     }
                 }
@@ -221,10 +251,11 @@ class HttpServer(
             // Peer went away.
         } catch (e: IOException) {
             // Timeout, TLS failure (for example plain HTTP on the HTTPS port) or EOF.
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Never let one connection's bug escape the worker: on Android an uncaught
-            // exception on any thread ends the whole app.
-            logger.error(TAG, "Connection failed", e)
+            // exception on any thread ends the whole app. Errors too: a request that runs out
+            // of memory or stack fails alone.
+            runCatching { logger.error(TAG, "Connection failed", e) }
         }
     }
 
@@ -267,7 +298,7 @@ class HttpServer(
         output.flush()
     }
 
-    private fun upgrade(socket: Socket, input: InputStream, output: OutputStream, request: HttpRequest, reply: Upgrade) {
+    private fun upgrade(connection: GuardedConnection, input: InputStream, output: OutputStream, request: HttpRequest, reply: Upgrade) {
         val key = request.header("sec-websocket-key")
         if (request.header("sec-websocket-version") != "13" || !WebSocket.isValidKey(key)) {
             writeResponse(output, request, HttpResponse.error(400, "Bad WebSocket handshake"), keepAlive = false)
@@ -280,8 +311,8 @@ class HttpServer(
         headers["Sec-WebSocket-Accept"] = WebSocket.acceptKey(key!!)
         writeHead(output, 101, headers)
         output.flush()
-        socket.soTimeout = options.webSocketTimeoutMillis
-        WebSocket(socket, input, output, options.maxWebSocketMessageBytes).run(reply.listener)
+        connection.socket.soTimeout = options.webSocketTimeoutMillis
+        WebSocket(connection, input, output, options.maxWebSocketMessageBytes).run(reply.listener)
     }
 
     private fun writeHead(output: OutputStream, status: Int, headers: Map<String, String>) {
@@ -305,6 +336,8 @@ class HttpServer(
     companion object {
         private const val TAG = "HttpServer"
         private const val MIN_GZIP_BYTES = 1024
+        private const val WATCHDOG_MILLIS = 1_000L
+        private const val ACCEPT_RETRY_MILLIS = 250L
 
         fun isCompressible(contentType: String?): Boolean {
             val type = contentType?.substringBefore(';')?.trim() ?: return false

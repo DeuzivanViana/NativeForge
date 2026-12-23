@@ -3,10 +3,10 @@ package io.nativeforge.core.packages
 import io.nativeforge.core.packages.net.HttpClient
 import io.nativeforge.core.packages.source.JsonIndexSource
 import io.nativeforge.core.toolchain.Abi
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 
 /** Archives from a repository are installed only when the index lets them be checked. */
 class JsonIndexSourceTest {
@@ -43,5 +43,16 @@ class JsonIndexSourceTest {
         val info = source("asset:packages/index.json", entry("sdl3", "asset:packages/aarch64/sdl3.tar.xz", "b".repeat(64)))
             .fetchIndex(Abi.ARM64_V8A).single()
         assertEquals("asset:packages/aarch64/sdl3.tar.xz", info.downloadUrl)
+    }
+
+    @Test
+    fun `entries whose name is not a plain folder name are dropped`() = runBlocking {
+        // The name becomes the folder the package is unpacked into (and deleted from).
+        val sha = "a".repeat(64)
+        val names = source(
+            "https://example.org/repo/index.json",
+            *listOf("libc++", "sdl3-image", "python3.14", "../../home", "..", ".", "a/b", "/sdcard", ".hidden", "").map { entry(it, "x.tar.xz", sha) }.toTypedArray(),
+        ).fetchIndex(Abi.ARM64_V8A).map { it.name }
+        assertEquals(listOf("libc++", "sdl3-image", "python3.14"), names)
     }
 }

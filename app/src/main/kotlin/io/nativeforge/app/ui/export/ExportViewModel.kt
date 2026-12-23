@@ -424,12 +424,20 @@ class ExportViewModel(
         }
     }
 
-    fun forgetPasswords(id: String) = keys.forgetPasswords(id)
-
-    fun deleteKey(id: String) {
-        keys.delete(id)
-        if (_state.value.settings?.signingKeyId == id) selectKey(null)
+    fun forgetPasswords(id: String) {
+        viewModelScope.launch { keyAction { keys.forgetPasswords(id) }?.let(::showKeyError) }
     }
+
+    /** Off the main thread, and a full disk is a message: an exception here would end the app. */
+    fun deleteKey(id: String) {
+        viewModelScope.launch {
+            val error = keyAction { keys.delete(id) }
+            if (error != null) showKeyError(error)
+            else if (_state.value.settings?.signingKeyId == id) selectKey(null)
+        }
+    }
+
+    private fun showKeyError(message: String) = _state.update { it.copy(keyMessage = message) }
 
     fun keyFileName(entry: SavedKeystore) = keys.fileName(entry)
 
