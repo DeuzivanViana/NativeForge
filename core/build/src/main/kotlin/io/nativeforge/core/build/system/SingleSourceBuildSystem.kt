@@ -38,8 +38,6 @@ class SingleSourceBuildSystem(
             "The source folder must be inside the project: ${project.config.sourceDir}"
         }
         val sources = SourceFiles.collectSources(project.sourceDirectory)
-        require(sources.isNotEmpty()) { "No C/C++ source files found in ${project.sourceDirectory}" }
-
         val env = toolchain.programEnvironment()
         val thinLto = CompilerFlags.usesThinLto(request)
         // Colors first, so a -fdiagnostics-color in the project's own flags wins.
@@ -51,10 +49,13 @@ class SingleSourceBuildSystem(
 
         // Code generators first (the Slint compiler turns ui.slint into ui.h): sources and the
         // precompiled header may include what they write.
-        val generated = generatorSteps(request, env)
-        steps += generated.map { it.first }
-        // Outputs about to be rewritten still carry their old time: objects that include them are stale.
-        val regenerated = generated.map { it.second }.toSet()
+        val generated = generatedFiles(request, env)
+        require(sources.isNotEmpty() || generated.any { it.compiled }) { "No C/C++ source files found in ${project.sourceDirectory}" }
+        steps += generated.mapNotNull { it.step }
+        // Outputs about to be rewritten still carry their old time: objects that include them are
+        // stale. Next to a C file, Cython may write a header with the module's public functions.
+        val regenerated = generated.filter { it.step != null }
+            .flatMap { listOf(it.file, File(it.file.parentFile, "${it.file.nameWithoutExtension}.h")) }.toSet()
         fun includesRegenerated(depFile: File) = regenerated.isNotEmpty() && depFile.isFile &&
             IncrementalChecker.parseDepFile(depFile.readText()).any { File(it) in regenerated }
 
@@ -90,7 +91,9 @@ class SingleSourceBuildSystem(
             val folder = "deps/" + dep.name.replace(Regex("[^A-Za-z0-9_.-]"), "_")
             dep.sources.map { it to "$folder/${it.name}" }
         }
-        val compiled = sources.map { it to it.relativeTo(project.sourceDirectory).path } + librarySources
+        val generatedSources = generated.filter { it.compiled }.map { it.file }
+        val compiled = sources.map { it to it.relativeTo(project.sourceDirectory).path } +
+            generatedSources.map { it to "generated/${it.name}" } + librarySources
         val objects = compiled.map { (source, relative) ->
             val objectFile = File(objectDir, "$relative.o")
             val depFile = File(objectDir, "$relative.d")
@@ -104,10 +107,12 @@ class SingleSourceBuildSystem(
                     addAll(commonFlags)
                     languageStandard(request, isCpp)?.let { add("-std=$it") }
                     pch?.let { addAll(listOf("-include-pch", it.path)) }
+                    // Warnings in generated code are not the user's to fix.
+                    if (source in generatedSources) add("-w")
                     addAll(listOf("-MMD", "-MF", depFile.path, "-c", source.path, "-o", objectFile.path))
                 },
             )
-            val stale = (pch != null && pchRebuilt) || includesRegenerated(depFile) ||
+            val stale = source in regenerated || (pch != null && pchRebuilt) || includesRegenerated(depFile) ||
                 !upToDate.isObjectUpToDate(source, objectFile, depFile, command, listOfNotNull(pch))
             if (stale) {
                 steps += BuildStep(
@@ -147,12 +152,15 @@ class SingleSourceBuildSystem(
         )
     }
 
+    /** A file a code generator writes: [step] writes it, or is null when it is up to date. */
+    private class GeneratedFile(val file: File, val compiled: Boolean, val step: BuildStep?)
+
     /**
-     * One step per project file a package's [io.nativeforge.core.toolchain.CodeGenerator] handles,
-     * skipped when the generated file is newer than its input and every file in its depfile.
-     * Not parallel: the compile steps that follow need their output.
+     * One file per project file a package's [io.nativeforge.core.toolchain.CodeGenerator] handles,
+     * without a step when it is newer than its input and every file in its depfile.
+     * The steps are not parallel: the compile steps that follow need their output.
      */
-    private fun generatorSteps(request: BuildRequest, env: Map<String, String>): List<Pair<BuildStep, File>> {
+    private fun generatedFiles(request: BuildRequest, env: Map<String, String>): List<GeneratedFile> {
         val generators = request.dependencies.flatMap { it.generators }
         if (generators.isEmpty()) return emptyList()
         val project = request.project
@@ -160,20 +168,24 @@ class SingleSourceBuildSystem(
         val outputs = mutableMapOf<File, File>()
         return generators.flatMap { generator ->
             SourceFiles.collectFiles(project.sourceDirectory) { it.extension.equals(generator.inputExtension, ignoreCase = true) }
-                .mapNotNull { input ->
+                .map { input ->
                     val name = generator.output.replace("{name}", input.nameWithoutExtension)
                     val output = requireNotNull(SafeFiles.resolveInside(outputDir, name)) { "Generated file outside the build folder: $name" }
                     outputs.put(output, input)?.let { other ->
                         throw IllegalArgumentException("${other.name} and ${input.relativeTo(project.root).path} both generate ${output.name}: rename one of them")
                     }
-                    val depFile = File(output.path + ".d")
-                    val usesDepFile = generator.arguments.any { "{depfile}" in it }
-                    val command = listOf(generator.program.path) + generator.arguments.map {
+                    val depFile = File(generator.depFile?.replace("{output}", output.path) ?: (output.path + ".d"))
+                    val usesDepFile = generator.depFile != null || generator.arguments.any { "{depfile}" in it }
+                    val arguments = generator.inputArguments[input].orEmpty() + generator.arguments
+                    val command = listOf(generator.program.path) + arguments.map {
                         it.replace("{input}", input.path).replace("{output}", output.path).replace("{depfile}", depFile.path)
                     }
-                    if (upToDate.isGeneratedUpToDate(input, output, depFile.takeIf { usesDepFile }, command)) return@mapNotNull null
+                    if (upToDate.isGeneratedUpToDate(input, output, depFile.takeIf { usesDepFile }, command, project.root)) {
+                        return@map GeneratedFile(output, generator.compileOutput, step = null)
+                    }
                     upToDate.recordPending(output, command)
-                    BuildStep("Generating ${output.name} from ${input.relativeTo(project.sourceDirectory).path}", ProcessSpec(command, project.root, env)) to output
+                    val step = BuildStep("Generating ${output.name} from ${input.relativeTo(project.sourceDirectory).path}", ProcessSpec(command, project.root, env))
+                    GeneratedFile(output, generator.compileOutput, step)
                 }
         }
     }
@@ -205,26 +217,31 @@ class SingleSourceBuildSystem(
  */
 class IncrementalChecker {
 
-    /** [extraInputs]: files the depfile may not list, such as a precompiled header. */
+    /**
+     * [extraInputs]: files the depfile may not list, such as a precompiled header.
+     * [workingDirectory]: what relative paths in the depfile start from.
+     */
     fun isObjectUpToDate(
         source: File,
         objectFile: File,
         depFile: File,
         command: List<String>,
         extraInputs: List<File> = emptyList(),
+        workingDirectory: File? = null,
     ): Boolean {
         if (!objectFile.isFile || !depFile.isFile || !commandMatches(objectFile, command)) return false
         val outputTime = objectFile.lastModified()
-        val inputs = parseDepFile(depFile.readText()).map(::File) + source + extraInputs
+        val listed = parseDepFile(depFile.readText()).map { workingDirectory?.resolve(it) ?: File(it) }
+        val inputs = listed + source + extraInputs
         return inputs.all { it.isFile && it.lastModified() <= outputTime }
     }
 
     /**
      * Like [isObjectUpToDate] for a code generator's output. Without a [depFile] (the tool does
-     * not write one) only [input] itself is compared.
+     * not write one) only [input] itself is compared. The generator ran in [workingDirectory].
      */
-    fun isGeneratedUpToDate(input: File, output: File, depFile: File?, command: List<String>): Boolean {
-        if (depFile != null) return isObjectUpToDate(input, output, depFile, command)
+    fun isGeneratedUpToDate(input: File, output: File, depFile: File?, command: List<String>, workingDirectory: File? = null): Boolean {
+        if (depFile != null) return isObjectUpToDate(input, output, depFile, command, workingDirectory = workingDirectory)
         return output.isFile && commandMatches(output, command) && input.isFile && input.lastModified() <= output.lastModified()
     }
 

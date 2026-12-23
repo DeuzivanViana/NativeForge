@@ -113,7 +113,7 @@ object ProjectTemplates {
             details = "main.pyx draws an ASCII Mandelbrot set with a typed cdef function, times it against the " +
                 "same code in plain Python and calls a C function from stats.c. Meson builds it with Cython; " +
                 "NativeForge installs Python, Meson and Cython on the first build. Runs in the terminal; " +
-                "exporting it as an app is not supported (the app would need Python's library).",
+                "it exports to the web with Python inside the page, but not as an app (which would need Python's library).",
             category = TemplateCategory.CONSOLE,
             runtime = RuntimeKind.CONSOLE,
             languages = listOf(Language.C),
@@ -812,7 +812,7 @@ object ProjectTemplates {
                 "their roots; :bench times one loop as interpreted Python, untyped Cython and typed Cython. The " +
                 "C side is a line editor with live colouring, Tab completion and history. The first build " +
                 "downloads Python from the Termux repository, so it needs the internet once; Cython comes " +
-                "with NativeForge. Runs in the IDE only: an exported app would not carry Python. Five .pyx modules and two C files.",
+                "with NativeForge. Runs in the IDE and exports to the web with Python inside the page; an exported app would not carry Python. Five .pyx modules and two C files.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.CONSOLE,
             languages = listOf(Language.C),

@@ -55,6 +55,22 @@ Termux has no package for either, so they depend on Termux's `python` and declar
 entry script in `build.tools`, which the build systems read. Rebuild them alone with
 `ONLY="meson cython" packages/build-android-libs.sh` (no NDK work is done for them).
 
+### Python for WebAssembly (python-wasi)
+
+Web exports of programs with Cython modules contain Python itself. `python-wasi` is CPython's
+release tag (checked against `PYTHON_WASI_COMMIT`) cross-compiled with a pinned
+[wasi-sdk](https://github.com/WebAssembly/wasi-sdk) release: the headers and one static library
+with the interpreter, its C extension modules and the standard library, which
+`python-wasi/freeze_stdlib.py` turns into frozen modules, so an exported program needs no
+files. Left out are modules that WASI cannot run (sockets, threads, processes, `asyncio`),
+`zlib`, tests, GUIs and developer tools. The build makes the same archive every time.
+
+Rebuild it alone with `ONLY=python-wasi packages/build-android-libs.sh` (about 3 minutes, no
+NDK needed). To update, change `PYTHON_WASI_VERSION` and `PYTHON_WASI_COMMIT`, and
+`WASI_SDK_VERSION` with its checksums when `Tools/wasm/wasi` in CPython asks for another one.
+To try the result, `WebPythonHostExportTest` in `core/usecases` exports both Cython examples
+with it.
+
 ### Slint (Rust)
 
 Slint is a Rust library with a C++ API, so its step needs `rustup`: the script installs the

@@ -8,6 +8,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -122,4 +123,16 @@ class WebExporterTest {
 
     private fun sha256(text: String) =
         Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
+
+    @Test
+    fun `a large module is compressed in the page and not in its own file`() {
+        val large = module + ByteArray(WebExporter.COMPRESSED_MODULE_BYTES)
+        wasm.writeBytes(large)
+        val page = (WebExporter().export(request()) as Outcome.Success).value.page.readText()
+
+        val (encoding, data) = Regex("""id="nf-wasm" data-encoding="(\w+)">([^<]*)<""").find(page)!!.destructured
+        assertEquals("gzip", encoding)
+        assertTrue(GZIPInputStream(Base64.getDecoder().decode(data).inputStream()).readBytes().contentEquals(large))
+        assertTrue(File(dir, "out/web/my_game/my_game.wasm").readBytes().contentEquals(large))
+    }
 }

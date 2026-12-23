@@ -49,4 +49,14 @@ data class CodeGenerator(
     val program: File,
     val arguments: List<String>,
     val output: String,
+    /** True when [output] is C or C++ to compile and link with the program (Cython), not a header. */
+    val compileOutput: Boolean = false,
+    /**
+     * Where the tool writes its depfile when that cannot be chosen with `{depfile}`, with
+     * `{output}` for the generated file: Cython's is `{output}.dep`. Paths in it may be
+     * relative to the project folder, which generators run in.
+     */
+    val depFile: String? = null,
+    /** More arguments, added before [arguments], for some input files only. */
+    val inputArguments: Map<File, List<String>> = emptyMap(),
 )

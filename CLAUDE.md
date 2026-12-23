@@ -35,7 +35,7 @@ Read only what the task needs. Deeper docs:
 | `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |
-| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), Slint platform on SDL3 (`slint/slint_nativeforge.h`) |
+| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), CPython for web exports (`python-wasi/freeze_stdlib.py`), Slint platform on SDL3 (`slint/slint_nativeforge.h`) |
 
 Rule: `core/*` (except `core/ui`) has **no Android dependency**; put logic there
 and test it with JUnit. Only `app` picks implementations (`AppContainer`).

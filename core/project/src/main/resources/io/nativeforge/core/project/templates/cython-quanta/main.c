@@ -27,7 +27,7 @@
 #define QUANTA_PYTHON_HOME ""
 #endif
 #ifndef QUANTA_CYTHON_VERSION
-#define QUANTA_CYTHON_VERSION "?"
+#define QUANTA_CYTHON_VERSION ""      /* web exports compile without CMakeLists.txt */
 #endif
 
 /* Module init functions of the other Cython modules (quanta.h declares PyInit_quanta). */
@@ -118,8 +118,8 @@ static void banner(void) {
     term_write(QS_TITLE, "  Q U A N T A");
     term_write(QS_DIM, cols >= 44 ? "   exact numbers, compiled with Cython\n" : "\n");
     char line[160];
-    snprintf(line, sizeof line, "  Python %.*s · Cython %s · :help for everything\n",
-             (int)strcspn(Py_GetVersion(), " "), Py_GetVersion(), QUANTA_CYTHON_VERSION);
+    snprintf(line, sizeof line, "  Python %.*s · Cython%s%s · :help for everything\n",
+             (int)strcspn(Py_GetVersion(), " "), Py_GetVersion(), *QUANTA_CYTHON_VERSION ? " " : "", QUANTA_CYTHON_VERSION);
     term_write(QS_DIM, line);
     term_write(QS_DIM, "  try  ");
     term_write(QS_ACCENT, "1/3 + 1/6   2^128   :factor 2^67-1   :plot sin(x)/x   :bench\n\n");
