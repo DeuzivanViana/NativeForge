@@ -80,6 +80,14 @@ class CodeIntelTest {
     }
 
     @Test
+    fun `access specifiers line up with the class at every width`() {
+        assertTrue("IndentWidth: 4," in ClangFormatter.fallbackStyle(FormatStyle.LLVM, 4))
+        assertTrue("AccessModifierOffset: -4," in ClangFormatter.fallbackStyle(FormatStyle.LLVM, 4))
+        assertTrue("AccessModifierOffset: -2," in ClangFormatter.fallbackStyle(FormatStyle.WEBKIT, 2))
+        assertTrue("AccessModifierOffset: -1," in ClangFormatter.fallbackStyle(FormatStyle.GOOGLE, 2))
+    }
+
+    @Test
     fun `clang-format formats with the fallback style`() {
         assumeTrue(ndk != null)
         val file = File(root, "src/main.c").apply { parentFile.mkdirs() }

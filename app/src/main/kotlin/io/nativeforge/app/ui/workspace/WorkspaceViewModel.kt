@@ -552,6 +552,8 @@ class WorkspaceViewModel(
     /** Shift+Alt+F: formats the focused file with clang-format. */
     fun formatDocument(quiet: Boolean = false) = codeIntel.formatDocument(quiet)
 
+    fun convertIndentation() = codeIntel.convertIndentation()
+
     /**
      * "Reanalyze project": re-reads nativeforge.json, then restarts clangd with the installed
      * libraries so every open file and the project headers it includes are parsed again.

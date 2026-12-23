@@ -21,6 +21,18 @@ import { debounce, menu, copyText, readClipboard } from './util.js';
 const CLANGD_EXT = new Set(['c', 'h', 'cpp', 'cc', 'cxx', 'c++', 'hpp', 'hh', 'hxx', 'inl', 'ipp', 'm', 'mm']);
 export const isClangdFile = (path) => CLANGD_EXT.has(path.split('.').pop().toLowerCase());
 
+/** Files indented with tabs keep them, as in the app; make rejects recipes that start with spaces. */
+export function usesTabs(path, text) {
+  if (/(^|\/)(GNUm|M|m)akefile$|\.(mk|mak|make)$/.test(path)) return true;
+  let tabs = 0;
+  let spaces = 0;
+  for (const line of text.split('\n', 2000)) {
+    if (line.startsWith('\t')) tabs++;
+    else if (line.startsWith('  ')) spaces++;
+  }
+  return tabs > spaces;
+}
+
 export function lspPosition(doc, offset) {
   const line = doc.lineAt(offset);
   return { line: line.number - 1, ch: offset - line.from };
@@ -57,6 +69,7 @@ export class FileEditor {
   constructor(parent, text, ctx) {
     this.ctx = ctx;
     this.savedText = text;
+    this.tabs = usesTabs(ctx.path, text);
     this.clangd = isClangdFile(ctx.path);
     this.themeConf = new Compartment();
     this.prefsConf = new Compartment();
@@ -134,7 +147,7 @@ export class FileEditor {
     const tab = theme.tabWidth || 4;
     return [
       EditorState.tabSize.of(tab),
-      indentUnit.of(' '.repeat(tab)),
+      indentUnit.of(this.tabs ? '\t' : ' '.repeat(tab)),
       theme.lineNumbers !== false ? [lineNumbers(), highlightActiveLineGutter()] : [],
       theme.highlightLine !== false ? highlightActiveLine() : [],
       theme.wordWrap ? EditorView.lineWrapping : [],

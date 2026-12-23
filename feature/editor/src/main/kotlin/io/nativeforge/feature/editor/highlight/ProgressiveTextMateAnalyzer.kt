@@ -56,11 +56,12 @@ internal class ProgressiveTextMateAnalyzer(
         val text = contentRef?.reference ?: return
         // A private copy: the worker reads it while the user keeps typing in the original.
         val copy = text.copyText(false).apply { isUndoEnabled = false }
-        worker = Worker(copy).also { w ->
-            val (first, last) = viewport
-            w.offer(Command.Viewport(first, last))
-            w.start()
-        }
+        // Started once it is the current worker: what another one publishes is dropped.
+        val next = Worker(copy)
+        worker = next
+        val (first, last) = viewport
+        next.offer(Command.Viewport(first, last))
+        next.start()
     }
 
     override fun insert(start: CharPosition, end: CharPosition, insertedContent: CharSequence) {
@@ -89,7 +90,7 @@ internal class ProgressiveTextMateAnalyzer(
         @Volatile private var aborted = false
         private val spans = LineSpans()
         private val styles = Styles(spans)
-        private val highlighter = ProgressiveHighlighter(TextMateTokenizer(), spans, fullPass = mode == HighlightMode.FULL)
+        private val highlighter = ProgressiveHighlighter(steadyTokenizer(), spans, fullPass = mode == HighlightMode.FULL)
         private var blocksStale = true
 
         init {
@@ -202,6 +203,13 @@ internal class ProgressiveTextMateAnalyzer(
             receiver?.let(action)
         }
 
+        private fun steadyTokenizer() = SteadyTokenizer(
+            TextMateTokenizer(),
+            limitNanos = SORA_LINE_LIMIT_NANOS,
+            plain = { listOf(plainSpan()) },
+            onFailure = { line, error -> Log.w(TAG, "Line ${line + 1} is shown without colors", error) },
+        )
+
         /** Sora's TextMate tokenizer on the worker's copy of the text. */
         private inner class TextMateTokenizer : LineTokenizer<MyState, List<Span>> {
             override val initialState: MyState? = null
@@ -212,7 +220,9 @@ internal class ProgressiveTextMateAnalyzer(
                     // Minified or generated lines: tokenizing them could take seconds each.
                     return Tokenized(state, listOf(plainSpan()))
                 }
-                val result = delegate.tokenizeLine(content, state, line)
+                // Both sides of a split editor share a grammar, and its rules and their last match
+                // are not safe to use from two threads.
+                val result = synchronized(GRAMMAR_LOCK) { delegate.tokenizeLine(content, state, line) }
                 return Tokenized(result.state, result.spans ?: listOf(plainSpan()))
             }
 
@@ -236,6 +246,11 @@ internal class ProgressiveTextMateAnalyzer(
         const val MAX_TOKENIZED_LINE = 10_000
 
         const val MAX_BLOCKS = 0xFFFF
+
+        /** Time after which [TextMateAnalyzer.tokenizeLine] gives up on a line, half done. */
+        const val SORA_LINE_LIMIT_NANOS = 2_000_000_000L
+
+        val GRAMMAR_LOCK = Any()
     }
 }
 

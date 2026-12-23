@@ -10,6 +10,9 @@ import io.github.rosemoe.sora.lang.diagnostic.DiagnosticDetail
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion
 import io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
+import io.nativeforge.core.common.text.Indent
+import io.nativeforge.core.common.text.PairTyping
+import io.nativeforge.core.common.text.SmartIndent
 import io.nativeforge.core.lsp.CompletionTriggers
 import io.nativeforge.core.lsp.DiagnosticSeverity
 import io.nativeforge.core.lsp.LspDiagnostic
@@ -75,6 +78,8 @@ data class EditorUiState(
     val hasSelection: Boolean = false,
     val searchMatches: Int = 0,
     val searchIndex: Int = -1,
+    /** The file is indented with tab characters, not spaces. */
+    val usesTabs: Boolean = false,
 )
 
 enum class CaretMove { LEFT, RIGHT, UP, DOWN, LINE_START, LINE_END, WORD_LEFT, WORD_RIGHT }
@@ -89,6 +94,10 @@ class CodeEditorController {
     private var preferences = EditorPreferences()
     private var appliedTheme: EditorTheme? = null
     private var highlighter: ProgressiveTextMateAnalyzer? = null
+    private var textMate: TextMateLanguage? = null
+
+    /** How the open file is indented: the width from Settings, with tabs where the file uses them. */
+    private var indent = Indent(preferences.tabWidth)
     var onContentChanged: ((EditorDocument) -> Unit)? = null
 
     /** Text size the view was last set to, in px; a pinch zoom draws at another size until it is saved. */
@@ -180,12 +189,13 @@ class CodeEditorController {
                 document?.let { onContentChanged?.invoke(it) }
             }
             if (event.action == ContentChangeEvent.ACTION_INSERT) {
-                if (preferences.memberCompletion && isMemberAccessTrigger(event)) {
+                if (this.preferences.memberCompletion && isMemberAccessTrigger(event)) {
                     view.post { requestCompletion() }
                 } else {
                     hideStaleCompletion(event)
                 }
             }
+            reindentAfterTyping(event)
             // Inserts are judged once the caret settled (a typed `(` may come with its `)`).
             lastInsert = if (event.action == ContentChangeEvent.ACTION_INSERT && event.changeStart.line == event.changeEnd.line) {
                 Triple(event.changeEnd.line, event.changeStart.column, event.changeEnd.column)
@@ -277,11 +287,57 @@ class CodeEditorController {
         applyTextSize(view, preferences.fontSizeSp)
         if (view.isWordwrap != preferences.wordWrap) view.isWordwrap = preferences.wordWrap
         view.isLineNumberEnabled = preferences.lineNumbers
-        view.tabWidth = preferences.tabWidth
+        applyIndent(indent.copy(width = preferences.tabWidth))
         view.isHighlightCurrentLine = preferences.highlightCurrentLine
         // Hardware keyboards keep sora's behaviour: first suggestion highlighted, Enter/Tab accept.
         view.props.selectCompletionItemOnEnterForSoftKbd = preferences.enterAcceptsCompletion
     }
+
+    /**
+     * Sets the indentation everywhere it is used: the view draws tabs with it and the TextMate
+     * language indents new lines with its own copy, which is 4 spaces until it is set.
+     */
+    private fun applyIndent(value: Indent) {
+        indent = value
+        _state.update { it.copy(usesTabs = value.tabs) }
+        textMate?.let {
+            it.tabSize = value.width
+            it.useTab(value.tabs)
+        }
+        // Setting it lays the text out again, so only when it changed.
+        editor?.let { if (it.tabWidth != value.width) it.tabWidth = value.width }
+    }
+
+    private fun smartIndent(): SmartIndent? =
+        document?.let { EditorLanguages.indentRules(it.fileName) }?.let { SmartIndent(it, indent) }
+
+    /**
+     * `}`, `{` and `:` can end a word that belongs at another indentation (`public:`, `case 2:`).
+     * Runs after sora finished the edit, which may still add a closing bracket or move the caret.
+     */
+    private fun reindentAfterTyping(event: ContentChangeEvent) {
+        if (event.action != ContentChangeEvent.ACTION_INSERT || event.isCausedByUndoManager || reindenting) return
+        if (event.changedText.lastOrNull()?.let { it in REINDENT_AFTER } != true || event.changeStart.line != event.changeEnd.line) return
+        val typedLine = event.changeEnd.line
+        val view = event.editor
+        view.post {
+            val cursor = view.cursor
+            if (view !== editor || readOnly || cursor.isSelected || cursor.leftLine != typedLine) return@post
+            val text = view.text
+            val wanted = smartIndent()?.typed(text::getLineString, typedLine, cursor.leftColumn) ?: return@post
+            val current = text.getLineString(typedLine).indexOfFirst { it != ' ' && it != '\t' }
+            if (current < 0) return@post
+            reindenting = true
+            try {
+                text.replace(typedLine, 0, typedLine, current, wanted)
+            } finally {
+                reindenting = false
+            }
+            view.notifyIMEExternalCursorChange()
+        }
+    }
+
+    private var reindenting = false
 
     /**
      * Sets the font size when the view draws another one: a change in Settings, or a pinch zoom
@@ -333,6 +389,10 @@ class CodeEditorController {
 
     fun open(document: EditorDocument) {
         this.document = document
+        val lines = document.content.let { content -> (0 until content.lineCount).asSequence().map(content::getLineString) }
+        val tabs = EditorLanguages.requiresTabs(document.fileName) || Indent.usesTabs(lines)
+        textMate = null
+        applyIndent(Indent(preferences.tabWidth, tabs))
         completionRequestedAt = null
         lastInsert = null
         val view = editor ?: run { pendingDocument = document; return }
@@ -356,8 +416,10 @@ class CodeEditorController {
         if (mode == HighlightMode.OFF) return EmptyLanguage()
         TextMateBootstrap.ensureLanguage(scope)
         val textMate = TextMateLanguage.create(scope, mode == HighlightMode.FULL)
+        this.textMate = textMate
+        applyIndent(indent)
         val analyzer = ProgressiveTextMateAnalyzer(textMate, mode).also { highlighter = it }
-        return IntelligentLanguage(textMate, document.path, analyzer, { intelligence }, { it == completionRequestedAt })
+        return IntelligentLanguage(textMate, document.path, analyzer, { intelligence }, { it == completionRequestedAt }, ::smartIndent)
     }
 
     /** Tells the highlighter which lines are on screen. */
@@ -373,6 +435,7 @@ class CodeEditorController {
         document = null
         pendingDocument = null
         highlighter = null
+        textMate = null
         editor?.let { view ->
             view.setEditorLanguage(EmptyLanguage())
             view.setText("")
@@ -564,13 +627,57 @@ class CodeEditorController {
     }
 
     /**
-     * Accepts the open completion suggestion, as Tab does in desktop IDEs; otherwise inserts
-     * one indentation step (spaces, [EditorPreferences.tabWidth] wide).
+     * Inserts [template] (see [Indent.expand]) with the file's indentation, its lines lined up
+     * with the caret's line.
+     */
+    fun insertTemplate(template: String) {
+        val view = editor ?: return
+        val lineIndent = view.text.getLineString(view.cursor.leftLine).take(view.cursor.leftColumn).takeWhile { it == ' ' || it == '\t' }
+        val snippet = indent.expand(template, lineIndent)
+        val line = view.text.getLineString(view.cursor.leftLine)
+        if (!readOnly && !view.cursor.isSelected && snippet.text.length == 1 &&
+            PairTyping.typesOver(line, view.cursor.leftColumn, snippet.text[0])
+        ) {
+            view.setSelection(view.cursor.leftLine, view.cursor.leftColumn + 1)
+            return
+        }
+        insert(snippet.text, snippet.caret)
+    }
+
+    /**
+     * Accepts the open completion suggestion, as Tab does in desktop IDEs; otherwise indents the
+     * selected lines, or goes to the next tab stop.
      */
     fun insertTab() {
         if (readOnly) return
         if (acceptCompletion()) return
-        insert(" ".repeat(preferences.tabWidth))
+        val view = editor ?: return
+        val cursor = view.cursor
+        if (cursor.isSelected) {
+            view.indentSelection()
+        } else {
+            insert(indent.tabAt(view.text.getLineString(cursor.leftLine), cursor.leftColumn))
+        }
+    }
+
+    /** Takes one indentation step off the caret's line or the selected lines (Shift+Tab). */
+    fun outdent() {
+        if (!readOnly) editor?.unindentSelection()
+    }
+
+    /**
+     * Changes the open file's indentation to the width from Settings, as one undo step. Returns
+     * how many lines changed, or null when the file is indented with tabs (their width on screen
+     * already follows Settings).
+     */
+    fun convertIndentation(): Int? {
+        if (readOnly) return 0
+        if (indent.tabs) return null
+        val text = document?.text() ?: return 0
+        val from = Indent.detectWidth(text.lineSequence()) ?: return 0
+        val edits = Indent.convert(text, from, indent.width)
+        applyReplacements(edits.map { Triple(it.offset, it.length, " ".repeat(it.spaces)) })
+        return edits.size
     }
 
     fun undo() { if (!readOnly) editor?.undo(); refreshUndoState() }
@@ -676,5 +783,10 @@ class CodeEditorController {
             if (searcher.hasQuery()) searcher.matchedPositionCount to searcher.currentMatchedPositionIndex else 0 to -1
         }.getOrDefault(0 to -1)
         _state.update { it.copy(searchMatches = count, searchIndex = index) }
+    }
+
+    private companion object {
+        /** Last characters of the words that [SmartIndent.typed] can move. */
+        const val REINDENT_AFTER = "{}:"
     }
 }

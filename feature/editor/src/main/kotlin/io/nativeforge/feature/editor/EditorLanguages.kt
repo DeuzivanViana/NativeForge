@@ -1,5 +1,7 @@
 package io.nativeforge.feature.editor
 
+import io.nativeforge.core.common.text.IndentRules
+
 /** Maps file names to TextMate scope names registered in `assets/textmate/languages.json`. */
 object EditorLanguages {
     private const val C = "source.c"
@@ -105,6 +107,8 @@ object EditorLanguages {
         BATCH to "REM ",
     )
 
+    private val C_LIKE = setOf(C, CPP, GLSL, HLSL, WGSL, JAVA, KOTLIN, JS, RUST, ZIG, PROTO, CSS)
+
     /** Every scope [scopeFor] can return. */
     val scopes: Set<String> get() = (BY_EXTENSION.values + BY_NAME.values + CMAKE).toSet()
 
@@ -119,6 +123,21 @@ object EditorLanguages {
         if (lower.startsWith("dockerfile.") || lower.startsWith("containerfile.")) return DOCKER
         return BY_EXTENSION[lower.substringAfterLast('.', "")]
     }
+
+    /**
+     * What Enter indents in [fileName]; null where the grammar's own rules know better (Lua's
+     * `then ... end`) or there is nothing to go by (plain text, Markdown).
+     */
+    fun indentRules(fileName: String): IndentRules? = when (scopeFor(fileName)) {
+        in C_LIKE -> IndentRules.C_LIKE
+        PYTHON -> IndentRules.PYTHON
+        MAKE -> IndentRules.MAKE
+        JSON, JSONC, CMAKE, TOML, MESON, SHELL -> IndentRules.BRACKETS
+        else -> null
+    }
+
+    /** Makefiles need tabs: make rejects a recipe line that starts with spaces. */
+    fun requiresTabs(fileName: String): Boolean = scopeFor(fileName) == MAKE
 
     /**
      * Prefix that comments out a line of [fileName]: `#` in CMake, Makefiles, shell, YAML...,
