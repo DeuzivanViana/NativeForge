@@ -124,6 +124,30 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `old phone camera reads frames with the NDK camera API and saves what its filter made`() {
+        val project = generate("sdl3-pixelcam", Language.C)
+        assertEquals(RuntimeKind.SDL3, project.config.runtime)
+        assertEquals(listOf("sdl3", "stb"), project.config.packages)
+        assertEquals(listOf("-lcamera2ndk", "-lmediandk", "-landroid", "-llog"), project.config.linkerFlags)
+        assertEquals(listOf("android.permission.CAMERA"), project.config.export.permissions)
+        val expected = listOf("main", "camera", "filter", "photos").map { "src/$it.c" } + "include/pixelcam.h"
+        assertEquals(expected.toSet(), project.files.keys.filter { it.startsWith("src/") || it.startsWith("include/") }.toSet())
+        assertEquals(project.files.keys, generate("sdl3-pixelcam", Language.CPP).files.keys)
+
+        // Camera2 through C, given back when the app goes to the background.
+        val camera = project.files.getValue("src/camera.c")
+        assertTrue("ACameraManager_openCamera" in camera && "AImageReader_acquireLatestImage" in camera && "AImage_getPlanePixelStride" in camera)
+        val main = project.files.getValue("src/main.c")
+        assertTrue("SDL_RequestAndroidPermission(\"android.permission.CAMERA\"" in main && "SDL_EVENT_WILL_ENTER_BACKGROUND" in main)
+        assertTrue("@PROJECT_NAME@" !in main && "SDL_CreateWindowAndRenderer(\"demo\"" in main)
+        // The filter is plain C, so the viewfinder and the saved photo go through the same code.
+        val filter = project.files.getValue("src/filter.c")
+        assertTrue("SDL3/" !in filter && "demosaic" in filter && "stbi_write_jpg_to_func" in filter)
+        val photos = project.files.getValue("src/photos.c")
+        assertTrue("\"io.nativeforge.feature.runner.FileOpener\"" in photos && "MediaStore\$Images\$Media" in photos)
+    }
+
+    @Test
     fun `network scanner is split into C++ files on raylib, exports network permissions and reaches Android through JNI`() {
         val project = generate("raylib-netscan", Language.CPP)
         assertEquals(RuntimeKind.NATIVE_ACTIVITY, project.config.runtime)

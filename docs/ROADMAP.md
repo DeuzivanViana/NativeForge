@@ -1,5 +1,13 @@
 # Roadmap
 
+## Unreleased
+
+* **New example: Pixelcam, an old phone's camera.** `sdl3-pixelcam` (C, SDL3) reads Android's camera
+  with the NDK's Camera2 API and puts each frame through the lens, sensor, processing, JPEG and
+  screen of a phone from 2002 to 2006, live and in the photos it saves. Four phones to choose from.
+* The IDE declares the camera permission so programs run inside it can ask for it. Only a program
+  that uses the camera shows the question.
+
 ## 0.17.0 — CMake presets, new project menu, Python in web exports, smarter indentation
 
 * **Examples ordered by complexity.** New project lists the complete tools and games first (Inode, Voxel

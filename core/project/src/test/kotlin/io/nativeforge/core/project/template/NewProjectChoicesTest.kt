@@ -30,6 +30,7 @@ class NewProjectChoicesTest {
                 // Complete tools and games, split into several files.
                 "sdl3-inode", "voxel-sandbox", "raylib-netscan", "sdl3-tagshell", "raylib-bluetooth", "cython-quanta",
                 "ncurses-bitsmith", "sdl3-spacemap", "imgui-strata", "lvgl-tracer", "raylib-seismo",
+                "sdl3-pixelcam",
                 // Whole apps around one subject.
                 "sdl3-nfc", "slint-dashboard", "sdl3-file-explorer", "sdl3-documents", "android-raylib", "sdl3-snake",
                 "lvgl-tasks", "android-console", "sdl3-synth",

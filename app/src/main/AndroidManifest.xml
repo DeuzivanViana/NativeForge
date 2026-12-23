@@ -31,6 +31,12 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Programs run in the IDE's :runner process may use the camera through the NDK (the "Old
+         phone camera" example). A runtime permission: the program asks for it itself. The IDE
+         never opens the camera, and devices without one can still install it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:name="io.nativeforge.app.NativeForgeApplication"

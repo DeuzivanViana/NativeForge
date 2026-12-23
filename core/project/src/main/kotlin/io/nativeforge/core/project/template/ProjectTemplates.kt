@@ -591,6 +591,30 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "sdl3-pixelcam",
+            displayName = "Old phone camera (Pixelcam)",
+            description = "SDL3 + NDK Camera2: live camera and photos with the bad quality of a 2002 to 2006 phone.",
+            details = "Takes pictures like a phone from twenty years ago, live in the viewfinder. The frames come from " +
+                "Android's Camera2 API in C (camera2ndk and AImageReader), and the filter repeats what the old hardware " +
+                "did: a soft plastic lens with dark corners and color fringes, a tiny sensor that sees one color per " +
+                "pixel, with noise that grows in the dark, wrong white balance, burnt skies, smeared detail, sharpening " +
+                "halos, strong JPEG compression and a screen with 65,536 or 4,096 colors. Four phones: 3GP video (2003, " +
+                "144x176), CIF (2002), VGA (2004) and 1.3 megapixels (2006), each a table of numbers in filter.c to " +
+                "play with. Digital zoom, light, front camera, shutter sound, and an album to share photos, delete them " +
+                "or copy them to the gallery. Without a camera it shows a test picture. Split into four C files. " +
+                "Exported apps ask for the camera.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.C),
+            packages = listOf("sdl3", "stb"),
+            linkerFlags = listOf("-lcamera2ndk", "-lmediandk") + ANDROID_LIBRARIES,
+            exportPermissions = AppPermission.CAMERA.androidNames,
+            sources = {
+                mapOf("include/pixelcam.h" to TemplateResources.read("sdl3-pixelcam/pixelcam.h")) +
+                    listOf("main", "camera", "filter", "photos").associate { "src/$it.c" to TemplateResources.read("sdl3-pixelcam/$it.c") }
+            },
+        ),
+        SimpleTemplate(
             id = "sdl3-nfc",
             displayName = "NFC tag reader",
             description = "SDL3 + JNI: dump NFC tags and cards at the byte level, terminal style.",

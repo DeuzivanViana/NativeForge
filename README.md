@@ -102,6 +102,9 @@ Base64, JWT, TOTP, UUIDs), **Tracer** (LVGL: DNS, ping, traceroute, ports, TLS
 certificates, HTTP headers and whois) and **Quanta** (Cython compiled into a C program
 with an embedded Python: exact calculator, factoring, primes and Braille plots).
 
+**Pixelcam** (SDL3 and the NDK's Camera2 API) takes photos with the quality of a phone from
+2002 to 2006: noise, wrong colors, halos and heavy JPEG compression.
+
 ## Features
 
 | Area | What it does | Where |
@@ -210,7 +213,8 @@ lld, CMake, Ninja and Make from the [Termux](https://termux.dev) package
 repository into its own storage. Git clone, fetch, pull and push talk to the
 server you give. Android's "Files and media" permission is asked only when you open
 or create a project in a folder outside the app, and NativeForge only reads
-the folders you open. There are no ads, analytics or trackers.
+the folders you open. The camera, location and Bluetooth are only asked for by programs that
+use them (such as the Pixelcam and Halo examples), never by the IDE. There are no ads, analytics or trackers.
 
 ## Contributing
 
