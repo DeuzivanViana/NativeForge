@@ -62,6 +62,9 @@ data class Indent(val width: Int, val tabs: Boolean = false) {
         const val CARET = '¦'
 
         private const val SAMPLE_LINES = 2000
+
+        /** A line further in than this many steps is aligned with something, not indented. */
+        private const val MAX_STEPS = 2
         private val WIDTHS = 2..8
 
         /** True when most of the indented [lines] start with a tab. One space (` * `) is no indentation. */
@@ -90,23 +93,56 @@ data class Indent(val width: Int, val tabs: Boolean = false) {
         }
 
         /**
-         * Edits that change the indentation of [text] from [from] to [to] spaces per step. Extra
-         * columns past the last step (aligned arguments, ` * `) stay; lines with tabs are left alone.
+         * Edits that change the indentation of [text] from [from] to [to] spaces per step. Lines
+         * aligned with something above them (arguments under a `(`, the ` * ` of comments) keep
+         * their distance to the line they belong to; lines with tabs are left alone.
          */
         fun convert(text: String, from: Int, to: Int): List<IndentEdit> {
             if (from == to) return emptyList()
             val edits = ArrayList<IndentEdit>()
+            // The indented lines around the current one, outermost first: old column to new column.
+            val enclosing = ArrayList<Pair<Int, Int>>()
             var start = 0
             while (start < text.length) {
                 var end = start
                 while (end < text.length && text[end] == ' ') end++
-                val columns = end - start
-                val converted = columns / from * to + columns % from
-                if (converted != columns && (end == text.length || text[end] != '\t')) edits += IndentEdit(start, columns, converted)
+                if (end == text.length || text[end] != '\t') {
+                    val columns = end - start
+                    val blank = end == text.length || text[end] == '\n' || text[end] == '\r'
+                    val outer = enclosing.lastOrNull { it.first <= columns } ?: (0 to 0)
+                    val deeper = columns - outer.first
+                    val isStep = deeper % from == 0 && deeper <= MAX_STEPS * from
+                    val converted = outer.second + if (isStep) deeper / from * to else deeper
+                    if (converted != columns) edits += IndentEdit(start, columns, converted)
+                    if (isStep && !blank) {
+                        while (enclosing.isNotEmpty() && enclosing.last().first >= columns) enclosing.removeAt(enclosing.lastIndex)
+                        enclosing += columns to converted
+                    }
+                }
                 val newline = text.indexOf('\n', end)
                 start = if (newline < 0) text.length else newline + 1
             }
             return edits
+        }
+
+        /**
+         * [text] indented with [width] spaces per step, or null when there is nothing to change:
+         * it already is, has no indentation, or uses tabs (their width is only how they are shown).
+         */
+        fun reindent(text: String, width: Int): String? {
+            if (usesTabs(text.lineSequence())) return null
+            val from = detectWidth(text.lineSequence()) ?: return null
+            val edits = convert(text, from, width)
+            if (edits.isEmpty()) return null
+            return buildString(text.length) {
+                var copied = 0
+                for (edit in edits) {
+                    append(text, copied, edit.offset)
+                    repeat(edit.spaces) { append(' ') }
+                    copied = edit.offset + edit.length
+                }
+                append(text, copied, text.length)
+            }
         }
     }
 }

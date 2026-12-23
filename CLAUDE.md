@@ -62,7 +62,7 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
 * Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and
   delegates to one part per feature in `app/.../ui/workspace/`: `WorkspaceFiles`
-  (explorer), `WorkspaceGit`, `WorkspaceSearch`, `WorkspaceIntel` (clangd, format),
+  (explorer), `WorkspaceGit`, `WorkspaceSearch`, `WorkspaceIntel` (clangd, format), `WorkspaceIndentation` (tab width),
   `WorkspaceConfig` (`nativeforge.json`), `WorkspaceBuild` (build, output, libraries).
   Parts share state through `WorkspaceHost`; tests use `FakeWorkspaceHost`. New
   workspace features get their own part instead of growing the view model.

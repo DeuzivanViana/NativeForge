@@ -116,6 +116,7 @@ class WorkspaceViewModel(
     )
     private val projectSearch = WorkspaceSearch(host)
     private val codeIntel = WorkspaceIntel(host, container.settings.settings, container.toolchain, container.buildProject, container.packageManager)
+    private val indentation = WorkspaceIndentation(host, container.settings.settings)
     private val config = WorkspaceConfig(host, container.projectRepository, codeIntel)
     private val builds = WorkspaceBuild(host, config, codeIntel, container.buildProject, container.packageManager)
 
@@ -552,7 +553,10 @@ class WorkspaceViewModel(
     /** Shift+Alt+F: formats the focused file with clang-format. */
     fun formatDocument(quiet: Boolean = false) = codeIntel.formatDocument(quiet)
 
-    fun convertIndentation() = codeIntel.convertIndentation()
+    fun convertIndentation() = indentation.convertFile()
+
+    /** Gives every source file of the project the tab width from Settings. */
+    fun convertProjectIndentation() = indentation.convertProject()
 
     /**
      * "Reanalyze project": re-reads nativeforge.json, then restarts clangd with the installed

@@ -350,18 +350,6 @@ internal class WorkspaceIntel(
         }
     }
 
-    /** Gives the focused file the tab width from Settings; lines keep everything but their indentation. */
-    fun convertIndentation() {
-        if (host.refuseIfReadOnly()) return
-        val width = settings.value.editor.tabWidth
-        val message = when (host.focusedEditor.convertIndentation()) {
-            null -> R.string.editor_indentation_tabs
-            0 -> R.string.editor_indentation_unchanged
-            else -> R.string.editor_indentation_converted
-        }
-        host.showMessage(strings.get(message, width))
-    }
-
     /** Shift+Alt+F: formats the focused file with clang-format. */
     fun formatDocument(quiet: Boolean = false) {
         if (host.refuseIfReadOnly()) return

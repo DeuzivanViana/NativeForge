@@ -84,6 +84,27 @@ class IndentTest {
     }
 
     @Test
+    fun reindentKeepsArgumentsUnderTheirBracket() {
+        assertEquals("a {\n  call(x,\n       y);\n  b;\n}", convert("a {\n    call(x,\n         y);\n    b;\n}", 2, from = 4))
+        assertEquals("a {\n    call(x,\n         y);\n}", convert("a {\n  call(x,\n       y);\n}", 4, from = 2))
+        // Far in, though on a multiple of the step: aligned as well.
+        assertEquals("a {\n  longer_call(x,\n              y);\n}", convert("a {\n    longer_call(x,\n                y);\n}", 2, from = 4))
+    }
+
+    @Test
+    fun reindentKeepsHalfStepLabelsOutOfTheWay() {
+        assertEquals("class A {\n  public:\n  int x;\n}", convert("class A {\n  public:\n    int x;\n}", 2, from = 4))
+    }
+
+    @Test
+    fun reindentWholeText() {
+        assertEquals("a {\r\n  b\r\n}\r\n", Indent.reindent("a {\r\n    b\r\n}\r\n", 2))
+        assertEquals(null, Indent.reindent("a {\n  b\n}", 2))
+        assertEquals(null, Indent.reindent("all:\n\tcc main.c\n", 2))
+        assertEquals(null, Indent.reindent("int x;\n", 2))
+    }
+
+    @Test
     fun reindentIsReversible() {
         val text = "a {\n    b {\n        c\n    }\n}"
         assertEquals(text, convert(convert(text, 2), 4))

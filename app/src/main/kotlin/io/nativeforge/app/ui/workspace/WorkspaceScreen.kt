@@ -83,6 +83,7 @@ import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
+import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.NfDialog
 import io.nativeforge.core.ui.component.NfTextField
 import io.nativeforge.core.ui.component.ToolbarIconButton
@@ -144,6 +145,7 @@ fun WorkspaceScreen(
     var paletteOpen by remember { mutableStateOf(false) }
     var quickOpen by remember { mutableStateOf(false) }
     var goToLineOpen by remember { mutableStateOf(false) }
+    var convertProjectOpen by remember { mutableStateOf(false) }
     var projectSearchOpen by rememberSaveable { mutableStateOf(false) }
     var renameFrom by remember { mutableStateOf<String?>(null) }
     var toggleExplorerRequest by remember { mutableStateOf(0) }
@@ -234,6 +236,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.SHOW_HOVER -> viewModel.showHover()
             WorkspaceCommand.FORMAT -> viewModel.formatDocument()
             WorkspaceCommand.CONVERT_INDENTATION -> viewModel.convertIndentation()
+            WorkspaceCommand.CONVERT_PROJECT_INDENTATION -> convertProjectOpen = true
             WorkspaceCommand.REANALYZE -> viewModel.reanalyzeProject()
             WorkspaceCommand.TOGGLE_COMMENT -> editor.toggleComment()
             WorkspaceCommand.DUPLICATE_LINE -> editor.duplicateLine()
@@ -262,7 +265,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.SETTINGS -> onOpenSettings()
         }
     }
-    val dialogOpen = menuOpen || paletteOpen || quickOpen || goToLineOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
+    val dialogOpen = menuOpen || paletteOpen || quickOpen || goToLineOpen || convertProjectOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
         librariesOpen || buildSettingsOpen || runTargetOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
         state.references != null || state.gitSheet != null || state.gitSignIn != null
     KeyboardPanelEffect(
@@ -502,6 +505,16 @@ fun WorkspaceScreen(
             lineCount = lineCount,
             onGo = { line, column -> goToLineOpen = false; viewModel.focusedEditor.goTo(line, column); viewModel.focusedEditor.focus() },
             onDismiss = { goToLineOpen = false },
+        )
+    }
+
+    if (convertProjectOpen) {
+        NfConfirmDialog(
+            title = stringResource(R.string.editor_indentation_project_title),
+            message = stringResource(R.string.editor_indentation_project_text, settings.editor.tabWidth),
+            confirmLabel = stringResource(R.string.editor_indentation_project_confirm),
+            onConfirm = { convertProjectOpen = false; viewModel.convertProjectIndentation() },
+            onDismiss = { convertProjectOpen = false },
         )
     }
 

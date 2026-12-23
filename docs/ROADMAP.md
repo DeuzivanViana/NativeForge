@@ -21,6 +21,11 @@
 * Fixed: the tab width in Settings did not reach new lines. Enter always indented by 4 spaces,
   because the TextMate language keeps its own width and nothing set it. Enter, Tab, Shift+Tab,
   snippets and folding now follow the setting, also in files already open.
+* Fixed: new projects were always written with 4 spaces per indentation step. The sources of every
+  template and example now use the tab width from Settings, also when the project is created from
+  the browser IDE. For projects that already exist, "Convert project indentation to the tab width"
+  (command search) changes every source file at once, after asking. Arguments aligned under a
+  bracket stay aligned.
 * Fixed: Backspace in a line's indentation deleted one space at a time. It now goes back to the
   previous tab stop, so it undoes one Tab, and on a blank line it takes one step instead of the
   whole line.
