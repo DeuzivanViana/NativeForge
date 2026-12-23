@@ -22,7 +22,7 @@ class ClangdStopTest {
     private val request = BuildRequest(Project(root, ProjectConfig(name = "demo")), ScriptToolchain(root))
     private val pid = File(root, "pid")
 
-    /** A clangd that ignores SIGTERM and never reads its input; [greeting] runs first. */
+    /** A clangd that ignores SIGTERM and stops reading its input after [greeting], which runs first. */
     private fun hangingClangd(greeting: String = "") {
         request.toolchain.clangd.apply {
             parentFile.mkdirs()
@@ -54,7 +54,8 @@ class ClangdStopTest {
     @Test
     fun `stopping does not wait for a clangd that no longer reads`() {
         val answer = """{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}"""
-        hangingClangd("printf 'Content-Length: ${answer.length}\\r\\n\\r\\n%s' '$answer'")
+        // Waits for the request: an answer that comes before it belongs to nothing and is dropped.
+        hangingClangd("read -r header; printf 'Content-Length: ${answer.length}\\r\\n\\r\\n%s' '$answer'")
         val session = ClangdSession.start(request, CodeIntelOptions(), timeoutMillis = 10_000)
         // More than a pipe holds: this thread blocks in the middle of the message.
         val typing = thread(isDaemon = true) { runCatching { session.sync(File(root, "a.c"), "x".repeat(1_000_000)) } }
