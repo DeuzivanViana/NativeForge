@@ -6,6 +6,7 @@ import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.codeintel.CodeIntelOptions
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.remote.screen.ProgramStream
@@ -36,6 +37,18 @@ interface RemoteBackend {
 
     /** Deletes a workspace project, or forgets an external one (its folder stays). */
     suspend fun removeProject(project: Project): Outcome<Unit>
+
+    /** Writes the project's `nativeforge.json`. */
+    suspend fun saveConfig(project: Project, config: ProjectConfig): Outcome<Project>
+
+    /** Copies the project's source into a new workspace project with a free name. */
+    suspend fun duplicateProject(project: Project): Outcome<Project>
+
+    /** Clones an HTTPS repository into the workspace; like the app's Clone, nothing in it runs until it is trusted. */
+    suspend fun cloneProject(url: String, name: String): Outcome<Project>
+
+    /** The app's git, or null to leave source control out. */
+    val git: RemoteGit? get() = null
 
     /** Installs the project's missing packages, then builds; output arrives as build events. */
     fun build(project: Project): Flow<BuildEvent>

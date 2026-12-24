@@ -139,4 +139,20 @@ class SafeFilesTest {
         assertEquals("--sysroot=/c\n", file.readText())
         assertEquals(listOf("clang.cfg"), file.parentFile.list()!!.toList())
     }
+
+    @Test
+    fun `resolveInside follows links to files that do not exist yet`() {
+        val base = java.nio.file.Files.createTempDirectory("nf-links").toFile()
+        val root = File(base, "root").apply { mkdirs() }
+        fun link(name: String, target: String) = java.nio.file.Files.createSymbolicLink(File(root, name).toPath(), java.nio.file.Paths.get(target))
+        link("out", File(base, "planted").path)
+        link("up", "../planted")
+        link("program", "build/program")
+        link("absolute", File(root, "build/later").canonicalPath)
+        link("chain", "up")
+        link("loop", "loop")
+        for (name in listOf("out", "up", "chain", "loop", "up/file.txt")) assertNull(SafeFiles.resolveInside(root, name), name)
+        // A program link is there before the first build makes its target.
+        for (name in listOf("program", "absolute", "new/file.txt")) assertEquals(File(root, name), SafeFiles.resolveInside(root, name))
+    }
 }

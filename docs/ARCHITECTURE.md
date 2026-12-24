@@ -414,7 +414,8 @@ work still happens on the phone; the browser is the screen and keyboard.
   TLS key (`security/TlsIdentity`), peer/host/origin rules
   (`security/NetworkPolicy`), project-confined file access (`ProjectFiles`),
   terminal sessions that survive reconnects (`TerminalHub`), clangd for the
-  browser (`CodeIntelHub`) and the routes (`RemoteServer`). The app plugs in
+  browser (`CodeIntelHub`), project search (`SearchApi`), source control (`GitApi`)
+  and the routes (`RemoteServer`). The app plugs in
   through `RemoteBackend` (`app/.../remote/AndroidRemoteBackend`): the same
   project repository, package manager, build service, settings and theme as
   the screens.
@@ -423,7 +424,9 @@ work still happens on the phone; the browser is the screen and keyboard.
   from npm by `core/remote/web/vendor.sh` (checked against `vendor.sha256`)
   and loaded through an import map. `StaticAssets` serves them gzip'd under a
   content-hash prefix (`/a/<hash>/`, cached for a year); `web/MANIFEST` lists
-  the files that make up the hash.
+  the files that make up the hash. `js/app.js` pairs and routes, `home.js` is the
+  projects page and `workspace.js` one project, with its side panels (`search.js`,
+  `git.js`), command palette, previews and diffs (`views.js`) in their own modules.
 * The page applies the app's palette as CSS variables and turns the selected
   editor theme (the same TextMate JSON the app uses) into a CodeMirror theme;
   changing the theme in the app updates open browsers.

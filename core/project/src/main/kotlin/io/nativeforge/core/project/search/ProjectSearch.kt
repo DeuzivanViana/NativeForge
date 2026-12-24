@@ -147,13 +147,13 @@ object ProjectSearch {
     /**
      * [text] with every match of [query] replaced by [replacement], and the number of
      * replacements. In regex mode `$1`, `${name}` refer to groups; otherwise the
-     * replacement is literal.
+     * replacement is literal. [checkCancelled] may throw to stop, as in [find].
      */
-    fun replace(text: String, query: SearchQuery, replacement: String): Pair<String, Int> {
+    fun replace(text: String, query: SearchQuery, replacement: String, checkCancelled: () -> Unit = {}): Pair<String, Int> {
         val regex = compile(query).getOrNull() ?: return text to 0
         var count = 0
         // The transform's result is inserted literally.
-        val replaced = regex.replace(text) { match ->
+        val replaced = regex.replace(CancellableText(text, checkCancelled)) { match ->
             if (match.range.isEmpty()) return@replace match.value
             count++
             if (query.regex) expand(match, replacement) else replacement

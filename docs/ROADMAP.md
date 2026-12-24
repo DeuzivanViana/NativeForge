@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* **Remote access with the app's current look.** The browser IDE has a new projects page (icons, colors,
+  languages, libraries, branch; search, sort, clone, duplicate, appearance, read-only, download as zip)
+  and a new workspace: side bar, search and replace in the project, source control (stage, commit,
+  branches, history, diffs, pull, push), split editor, command palette (F1), colored build output with
+  links to the code, choice of the program to run, clean build, find references and rename symbol, and
+  previews of pictures, sound, fonts and binary files. It also adapts to phone-sized windows.
+* **Security of remote access.** Fixed: a file written through a link to a missing file could land outside
+  the project; wrong codes typed by a stranger cancelled the owner's pairing code. Sessions end after 30
+  days, expired ones lose their connections, and requests from other servers on the phone are refused.
 * **3D models with textures and materials.** The model viewer now shows glTF/GLB, OBJ (with its MTL)
   and PLY as their authors made them: base color, normal, roughness, metallic, occlusion and
   emission maps, transparency, glass, cutouts and vertex colors, under studio light. Textures are

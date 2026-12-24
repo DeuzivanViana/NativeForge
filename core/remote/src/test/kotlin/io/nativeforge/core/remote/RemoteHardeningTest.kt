@@ -158,6 +158,22 @@ class RemoteHardeningTest {
     }
 
     @Test
+    fun `pages of other origins cannot make the browser read with its session`() {
+        // Cookies ignore the port, so SameSite=Strict lets a page served by another app of the
+        // phone (same address, another port) send them; Sec-Fetch-Site tells it apart.
+        val cookie = mapOf("Cookie" to pairedCookie())
+        for (site in listOf("same-site", "cross-site")) {
+            assertEquals(403, status("GET", "/api/bootstrap", cookie + ("Sec-Fetch-Site" to site), ByteArray(0)), site)
+            assertEquals(403, status("GET", "/api/download?project=x&path=y", cookie + ("Sec-Fetch-Site" to site), ByteArray(0)), site)
+        }
+        for (site in listOf("same-origin", "none")) {
+            assertEquals(200, status("GET", "/api/bootstrap", cookie + ("Sec-Fetch-Site" to site), ByteArray(0)), site)
+        }
+        // The page itself opens from a link in a message or another page.
+        assertEquals(200, status("GET", "/", mapOf("Sec-Fetch-Site" to "cross-site"), ByteArray(0)))
+    }
+
+    @Test
     fun `a project from outside asks before building, then builds once trusted`() {
         val cookie = pairedCookie()
         val auth = mapOf("Cookie" to cookie, "Origin" to origin)

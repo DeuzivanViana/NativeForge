@@ -6,10 +6,12 @@ import io.nativeforge.core.build.model.BuildEvent
 import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.build.model.BuildResult
 import io.nativeforge.core.codeintel.CodeIntelOptions
+import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.project.FileSystemProjectRepository
 import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.project.template.ProjectTemplates
@@ -19,6 +21,8 @@ import io.nativeforge.core.remote.screen.StreamSink
 import io.nativeforge.core.remote.screen.VideoFrame
 import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.toolchain.Toolchain
+import io.nativeforge.core.vcs.GitClient
+import io.nativeforge.core.vcs.GitIdentity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.io.File
@@ -26,7 +30,7 @@ import java.io.InputStream
 import java.io.OutputStream as JavaOutputStream
 
 /** A backend over real project files; builds write a shell script "program" that prints a line. */
-class FakeBackend(root: File) : RemoteBackend {
+class FakeBackend(private val root: File) : RemoteBackend {
     private val repository = FileSystemProjectRepository(
         workspaceRoot = File(root, "projects").apply { mkdirs() },
         linkedProjectsFile = File(root, "linked.json"),
@@ -42,6 +46,15 @@ class FakeBackend(root: File) : RemoteBackend {
     override suspend fun createProject(name: String, template: ProjectTemplate, options: ProjectOptions) = repository.create(name, template, options)
     override suspend fun removeProject(project: Project): Outcome<Unit> = repository.delete(project)
 
+    override suspend fun saveConfig(project: Project, config: ProjectConfig) = repository.saveConfig(project, config)
+    override suspend fun duplicateProject(project: Project) = repository.duplicate(project, repository.copyName(project))
+    override suspend fun cloneProject(url: String, name: String): Outcome<Project> = Outcome.Failure(NfError.Validation("no network here"))
+    override val git = RemoteGit(
+        client = { GitClient(File(root, "git-home").apply { mkdirs() }) },
+        identity = { GitIdentity("Tester", "tester@example.invalid") },
+        credentials = { null },
+    )
+
     /** Runs before each build finishes; a test can hold a build here to keep it running. */
     @Volatile var beforeBuildFinishes: suspend (Project) -> Unit = {}
 
@@ -50,6 +63,7 @@ class FakeBackend(root: File) : RemoteBackend {
 
     override fun build(project: Project): Flow<BuildEvent> = flow {
         emit(BuildEvent.Output(OutputStream.STDOUT, "compiling ${project.name}"))
+        emit(BuildEvent.Output(OutputStream.STDERR, "main.c:3:5: warning: unused variable", "\u001b[1mmain.c:3:5: \u001b[35mwarning: \u001b[0munused variable"))
         beforeBuildFinishes(project)
         val program = File(project.buildDirectory, "debug/${project.name}").apply { parentFile.mkdirs() }
         program.writeText("#!/bin/sh\necho hello from ${project.name}\n")

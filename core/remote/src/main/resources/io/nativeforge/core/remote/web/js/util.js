@@ -1,5 +1,7 @@
 // DOM helpers, icons (Material Icons paths, Apache-2.0) and small UI primitives.
 
+import { PROJECT_ICONS } from './icons.js';
+
 export function h(tag, props, ...children) {
   const el = document.createElement(tag);
   if (props) {
@@ -81,6 +83,16 @@ const PATHS = {
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
   redo: 'M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z',
   minus: 'M19 13H5v-2h14v2z',
+  menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
+  branch: 'M6 2a3 3 0 0 0-1 5.83v8.34a3 3 0 1 0 2 0V15c0-1.1.9-2 2-2h5a4 4 0 0 0 4-4V7.83a3 3 0 1 0-2 0V9a2 2 0 0 1-2 2H9c-.73 0-1.41.2-2 .54V7.83A3 3 0 0 0 6 2z',
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+  history: 'M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+  arrowDown: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
+  split: 'M3 4h18v16H3V4zm2 2v12h6V6H5zm8 0v12h6V6h-6z',
+  image: 'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z',
+  sort: 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z',
+  swap: 'M6.99 11 3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z',
   external: 'M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
 };
 
@@ -90,7 +102,7 @@ export function icon(name, cls = 'i') {
   svg.setAttribute('class', cls);
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', PATHS[name] || PATHS.file);
+  path.setAttribute('d', PATHS[name] || PROJECT_ICONS[name] || PATHS.file);
   svg.append(path);
   return svg;
 }
@@ -108,7 +120,7 @@ export function toast(message, kind = '') {
 }
 
 /** A modal dialog; resolves with the value passed to close(), or null when dismissed. */
-export function dialog({ title, body, actions, wide }) {
+export function dialog({ title, body, actions, wide, huge }) {
   return new Promise((resolve) => {
     const close = (value = null) => { scrim.remove(); document.removeEventListener('keydown', onKey, true); resolve(value); };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } };
@@ -117,7 +129,7 @@ export function dialog({ title, body, actions, wide }) {
       class: `btn ${a.primary ? 'primary' : ''} ${a.danger ? 'danger' : ''}`,
       onclick: () => (a.onClick ? a.onClick(close) : close(a.value ?? null)),
     }, a.label));
-    const box = h('div', { class: `dialog ${wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true' },
+    const box = h('div', { class: `dialog ${huge ? 'huge' : wide ? 'wide' : ''}`, role: 'dialog', 'aria-modal': 'true' },
       h('div', { class: 'dh' }, title), h('div', { class: 'db' }, content), buttons.length ? h('div', { class: 'df' }, buttons) : null);
     const scrim = h('div', { class: 'scrim', onmousedown: (e) => { if (e.target === scrim) close(null); } }, box);
     document.addEventListener('keydown', onKey, true);
@@ -281,3 +293,47 @@ export function debounce(fn, ms) {
 
 export function basename(path) { return path.slice(path.lastIndexOf('/') + 1); }
 export function dirname(path) { const i = path.lastIndexOf('/'); return i < 0 ? '' : path.slice(0, i); }
+
+/** A project's square: its icon (or initials) in its colour, on a tint of it, as in the app. */
+const RUNTIME_COLOR = { CONSOLE: 'var(--success)', SDL3: 'var(--secondary)', SDL2: 'var(--secondary)' };
+export function projectBadge(p, cls = '') {
+  const color = p.color || RUNTIME_COLOR[p.runtime] || 'var(--accent)';
+  return h('span', { class: `badge ${cls}`, style: { color, background: `color-mix(in srgb, ${color} 14%, transparent)` } },
+    PROJECT_ICONS[p.icon] ? icon(p.icon) : h('b', null, p.initials));
+}
+
+const FILE_KINDS = [
+  [/\.c$/i, 'C', 'accent'], [/\.(cpp|cc|cxx|c\+\+)$/i, 'C+', 'accent'], [/\.(h|hh|hpp|hxx|inl|ipp)$/i, 'H', 'secondary'],
+  [/\.(py|pyx|pxd)$/i, 'Py', 'warning'], [/\.(glsl|vert|frag|comp|hlsl|wgsl)$/i, 'GL', 'tertiary'], [/\.(json|ya?ml|toml|ini|cfg|xml)$/i, '{}', 'warning'],
+  [/(^|\/)(CMakeLists\.txt|(GNUm|M|m)akefile|meson\.build|build\.ninja)$|\.(cmake|mk|ninja)$/, 'MK', 'success'], [/\.(md|txt|rst)$/i, 'M', 'muted'],
+  [/\.(sh|bash)$/i, '$', 'success'], [/\.(slint|ui|html|css|js)$/i, '<>', 'tertiary'], [/\.(s|asm)$/i, 'AS', 'error'],
+];
+export const IMAGE_FILE = /\.(png|jpe?g|gif|webp|bmp|ico|avif)$/i;
+
+/** A small mark for the kind of file [path] is. */
+export function fileIcon(path) {
+  const kind = FILE_KINDS.find(([re]) => re.test(path));
+  if (kind) return h('span', { class: 'fi', style: { color: `var(--${kind[2]})` } }, kind[1]);
+  const el = icon(IMAGE_FILE.test(path) ? 'image' : 'file', 'i s fi-svg');
+  el.style.color = IMAGE_FILE.test(path) ? 'var(--secondary)' : 'var(--muted)';
+  return el;
+}
+
+export function ago(ms) {
+  const min = Math.floor((Date.now() - ms) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const hours = Math.floor(min / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  return days < 30 ? `${days} day${days === 1 ? '' : 's'} ago` : new Date(ms).toLocaleDateString();
+}
+
+/** Starts a download the server answers with an attachment. */
+export function downloadUrl(path, query) {
+  const url = new URL(path, location.origin);
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  h('a', { href: url.toString(), download: '' }).click();
+}
+
+export const isNarrow = () => matchMedia('(max-width: 760px)').matches;

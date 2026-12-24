@@ -1,6 +1,7 @@
 package io.nativeforge.core.remote.http
 
 import io.nativeforge.core.common.Logger
+import io.nativeforge.core.remote.security.NetworkPolicy
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -58,6 +59,8 @@ data class HttpServerOptions(
     val requestTimeoutMillis: Int = 20_000,
     /** How long a keep-alive connection may stay idle between requests. */
     val keepAliveMillis: Int = 75_000,
+    /** The same for a client that is not signed in: strangers do not get to hold connections for long. */
+    val untrustedKeepAliveMillis: Int = 10_000,
     /** Read timeout of WebSockets; the server pings more often than this. */
     val webSocketTimeoutMillis: Int = 120_000,
     /**
@@ -94,8 +97,8 @@ class HttpServer(
         Thread(runnable, "nf-http-${threadIds.incrementAndGet()}").apply { isDaemon = true }
     }
     private val connections = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<GuardedConnection, Boolean>())
-    /** Open connections per address; an address leaves the map with its last connection. */
-    private val perPeer = java.util.concurrent.ConcurrentHashMap<InetAddress, Int>()
+    /** Open connections per peer ([NetworkPolicy.peerKey]); a peer leaves the map with its last connection. */
+    private val perPeer = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile private var running = false
 
     val port: Int get() = serverSocket.localPort
@@ -188,7 +191,7 @@ class HttpServer(
     /** Counts a connection from [peer]; false when it already holds its share. */
     private fun takePeerSlot(peer: InetAddress): Boolean {
         var taken = false
-        perPeer.compute(peer) { _, open ->
+        perPeer.compute(NetworkPolicy.peerKey(peer)) { _, open ->
             val count = open ?: 0
             if (count < options.maxConnectionsPerPeer) {
                 taken = true
@@ -201,7 +204,7 @@ class HttpServer(
     }
 
     private fun releasePeerSlot(peer: InetAddress) {
-        perPeer.computeIfPresent(peer) { _, open -> if (open <= 1) null else open - 1 }
+        perPeer.computeIfPresent(NetworkPolicy.peerKey(peer)) { _, open -> if (open <= 1) null else open - 1 }
     }
 
     private fun serve(connection: GuardedConnection) {
@@ -213,8 +216,9 @@ class HttpServer(
             val input = BufferedInputStream(socket.getInputStream(), 16 * 1024)
             val output = BufferedOutputStream(connection.output(), 16 * 1024)
             var first = true
+            var trusted = false
             while (running) {
-                if (!first) socket.soTimeout = options.keepAliveMillis
+                if (!first) socket.soTimeout = if (trusted) options.keepAliveMillis else options.untrustedKeepAliveMillis
                 first = false
                 val request = try {
                     HttpParser.read(
@@ -229,6 +233,7 @@ class HttpServer(
                     return
                 }
                 socket.soTimeout = options.requestTimeoutMillis
+                trusted = isTrusted(request.headers)
                 val reply = try {
                     handler.handle(request)
                 } catch (e: Exception) {

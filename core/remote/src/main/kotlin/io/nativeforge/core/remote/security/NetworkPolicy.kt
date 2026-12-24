@@ -50,6 +50,13 @@ object NetworkPolicy {
 
     private val CELLULAR_NAMES = listOf("rmnet", "rev_rmnet", "ccmni", "ccemni", "pdp_ip", "wwan", "seth_lte", "clat", "usb_rmnet", "qmimux")
 
+    /**
+     * Who [address] is for the limits per peer. An IPv6 host picks any number of addresses in
+     * its /64 network, so the network counts as one peer; an IPv4 address is a peer of its own.
+     */
+    fun peerKey(address: InetAddress): String =
+        if (address is Inet6Address) address.address.take(8).joinToString(":") { "%02x".format(it) } else address.hostAddress.orEmpty()
+
     private fun isCgnat(b: ByteArray) = (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64
 
     /** True when a request's Host header names this server in a way a rebinding attack cannot. */
@@ -92,4 +99,11 @@ object NetworkPolicy {
         if (origin == null || hostHeader == null) return false
         return origin.equals("https://${hostHeader.trim()}", ignoreCase = true)
     }
+
+    /**
+     * False when the browser says a page of another origin started the request (`Sec-Fetch-Site`).
+     * Cookies ignore the port, so a page of another server on this phone (same address, another
+     * port) is "same-site" and `SameSite=Strict` does not hold the session cookie back.
+     */
+    fun isOwnFetch(secFetchSite: String?): Boolean = secFetchSite == null || secFetchSite == "same-origin" || secFetchSite == "none"
 }

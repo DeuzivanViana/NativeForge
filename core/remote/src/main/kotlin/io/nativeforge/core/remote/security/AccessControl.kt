@@ -39,24 +39,30 @@ sealed interface PairingResult {
  * Pairing codes and the session tokens of trusted browsers.
  *
  * * A pairing code is 8 characters from a 31-letter alphabet without look-alikes (~40 bits),
- *   valid for [codeLifetimeMillis] and for one browser only. After [maxFailures] wrong
- *   attempts the code is destroyed, so guessing it online is hopeless.
+ *   valid for [codeLifetimeMillis] and for one browser only. An address that types
+ *   [maxFailuresPerPeer] wrong codes is refused until the next code, and after [maxFailures]
+ *   wrong attempts from all of them the code is destroyed, so guessing it online is hopeless
+ *   and one stranger cannot keep cancelling the owner's code.
  * * A paired browser gets a 256-bit random token. Only its SHA-256 is stored (in [storeFile],
  *   so trusted browsers survive restarts), compared in constant time, and forgotten after
- *   [sessionLifetimeMillis] without use. The user can revoke one browser or all of them.
+ *   [sessionLifetimeMillis] without use, or [maxSessionAgeMillis] after pairing (when the
+ *   browser drops its cookie too) however much it is used. The user can revoke one browser or all of them.
  */
 class AccessControl(
     private val storeFile: File?,
     private val clock: () -> Long = System::currentTimeMillis,
     private val codeLifetimeMillis: Long = TimeUnit.MINUTES.toMillis(5),
     private val sessionLifetimeMillis: Long = TimeUnit.DAYS.toMillis(30),
-    private val maxFailures: Int = 5,
+    private val maxFailures: Int = 20,
+    private val maxFailuresPerPeer: Int = 5,
+    private val maxSessionAgeMillis: Long = TimeUnit.DAYS.toMillis(30),
     private val maxBrowsers: Int = 8,
 ) {
     private val random = SecureRandom()
     private val lock = Any()
     private var activeCode: PairingCode? = null
     private var failures = 0
+    private val failuresByPeer = HashMap<String, Int>()
     private val sessions = LinkedHashMap<String, Entry>() // token hash (hex) -> entry
     private var lastPersistedAt = 0L
 
@@ -72,6 +78,7 @@ class AccessControl(
         PairingCode(code, clock() + codeLifetimeMillis).also {
             activeCode = it
             failures = 0
+            failuresByPeer.clear()
         }
     }.also { onChanged() }
 
@@ -85,10 +92,11 @@ class AccessControl(
         onChanged()
     }
 
-    /** Exchanges [typed] for a session token when it matches the active code. */
-    fun pair(typed: String, label: String): PairingResult {
+    /** Exchanges [typed] for a session token when it matches the active code; [peer] is who tries (its address). */
+    fun pair(typed: String, label: String, peer: String = ""): PairingResult {
         val result = synchronized(lock) {
             val code = activeCode?.takeIf { clock() < it.expiresAtMillis } ?: return@synchronized PairingResult.NoActiveCode
+            if ((failuresByPeer[peer] ?: 0) >= maxFailuresPerPeer) return@synchronized PairingResult.TooManyAttempts
             val normalized = normalizeCode(typed)
             if (!MessageDigest.isEqual(normalized.toByteArray(), code.code.toByteArray())) {
                 failures++
@@ -96,7 +104,9 @@ class AccessControl(
                     activeCode = null
                     return@synchronized PairingResult.TooManyAttempts
                 }
-                return@synchronized PairingResult.WrongCode
+                val own = (failuresByPeer[peer] ?: 0) + 1
+                failuresByPeer[peer] = own
+                return@synchronized if (own >= maxFailuresPerPeer) PairingResult.TooManyAttempts else PairingResult.WrongCode
             }
             activeCode = null
             failures = 0
@@ -163,8 +173,10 @@ class AccessControl(
         synchronized(lock) { sessions[hash(token)]?.browser?.id == browserId }
 
     private fun pruneLocked() {
-        val cutoff = clock() - sessionLifetimeMillis
-        if (sessions.entries.removeAll { it.value.browser.lastSeenAtMillis < cutoff }) persistLocked(force = true)
+        val now = clock()
+        fun ended(browser: TrustedBrowser) =
+            browser.lastSeenAtMillis < now - sessionLifetimeMillis || browser.createdAtMillis < now - maxSessionAgeMillis
+        if (sessions.entries.removeAll { ended(it.value.browser) }) persistLocked(force = true)
     }
 
     private fun newToken(): String = ByteArray(32).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }

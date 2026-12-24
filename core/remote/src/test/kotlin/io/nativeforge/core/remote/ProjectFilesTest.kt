@@ -35,6 +35,29 @@ class ProjectFilesTest {
     }
 
     @Test
+    fun `a link to a missing file cannot create it outside the project`() {
+        // A canonical path cannot see through a link whose target does not exist yet.
+        val planted = File(base, "planted.sh")
+        Files.createSymbolicLink(File(root, "notes.txt").toPath(), planted.toPath())
+        Files.createSymbolicLink(File(root, "deep").toPath(), File(base, "missing/dir").toPath())
+        assertFailsWith<FileAccessException> { files.write("notes.txt", "x".toByteArray()) }
+        assertFailsWith<FileAccessException> { files.createFile("notes.txt") }
+        assertFailsWith<FileAccessException> { files.write("deep/file.txt", "x".toByteArray()) }
+        assertFailsWith<FileAccessException> { files.createDirectory("deep/more") }
+        assertFalse(planted.exists())
+        assertFalse(File(base, "missing").exists())
+    }
+
+    @Test
+    fun `the tree does not show files that links bring in from outside`() {
+        File(root, "main.c").writeText("")
+        Files.createSymbolicLink(File(root, "secret").toPath(), secret.toPath())
+        Files.createSymbolicLink(File(root, "gone").toPath(), File(base, "gone").toPath())
+        Files.createSymbolicLink(File(root, "same.c").toPath(), File(root, "main.c").toPath())
+        assertEquals(listOf("main.c", "same.c"), files.tree().map { it.path })
+    }
+
+    @Test
     fun `write, read, rename and delete inside the project`() {
         val modified = files.write("src/main.c", "int main(){}".toByteArray())
         assertEquals("int main(){}", files.readText("src/main.c").text)

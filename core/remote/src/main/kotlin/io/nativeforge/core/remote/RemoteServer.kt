@@ -1,16 +1,27 @@
 package io.nativeforge.core.remote
 
+import io.nativeforge.core.build.BuildCleaner
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.system.ProgramTargets
 import io.nativeforge.core.common.Logger
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.ThermalLevel
 import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.common.text.AnsiColor
+import io.nativeforge.core.common.text.AnsiSpan
+import io.nativeforge.core.common.text.AnsiStyle
+import io.nativeforge.core.common.text.AnsiText
 import io.nativeforge.core.project.ProjectTrust
+import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectAppearance
+import io.nativeforge.core.project.model.ProjectColor
+import io.nativeforge.core.project.model.ProjectConfig
+import io.nativeforge.core.project.model.ProjectIcon
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.remote.http.HttpHandler
@@ -24,13 +35,14 @@ import io.nativeforge.core.remote.http.RespondStream
 import io.nativeforge.core.remote.http.Upgrade
 import io.nativeforge.core.remote.http.WebSocket
 import io.nativeforge.core.remote.http.WebSocketListener
+import io.nativeforge.core.remote.screen.ScreenHub
+import io.nativeforge.core.remote.screen.ScreenViewer
+import io.nativeforge.core.remote.screen.StreamSize
 import io.nativeforge.core.remote.security.AccessControl
 import io.nativeforge.core.remote.security.NetworkPolicy
 import io.nativeforge.core.remote.security.PairingResult
 import io.nativeforge.core.remote.security.TrustedBrowser
-import io.nativeforge.core.remote.screen.ScreenHub
-import io.nativeforge.core.remote.screen.ScreenViewer
-import io.nativeforge.core.remote.screen.StreamSize
+import io.nativeforge.core.vcs.GitUrls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +110,9 @@ class RemoteServer(
     private val terminals = TerminalHub(backend.ptyFactory, logger)
     private val intel = CodeIntelHub(backend, logger, ::broadcast)
     private val screen = ScreenHub(logger, clock).also { it.onEvent = ::broadcast }
+    private val search = SearchApi()
+    private val git by lazy { backend.git?.let(::GitApi) }
+    private val cloning = java.util.concurrent.atomic.AtomicBoolean()
     private val screenSockets = CopyOnWriteArraySet<WebSocket>()
     private val lastActivity = AtomicLong(clock())
     private var http: HttpServer? = null
@@ -175,6 +190,8 @@ class RemoteServer(
     private fun touch() = lastActivity.set(clock())
 
     private fun tick() {
+        // A session that ended by age stops receiving too, not only sending.
+        dropRevokedSockets(notify = false)
         mainSockets.forEach { socket -> runCatching { socket.ping() }.onFailure { mainSockets.remove(socket) } }
         terminals.list().forEach { session -> session.clients.forEach { runCatching { it.ping() } } }
         screenSockets.forEach { runCatching { it.ping() } }
@@ -208,6 +225,7 @@ class RemoteServer(
             request.path == "/favicon.ico" -> return Respond(HttpResponse.empty(404))
         }
 
+        if (!NetworkPolicy.isOwnFetch(request.header("sec-fetch-site"))) return Respond(HttpResponse.error(403, "Cross-origin request refused"))
         val token = request.cookie(COOKIE)
         val browser = access.authenticate(token) ?: return Respond(HttpResponse.error(401, "Pair this browser with the code shown in the app"))
         touch()
@@ -239,6 +257,19 @@ class RemoteServer(
             "/api/theme" -> Respond(HttpResponse.json(themeJson().toString()))
             "/api/projects" -> if (get) Respond(HttpResponse.json(projectsJson().toString())) else Respond(createProject(request))
             "/api/projects/remove" -> Respond(removeProject(request))
+            "/api/projects/duplicate" -> Respond(created(runBlocking { backend.duplicateProject(project(bodyJson(request).string("project"))) }))
+            "/api/projects/clone" -> Respond(cloneProject(request))
+            "/api/projects/config" -> Respond(changeConfig(request))
+            "/api/projects/clean" -> Respond(cleanProject(request))
+            "/api/archive" -> archive(project(request.query["project"]))
+            "/api/programs" -> Respond(HttpResponse.json(programsJson(project(request.query["project"])).toString()))
+            "/api/search" -> bodyJson(request).let { Respond(HttpResponse.json(search.search(project(it.string("project")), it).toString())) }
+            "/api/replace" -> Respond(replaceInProject(request))
+            "/api/git" -> if (get) Respond(HttpResponse.json(gitApi().status(project(request.query["project"])).toString())) else Respond(gitOperation(request))
+            "/api/git/diff" -> Respond(HttpResponse.json(gitApi().diff(project(request.query["project"]), request.query["path"].orEmpty(), request.query["commit"]).toString()))
+            "/api/git/log" -> Respond(HttpResponse.json(gitApi().log(project(request.query["project"]), request.query["skip"]?.toIntOrNull() ?: 0).toString()))
+            "/api/git/commit" -> Respond(HttpResponse.json(gitApi().commit(project(request.query["project"]), request.query["id"].orEmpty()).toString()))
+            "/api/git/branches" -> Respond(HttpResponse.json(gitApi().branches(project(request.query["project"])).toString()))
             "/api/tree" -> Respond(HttpResponse.json(treeJson(project(request.query["project"])).toString()))
             "/api/file" -> when (request.method) {
                 "GET", "HEAD" -> Respond(readFile(request))
@@ -259,8 +290,9 @@ class RemoteServer(
 
     /** Methods each authenticated route answers; everything that changes state needs POST (or PUT). */
     private fun allowedMethods(path: String): Set<String> = when (path) {
-        "/api/logout", "/api/projects/remove", "/api/fs", "/api/terminals/close" -> WRITE
-        "/api/projects", "/api/terminals" -> READ + WRITE
+        "/api/logout", "/api/projects/remove", "/api/projects/duplicate", "/api/projects/clone", "/api/projects/config",
+        "/api/projects/clean", "/api/search", "/api/replace", "/api/fs", "/api/terminals/close" -> WRITE
+        "/api/projects", "/api/terminals", "/api/git" -> READ + WRITE
         "/api/file" -> READ + "PUT"
         else -> READ
     }
@@ -270,7 +302,7 @@ class RemoteServer(
         val socketOrigin = request?.header("host")?.takeIf(NetworkPolicy::isAllowedHost)?.let { " wss://$it" }.orEmpty()
         headers["Content-Security-Policy"] =
             "default-src 'self'; script-src 'self' ${assets.importMapHash}; style-src 'self' 'unsafe-inline'; " +
-            "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'$socketOrigin; worker-src 'self' blob:; " +
+            "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'$socketOrigin; worker-src 'self' blob:; " +
             "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         headers["X-Content-Type-Options"] = "nosniff"
         headers["X-Frame-Options"] = "DENY"
@@ -288,7 +320,6 @@ class RemoteServer(
         return HttpResponse.json(
             Json.obj(
                 "authenticated" to authenticated,
-                "app" to backend.appVersion,
                 "device" to backend.deviceName,
                 "pairing" to (access.currentPairingCode() != null),
             ).toString(),
@@ -298,7 +329,7 @@ class RemoteServer(
     private fun pair(request: HttpRequest): HttpResponse {
         val body = bodyJson(request)
         val label = browserLabel(request.header("user-agent"))
-        return when (val result = access.pair(body.string("code").orEmpty(), label)) {
+        return when (val result = access.pair(body.string("code").orEmpty(), label, NetworkPolicy.peerKey(request.remoteAddress))) {
             is PairingResult.Paired -> {
                 logger.info(TAG, "Browser paired: ${result.browser.label} from ${request.remoteAddress.hostAddress}")
                 onStatusChanged()
@@ -312,7 +343,7 @@ class RemoteServer(
                 Thread.sleep(400)
                 HttpResponse.error(401, "Wrong code")
             }
-            PairingResult.TooManyAttempts -> HttpResponse.error(429, "Too many wrong codes: create a new code in the app")
+            PairingResult.TooManyAttempts -> HttpResponse.error(429, "Too many wrong codes from this computer: create a new code in the app")
             PairingResult.NoActiveCode -> HttpResponse.error(410, "No active code: create one in the app (Remote access)")
         }
     }
@@ -320,13 +351,13 @@ class RemoteServer(
     private fun clearCookie() = "$COOKIE=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
 
     /** Closes the connections of browsers that were revoked or logged out. */
-    private fun dropRevokedSockets() {
+    private fun dropRevokedSockets(notify: Boolean = true) {
         val sockets = mainSockets.toList() + terminals.list().flatMap { it.clients } + screenSockets
         sockets.forEach { socket ->
             val token = socket.attachment as? String ?: return@forEach
             if (access.authenticate(token) == null) runCatching { socket.close(4001, "Signed out") }
         }
-        onStatusChanged()
+        if (notify) onStatusChanged()
     }
 
     // ---------------------------------------------------------------- projects
@@ -359,6 +390,9 @@ class RemoteServer(
         "theme" to themeJson(),
         "projects" to projectsJson(),
         "templates" to templatesJson(),
+        "icons" to ProjectIcon.entries.map { it.id },
+        "colors" to ProjectColor.entries.map { mapOf("id" to it.id, "color" to "#%06X".format(it.argb and 0xFFFFFF)) },
+        "git" to (git != null),
         "build" to buildStateJson(),
         "intel" to intel.status,
         "terminals" to terminalsJson(),
@@ -379,6 +413,12 @@ class RemoteServer(
         "packages" to project.config.packages,
         "readOnly" to project.config.readOnly,
         "modified" to project.root.lastModified(),
+        "icon" to project.config.appearance.iconFor(project.config.runtime).id,
+        "color" to project.config.appearance.chosenColor?.let { "#%06X".format(it.argb and 0xFFFFFF) },
+        "initials" to ProjectAppearance.initials(project.name),
+        "branch" to GitApi.branchOf(project.root),
+        "runTarget" to project.config.runTarget,
+        "hasTargets" to ProgramTargets.supports(project.config.buildSystem),
     )
 
     private fun templatesJson() = backend.templates().map { t ->
@@ -407,11 +447,104 @@ class RemoteServer(
             ?: defaults.buildSystem
         val standard = body.string("standard")?.takeIf { it in ProjectOptions.standardsFor(language) } ?: language.defaultStandard
         val options = defaults.copy(language = language, buildSystem = buildSystem, standard = standard)
-        return when (val result = runBlocking { backend.createProject(name, template, options) }) {
-            is Outcome.Success -> HttpResponse.json(projectJson(result.value).toString(), 201)
-            is Outcome.Failure -> HttpResponse.error(400, result.error.message)
+        return created(runBlocking { backend.createProject(name, template, options) })
+    }
+
+    private fun created(result: Outcome<Project>): HttpResponse = when (result) {
+        is Outcome.Success -> HttpResponse.json(projectJson(result.value).toString(), 201)
+        is Outcome.Failure -> HttpResponse.error(400, result.error.message)
+    }
+
+    private fun cloneProject(request: HttpRequest): HttpResponse {
+        val body = bodyJson(request)
+        val url = body.string("url")?.trim().orEmpty()
+        // The app checks the address too; here a bad one is refused before anything starts.
+        GitUrls.validate(url)?.let { return HttpResponse.error(400, it) }
+        check(cloning.compareAndSet(false, true)) { "Another clone is running" }
+        try {
+            return created(runBlocking { backend.cloneProject(url, body.string("name")?.trim().orEmpty().ifEmpty { GitUrls.projectName(url) }) })
+        } finally {
+            cloning.set(false)
         }
     }
+
+    /** Changes the few settings the browser offers: read-only mode, the program to run, icon and colour. */
+    private fun changeConfig(request: HttpRequest): HttpResponse {
+        val body = bodyJson(request)
+        val project = project(body.string("project"))
+        val now = project.config
+        val icon = body.string("icon")
+        val color = body.string("color")
+        require(icon == null || icon == ProjectAppearance.AUTO || ProjectIcon.fromId(icon) != null) { "Unknown icon" }
+        require(color == null || color == ProjectAppearance.AUTO || ProjectColor.fromId(color) != null) { "Unknown color" }
+        val changed = now.copy(
+            readOnly = body.bool("readOnly") ?: now.readOnly,
+            runTarget = body.string("runTarget") ?: now.runTarget,
+            appearance = now.appearance.copy(icon = icon ?: now.appearance.icon, color = color ?: now.appearance.color),
+        )
+        return when (val saved = runBlocking { backend.saveConfig(project, changed) }) {
+            is Outcome.Success -> {
+                broadcast(Json.obj("t" to "fs", "project" to project.key, "path" to ProjectConfig.FILE_NAME))
+                HttpResponse.json(projectJson(saved.value).toString())
+            }
+            is Outcome.Failure -> HttpResponse.error(400, saved.error.message)
+        }
+    }
+
+    private fun cleanProject(request: HttpRequest): HttpResponse {
+        val project = project(bodyJson(request).string("project"))
+        // Under the lock that starts builds: none may begin while the folder is emptied.
+        val result = synchronized(buildStartLock) {
+            check(!building) { "Wait for the build to finish" }
+            artifacts.remove(project.key)
+            BuildCleaner.clean(project)
+        }
+        if (result.failed.isNotEmpty()) return HttpResponse.error(500, "Could not delete ${result.failed.joinToString { File(it).name }}")
+        return HttpResponse.json("{}")
+    }
+
+    /** The project's source as a zip, made in a temporary file that goes away once sent. */
+    private fun archive(project: Project): HttpReply {
+        val file = File.createTempFile("nf-source", ".zip")
+        try {
+            SourceArchive.write(project, file.outputStream())
+            // The file is opened here: once deleted it lives on until the download closes it.
+            val input = file.inputStream()
+            return RespondStream(200, "application/zip", file.length(), attachment(SourceArchive.fileName(project))) { input }
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun programsJson(project: Project) = Json.obj(
+        "current" to project.config.runTarget,
+        "programs" to ProgramTargets.programs(project)?.map { mapOf("name" to it.name, "test" to it.isTest) },
+    )
+
+    private fun replaceInProject(request: HttpRequest): HttpResponse {
+        val body = bodyJson(request)
+        val project = project(body.string("project"))
+        val files = writableFiles(project)
+        return HttpResponse.json(search.replace(project, files, body) { path -> intel.saved(files.resolve(path)) }.toString()).also { filesChanged(project) }
+    }
+
+    // ---------------------------------------------------------------- git
+
+    private fun gitApi(): GitApi = git ?: throw FileAccessException(404, "Git is not available")
+
+    private fun gitOperation(request: HttpRequest): HttpResponse {
+        val body = bodyJson(request)
+        val project = project(body.string("project"))
+        try {
+            return HttpResponse.json(Json.obj("message" to gitApi().run(project, body)).toString())
+        } finally {
+            // Also after a failure: a pull that stops at conflicts has changed files.
+            filesChanged(project)
+        }
+    }
+
+    /** Tells every browser to read the project's files again. */
+    private fun filesChanged(project: Project) = broadcast(Json.obj("t" to "fs", "project" to project.key, "path" to ""))
 
     private fun removeProject(request: HttpRequest): HttpResponse {
         val project = project(bodyJson(request).string("project"))
@@ -477,14 +610,18 @@ class RemoteServer(
     }
 
     private fun stream(file: File): HttpReply {
-        val name = file.name.filter { it.isLetterOrDigit() || it in "._-+" }.ifEmpty { "download" }
         return RespondStream(
             status = 200,
             contentType = "application/octet-stream",
             length = file.length(),
-            headers = mapOf("Content-Disposition" to "attachment; filename=\"$name\""),
+            headers = attachment(file.name),
             open = { file.inputStream() },
         )
+    }
+
+    private fun attachment(fileName: String): Map<String, String> {
+        val name = fileName.filter { it.isLetterOrDigit() || it in "._-+" }.ifEmpty { "download" }
+        return mapOf("Content-Disposition" to "attachment; filename=\"$name\"")
     }
 
     // ---------------------------------------------------------------- terminals
@@ -655,7 +792,7 @@ class RemoteServer(
                 val project = project(message.string("project"))
                 intel.close(files(project).resolve(message.string("path")))
             }
-            "lsp.complete", "lsp.hover", "lsp.definition", "lsp.format" -> scope.launch {
+            "lsp.complete", "lsp.hover", "lsp.definition", "lsp.references", "lsp.rename", "lsp.format" -> scope.launch {
                 val result = runCatching {
                     val project = project(message.string("project"))
                     val file = files(project).resolve(message.string("path"))
@@ -666,6 +803,8 @@ class RemoteServer(
                         "lsp.complete" -> intel.completion(project, file, text, line, ch)
                         "lsp.hover" -> intel.hover(project, file, text, line, ch)?.let { Json.element(it) }
                         "lsp.definition" -> Json.element(intel.definition(project, file, text, line, ch))
+                        "lsp.references" -> Json.element(intel.references(project, file, text, line, ch))
+                        "lsp.rename" -> Json.element(intel.rename(project, file, text, line, ch, message.string("name").orEmpty()))
                         else -> intel.format(project, file, text, message.int("tabSize") ?: 4)?.let { Json.element(it) }
                     }
                 }
@@ -716,11 +855,17 @@ class RemoteServer(
         // earlier job that ends meanwhile sees it is no longer current and leaves the flag alone.
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var finished: BuildEvent.Finished? = null
+            // Colors carry over to the next line of the same stream.
+            val styles = HashMap<OutputStream, AnsiStyle>()
             try {
                 backend.build(project).collect { event ->
                     when (event) {
                         is BuildEvent.StepStarted -> log("[${event.index + 1}/${event.total}] ${event.step.description}", false)
-                        is BuildEvent.Output -> log(event.line, event.stream == OutputStream.STDERR)
+                        is BuildEvent.Output -> {
+                            val parsed = AnsiText.parse(event.styled, styles[event.stream] ?: AnsiStyle.DEFAULT)
+                            styles[event.stream] = parsed.endStyle
+                            log(parsed.text, event.stream == OutputStream.STDERR, parsed.spans)
+                        }
                         is BuildEvent.DiagnosticReported -> diagnostic(project, event.diagnostic)
                         is BuildEvent.StepFinished -> if (event.exitCode != 0) log("Step failed with exit code ${event.exitCode}", true)
                         is BuildEvent.Finished -> finished = event
@@ -766,13 +911,29 @@ class RemoteServer(
 
     private fun JsonObject.merge(other: JsonObject) = JsonObject(toMap() + other.toMap())
 
-    private fun log(line: String, error: Boolean) {
-        val entry = Json.obj("line" to line, "err" to error)
+    private fun log(line: String, error: Boolean, spans: List<AnsiSpan> = emptyList()) {
+        val fields = arrayOf<Pair<String, Any?>>("line" to line, "err" to error) +
+            if (spans.isEmpty()) emptyArray() else arrayOf<Pair<String, Any?>>("spans" to spans.map(::spanJson))
+        val entry = Json.obj(*fields)
         synchronized(buildLog) {
             buildLog.addLast(entry)
             while (buildLog.size > MAX_LOG_LINES) buildLog.removeFirst()
         }
-        broadcast(Json.obj("t" to "build.log", "line" to line, "err" to error))
+        broadcast(Json.obj("t" to "build.log", *fields))
+    }
+
+    /** `{s, e, fg, bg, b, d, i, u, x}`: colors are a palette index (0-255) or "#RRGGBB". */
+    private fun spanJson(span: AnsiSpan): Map<String, Any?> {
+        fun color(color: AnsiColor?): Any? = when (color) {
+            null -> null
+            is AnsiColor.Indexed -> color.index
+            is AnsiColor.Rgb -> "#%06X".format(color.rgb and 0xFFFFFF)
+        }
+        val style = span.style
+        return mapOf(
+            "s" to span.start, "e" to span.end, "fg" to color(style.foreground), "bg" to color(style.background),
+            "b" to style.bold, "d" to style.faint, "i" to style.italic, "u" to style.underline, "x" to style.inverse,
+        ).filterValues { it != null && it != false }
     }
 
     private fun diagnostic(project: Project, diagnostic: Diagnostic) {

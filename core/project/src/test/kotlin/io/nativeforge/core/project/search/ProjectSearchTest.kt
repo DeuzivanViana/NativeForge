@@ -125,4 +125,12 @@ class ProjectSearchTest {
         assertEquals("long_name(a,", text.substring(match.start, match.end))
         assertEquals("long_name(a,", match.preview.substring(match.previewStart, match.previewEnd))
     }
+
+    @Test
+    fun `a replacement that never ends can be stopped`() {
+        var checks = 0
+        kotlin.test.assertFailsWith<IllegalStateException> {
+            ProjectSearch.replace("a".repeat(200) + "!", SearchQuery("(.*a){20}$", regex = true), "x") { if (++checks > 3) error("cancelled") }
+        }
+    }
 }

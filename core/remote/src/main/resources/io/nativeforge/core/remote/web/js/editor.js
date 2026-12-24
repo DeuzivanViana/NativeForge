@@ -73,6 +73,7 @@ export class FileEditor {
     this.clangd = isClangdFile(ctx.path);
     this.themeConf = new Compartment();
     this.prefsConf = new Compartment();
+    this.readOnlyConf = new Compartment();
     const syncLater = debounce(() => this.sync(), 350);
 
     const extensions = [
@@ -127,7 +128,7 @@ export class FileEditor {
         },
       }),
     ];
-    if (ctx.readOnly) extensions.push(EditorState.readOnly.of(true));
+    extensions.push(this.readOnlyConf.of(EditorState.readOnly.of(!!ctx.readOnly)));
     const language = languageFor(ctx.path);
     if (language) extensions.push(language);
     if (this.clangd) {
@@ -157,6 +158,21 @@ export class FileEditor {
   setTheme(theme) {
     this.ctx.theme = theme;
     this.view.dispatch({ effects: [this.themeConf.reconfigure(editorTheme(theme)), this.prefsConf.reconfigure(this.prefs(theme))] });
+  }
+
+  setReadOnly(on) {
+    if (on === !!this.ctx.readOnly) return;
+    this.ctx.readOnly = on;
+    this.view.dispatch({ effects: this.readOnlyConf.reconfigure(EditorState.readOnly.of(on)) });
+  }
+
+  measure() { this.view.requestMeasure(); }
+  applyEdits(edits) { applyEdits(this.view, edits); }
+
+  wordAtCursor() {
+    const { state } = this.view;
+    const word = state.wordAt(state.selection.main.head);
+    return word ? state.sliceDoc(word.from, word.to) : '';
   }
 
   get text() { return this.view.state.doc.toString(); }

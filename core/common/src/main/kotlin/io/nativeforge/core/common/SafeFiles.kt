@@ -61,14 +61,48 @@ object SafeFiles {
             .toList()
     }
 
-    /** [relative] resolved under [root], or null when it would point outside it. */
+    /**
+     * [relative] resolved under [root], or null when it would point outside it. That includes a
+     * link whose target does not exist yet: writing to it would create a file outside [root].
+     */
     fun resolveInside(root: File, relative: String): File? {
         if (relative.isBlank()) return null
         val file = File(root, relative.trim())
         val base = root.canonicalPath
-        val canonical = file.canonicalPath
-        return file.takeIf { canonical == base || canonical.startsWith(base + File.separator) }
+        fun inside(path: String) = path == base || path.startsWith(base + File.separator)
+        if (!inside(file.canonicalPath)) return null
+        // The canonical path of something that does not exist keeps its links as they are.
+        if (!file.exists() && !inside(followLinks(File(base), relative.trim()) ?: return null)) return null
+        return file
     }
+
+    /** Where [relative] leads from [base] (a canonical folder) with every link followed, existing or not; null for a loop. */
+    private fun followLinks(base: File, relative: String): String? {
+        val names = ArrayDeque(relative.split('/'))
+        var current: Path = base.toPath()
+        var links = 0
+        while (names.isNotEmpty()) {
+            val name = names.removeFirst()
+            if (name.isEmpty() || name == ".") continue
+            if (name == "..") {
+                current = current.parent ?: current
+                continue
+            }
+            val next = current.resolve(name)
+            if (!Files.isSymbolicLink(next)) {
+                current = next
+                continue
+            }
+            if (++links > MAX_LINKS) return null
+            val target = Files.readSymbolicLink(next)
+            if (target.isAbsolute) current = target.root
+            names.addAll(0, target.map { it.toString() })
+        }
+        return current.toString()
+    }
+
+    /** Links followed in one path before it counts as a loop, as in Linux. */
+    private const val MAX_LINKS = 40
 
     /**
      * Writes [text] as UTF-8 so that [file] holds either the old or the new content, never half of

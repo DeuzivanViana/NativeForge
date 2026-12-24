@@ -6,23 +6,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import io.nativeforge.app.BuildConfig
 import io.nativeforge.app.di.AppContainer
+import io.nativeforge.app.git.GitCredentialStore
 import io.nativeforge.app.run.ProgramRunner
+import io.nativeforge.app.ui.workspace.WorkspaceGit
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
 import io.nativeforge.core.codeintel.CodeIntelOptions
+import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.project.model.Project
+import io.nativeforge.core.project.model.ProjectConfig
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
 import io.nativeforge.core.project.template.ProjectTemplates
 import io.nativeforge.core.remote.PtyCommand
 import io.nativeforge.core.remote.PtyFactory
 import io.nativeforge.core.remote.RemoteBackend
+import io.nativeforge.core.remote.RemoteGit
 import io.nativeforge.core.remote.RemoteTheme
 import io.nativeforge.core.remote.screen.ProgramStream
 import io.nativeforge.core.remote.screen.StreamSink
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.core.usecases.asBuildEvents
+import io.nativeforge.core.vcs.GitAuthException
+import io.nativeforge.core.vcs.GitException
 import io.nativeforge.feature.runner.LaunchResult
 import io.nativeforge.feature.runner.ProgramLauncher
 import java.util.concurrent.ConcurrentHashMap
@@ -46,6 +53,33 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
 
     override suspend fun removeProject(project: Project): Outcome<Unit> =
         if (project.isExternal) container.projectRepository.forget(project) else container.projectRepository.delete(project)
+
+    override suspend fun saveConfig(project: Project, config: ProjectConfig): Outcome<Project> = container.projectRepository.saveConfig(project, config)
+
+    override suspend fun duplicateProject(project: Project): Outcome<Project> =
+        container.projectRepository.run { duplicate(project, copyName(project)) }
+
+    /** The steps of the home screen's Clone, with the sign-in saved for the address's host. */
+    override suspend fun cloneProject(url: String, name: String): Outcome<Project> {
+        val target = when (val dir = container.projectRepository.directoryFor(name)) {
+            is Outcome.Success -> dir.value
+            is Outcome.Failure -> return dir
+        }
+        try {
+            container.git.clone(url, target, credentials = GitCredentialStore.hostOf(url)?.let(container.gitCredentials::get))
+        } catch (e: GitAuthException) {
+            return Outcome.Failure(NfError.Validation("The repository is private or does not exist. Clone it on the phone, where you can sign in."))
+        } catch (e: GitException) {
+            return Outcome.Failure(NfError.Io(e.message ?: "Clone failed", e))
+        }
+        return container.projectRepository.importNewDirectory(target)
+    }
+
+    override val git = RemoteGit(
+        client = { container.git },
+        identity = { container.settings.settings.value.let { WorkspaceGit.identityOf(it.gitName, it.gitEmail) } },
+        credentials = { host -> container.gitCredentials.get(host) },
+    )
 
     override fun isTrusted(project: Project): Boolean = container.projectTrust.isTrusted(project.root)
 

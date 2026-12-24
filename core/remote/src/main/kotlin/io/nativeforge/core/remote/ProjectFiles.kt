@@ -37,21 +37,25 @@ class ProjectFiles(root: File, private val hiddenDirectories: Set<File> = emptyS
 
     fun relativePath(file: File): String = file.canonicalFile.relativeTo(root).invariantSeparatorsPath
 
-    /** Files and folders below the root, folders first, without VCS and build folders. */
+    /**
+     * Files and folders below the root, folders first, without VCS and build folders. Linked
+     * folders and links that lead outside the project (which [resolve] refuses) are left out.
+     */
     fun tree(maxEntries: Int = MAX_TREE_ENTRIES): List<FileEntry> {
         val result = ArrayList<FileEntry>()
         val hidden = hiddenDirectories.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.toSet()
-        fun visit(dir: File, depth: Int) {
+        fun visit(dir: File, prefix: String, depth: Int) {
             val children = dir.listFiles().orEmpty().sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
             for (child in children) {
                 if (result.size >= maxEntries) return
-                if (SafeFiles.isSymlink(child) && child.isDirectory) continue
+                val path = prefix + child.name
+                if (SafeFiles.isSymlink(child) && (!child.isFile || SafeFiles.resolveInside(root, path) == null)) continue
                 if (child.isDirectory && (child.name in SKIPPED_DIRS || child.canonicalPath in hidden)) continue
-                result += FileEntry(relativePath(child), child.isDirectory, if (child.isFile) child.length() else 0, child.lastModified())
-                if (child.isDirectory && depth < MAX_DEPTH) visit(child, depth + 1)
+                result += FileEntry(path, child.isDirectory, if (child.isFile) child.length() else 0, child.lastModified())
+                if (child.isDirectory && depth < MAX_DEPTH) visit(child, "$path/", depth + 1)
             }
         }
-        visit(root, 0)
+        visit(root, "", 0)
         return result
     }
 

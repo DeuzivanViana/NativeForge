@@ -72,6 +72,42 @@ class SecurityTest {
     }
 
     @Test
+    fun `one address guessing codes does not cancel the code for everyone`() {
+        val access = AccessControl(null, maxFailures = 5, maxFailuresPerPeer = 2)
+        val code = access.newPairingCode().code
+        val wrong = if (code == "22222222") "33333333" else "22222222"
+        assertIs<PairingResult.WrongCode>(access.pair(wrong, "x", peer = "10.0.0.66"))
+        assertIs<PairingResult.TooManyAttempts>(access.pair(wrong, "x", peer = "10.0.0.66"))
+        // Shut out, even with the right code; the owner's computer still pairs.
+        assertIs<PairingResult.TooManyAttempts>(access.pair(code, "x", peer = "10.0.0.66"))
+        assertIs<PairingResult.Paired>(access.pair(code, "Firefox", peer = "10.0.0.5"))
+        // Many addresses together still destroy it.
+        val second = access.newPairingCode().code
+        val results = (1..5).map { access.pair(if (second == wrong) "44444444" else wrong, "x", peer = "10.0.1.$it") }
+        assertIs<PairingResult.TooManyAttempts>(results.last())
+        assertIs<PairingResult.NoActiveCode>(access.pair(second, "x", peer = "10.0.0.5"))
+    }
+
+    @Test
+    fun `a session ends at its maximum age however much it is used`() {
+        var now = 1_000_000L
+        val access = AccessControl(null, clock = { now }, sessionLifetimeMillis = 5000, maxSessionAgeMillis = 10_000)
+        val token = (access.pair(access.newPairingCode().code, "x") as PairingResult.Paired).token
+        repeat(3) { now += 3000; assertNotNull(access.authenticate(token)) }
+        now += 1001
+        assertNull(access.authenticate(token), "a stolen cookie must not live for ever")
+    }
+
+    @Test
+    fun `an IPv6 host counts as one peer whatever address of its network it uses`() {
+        fun key(ip: String) = NetworkPolicy.peerKey(InetAddress.getByName(ip))
+        assertEquals(key("fd12:3456:1:2::1"), key("fd12:3456:1:2:aaaa:bbbb:cccc:dddd"))
+        assertEquals(key("fe80::1"), key("fe80::2"))
+        assertTrue(key("fd12:3456:1:2::1") != key("fd12:3456:1:3::1"))
+        assertTrue(key("192.168.0.4") != key("192.168.0.5"))
+    }
+
+    @Test
     fun `codes expire and sessions lapse after the lifetime without use`() {
         var now = 1_000_000L
         val access = AccessControl(null, clock = { now }, codeLifetimeMillis = 1000, sessionLifetimeMillis = 5000)

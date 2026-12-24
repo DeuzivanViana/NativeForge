@@ -5,6 +5,8 @@ import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.common.Logger
 import io.nativeforge.core.lsp.CompletionItem
 import io.nativeforge.core.lsp.DiagnosticSeverity
+import io.nativeforge.core.lsp.DocumentUri
+import io.nativeforge.core.lsp.Location
 import io.nativeforge.core.lsp.LspDiagnostic
 import io.nativeforge.core.lsp.Position
 import io.nativeforge.core.lsp.Range
@@ -77,7 +79,37 @@ class CodeIntelHub(
     /** Definition locations; paths are relative to the project when inside it, else absolute. */
     fun definition(target: Project, file: File, text: String, line: Int, character: Int): List<JsonObject> {
         val live = sessionFor(target) ?: return emptyList()
-        val found = runCatching { live.definition(file, text, Position(line, character)).get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }.getOrNull().orEmpty()
+        return locations(target, runCatching { live.definition(file, text, Position(line, character)).get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }.getOrNull().orEmpty())
+    }
+
+    /** Every use of the symbol, as [definition] gives them. */
+    fun references(target: Project, file: File, text: String, line: Int, character: Int): List<JsonObject> {
+        val live = sessionFor(target) ?: return emptyList()
+        return locations(target, runCatching { live.references(file, text, Position(line, character)).get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }.getOrNull().orEmpty().take(MAX_REFERENCES))
+    }
+
+    /**
+     * The edits that rename a symbol, by file: `[{path, edits}]`. The browser applies them to
+     * its open files. Refused when the symbol is also used outside the project.
+     */
+    fun rename(target: Project, file: File, text: String, line: Int, character: Int, name: String): List<JsonObject> {
+        require(IDENTIFIER.matches(name)) { "\"$name\" is not a valid name" }
+        check(!target.config.readOnly) { "This project is read-only" }
+        val live = sessionFor(target) ?: throw IllegalStateException("clangd is still starting")
+        val edit = try {
+            live.rename(file, text, Position(line, character), name).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw IllegalStateException(e.cause?.message ?: "Could not rename", e)
+        }
+        val files = ProjectFiles(target.root)
+        return edit.changes.map { (uri, edits) ->
+            val changed = DocumentUri.toFile(uri)
+            check(changed != null && changed.canonicalPath.startsWith(files.root.path + File.separator)) { "The symbol is also declared outside the project" }
+            Json.obj("path" to files.relativePath(changed), "edits" to edits.map { Json.obj("range" to rangeJson(it.range), "text" to it.newText) })
+        }
+    }
+
+    private fun locations(target: Project, found: List<Location>): List<JsonObject> {
         val files = ProjectFiles(target.root)
         return found.mapNotNull { location ->
             val path = location.file ?: return@mapNotNull null
@@ -191,6 +223,8 @@ class CodeIntelHub(
         private const val TIMEOUT_SECONDS = 8L
         private const val MAX_ITEMS = 100
         private const val MAX_DIAGNOSTICS = 300
+        private const val MAX_REFERENCES = 1000
+        private val IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
         fun rangeJson(range: Range) = Json.obj(
             "start" to Json.obj("line" to range.start.line, "ch" to range.start.character),

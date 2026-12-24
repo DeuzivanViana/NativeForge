@@ -42,3 +42,6 @@ fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 
 fun JsonElement.stringOrNull(): String? = runCatching { jsonPrimitive.contentOrNull }.getOrNull()
+
+/** The strings of the array [key]; empty when it is missing. */
+fun JsonObject.strings(key: String): List<String> = (this[key] as? JsonArray).orEmpty().mapNotNull { it.stringOrNull() }
