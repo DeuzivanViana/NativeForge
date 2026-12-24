@@ -79,14 +79,21 @@ class SuggestionListTest {
         // Sora only gets some of its measuring buffers when it draws.
         view.draw(Canvas(Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888)))
         view.setSelection(0, word.length)
+        // Sora drops a request made before the highlighter thread delivered its first styles.
+        waitUntil("the file is highlighted") { view.styles != null }
         controller.requestCompletion()
         // The answer comes from sora's completion thread and the window shows a moment later.
+        waitUntil("the suggestions show") { completion.isShowing }
+    }
+
+    /** Runs the main thread's work until [condition] holds; other threads post it at their own pace. */
+    private fun waitUntil(what: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos()
-        while (!completion.isShowing && System.nanoTime() < deadline) {
+        while (!condition() && System.nanoTime() < deadline) {
             Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
         }
-        assertTrue(completion.isShowing)
+        assertTrue(condition(), "Timed out waiting until $what")
     }
 
     private fun find(from: View): SoraCodeEditor? = from as? SoraCodeEditor
