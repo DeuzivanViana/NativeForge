@@ -146,6 +146,8 @@ enum class AppPermission(
     SENSORS("Fast motion sensors", "Accelerometer and gyroscope above 200 Hz (Android 12+)", listOf("android.permission.HIGH_SAMPLING_RATE_SENSORS")),
     WAKE_LOCK("Wake lock", "Keep the CPU running while the screen is off", listOf("android.permission.WAKE_LOCK")),
     NFC("NFC", "Read NFC tags and contactless cards", listOf("android.permission.NFC")),
+    NOTIFICATIONS("Notifications", "Show notifications (asked for on Android 13 and newer)", listOf("android.permission.POST_NOTIFICATIONS"), runtime = true),
+    BIOMETRIC("Fingerprint and face", "Ask the owner to unlock something (USE_BIOMETRIC)", listOf("android.permission.USE_BIOMETRIC")),
     BLUETOOTH(
         "Bluetooth",
         "Scan for and connect to nearby Bluetooth devices (scanning also needs Location)",

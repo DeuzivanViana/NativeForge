@@ -1,0 +1,166 @@
+/* Part of NativeForge (android-bridge). zlib license: see LICENSE.runtime in the NativeForge sources. */
+#ifndef NF_ANDROID_HPP
+#define NF_ANDROID_HPP
+
+/*
+ * C++17 face of the library: std::string, std::optional and an Event that owns its text.
+ * It only wraps the C functions, so both can be mixed. The C headers explain each call.
+ *
+ *     nf::dialog::input(1, "Your name");
+ *     while (auto event = nf::poll()) {
+ *         if (event->type == NF_EVENT_DIALOG && event->id == 1 && event->ok()) greet(event->text);
+ *     }
+ */
+
+#include <array>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "android.h"
+
+namespace nf {
+
+struct Event {
+    nf_event_type type = NF_EVENT_NONE;
+    int id = 0;
+    nf_result result = NF_FAILED;
+    std::array<int, 5> value{};
+    std::string text;
+
+    bool ok() const { return result == NF_OK; }
+};
+
+inline std::optional<Event> poll() {
+    nf_event raw;
+    if (!nf_poll_event(&raw)) return std::nullopt;
+    Event event;
+    event.type = raw.type;
+    event.id = raw.id;
+    event.result = raw.result;
+    for (std::size_t i = 0; i < event.value.size(); i++) event.value[i] = raw.value[i];
+    event.text = raw.text;
+    return event;
+}
+
+inline bool available() { return nf_available(); }
+
+inline nf_result toast(const std::string& text, bool longTime = false) { return nf_toast(text.c_str(), longTime); }
+inline nf_result openUrl(const std::string& url) { return nf_open_url(url.c_str()); }
+inline nf_result shareText(const std::string& text, const std::string& title = "") {
+    return nf_share_text(title.empty() ? nullptr : title.c_str(), text.c_str());
+}
+inline nf_result shareFile(const std::string& path, const char* mimeType = nullptr) { return nf_share_file(path.c_str(), mimeType); }
+inline nf_result openFile(const std::string& path, const char* mimeType = nullptr) { return nf_open_file(path.c_str(), mimeType); }
+
+namespace permission {
+inline nf_result status(const std::string& name) { return nf_permission_status(name.c_str()); }
+inline nf_result request(int id, const std::string& names) { return nf_permission_request(id, names.c_str()); }
+}  // namespace permission
+
+namespace device {
+inline std::optional<nf_battery> battery() {
+    nf_battery battery;
+    if (nf_battery_read(&battery) != NF_OK) return std::nullopt;
+    return battery;
+}
+inline std::optional<nf_network> network() {
+    nf_network network;
+    if (nf_network_read(&network, nullptr) != NF_OK) return std::nullopt;
+    return network;
+}
+inline std::string info(nf_info what) {
+    char text[256];
+    return nf_device_info(what, text, sizeof text) == NF_OK ? text : "";
+}
+inline bool darkTheme() { return nf_dark_theme(); }
+inline nf_result torch(bool on) { return nf_torch(on); }
+inline nf_result brightness(float level) { return nf_brightness(level); }
+inline nf_result keepScreenOn(bool on) { return nf_keep_screen_on(on); }
+}  // namespace device
+
+namespace haptics {
+inline nf_result play(nf_haptic effect) { return nf_haptic_play(effect); }
+inline nf_result vibrate(int milliseconds, int strength = 0) { return nf_vibrate(milliseconds, strength); }
+inline nf_result pattern(const std::vector<int>& timings, int repeat = -1) {
+    return nf_vibrate_pattern(timings.data(), nullptr, static_cast<int>(timings.size()), repeat);
+}
+inline nf_result stop() { return nf_vibrate_stop(); }
+}  // namespace haptics
+
+namespace clipboard {
+inline nf_result set(const std::string& text) { return nf_clipboard_set(text.c_str()); }
+inline std::optional<std::string> get() {
+    char* raw = nf_clipboard_get();
+    if (raw == nullptr) return std::nullopt;
+    std::string text = raw;
+    std::free(raw);
+    return text;
+}
+}  // namespace clipboard
+
+namespace dialog {
+/* An empty `cancel` shows one button only. */
+inline nf_result message(int id, const std::string& title, const std::string& text, const char* ok = nullptr, const std::string& cancel = "") {
+    return nf_dialog_message(id, title.c_str(), text.c_str(), ok, cancel.empty() ? nullptr : cancel.c_str());
+}
+inline nf_result input(int id, const std::string& title, const std::string& hint = "", const std::string& initial = "",
+                       nf_input kind = NF_INPUT_TEXT) {
+    return nf_dialog_input(id, title.c_str(), hint.c_str(), initial.c_str(), kind);
+}
+inline nf_result choose(int id, const std::string& title, const std::vector<std::string>& items) {
+    std::vector<const char*> raw;
+    for (const std::string& item : items) raw.push_back(item.c_str());
+    return nf_dialog_choose(id, title.c_str(), raw.data(), static_cast<int>(raw.size()));
+}
+inline nf_result date(int id, int year, int month, int day) { return nf_dialog_date(id, year, month, day); }
+inline nf_result time(int id, int hour, int minute) { return nf_dialog_time(id, hour, minute); }
+}  // namespace dialog
+
+namespace files {
+inline nf_result pick(int id, const char* mimeType = nullptr) { return nf_file_pick(id, mimeType); }
+inline nf_result save(int id, const std::string& path, const char* mimeType = nullptr, const char* name = nullptr) {
+    return nf_file_save(id, path.c_str(), mimeType, name);
+}
+}  // namespace files
+
+namespace speech {
+inline nf_result speak(int id, const std::string& text, bool interrupt = true) { return nf_speak(id, text.c_str(), interrupt); }
+inline nf_result voice(const char* language, float rate = 1.0f, float pitch = 1.0f) { return nf_speech_voice(language, rate, pitch); }
+inline nf_result stop() { return nf_speech_stop(); }
+inline bool speaking() { return nf_speaking(); }
+inline nf_result listen(int id, const char* prompt = nullptr, const char* language = nullptr) { return nf_listen(id, prompt, language); }
+}  // namespace speech
+
+namespace notify {
+inline nf_result status() { return nf_notify_status(); }
+inline nf_result request(int id) { return nf_notify_request(id); }
+inline nf_result show(int id, const std::string& title, const std::string& text) { return nf_notify(id, title.c_str(), text.c_str()); }
+inline nf_result progress(int id, const std::string& title, const std::string& text, int percent) {
+    return nf_notify_progress(id, title.c_str(), text.c_str(), percent);
+}
+inline nf_result cancel(int id) { return nf_notify_cancel(id); }
+}  // namespace notify
+
+namespace location {
+inline nf_result status() { return nf_location_status(); }
+inline nf_result start(int intervalMs = 1000) { return nf_location_start(intervalMs); }
+inline nf_result stop() { return nf_location_stop(); }
+inline std::optional<nf_position> get() {
+    nf_position position;
+    if (!nf_location_get(&position)) return std::nullopt;
+    return position;
+}
+}  // namespace location
+
+namespace biometric {
+inline nf_result status(bool allowScreenLock = true) { return nf_biometric_status(allowScreenLock); }
+inline nf_result ask(int id, const std::string& title, const std::string& text = "", bool allowScreenLock = true) {
+    return nf_biometric_ask(id, title.c_str(), text.c_str(), allowScreenLock);
+}
+}  // namespace biometric
+
+}  // namespace nf
+
+#endif

@@ -34,6 +34,12 @@ class ProjectDetectorTest {
     }
 
     @Test
+    fun `android-bridge headers bring in the library`() {
+        val root = folder("bridge", "main.cpp" to "#include <SDL3/SDL.h>\n#include <nf/android.hpp>\nint main(int, char**) {}")
+        assertEquals(listOf("android-bridge", "sdl3"), ProjectDetector.detect(root, "bridge").packages.sorted())
+    }
+
+    @Test
     fun `makefile C tool with sources in the root runs in the terminal`() {
         val dir = folder("tool", "Makefile" to "all:\n", "main.c" to "#include <stdio.h>\nint main(void) { return 0; }")
         val config = ProjectDetector.detect(dir, "tool")

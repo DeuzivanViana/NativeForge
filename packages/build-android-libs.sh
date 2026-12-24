@@ -68,6 +68,8 @@ SDL2_MIXER_VERSION=2.8.2
 IMGUI_VERSION=1.93.1
 IMGUI_COMMIT=1ddd7ee13d12cf2663ca175141e38398fab39711
 LVGL_VERSION=9.6.0
+# NativeForge's own C and C++ access to Android's Java APIs (packages/android-bridge).
+ANDROID_BRIDGE_VERSION=1.0.0
 LVGL_COMMIT=80ca777e37a2b176770726a02e07a6fb79ef0b39
 SQLITE_VERSION=3.55.0
 SQLITE_COMMIT=65ceee7c97b1ec3db2c2e76a78f3c254abc1d473
@@ -285,6 +287,7 @@ fetch_sources() {
   mkdir -p "$SRC"
   fetch_python_tools
   only_python_tools && return
+  [ "$ONLY" = android-bridge ] && return  # its sources are in this repository
   fetch_new_sources
   [ -n "$ONLY" ] && return
   # Debian repacked 3.4.22 a second time (+ds2).
@@ -855,6 +858,19 @@ build_flecs() { # abi
   cp "$H/flecs-LICENSE" "$S/share/licenses/flecs/LICENSE"
 }
 
+# libnfandroid.so, from this repository: no download. Its Java side is in feature/runner.
+build_android_bridge() { # abi
+  local abi=$1 S=$WORK/stage/$1/android-bridge P=$REPO/packages/android-bridge
+  rm -rf "$S"; mkdir -p "$S/lib/cmake/android-bridge" "$S/share/licenses/android-bridge"
+  cp -r "$P/include" "$S/include"
+  # Compiled from its own folder and without a build ID, so every machine makes the same file.
+  (cd "$P" && "$LLVM/clang" --target=$(triple $abi)$API -std=c17 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror -Iinclude \
+    -shared -Wl,-soname,libnfandroid.so -Wl,--no-undefined -Wl,--build-id=none -Wl,-z,max-page-size=16384 -s \
+    nf_android.c -llog -o "$S/lib/libnfandroid.so")
+  cp "$P/android-bridgeConfig.cmake" "$S/lib/cmake/android-bridge/"
+  cp "$REPO/LICENSE.runtime" "$S/share/licenses/android-bridge/LICENSE"
+}
+
 # Vulkan headers and the NDK's libvulkan.so link stub (the library itself is part of Android).
 stage_vulkan() { # abi
   local S=$WORK/stage/$1/vulkan sys=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr
@@ -1045,6 +1061,7 @@ package() {
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
   ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION PYTHON_WASI_VERSION=$PYTHON_WASI_VERSION \
+  ANDROID_BRIDGE_VERSION=$ANDROID_BRIDGE_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -1121,6 +1138,9 @@ specs = {
     "flecs": dict(version=v["FLECS_VERSION"],
                   description="flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
                   build=dict(linkLibraries=["flecs", "dl", "m"])),
+    "android-bridge": dict(version=v["ANDROID_BRIDGE_VERSION"],
+                           description="Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration...",
+                           build=dict(linkLibraries=["nfandroid"], runtimeLibraries=["lib/libnfandroid.so"])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -1205,6 +1225,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
     fi
     if wanted sqlite3; then build_sqlite "$abi"; fi
     if wanted flecs; then build_flecs "$abi"; fi
+    if wanted android-bridge; then build_android_bridge "$abi"; fi
     if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi
     if wanted allegro; then

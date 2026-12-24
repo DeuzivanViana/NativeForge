@@ -4,4 +4,6 @@
     <string name="runner_load_failed_toast">Could not load program: %1$s</string>
     <string name="runner_program_crashed">The program crashed. Signal and backtrace (the first frame is where it stopped):</string>
     <string name="runner_running_in_browser">Running in the browser</string>
+    <!-- Category of a program's notifications in the system settings. -->
+    <string name="runner_notification_channel">Program notifications</string>
 </resources>

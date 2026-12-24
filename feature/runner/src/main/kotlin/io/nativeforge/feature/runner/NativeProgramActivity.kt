@@ -1,6 +1,7 @@
 package io.nativeforge.feature.runner
 
 import android.app.NativeActivity
+import android.content.Intent
 import android.os.Bundle
 import android.os.Process
 import android.system.Os
@@ -8,6 +9,8 @@ import android.util.Log
 import android.view.View
 import android.widget.Toast
 import io.nativeforge.feature.metrics.PerformanceOverlay
+import io.nativeforge.feature.runner.bridge.HostBridge
+import io.nativeforge.feature.runner.bridge.NotifyBridge
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -36,6 +39,7 @@ class NativeProgramActivity : NativeActivity() {
             spec.environment.forEach { (key, value) -> Os.setenv(key, value, true) }
             spec.workingDirectory?.let { Os.setenv("PWD", it, true) }
             RunErrors.watchProgram(this)
+            HostBridge.attach(this)
             spec.preloadLibraries.forEach(System::load)
             Os.setenv(PROGRAM_ENV, spec.program, true)
             // The shim then reports raylib's InitWindow size through onProgramWindow.
@@ -111,6 +115,12 @@ class NativeProgramActivity : NativeActivity() {
     fun onProgramWindow(width: Int, height: Int, resizable: Boolean) {
         remoteReady.await(2, TimeUnit.SECONDS)
         remote?.requestWindow(width, height, resizable, wait = true)
+    }
+
+    /** A tap on one of the program's notifications arrives here while it runs. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        NotifyBridge.onIntent(intent)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

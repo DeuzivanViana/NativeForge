@@ -140,6 +140,13 @@ variable) and forwards `ANativeActivity_onCreate`. Programs run in the `:runner`
 process, which is killed between runs so native globals start fresh and a crash
 never takes the IDE down.
 
+Programs reach Android's Java-only APIs (dialogs, file picker, speech, notifications,
+location, fingerprint...) through the bundled `android-bridge` library
+(`packages/android-bridge`): `libnfandroid.so` finds the Kotlin objects of
+`feature/runner/.../bridge/` in `JNI_OnLoad`, which runs because hosts load it with
+`System.load`, and answers come back in one event queue (`nf_poll_event`). The same
+classes are in `runtime-template`, so exported apps have them too.
+
 Some Android APIs deliver results only to a Java callback, which native code
 cannot implement. The hosts' module provides small static helpers for those,
 found by name through the activity's class loader (`FindClass` on a native

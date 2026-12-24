@@ -2186,6 +2186,84 @@
           "python3.14"
         ]
       }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.0.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration...",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/android-bridge-1.0.0.tar.xz",
+      "sha256": "8ef4b01d560f342b5316106d7c58e6802d454d81321a13d59549b335d9b44f02",
+      "sizeBytes": 14744,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
+        ]
+      }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.0.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration...",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/android-bridge-1.0.0.tar.xz",
+      "sha256": "fc6adfcb49df72697270f516cc7ac7f726a35a17ade953e7053308f0836413bb",
+      "sizeBytes": 13784,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
+        ]
+      }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.0.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration...",
+      "architecture": "x86_64",
+      "depends": [],
+      "downloadUrl": "asset:packages/x86_64/android-bridge-1.0.0.tar.xz",
+      "sha256": "2fa4ee28af23b156b8dc4366d11b30aaf6b0c7c40f36b9ea7c42867e92c0d4de",
+      "sizeBytes": 15120,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
+        ]
+      }
     }
   ]
 }

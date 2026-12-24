@@ -199,6 +199,22 @@ class AndroidApiTemplatesTest {
     }
 
     @Test
+    fun `Fieldbook uses Android only through the android-bridge library and exports its permissions`() {
+        val project = generate("sdl3-fieldbook", Language.CPP)
+        assertEquals(RuntimeKind.SDL3, project.config.runtime)
+        assertTrue("android-bridge" in project.config.packages)
+        listOf(AppPermission.LOCATION, AppPermission.NOTIFICATIONS, AppPermission.VIBRATE, AppPermission.BIOMETRIC)
+            .forEach { assertTrue(it.isIn(project.config.export.permissions), it.name) }
+        val all = project.files.filterKeys { it.startsWith("src/") || it.startsWith("include/") }.values.joinToString("\n")
+        assertTrue("@PROJECT_NAME@" !in all)
+        listOf("JNIEnv", "FindClass", "jni.h").forEach { assertTrue(it !in all, "the example must not need $it") }
+        // It shows every part of the library.
+        listOf("nf::poll()", "nf::toast", "nf::dialog::input", "nf::files::pick", "nf::files::save", "nf::speech::listen", "nf::speech::speak",
+            "nf::notify::show", "nf::location::get", "nf::biometric::ask", "nf::haptics::play", "nf::clipboard::set", "nf::device::battery")
+            .forEach { assertTrue(it in all, "missing $it") }
+    }
+
+    @Test
     fun `Bluetooth scanner is split into C++ files on raylib, exports Bluetooth and Location and drives the host's BluetoothScanner`() {
         val project = generate("raylib-bluetooth", Language.CPP)
         assertEquals(RuntimeKind.NATIVE_ACTIVITY, project.config.runtime)

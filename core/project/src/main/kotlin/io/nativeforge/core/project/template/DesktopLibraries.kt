@@ -205,6 +205,7 @@ internal object DesktopLibraries {
     val unsupported: Map<String, String> = mapOf(
         "lvgl" to "The LVGL examples use NativeForge's LVGL build (lv_conf.h and the lv_nativeforge glue), " +
             "which is not available outside NativeForge yet.",
+        "android-bridge" to "android-bridge calls Android through NativeForge's program host: build this project in NativeForge.",
     )
 
     /** True when the program can only be built for Android. */

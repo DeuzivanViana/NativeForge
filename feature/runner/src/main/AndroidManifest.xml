@@ -3,6 +3,14 @@
 
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
+    <!-- bridge/SpeechBridge: apps targeting Android 11 or newer (exported ones) only see the
+         phone's speech engines when they say that they use them. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application>
         <!-- Runs in its own process: a crashing program never takes the IDE down,
              and every run starts with freshly loaded libraries. -->

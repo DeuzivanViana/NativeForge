@@ -9,6 +9,7 @@ written with NativeForge can be distributed under any license. These files are:
 
   * runtime-template/            (the host app that exported programs run in)
   * feature/runner/              (program hosts and the native shim, nativeforge_shim.c)
+  * packages/android-bridge/     (the android-bridge library, libnfandroid.so, and its headers)
   * core/export/src/main/resources/io/nativeforge/core/export/web/
                                  (the web page, WASI runtime and terminal of web exports)
   * core/toolchain/src/main/resources/io/nativeforge/core/toolchain/wasm/

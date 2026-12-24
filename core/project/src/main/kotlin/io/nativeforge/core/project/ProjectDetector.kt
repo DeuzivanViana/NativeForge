@@ -28,6 +28,7 @@ object ProjectDetector {
         "stb_" to "stb", "android_native_app_glue.h" to "native-app-glue",
         "GLES2/" to "opengles", "GLES3/" to "opengles", "EGL/" to "opengles",
         "SDL2/" to "sdl2", "imgui.h" to "imgui", "imgui_impl_" to "imgui", "vulkan/" to "vulkan",
+        "nf/android" to "android-bridge",
     )
 
     /** SDL2 headers are often included without a folder (`sdl2-config` adds include/SDL2). */

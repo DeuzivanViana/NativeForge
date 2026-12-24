@@ -10,6 +10,16 @@
   kind, the name with the typed letters in color, dimmed parameters, and the type at the right, or the
   header when accepting it adds an `#include`. More suggestions fit, long signatures no longer wrap
   over several lines, and the list no longer jumps while clangd answers.
+* **New library: android-bridge.** Android's Java-only services from C and C++, with no JNI code and
+  nothing to set up, in SDL3, SDL2, raylib, SFML and other graphical programs and in exported apps:
+  dialogs (message, text, list, date, time), the system's file picker, reading aloud and dictation,
+  notifications, location, fingerprint or screen lock, vibration, clipboard, battery, network, torch,
+  brightness, dark theme, links, sharing and permissions. `#include <nf/android.h>` or
+  `<nf/android.hpp>`; answers arrive as events with `nf_poll_event()`.
+* **New example: Fieldbook, a field journal.** `sdl3-fieldbook` (C++, SDL3) uses every part of
+  android-bridge: dictated notes with place and photo, read aloud, pinned and locked.
+* Exports have two new permission switches: Notifications, and Fingerprint and face. The IDE declares
+  vibration and biometrics so programs run inside it can use them.
 * **Remote access with the app's current look.** The browser IDE has a new projects page (icons, colors,
   languages, libraries, branch; search, sort, clone, duplicate, appearance, read-only, download as zip)
   and a new workspace: side bar, search and replace in the project, source control (stage, commit,

@@ -1,0 +1,228 @@
+package io.nativeforge.feature.runner.bridge
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.ClipboardManager
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
+import android.speech.RecognizerIntent
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The bridge as the C library uses it: requests in, events out, on Robolectric's Android. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BridgeBehaviorTest {
+
+    private class Received(val type: Int, val id: Int, val result: Int, val values: List<Int>, val text: String)
+
+    private lateinit var activity: Activity
+
+    private fun next(): Received? {
+        shadowOf(Looper.getMainLooper()).idle()
+        val numbers = IntArray(8)
+        val text = HostBridge.nextEvent(numbers) ?: return null
+        return Received(numbers[0], numbers[1], numbers[2], numbers.drop(3), String(text))
+    }
+
+    /** Files are copied on a thread: give it a moment. */
+    private fun awaitNext(): Received {
+        repeat(200) {
+            next()?.let { return it }
+            Thread.sleep(10)
+        }
+        error("no event arrived")
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun answerScreen(result: Int, data: Intent?): Intent {
+        idle()
+        val started = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(started.intent, result, data)
+        return started.intent
+    }
+
+    @Before
+    fun start() {
+        activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        HostBridge.attach(activity)
+        while (next() != null) Unit
+    }
+
+    @Test
+    fun `text typed in a dialog arrives once, emoji included`() {
+        assertEquals(HostBridge.RESULT_OK, DialogBridge.input(7, "Título".toByteArray(), null, "📷 olá".toByteArray(), 0))
+        idle()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val event = assertNotNull(next())
+        assertEquals(HostBridge.EVENT_DIALOG, event.type)
+        assertEquals(7, event.id)
+        assertEquals(HostBridge.RESULT_OK, event.result)
+        assertEquals("📷 olá", event.text)
+        assertNull(next())
+    }
+
+    @Test
+    fun `closing a dialog with Back is a cancel`() {
+        DialogBridge.message(3, "T".toByteArray(), "M".toByteArray(), null, "No".toByteArray())
+        idle()
+        ShadowDialog.getLatestDialog().cancel()
+        assertEquals(HostBridge.RESULT_CANCELLED, assertNotNull(next()).result)
+        assertNull(next())
+    }
+
+    @Test
+    fun `a chosen item comes with its index`() {
+        DialogBridge.choose(4, null, "one\ntwo\nthree".toByteArray())
+        idle()
+        shadowOf(ShadowDialog.getLatestDialog() as AlertDialog).clickOnItem(2)
+        val event = assertNotNull(next())
+        assertEquals(2, event.values[0])
+        assertEquals("three", event.text)
+    }
+
+    @Test
+    fun `a date is answered with months from 1 to 12`() {
+        DialogBridge.date(5, 2026, 12, 24)
+        idle()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(listOf(2026, 12, 24), assertNotNull(next()).values.take(3))
+    }
+
+    @Test
+    fun `a picked file is copied under a safe name`() {
+        Robolectric.setupContentProvider(EvilProvider::class.java, "evil")
+        FilesBridge.pick(9, "text/plain".toByteArray())
+        val intent = answerScreen(Activity.RESULT_OK, Intent().setData(Uri.parse("content://evil/1")))
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertEquals("text/plain", intent.type)
+        val event = awaitNext()
+        assertEquals(HostBridge.RESULT_OK, event.result)
+        val copy = File(event.text)
+        assertEquals("payload", copy.readText())
+        assertEquals("escaped.txt", copy.name)
+        assertTrue(copy.canonicalPath.startsWith(activity.cacheDir.canonicalPath + File.separator))
+    }
+
+    @Test
+    fun `closing the picker or the dictation is a cancel`() {
+        FilesBridge.pick(1, null)
+        answerScreen(Activity.RESULT_CANCELED, null)
+        assertEquals(HostBridge.RESULT_CANCELLED, assertNotNull(next()).result)
+        SpeechBridge.listen(2, null, null)
+        answerScreen(Activity.RESULT_CANCELED, null)
+        assertEquals(HostBridge.RESULT_CANCELLED, assertNotNull(next()).result)
+    }
+
+    @Test
+    fun `dictation gives the best guess`() {
+        SpeechBridge.listen(2, "Say it".toByteArray(), "pt-BR".toByteArray())
+        val intent = answerScreen(
+            Activity.RESULT_OK,
+            Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf("um tucano", "um tu cano")),
+        )
+        assertEquals("pt-BR", intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))
+        val event = assertNotNull(next())
+        assertEquals(HostBridge.EVENT_HEARD, event.type)
+        assertEquals("um tucano", event.text)
+    }
+
+    @Test
+    fun `a notification brings the program back and says which one was tapped`() {
+        assertEquals(HostBridge.RESULT_OK, NotifyBridge.show(42, "Title".toByteArray(), "Text".toByteArray(), -1, false))
+        val manager = activity.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val shown = manager.activeNotifications.single()
+        assertEquals(42, shown.id)
+        val tap = shadowOf(shown.notification.contentIntent)
+        assertTrue(tap.isImmutable)
+        assertEquals(activity.componentName, tap.savedIntent.component)
+        NotifyBridge.onIntent(tap.savedIntent)
+        val event = assertNotNull(next())
+        assertEquals(HostBridge.EVENT_NOTIFICATION, event.type)
+        assertEquals(42, event.id)
+        // The same intent, seen again after a rotation, is not a second tap.
+        NotifyBridge.onIntent(tap.savedIntent)
+        assertNull(next())
+        NotifyBridge.cancel(42)
+        assertEquals(0, manager.activeNotifications.size)
+    }
+
+    @Test
+    fun `permissions tell undeclared from not granted yet`() {
+        val app = shadowOf(RuntimeEnvironment.getApplication())
+        val camera = Manifest.permission.CAMERA
+        assertEquals(HostBridge.RESULT_UNAVAILABLE, AppBridge.permissionStatus(camera.toByteArray()))
+        val info = shadowOf(activity.packageManager).getInternalMutablePackageInfo(activity.packageName)
+        info.requestedPermissions = arrayOf(camera)
+        info.requestedPermissionsFlags = intArrayOf(0)
+        assertEquals(HostBridge.RESULT_NO_PERMISSION, AppBridge.permissionStatus(camera.toByteArray()))
+        app.grantPermissions(camera)
+        assertEquals(HostBridge.RESULT_OK, AppBridge.permissionStatus(camera.toByteArray()))
+        AppBridge.requestPermissions(6, camera.toByteArray())
+        assertEquals(HostBridge.RESULT_OK, assertNotNull(next()).result)
+    }
+
+    @Test
+    fun `clipboard and battery answer at once`() {
+        ClipboardBridge.set("café ☕".toByteArray())
+        assertEquals("café ☕", String(assertNotNull(ClipboardBridge.get())))
+        val manager = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        assertEquals("café ☕", manager.primaryClip?.getItemAt(0)?.text)
+    }
+
+    @Test
+    fun `an app nobody has is unavailable, not a crash`() {
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true)
+        assertEquals(HostBridge.RESULT_UNAVAILABLE, AppBridge.openUrl("nothing:here".toByteArray()))
+        SpeechBridge.listen(8, null, null)
+        assertEquals(HostBridge.RESULT_UNAVAILABLE, assertNotNull(next()).result)
+    }
+
+    @Test
+    fun `events beyond the limit drop the oldest`() {
+        repeat(300) { HostBridge.post(HostBridge.EVENT_SPOKEN, it, HostBridge.RESULT_OK) }
+        assertEquals(44, assertNotNull(next()).id)
+    }
+
+    /** A document provider whose file name tries to leave the folder. */
+    class EvilProvider : ContentProvider() {
+        override fun onCreate() = true
+
+        override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("../../files/escaped.txt")) }
+
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            val file = File.createTempFile("evil", null).apply { writeText("payload") }
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+    }
+}

@@ -35,7 +35,7 @@ Read only what the task needs. Deeper docs:
 | `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |
-| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), CPython for web exports (`python-wasi/freeze_stdlib.py`), Slint platform on SDL3 (`slint/slint_nativeforge.h`) |
+| `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), CPython for web exports (`python-wasi/freeze_stdlib.py`), Slint platform on SDL3 (`slint/slint_nativeforge.h`), C/C++ access to Android's Java APIs (`android-bridge/`) |
 
 Rule: `core/*` (except `core/ui`) has **no Android dependency**; put logic there
 and test it with JUnit. Only `app` picks implementations (`AppContainer`).
@@ -135,6 +135,7 @@ and verification before claiming work is done.
 | New template/example | `ProjectTemplates.all` + sources (inline or `resources/.../templates/<id>/`); C and C++ variants when the libs allow; packages by name from `index.json` |
 | New/updated bundled library | `packages/build-android-libs.sh`, `packages/sources.sha256`, regenerated `app/bundled-packages/`, `THIRD_PARTY_NOTICES.md`; CI `libs-from-source.yml` checks it |
 | New build system / runtime / package source | extension-point table in `docs/ARCHITECTURE.md` |
+| New Android API for programs | Kotlin object in `feature/runner/.../bridge/` + `packages/android-bridge/` (C function, header, `android.hpp`), then `ONLY=android-bridge packages/build-android-libs.sh`; existing names and signatures are public API |
 | New screen | Composable + ViewModel taking only what it uses (factory in `di/ViewModelFactories.kt`), `Routes` |
 | Remote web IDE | `core/remote` (`RemoteServer` routes, `web/js/*.js`); new web files go in `web/MANIFEST`; app side in `app/.../remote/` |
 | Release | bump `versionCode`/`versionName` in `app/build.gradle.kts`; add `fastlane/metadata/android/{en-US,pt-BR}/changelogs/<versionCode>.txt` (≤500 chars); add a section to `docs/ROADMAP.md`; update the status line in `README.md`; after merge push tag `vX.Y.Z` (`release.yml` builds, signs, publishes) |

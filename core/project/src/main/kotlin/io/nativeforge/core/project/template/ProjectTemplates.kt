@@ -615,6 +615,31 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "sdl3-fieldbook",
+            displayName = "Field journal (Fieldbook)",
+            description = "SDL3 + android-bridge: dictated notes with place and photos, read aloud, pinned, locked by fingerprint.",
+            details = "Shows how a C++ program uses Android's own services without Java or JNI code, through the " +
+                "android-bridge library (<nf/android.hpp>). Notes are dictated or typed in the system's dialogs and " +
+                "stamped with the position, battery and time. A note can be read aloud, copied, shared, opened on a " +
+                "map, pinned as a notification that brings it back, given a photo from the system's file picker, and " +
+                "locked behind the fingerprint, face or screen lock (which hides it but does not encrypt it). The " +
+                "journal is saved as a Markdown file anywhere the user wants. Follows the phone's dark theme, turns " +
+                "on the torch and vibrates. Requests return at once and their answers arrive as events, read once " +
+                "per frame in app.cpp. Split into five C++ files. Exported apps get the Location, Notifications, " +
+                "Vibration and Fingerprint permissions.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "android-bridge", "nlohmann-json"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.LOCATION.androidNames + AppPermission.NOTIFICATIONS.androidNames +
+                AppPermission.VIBRATE.androidNames + AppPermission.BIOMETRIC.androidNames,
+            sources = {
+                listOf("app", "journal", "photo", "ui").associate { "include/$it.h" to TemplateResources.read("sdl3-fieldbook/$it.h") } +
+                    listOf("main", "app", "journal", "photo", "ui").associate { "src/$it.cpp" to TemplateResources.read("sdl3-fieldbook/$it.cpp") }
+            },
+        ),
+        SimpleTemplate(
             id = "sdl3-nfc",
             displayName = "NFC tag reader",
             description = "SDL3 + JNI: dump NFC tags and cards at the byte level, terminal style.",

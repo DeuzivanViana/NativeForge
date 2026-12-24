@@ -1,9 +1,12 @@
 package io.nativeforge.feature.runner
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import io.nativeforge.core.project.runtime.LaunchSpec
 import io.nativeforge.feature.metrics.PerformanceOverlay
+import io.nativeforge.feature.runner.bridge.HostBridge
+import io.nativeforge.feature.runner.bridge.NotifyBridge
 import org.libsdl.sdl2.SDLActivity
 
 /**
@@ -19,6 +22,7 @@ class Sdl2ProgramActivity : SDLActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         spec = SdlHosts.prepare(this)
+        HostBridge.attach(this)
         remote = RemoteHost.fromIntent(this)
         super.onCreate(savedInstanceState)
         spec?.let { RunnerWindow.apply(this, it) }
@@ -61,6 +65,12 @@ class Sdl2ProgramActivity : SDLActivity() {
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) {
         val host = remote ?: return super.setOrientationBis(w, h, resizable, hint)
         SdlHosts.requestWindow(host, w, h, resizable)
+    }
+
+    /** A tap on one of the program's notifications arrives here while it runs. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        NotifyBridge.onIntent(intent)
     }
 
     override fun getLibraries(): Array<String> = arrayOf("SDL2")
