@@ -109,7 +109,7 @@ with an embedded Python: exact calculator, factoring, primes and Braille plots).
 
 | Area | What it does | Where |
 | --- | --- | --- |
-| Editor | Sora Editor with TextMate grammars for C, C++ and CMake, tabs, split editor, 50 app and editor themes, undo/redo, find and replace, shortcut and symbol bars | `feature/editor` |
+| Editor | Sora Editor with TextMate grammars for C, C++ and CMake, tabs, split editor, 82 app and editor themes, undo/redo, find and replace, shortcut and symbol bars | `feature/editor` |
 | Code intelligence | clangd: completion (also after `.`, `->` and `::`), live errors and warnings, go to definition, find references, parameter hints, rename, symbol information; optional clang-tidy | `core/lsp`, `core/codeintel`, `app/.../intel` |
 | Formatter | clang-format with a project `.clang-format` or a chosen style (LLVM, Google, Chromium, Mozilla, WebKit, Microsoft, GNU), optional format on save | `core/codeintel` |
 | Keyboard and mouse | VS Code shortcuts (command palette, quick open, build, go to line, move lines, comment...), Ctrl+wheel zoom | `app/.../workspace/commands` |
@@ -117,7 +117,7 @@ with an embedded Python: exact calculator, factoring, primes and Braille plots).
 | Projects | Projects in NativeForge's storage, or in any folder of the phone or SD card, opened and built where they are (Open folder; the files stay visible to other apps); folders from cloud drives can be imported as a copy | `core/project`, `app/.../storage` |
 | Explorer | Collapsible tree with file icons, new file/folder, rename, delete, add to .gitignore; Changes tab with staging, diffs, commit/amend, pull, push and git tools | `app/.../workspace` |
 | Git | Clone over HTTPS (no submodules, hooks or symlinks); branches (create, switch, merge, delete), history with per-commit diffs and revert, staging, amend, undo last commit, stash, remotes, fetch/pull/push with upstream, tags, conflict resolution; sign-in per server, optionally remembered encrypted | `core/vcs` (JGit) |
-| Settings | App theme (11 palettes), editor theme, font size, tab width, wrap, line numbers, terminal font, auto save, explorer swipe, git author | `app/.../settings` |
+| Settings | App theme (82 palettes), editor theme, font size, tab width, wrap, line numbers, terminal font, auto save, explorer swipe, git author | `app/.../settings` |
 | Toolchain | clang/lld/cmake/ninja/make from the Termux repository, installed into the app | `core/toolchain`, `core/packages` |
 | Builds | Four independent build systems: built-in (incremental, single folder), CMake (Ninja or Unix Makefiles generator), Make and Ninja. Imported projects are detected automatically; the program file is found or set in Build settings; CMake projects can use the presets of their `CMakePresets.json`, pick which target runs (app or unit tests) and run CTest | `core/build` |
 | Packages | 29 bundled Android libraries (android-bridge for Android's own services, SDL3 and SDL2 + image/ttf/mixer, Dear ImGui, LVGL, Slint (with its compiler running on the phone), raylib + raygui, SFML, Allegro 5, Box2D, Box3D, Lua, SQLite, GLM, EnTT, flecs, JSON, stb, miniaudio, GLES, Vulkan), your own HTTPS package repositories (Settings), plus Termux libraries for console programs; any number per project | `core/packages`, `packages/` |

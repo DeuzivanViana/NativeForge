@@ -55,6 +55,19 @@ class ThemeCatalogTest {
         assertTrue(bad.isEmpty(), bad.joinToString("\n"))
     }
 
+    /** sora-editor reads the unnumbered keys; VS Code's newer `...background1` alone leaves its default guides. */
+    @Test
+    fun nanquimThemesColorTheIndentGuides() {
+        val nanquim = EditorTheme.entries.filter { it.id.startsWith("nanquim") }
+        assertEquals(32, nanquim.size)
+        nanquim.forEach { theme ->
+            val colors = json(theme).getAsJsonObject("colors")
+            listOf("editorIndentGuide.background", "editorIndentGuide.activeBackground").forEach { key ->
+                assertEquals(colors.get("${key}1")?.asString, colors.get(key)?.asString, "${theme.id}: $key")
+            }
+        }
+    }
+
     @Test
     fun everyAppThemeHasAMatchingEditorTheme() {
         AppTheme.entries.forEach { app ->

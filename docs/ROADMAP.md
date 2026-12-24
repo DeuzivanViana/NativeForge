@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* **Nanquim themes.** The 32 variants of [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme), each
+  as an editor theme and a matching app theme: Nanquim, Black and ten tinted backgrounds, ten black palettes
+  (Onyx, Aurora, Sakura, Ember...) and the IR family without italics. 82 themes in total.
 * **Cloned projects cannot write outside themselves when opened.** Flags in `nativeforge.json`, a `.clangd`
   file or a planted `compile_commands.json` could make clangd write to any of the IDE's files before the user
   trusted the project; clangd now gets only harmless flags until then. The confirmation shows hidden characters,
