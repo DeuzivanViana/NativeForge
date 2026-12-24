@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowEnvironment
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import io.github.rosemoe.sora.widget.CodeEditor as SoraCodeEditor
@@ -36,6 +37,9 @@ class FontSizeInAppTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     @Before fun keepTestJvmAlive() = UncaughtErrors.printInsteadOfExit()
+
+    /** Phones always have one; Android's "All files access" check on Home reads it. */
+    @Before fun addSharedStorage() { ShadowEnvironment.addExternalDir("shared") }
 
     private lateinit var activity: MainActivity
     private val container get() = ApplicationProvider.getApplicationContext<NativeForgeApplication>().container

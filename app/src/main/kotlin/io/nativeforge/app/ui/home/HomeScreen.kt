@@ -3,6 +3,7 @@ package io.nativeforge.app.ui.home
 import android.content.Context
 import android.content.Intent
 import io.nativeforge.app.R
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.os.Build
@@ -83,6 +84,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -135,7 +138,7 @@ fun HomeScreen(
     val workspaceNames = remember(state.projects) { state.projects.filterNot { it.project.isExternal }.map { it.project.name }.toSet() }
     val listState = rememberLazyGridState()
 
-    // Folders of the device: the system picker, the "Files and media" permission and the
+    // Folders of the device: the system picker, the permission to reach files and the
     // copy fallback for folders that cannot be built in place.
     var pickPurpose by rememberSaveable { mutableStateOf(FolderPurpose.OPEN_PROJECT) }
     var accessPurpose by remember { mutableStateOf<FolderPurpose?>(null) }
@@ -159,6 +162,16 @@ fun HomeScreen(
     val allFilesRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         folderPicker.launch(null)
     }
+    // The same access for projects the user already has in such folders.
+    var storageAccess by remember { mutableStateOf(DeviceFolders.hasStorageAccess(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        val access = DeviceFolders.hasStorageAccess(context)
+        if (access != storageAccess) {
+            storageAccess = access
+            viewModel.refresh()
+        }
+    }
+    val openAppSettings = { context.startActivity(DeviceFolders.appSettingsIntent(context)) }
     // "Save code as .zip": the system's save dialog, so the archive lands where a file manager sees it.
     var pendingZip by remember { mutableStateOf<Project?>(null) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -200,6 +213,7 @@ fun HomeScreen(
             var consentOpen by remember { mutableStateOf(false) }
             ToolchainBanner(state.toolchain, onInstall = { consentOpen = true })
             if (consentOpen) ToolchainConsentDialog(onAccept = { consentOpen = false; viewModel.installToolchain() }, onDecline = { consentOpen = false })
+            if (state.openedFolders > 0 && !storageAccess) StorageAccessBanner(state.openedFolders, openAppSettings)
             if (state.projects.isEmpty()) {
                 NoProjects(
                     onNewProject = { showNewProject = true },
@@ -338,7 +352,7 @@ fun HomeScreen(
                 val name = projectNameForCopy(folderName, workspaceNames)
                 viewModel.importCopy({ target -> DeviceFolders.copyTree(context, uri, target) }, name, onOpenProject)
             },
-            onOpenSettings = { pendingCopy = null; context.startActivity(DeviceFolders.appSettingsIntent(context)) },
+            onOpenSettings = { pendingCopy = null; openAppSettings() },
             onDismiss = { pendingCopy = null },
         )
     }
@@ -475,6 +489,23 @@ private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
                 is ToolchainStatus.Failed -> Text(status.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 ToolchainStatus.Ready -> Unit
             }
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** Projects in shared storage that are missing or incomplete until the user gives access to files again. */
+@Composable
+private fun StorageAccessBanner(count: Int, onAllow: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                pluralStringResource(R.plurals.home_folders_need_access, count, count),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            DialogPrimaryButton(stringResource(R.string.folder_allow_access), onAllow)
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

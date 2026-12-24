@@ -41,10 +41,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * [pollClassic] (the `ACTION_FOUND` [Intent]) and reads them with the regular `android.bluetooth`
  * classes. [inspect] connects to one device and lists its GATT services as text.
  *
- * Permissions: the IDE targets API 28, so it uses the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN`
- * permissions plus location, which [requestPermissions] asks for. Exported apps target
- * API 36 unless the user picks another: from API 31 on, Android 12 and newer also need `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`, which the
- * Bluetooth export permission declares. Scan results also need location (permission and the
+ * Permissions, which [requestPermissions] asks for: `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` on
+ * Android 12 and newer when the app targets API 31 or newer, as the IDE and most exported apps do
+ * (the Bluetooth export permission declares them); the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` otherwise. Scan results also need location (permission and the
  * system switch) because the manifest does not claim `neverForLocation`.
  *
  * It works in every host (NativeActivity, SDL3, SDL2) and in exported apps. Native code finds

@@ -46,17 +46,13 @@ core/lsp, core/assets: no project dependencies
 
 ## Key decisions
 
-### Executing a toolchain on Android (targetSdk 28)
+### Executing a toolchain on Android
 
-Apps that target API 29 or newer cannot `execve()` files from their writable data
-directory. The published IDE therefore keeps `targetSdkVersion 28`, the same choice
-Termux makes outside Google Play.
-
-The `preview` build type (`:app:assembleArm64Preview`, its own application id) targets
-API 36 instead and starts those programs through the system's dynamic linker,
-`/system/bin/linker64 <program>`, which only maps their code. Nothing starts a tool or a
+On Android 10 and newer, apps that target API 29 or newer cannot `execve()` files from their
+writable data directory. The IDE targets API 36 and starts those programs through the system's
+dynamic linker, `/system/bin/linker64 <program>`, which only maps their code. Nothing starts a tool or a
 built program directly: `Toolchain.execPolicy` (`ExecPolicy` in `core/common`) prepares every
-command, and `feature/exec` chooses `Direct` or `LinkerExec` from the device and the app's target.
+command, and `feature/exec` chooses `Direct` (Android 8 and 9) or `LinkerExec`.
 With `LinkerExec`, `libnativeforge_exec.so` (`nf_exec.c`) is preloaded into those processes: it wraps
 `exec*` and `posix_spawn*`, so what make, ninja, CMake, the shell or clang start works the same
 way, and answers `/proc/self/exe` with the program instead of the linker. Static programs and raw
@@ -181,9 +177,9 @@ Their names and JNI signatures are an API that user programs and
 exported apps rely on, so change them only compatibly.
 
 Shared storage (Documents, Download...) is reached with ordinary paths in both
-places, but under different rules: the IDE targets API 28, so programs run from
-it get the classic storage model once the IDE holds READ/WRITE_EXTERNAL_STORAGE
-(SDL programs can ask with `SDL_RequestAndroidPermission`); exported apps target
+places: programs run from the IDE have the access the IDE holds, READ/WRITE_EXTERNAL_STORAGE
+up to Android 10 (SDL programs can ask with `SDL_RequestAndroidPermission`) and
+"All files access" (MANAGE_EXTERNAL_STORAGE) from Android 11 on; exported apps target
 API 30 or newer unless the user chose less, so on Android 11+ they may create
 files in Documents and Download without a permission and need
 MANAGE_EXTERNAL_STORAGE ("All files access") to see other apps' files. `runtime-template` sets `requestLegacyExternalStorage` for Android 10,

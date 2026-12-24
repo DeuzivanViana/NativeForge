@@ -40,7 +40,7 @@ class AssetViewerDialogTest {
     fun `system bars are light with a light theme on a phone in dark mode`() =
         checkBars(AppTheme.entries.first { !it.palette.isDark })
 
-    @Suppress("DEPRECATION") // The IDE targets API 28, where the bar colors still apply.
+    @Suppress("DEPRECATION") // The bar colors still apply up to Android 14.
     private fun checkBars(theme: AppTheme) {
         // The library's manifest has no activity; register one for the test.
         val app = ApplicationProvider.getApplicationContext<Application>()

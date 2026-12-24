@@ -14,6 +14,12 @@ interface ProjectRepository {
     /** Workspace projects and the external folders the user opened that are still readable. */
     suspend fun listProjects(): List<Project>
 
+    /**
+     * Every external folder the user opened, readable or not. Without access to shared storage,
+     * [listProjects] leaves some out, and Android hides files of other apps in the rest.
+     */
+    suspend fun openedFolders(): List<java.io.File>
+
     /** Opens a project by its [Project.key]: a workspace folder name or an external folder's path. */
     suspend fun open(key: String): Outcome<Project>
 

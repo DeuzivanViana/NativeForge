@@ -17,14 +17,12 @@ import java.io.IOException
 /**
  * Projects outside the IDE's private storage.
  *
- * The published IDE targets API 28 (see NativeForgeConfig), so Android gives it the classic
- * storage model: with the "Files and media" permission it reads and writes shared storage and
- * SD cards through ordinary paths, which the compiler, CMake, Make, clangd and git need (they
- * cannot work on `content://` URIs). Folders are chosen with the system folder picker; a
+ * The compiler, CMake, Make, clangd and git need ordinary paths (they cannot work on `content://`
+ * URIs). Shared storage and SD cards have them with the "Files and media" permission up to
+ * Android 10, and with "All files access" (MANAGE_EXTERNAL_STORAGE), a switch in the system
+ * settings ([allFilesIntent]), from Android 11 on. Folders are chosen with the system folder picker; a
  * folder of the device's own storage maps to its path. Folders from other providers (cloud
  * drives) cannot be built in place and are copied into the workspace instead.
- * The preview build targets a newer API, where Android 11 and later only give that to apps with
- * "All files access" (MANAGE_EXTERNAL_STORAGE), a switch in the system settings: [allFilesIntent].
  */
 object DeviceFolders {
 

@@ -68,10 +68,14 @@
     <string name="clone_detection_note">The build system (CMake, Makefile or Ninja), language and libraries are detected and can be changed in Build settings. Submodules are not downloaded and nothing in the repository runs until you build it.</string>
     <string name="folder_access_title_open">Open a folder from your phone</string>
     <string name="folder_access_title_create">Create the project in a folder</string>
+    <plurals name="home_folders_need_access">
+        <item quantity="one">%1$d project is in a folder of your phone. Until NativeForge has access to files, it can be missing here or not build.</item>
+        <item quantity="other">%1$d projects are in folders of your phone. Until NativeForge has access to files, they can be missing here or not build.</item>
+    </plurals>
     <string name="folder_import_copy">Import a copy</string>
     <string name="folder_allow_access">Allow access</string>
     <string name="folder_import_title">Import a copy of %1$s?</string>
-    <string name="folder_import_no_permission">NativeForge has no permission to access files, so it cannot build this folder where it is. Allow access in Android\'s settings (Permissions › Files and media) and open it again, or import a copy into NativeForge\'s own storage. Changes to a copy do not reach the original folder.</string>
+    <string name="folder_import_no_permission">NativeForge has no permission to access files, so it cannot build this folder where it is. Allow access in Android\'s settings (All files access, or Permissions › Files and media on Android 10 and older) and open it again, or import a copy into NativeForge\'s own storage. Changes to a copy do not reach the original folder.</string>
     <string name="folder_import_not_on_phone">This folder is not on the phone\'s storage (it may be a cloud drive or another app\'s files), so it cannot be built where it is. NativeForge can copy it into its own storage as a new project. Changes to the copy do not reach the original folder.</string>
     <string name="home_updated_libraries">Updated libraries: %1$s</string>
     <string name="clone_connecting">Connecting…</string>

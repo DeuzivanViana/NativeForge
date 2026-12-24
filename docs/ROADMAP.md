@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-* **Preview build for a current Android API.** A second app, "NativeForge Preview", targets API 36 and starts the
-  compiler, the terminal's tools and your programs through Android's own linker, as Termux does on Google Play.
-  It installs beside NativeForge with its own projects and packages. The normal app stays on API 28 and works as before.
-* **Tested on Android 8, 10 and 16.** Every change now installs the compiler, builds and runs programs, exports,
+* **NativeForge targets a current Android API.** It targets API 36 instead of 28 and, on Android 10 and newer, starts
+  the compiler and the programs you build through the system's linker, as Termux from Google Play does. Android no
+  longer warns that the app was built for an older version. On Android 11 and newer, projects in folders of the phone
+  need "All files access"; until it is on, the home screen says so and opens the switch. Programs
+  linked with `-static` no longer run inside the IDE on Android 10 and newer.
+* **Tested on Android 8, 10, 11 and 16.** Every change now installs the compiler, builds and runs programs, exports,
   installs and opens an app, and uses git on emulators with these versions, and a check refuses Java
   methods that Android 8 lacks.
 * **Builds go on without ccache where it crashes.** Every compile used to fail then. The build says that it

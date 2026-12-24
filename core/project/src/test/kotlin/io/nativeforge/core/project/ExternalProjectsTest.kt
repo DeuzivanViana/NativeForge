@@ -53,6 +53,22 @@ class ExternalProjectsTest {
     }
 
     @Test
+    fun `an opened folder that cannot be read now is still remembered`() = runBlocking<Unit> {
+        val folder = folderWithMakefile("game")
+        assertEquals(emptyList(), repository.openedFolders())
+        repository.openFolder(folder)
+
+        // As without the permission to reach shared storage, or without the SD card.
+        val away = File(shared, "away")
+        assertTrue(folder.renameTo(away))
+        assertEquals(emptyList(), repository.listProjects())
+        assertEquals(listOf(folder), repository.openedFolders())
+
+        assertTrue(away.renameTo(folder))
+        assertEquals(folder, repository.listProjects().single().root)
+    }
+
+    @Test
     fun `a huge configuration file is refused instead of filling the memory`() = runBlocking<Unit> {
         // Valid JSON, and a few KB inside a compressed repository.
         val padded = """{"name":"bomb",${" ".repeat(2 * 1024 * 1024)}"buildSystem":"make"}"""

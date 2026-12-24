@@ -118,9 +118,9 @@ and verification before claiming work is done.
 
 ## Constraints (don't break these)
 
-* **targetSdk 28 for the IDE** is deliberate (exec of downloaded binaries; legacy
-  storage). Don't "upgrade" it: the `preview` build type tries API 36 with programs started through
-  `linker64` (`ExecPolicy`, `feature/exec`). Start tools and built programs only through `Toolchain.execPolicy`. Exported apps target what the project chose (`TargetSdk`, 36 by default).
+* **The IDE targets API 36**, where Android 10+ refuses to execute files in app data: tools and built programs start
+  through `linker64` (`ExecPolicy`, `feature/exec`). Start them only through `Toolchain.execPolicy`. Shared storage needs
+  "All files access" on Android 11+ (`DeviceFolders`). Exported apps target what the project chose (`TargetSdk`, 36 by default).
 * **F-Droid**: free dependencies only (Maven Central, Google, JitPack for Termux
   terminal). No Play Services, analytics, ads or crash reporting. Toolchain
   downloads stay opt-in behind `ToolchainConsentDialog`. Prebuilt archives must

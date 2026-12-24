@@ -2,7 +2,6 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.HasUnitTestBuilder
 import io.nativeforge.buildlogic.BundledPackagesTask
 import io.nativeforge.buildlogic.IdeAbi
-import io.nativeforge.buildlogic.NativeForgeConfig
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -59,14 +58,6 @@ android {
             // No resource shrinking: SDL and other hosts look resources up by name at run time.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // The IDE at a current target SDK (docs/superpowers/specs/2026-12-24-linker-exec-design.md).
-        // Its own application id: it installs beside the normal IDE, with its own data.
-        create("preview") {
-            initWith(getByName("release"))
-            matchingFallbacks += "release"
-            applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview"
-        }
     }
 
     packaging {
@@ -116,16 +107,8 @@ val copyRuntimeTemplate = tasks.register<CopyRuntimeTemplateTask>("copyRuntimeTe
     templateBundleDirectory.from(project(":runtime-template").layout.buildDirectory.dir("outputs/bundle/release"))
 }
 
-// -Pnativeforge.debugAsPreview=true gives the debug build the preview's target SDK and manifest, for
-// the instrumented test of how programs start there (src/androidTest).
-val debugAsPreview = providers.gradleProperty("nativeforge.debugAsPreview").map(String::toBoolean).getOrElse(false)
-if (debugAsPreview) android.sourceSets.getByName("debug").manifest.srcFile("src/preview/AndroidManifest.xml")
-
 extensions.configure<ApplicationAndroidComponentsExtension> {
     beforeVariants { variant ->
-        if (variant.buildType == "preview" || (debugAsPreview && variant.buildType == "debug")) {
-            variant.targetSdk = NativeForgeConfig.PREVIEW_TARGET_SDK
-        }
         // The JVM tests don't depend on the architecture: run them for one flavor only.
         if (variant.flavorName != IdeAbi.DEFAULT.flavorName) (variant as HasUnitTestBuilder).enableUnitTest = false
     }

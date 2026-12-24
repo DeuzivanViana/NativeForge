@@ -56,7 +56,7 @@ fun SystemBarIconsFollowTheme() {
 private fun dialogWindow(): Window? = (LocalView.current.parent as? DialogWindowProvider)?.window
 
 /** The window state that `enableEdgeToEdge` with transparent bars gives an activity. */
-@Suppress("DEPRECATION") // The colors are ignored only for apps that target API 35; the IDE targets 28.
+@Suppress("DEPRECATION") // For Android 14 and older: newer ones ignore the colors and always draw behind the bars.
 private fun Window.drawBehindSystemBars() {
     addFlags(LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
     // Nothing of the screen below is visible, so there is nothing to dim.

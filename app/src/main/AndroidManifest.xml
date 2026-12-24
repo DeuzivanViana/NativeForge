@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -7,10 +8,17 @@
          Asked only when the user opens such a folder; see app/.../storage/DeviceFolders.kt. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- The same on Android 11 and newer, which ignore the two above there: a switch in the system settings. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <!-- Remote access (app/.../remote): a foreground service that keeps the web IDE's server
          running with the screen off, holding a partial wake lock and a Wi-Fi lock. The battery
          optimization exemption is only asked for when the user taps "Allow" on that screen. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Its notification, asked when the user starts it (Android 13 and newer). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -21,12 +29,14 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <!-- Programs run in the IDE's :runner process scan for Bluetooth devices through
-         feature/runner's BluetoothScanner (the "Bluetooth scanner" example). The IDE targets
-         API 28, so the legacy permissions apply (Android 12+ keeps the old rules for such apps);
-         scan results also need location, a runtime permission the program asks for itself
-         when it starts scanning. The IDE never reads the location. -->
+         feature/runner's BluetoothScanner (the "Bluetooth scanner" example), with the first two
+         permissions up to Android 11 and the next two from Android 12 on; scan results also need
+         location. The program asks for the runtime ones itself when it starts scanning. The IDE
+         never reads the location. -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -42,14 +52,26 @@
          install; the IDE itself uses neither. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Programs that read the motion sensors more than 200 times a second (Android 12 and newer).
+         A normal permission, granted at install. -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+
+    <!-- enableOnBackInvokedCallback and the property below keep the Back key and the chosen
+         orientation reaching programs, as in exported apps (see runtime-template's manifest). -->
 
     <application
         android:name="io.nativeforge.app.NativeForgeApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:requestLegacyExternalStorage="true"
-        android:theme="@style/Theme.NativeForge">
+        android:theme="@style/Theme.NativeForge"
+        tools:targetApi="33">
+
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
 
         <activity
             android:name="io.nativeforge.app.MainActivity"
@@ -64,7 +86,12 @@
 
         <service
             android:name="io.nativeforge.app.remote.RemoteAccessService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Serves the IDE to the user's own browser over the local network, started and stopped by the user" />
+        </service>
 
         <!-- Black full screen while remote access is on (keeps the phone awake and unlocked). -->
         <activity

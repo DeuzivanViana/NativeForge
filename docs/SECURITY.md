@@ -45,7 +45,7 @@ protects against and what it cannot.
 
 ### Starting programs at a high target SDK
 
-The preview build starts installed tools and built programs through `/system/bin/linker64`, because Android
+On Android 10 and newer the IDE starts installed tools and built programs through `/system/bin/linker64`, because Android
 refuses to execute files in app data to apps that target API 29 or newer. This changes how a program starts, not
 which ones may: packages still need HTTPS and a SHA-256, untrusted projects are still not built, and a file without
 execute permission is still refused. The preloaded library comes from the APK (a directory the app cannot

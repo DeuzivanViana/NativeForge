@@ -49,6 +49,8 @@ class FileSystemProjectRepository(
         (workspace + external).sortedBy { it.name.lowercase() }
     }
 
+    override suspend fun openedFolders(): List<File> = withContext(dispatchers.io) { linkedPaths().map(::File) }
+
     override suspend fun open(key: String): Outcome<Project> = withContext(dispatchers.io) {
         if (key.startsWith(File.separator)) {
             val dir = File(key)

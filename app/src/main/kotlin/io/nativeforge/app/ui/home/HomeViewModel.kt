@@ -71,6 +71,8 @@ data class CloneState(val message: String, val percent: Int? = null, val error: 
 
 data class HomeUiState(
     val projects: List<ProjectSummary> = emptyList(),
+    /** Projects outside the app's storage; without access to files, some are missing from [projects]. */
+    val openedFolders: Int = 0,
     val toolchain: ToolchainStatus = ToolchainStatus.Ready,
     val message: String? = null,
     val clone: CloneState? = null,
@@ -131,6 +133,7 @@ class HomeViewModel(
         viewModelScope.launch {
             val missing = withContext(io) { toolchain.missingComponents() }
             val projects = repository.listProjects()
+            val openedFolders = repository.openedFolders().size
             // Each summary walks the project's files and reads its Git status: do several at once.
             val summaries = coroutineScope {
                 projects.map { project -> async(summaryDispatcher) { summarize(project) } }.awaitAll()
@@ -138,6 +141,7 @@ class HomeViewModel(
             _state.update {
                 it.copy(
                     projects = summaries,
+                    openedFolders = openedFolders,
                     toolchain = if (missing.isEmpty()) ToolchainStatus.Ready else ToolchainStatus.Missing(missing),
                 )
             }

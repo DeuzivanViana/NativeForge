@@ -7,7 +7,7 @@ Termux (target SDK 37) installs and runs packages.
 
 An app that targets API 29 or newer may not `execve()` a file in its own data directory on
 Android 10 and newer (SELinux denies `execute_no_trans` on `app_data_file`). NativeForge runs clang,
-CMake, clangd, bash and the user's console programs from there, which is why it targets API 28.
+CMake, clangd, bash and the user's console programs from there, which is why it targeted API 28.
 Mapping code from those files (`dlopen`) is still allowed.
 
 ## Solution
@@ -27,14 +27,12 @@ Two halves, because a program is started either by the IDE or by another program
   path: clang finds its headers and `ld.lld` that way.
 
 `feature/exec` picks the policy at run time: `LinkerExec` only when the device runs API 29+ **and** the
-app targets API 29+. The published build targets 28, so nothing changes for it.
+app targets API 29+.
 
 ## Rollout
 
-* `release` keeps target 28 and its behavior.
-* New build type **`preview`**: target 36, application id suffix `.preview`, so it installs beside the
-  normal app with its own data. CI uploads it. The normal build moves only after the owner confirms the
-  preview on a phone.
+* First a separate `preview` build (target 36, application id suffix `.preview`), beside the normal app at target 28.
+* On 2026-12-24 the owner chose to join them: the IDE targets 36 and the preview build is gone.
 * An instrumentation test on an emulator runs inside the app's own process and SELinux domain
   (`adb shell` and `run-as` are other domains and prove nothing): it checks that direct execution is
   refused, installs the toolchain, and builds and runs programs.
@@ -57,7 +55,7 @@ app targets API 29+. The published build targets 28, so nothing changes for it.
 * This makes a high target SDK *possible*. It does not make the IDE acceptable to Google Play, whose policy
   on downloading executable code is a separate matter.
 
-## Other changes a high target brings (preview only)
+## Other changes a high target brings
 
 "All files access" instead of the storage permission for projects in shared storage, a type for the
 remote access service, notification and Bluetooth permissions asked at run time, and the Back key

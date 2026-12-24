@@ -57,16 +57,13 @@ repository, and how to submit. Policy references are from the
    is downloaded until the user agrees in a dialog that says these programs
    bypass F-Droid's checks (Inclusion Policy, item 5). Mention it in the merge
    request; the packages are free software, so no anti-feature applies.
-5. **targetSdk 28.** The IDE targets API 28 so that it can run the programs it
-   downloads and builds (Android 10+ forbids exec from app data for newer
-   targets). F-Droid accepts this (Termux does the same), but say why in the
-   merge request.
-   The same target gives the classic storage model: with the "Files and
-   media" permission (`READ/WRITE_EXTERNAL_STORAGE`, asked only when the user
-   opens or creates a project in a folder outside the app) the compiler,
-   CMake, Make and git work on projects in shared storage and on SD cards
-   through ordinary paths. All-files access (`MANAGE_EXTERNAL_STORAGE`) is
-   not used.
+5. **All files access.** Projects can live in shared storage and on SD cards,
+   where the compiler, CMake, Make and git need ordinary paths. Android 11 and
+   newer give those only with `MANAGE_EXTERNAL_STORAGE`; older ones with
+   `READ/WRITE_EXTERNAL_STORAGE`. Either is asked only when the user opens or
+   creates a project in a folder outside the app. Say why in the merge request.
+   The programs the IDE downloads and builds start through the system's
+   linker, since Android 10+ refuses to execute app data for target 29+.
 6. **Signing.** F-Droid signs its build with its own key, so an F-Droid install
    cannot update a GitHub or debug install, and the other way round. Users
    have to uninstall first. Reproducible builds would let F-Droid ship the

@@ -12,11 +12,6 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
         extensions.configure<ApplicationExtension> {
             configureKotlinAndroid(this)
             defaultConfig.targetSdk = NativeForgeConfig.IDE_TARGET_SDK
-            lint {
-                // Intentional: see NativeForgeConfig.IDE_TARGET_SDK.
-                disable += "ExpiredTargetSdkVersion"
-                disable += "OldTargetApi"
-            }
             packaging {
                 // Native libraries must be extracted to disk so they can be
                 // executed or dlopen()ed by absolute path.

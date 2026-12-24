@@ -3,6 +3,8 @@ package io.nativeforge.app
 import java.io.ByteArrayOutputStream
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +26,7 @@ import io.nativeforge.core.remote.PtyCommand
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.app.run.ProgramRunner
+import io.nativeforge.app.storage.DeviceFolders
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.usecases.AppExportEvent
 import io.nativeforge.core.usecases.ExportAppUseCase
@@ -48,8 +51,7 @@ import kotlin.test.assertTrue
 /**
  * Installs the toolchain and builds and runs programs from inside the app's own process, where
  * Android's rule about executing downloaded files applies (`adb shell` and `run-as` are exempt).
- * Needs a device and the network. For the preview's target SDK:
- * `./gradlew :app:connectedX86_64DebugAndroidTest -Pnativeforge.debugAsPreview=true`.
+ * Needs a device and the network: `./gradlew :app:connectedX86_64DebugAndroidTest`.
  */
 @RunWith(AndroidJUnit4::class)
 class ProgramExecutionTest {
@@ -130,6 +132,32 @@ class ProgramExecutionTest {
             Thread.sleep(5_000)
             assertNull(ProgramRunner.consumeStartError(context))
             assertTrue(running(), "the program is still running")
+        }
+    }
+
+    /** A project in a folder of the phone, with the access that DeviceFolders asks for. */
+    @Test
+    fun aProjectInSharedStorageBuildsAndRuns() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            shell("appops set ${context.packageName} MANAGE_EXTERNAL_STORAGE allow")
+        } else {
+            for (permission in DeviceFolders.PERMISSIONS) shell("pm grant ${context.packageName} $permission")
+        }
+        assertTrue(waitFor(5_000) { DeviceFolders.hasStorageAccess(context) }, "access to files")
+        @Suppress("DEPRECATION")
+        val parent = File(Environment.getExternalStorageDirectory(), "Documents/nf-test").apply { deleteRecursively(); mkdirs() }
+        try {
+            val template = assertNotNull(ProjectTemplates.byId("console"))
+            val project = runBlocking {
+                val created = container.projectRepository.create("shared", template, ProjectOptions(Language.C, buildSystem = BuildSystemKind.CMAKE), parent)
+                assertNotNull(created.getOrNull(), created.errorOrNull()?.message)
+            }
+            assertTrue(project.isExternal)
+            File(project.root, "src").walkTopDown().first { it.name.startsWith("main.") }.writeText(PROGRAM)
+            assertContains(run(backend.consoleCommand(project, build(project))), "hello from nativeforge")
+            runBlocking { container.projectRepository.forget(project) }
+        } finally {
+            parent.deleteRecursively()
         }
     }
 

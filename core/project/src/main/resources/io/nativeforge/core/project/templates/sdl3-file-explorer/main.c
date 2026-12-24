@@ -210,7 +210,7 @@ static void ask_permission(Explorer *explorer, int step)
 
 static void find_access(Explorer *explorer)
 {
-    /* Apps that target Android 10 or older (the NativeForge IDE targets 28) keep the classic storage model. */
+    /* Apps that target Android 10 or older keep the classic storage model. */
     if (SDL_GetAndroidSDKVersion() >= 30 && target_sdk() >= 30) {
         explorer->mode = MODE_ALL_FILES;
         explorer->access = has_all_files_access() ? ACCESS_GRANTED : ACCESS_DENIED;
