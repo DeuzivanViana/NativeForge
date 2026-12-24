@@ -8,6 +8,8 @@
   branches, history, diffs, pull, push), split editor, command palette (F1), colored build output with
   links to the code, choice of the program to run, clean build, find references and rename symbol, and
   previews of pictures, sound, fonts and binary files. It also adapts to phone-sized windows.
+* Fixed: in the browser, a program kept running after leaving its project and showed up in the next one.
+  Closing or switching projects now ends it, in the console and on the streamed screen.
 * **Security of remote access.** Fixed: a file written through a link to a missing file could land outside
   the project; wrong codes typed by a stranger cancelled the owner's pairing code. Sessions end after 30
   days, expired ones lose their connections, and requests from other servers on the phone are refused.

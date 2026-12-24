@@ -154,9 +154,10 @@ export class Workspace {
       ch.on('build.log', (m) => this.appendLog(m.line, m.err, m.spans)),
       ch.on('build.diag', (m) => this.addProblem(m.d)),
       ch.on('build.done', (m) => this.onBuildDone(m)),
-      ch.on('run.console', (m) => this.attachTerminal(m.id, m.title, true)),
+      ch.on('run.console', (m) => m.project === this.key && this.attachTerminal(m.id, m.title, true)),
       ch.on('run.device', (m) => { this.appendLog(m.message, !m.ok); toast(m.message, m.ok ? 'ok' : 'err'); }),
-      ch.on('screen.start', (m) => this.openScreen(m)),
+      // Another project's program (from another tab) is only offered in the status bar.
+      ch.on('screen.start', (m) => (m.project === this.key ? this.openScreen(m) : this.updateScreenItem())),
       ch.on('screen.end', (m) => { if (this.screen?.id === m.id && m.reason) this.appendLog(`Program ended: ${m.reason}`, false); this.updateScreenItem(); }),
       ch.on('diag', (m) => { if (m.project === this.key) this.setDiagnostics(m.path, m.items); }),
       ch.on('intel', (m) => { this.setIntel(m.status); if (m.status === 'failed' && m.message) this.appendLog(`clangd: ${m.message}`, true); }),
@@ -164,7 +165,7 @@ export class Workspace {
       ch.on('open', () => this.resync()),
     );
     this.updateScreenItem();
-    if (app.screen) this.openScreen(app.screen);
+    if (app.screen?.project === this.key) this.openScreen(app.screen);
     this.keys = (e) => this.onKey(e);
     addEventListener('keydown', this.keys, true); // before the terminal and the editor take them
     this.beforeUnload = (e) => { if (this.tabs.some((t) => t.editor.dirty)) { e.preventDefault(); e.returnValue = ''; } };
@@ -185,8 +186,12 @@ export class Workspace {
       b.diagnostics.forEach((d) => this.addProblem(d));
       if (b.running) this.onBuildStart({}); else if (b.last) this.setStatus(b.last.ok ? 'ok' : 'err', b.last.ok ? 'Built' : 'Failed');
     }
-    for (const t of app.bootTerminals || []) if (!t.exit && t.id) this.attachTerminal(t.id, t.title, false);
+    // The project's shells from before, and those of no project left by a reloaded page.
+    const orphans = (app.bootTerminals || []).filter((t) => !t.project);
     app.bootTerminals = [];
+    const own = (await api('/api/terminals').catch(() => [])).filter((t) => t.project === this.key);
+    if (this.disposed) return;
+    for (const t of [...orphans, ...own]) if (t.exit == null) this.attachTerminal(t.id, t.title, false);
     const restore = JSON.parse(sessionStorage.getItem(`nf-tabs:${this.key}`) || 'null');
     const files = this.entries.filter((e) => !e.dir).map((e) => e.path);
     const toOpen = restore?.tabs?.filter((p) => files.includes(p)) || [];
@@ -1239,7 +1244,7 @@ export class Workspace {
     removeEventListener('beforeunload', this.beforeUnload);
     for (const [type, fn] of this.windowListeners || []) window.removeEventListener(type, fn);
     for (const t of this.tabs) { clearTimeout(t.autoSave); t.editor.destroy(); }
-    for (const t of this.terminals) t.view.dispose(); // the shells keep running on the phone
-    this.screen?.dispose(); // so does the program
+    for (const t of this.terminals) t.view.dispose(); // the shells keep running on the phone (see leaveWorkspace)
+    this.screen?.dispose();
   }
 }

@@ -178,6 +178,7 @@ class RemoteServerTest {
         assertEquals(201, opened.status, opened.text)
         assertTrue("\"title\":\"tools/src\"" in opened.text, opened.text)
         val id = Regex("\"id\":\"([^\"]+)\"").find(opened.text)!!.groupValues[1]
+        assertEquals("""[{"id":"$id","title":"tools/src","exit":null,"project":"tools"}]""", call("GET", "/api/terminals", auth).text)
         call("POST", "/api/terminals/close", auth, """{"id":"$id"}""".toByteArray())
         assertEquals(404, call("POST", "/api/terminals", auth, """{"project":"tools","dir":"missing"}""".toByteArray()).status)
         assertEquals(400, call("POST", "/api/terminals", auth, """{"project":"tools","dir":"../.."}""".toByteArray()).status)

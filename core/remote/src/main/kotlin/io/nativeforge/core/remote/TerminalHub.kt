@@ -11,11 +11,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * Terminal sessions shared with browsers. A session outlives its WebSocket: closing the tab
  * or losing Wi-Fi leaves the shell running, and reconnecting replays the recent output
  * ([SCROLLBACK_BYTES]), like tmux. Sessions end when their process exits and the browser
- * closes them, or when the server stops.
+ * closes them, or when the server stops; a project's programs also end when the browser closes
+ * the project ([closePrograms]), while its shells wait for it to be opened again.
  */
 class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
 
-    inner class Session(val id: String, val title: String, private val pty: Pty) {
+    /** [project]: key of the project it belongs to, if any; [program]: runs the project's program, not a shell. */
+    inner class Session(val id: String, val title: String, private val pty: Pty, val project: String?, val program: Boolean) {
         private val scrollback = ByteRing(SCROLLBACK_BYTES)
         val clients = CopyOnWriteArraySet<WebSocket>()
         @Volatile var exitCode: Int? = null
@@ -80,7 +82,7 @@ class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
     private val sessions = ConcurrentHashMap<String, Session>()
     private val ids = AtomicInteger()
 
-    fun open(command: PtyCommand, title: String, rows: Int, columns: Int): Session {
+    fun open(command: PtyCommand, title: String, rows: Int, columns: Int, project: String? = null, program: Boolean = false): Session {
         pruneFinished()
         if (sessions.size >= MAX_SESSIONS) {
             // Drop the oldest finished session first, then refuse.
@@ -89,7 +91,7 @@ class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
         }
         val pty = factory.start(command, rows.coerceIn(2, 500), columns.coerceIn(2, 1000))
         val id = "t${ids.incrementAndGet()}"
-        val session = Session(id, title, pty)
+        val session = Session(id, title, pty, project, program)
         sessions[id] = session
         session.start()
         logger.info(TAG, "Terminal $id started: ${command.executable}")
@@ -102,6 +104,11 @@ class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
 
     fun close(id: String) {
         sessions.remove(id)?.close()
+    }
+
+    /** Ends the console programs of [project]; its shells keep running. */
+    fun closePrograms(project: String) {
+        sessions.values.filter { it.program && it.project == project }.forEach { close(it.id) }
     }
 
     fun closeAll() {

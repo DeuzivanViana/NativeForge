@@ -20,9 +20,10 @@ import javax.net.ssl.TrustManagerFactory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Limits that keep strangers on the network from exhausting the server, and the trust prompt for builds. */
+/** Limits that keep strangers on the network from exhausting the server, the trust prompt for builds, and what runs when. */
 class RemoteHardeningTest {
     private val dir = Files.createTempDirectory("nf-hardening").toFile()
     private val identity = TlsIdentity.loadOrCreate(File(dir, "tls.p12"))
@@ -282,6 +283,85 @@ class RemoteHardeningTest {
 
             releaseSecond.complete(Unit)
             readUntil(input) { "build.done" in it }
+        }
+    }
+
+    private fun createProjects(auth: Map<String, String>, template: String, vararg names: String) = names.forEach {
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"$it","template":"$template","language":"C"}""".toByteArray()))
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (!condition()) {
+            assertTrue(System.currentTimeMillis() < deadline, "Timed out: $what")
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun `closing a project ends its graphical program, not another project's`() {
+        val cookie = pairedCookie()
+        createProjects(mapOf("Cookie" to cookie, "Origin" to origin), "sdl3", "game", "other")
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            sendText(socket, """{"t":"build","project":"game","run":true}""")
+            val started = readUntil(input) { "screen.start" in it }
+            assertTrue("\"project\":\"game\"" in started, started)
+
+            sendText(socket, """{"t":"project.close","project":"other","id":1}""")
+            readUntil(input) { "\"id\":1" in it }
+            assertFalse(backend.streams.single().stopped)
+
+            sendText(socket, """{"t":"project.close","project":"game"}""")
+            readUntil(input) { "screen.end" in it }
+            assertTrue(backend.streams.single().stopped)
+        }
+    }
+
+    @Test
+    fun `closing a project ends its console programs and keeps its shells`() {
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        createProjects(auth, "console", "tool", "other")
+        backend.programTail = "exec sleep 60"
+        assertEquals(201, status("POST", "/api/terminals", auth, """{"project":"tool"}""".toByteArray()))
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            listOf("tool", "other").forEach { name ->
+                sendText(socket, """{"t":"build","project":"$name","run":true}""")
+                val started = readUntil(input) { "run.console" in it }
+                assertTrue("\"project\":\"$name\"" in started, started)
+            }
+            val (shell, tool, other) = backend.ptys
+            assertTrue(shell.running && tool.running && other.running)
+
+            sendText(socket, """{"t":"project.close","project":"tool"}""")
+            waitUntil("the program ends") { !tool.running }
+            assertTrue(shell.running, "the shell keeps running")
+            assertTrue(other.running, "another project's program keeps running")
+        }
+    }
+
+    @Test
+    fun `closing a project while it builds does not start its program afterwards`() {
+        val cookie = pairedCookie()
+        createProjects(mapOf("Cookie" to cookie, "Origin" to origin), "sdl3", "slow", "next")
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        backend.beforeBuildFinishes = { project -> if (project.name == "slow") release.await() }
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            sendText(socket, """{"t":"build","project":"slow","run":true}""")
+            readUntil(input) { "build.start" in it }
+            sendText(socket, """{"t":"project.close","project":"slow","id":1}""")
+            readUntil(input) { "\"id\":1" in it }
+            release.complete(Unit)
+            readUntil(input) { "build.done" in it }
+
+            // The next project's program is the first and only one to start.
+            sendText(socket, """{"t":"build","project":"next","run":true}""")
+            val started = readUntil(input) { "screen.start" in it }
+            assertTrue("\"project\":\"next\"" in started, started)
+            assertEquals(1, backend.streams.size)
         }
     }
 

@@ -443,6 +443,10 @@ work still happens on the phone; the browser is the screen and keyboard.
   a high-performance Wi-Fi lock, so builds and terminals keep running with the
   screen off; it stops after the user's idle time. Terminals use Termux's PTY
   JNI through `com.termux.terminal.PtyBridge` (raw bytes for xterm.js).
+* Terminals and the streamed program carry their project's key. Leaving a project in
+  the browser sends `project.close`: its console and streamed programs end, and a
+  build in progress no longer starts one. Its shells keep running and come back when
+  the project is opened again. Reloading the page ends nothing.
 * `RemoteScreenActivity` (on by default, "Black screen while on") shows pure
   black full screen while remote access runs: OLED pixels stay off, but the
   screen stays on and unlocked with NativeForge in front, which Android

@@ -104,7 +104,7 @@ async function boot() {
   app.channel = channel;
   channel.on('theme', (m) => { app.phoneTheme = m.theme; applyTheme(); });
   channel.on('open', () => document.querySelector('.offline')?.remove());
-  channel.on('screen.start', (m) => { app.screen = { id: m.id, title: m.title }; });
+  channel.on('screen.start', (m) => { app.screen = { id: m.id, title: m.title, project: m.project }; });
   channel.on('screen.end', (m) => { if (app.screen?.id === m.id) app.screen = null; });
   channel.on('close', () => {
     if (!document.querySelector('.offline')) document.body.append(h('div', { class: 'offline' }, 'Reconnecting to the phone…'));
@@ -119,11 +119,20 @@ function route() {
   if (m) {
     const key = decodeURIComponent(m[1]);
     if (app.workspace?.key === key) return;
-    app.workspace?.dispose();
+    leaveWorkspace();
     app.workspace = new Workspace(key);
   } else {
-    app.workspace?.dispose();
-    app.workspace = null;
+    leaveWorkspace();
     showHome();
   }
+}
+
+/** Closes the open project; the phone ends the programs it runs (reloading the page does not). */
+function leaveWorkspace() {
+  const workspace = app.workspace;
+  if (!workspace) return;
+  app.workspace = null;
+  workspace.dispose();
+  app.channel?.send({ t: 'project.close', project: workspace.key });
+  if (app.screen?.project === workspace.key) app.screen = null;
 }

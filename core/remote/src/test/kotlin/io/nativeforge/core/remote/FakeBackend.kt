@@ -61,12 +61,15 @@ class FakeBackend(private val root: File) : RemoteBackend {
     /** Runs when a program is started on the phone; a test can hold it to keep the build's job alive. */
     @Volatile var onDeviceRun: (Project) -> Unit = {}
 
+    /** More shell lines for built programs; `exec sleep 60` makes one that keeps running. */
+    @Volatile var programTail = ""
+
     override fun build(project: Project): Flow<BuildEvent> = flow {
         emit(BuildEvent.Output(OutputStream.STDOUT, "compiling ${project.name}"))
         emit(BuildEvent.Output(OutputStream.STDERR, "main.c:3:5: warning: unused variable", "\u001b[1mmain.c:3:5: \u001b[35mwarning: \u001b[0munused variable"))
         beforeBuildFinishes(project)
         val program = File(project.buildDirectory, "debug/${project.name}").apply { parentFile.mkdirs() }
-        program.writeText("#!/bin/sh\necho hello from ${project.name}\n")
+        program.writeText("#!/bin/sh\necho hello from ${project.name}\n$programTail\n")
         program.setExecutable(true)
         emit(BuildEvent.Finished(BuildResult(true, BuildArtifact(program, ArtifactKind.EXECUTABLE, emptyList()), emptyList(), 42)))
     }
@@ -92,9 +95,10 @@ class FakeBackend(private val root: File) : RemoteBackend {
         devVideo?.let { DevVideoStream(it, sink) } ?: FakeStream(width, height, sink).also { streams += it }
     override fun shellCommand() = PtyCommand("/bin/sh", listOf("-i"), System.getProperty("java.io.tmpdir"), mapOf("PS1" to "$ "))
     /** Terminals the server opened. */
-    @Volatile var terminalsStarted = 0
+    val terminalsStarted get() = ptys.size
+    val ptys = java.util.concurrent.CopyOnWriteArrayList<ProcessPty>()
 
-    override val ptyFactory = PtyFactory { command, _, _ -> terminalsStarted++; ProcessPty(command) }
+    override val ptyFactory = PtyFactory { command, _, _ -> ProcessPty(command).also { ptys += it } }
     override fun theme() = RemoteTheme(
         isDark = true,
         colors = mapOf("bg" to "#282c34", "panel" to "#21252b", "text" to "#d7dae0", "accent" to "#61afef"),
@@ -116,6 +120,7 @@ class ProcessPty(command: PtyCommand) : Pty {
     override val input: JavaOutputStream get() = process.outputStream
     override fun resize(rows: Int, columns: Int) {}
     override fun waitFor() = process.waitFor()
+    val running: Boolean get() = process.isAlive
     override fun close() { process.destroy() }
 }
 

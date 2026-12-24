@@ -396,7 +396,7 @@ class RemoteServer(
         "build" to buildStateJson(),
         "intel" to intel.status,
         "terminals" to terminalsJson(),
-        "screen" to screen.session?.let { Json.obj("id" to it.id, "title" to it.title) },
+        "screen" to screen.session?.let { Json.obj("id" to it.id, "title" to it.title, "project" to it.project) },
     )
 
     private fun projectsJson() = runBlocking { backend.listProjects() }.map(::projectJson)
@@ -626,7 +626,9 @@ class RemoteServer(
 
     // ---------------------------------------------------------------- terminals
 
-    private fun terminalsJson() = terminals.list().map { mapOf("id" to it.id, "title" to it.title, "exit" to it.exitCode) }
+    private fun terminalsJson() = Json.element(
+        terminals.list().map { mapOf("id" to it.id, "title" to it.title, "exit" to it.exitCode, "project" to it.project) },
+    )
 
     private fun openTerminal(request: HttpRequest): HttpResponse {
         val body = bodyJson(request)
@@ -645,7 +647,7 @@ class RemoteServer(
             dir != null -> "${project.name}/${dir.trimEnd('/').substringAfterLast('/')}"
             else -> project.name
         }
-        val session = terminals.open(command, title, body.int("rows") ?: 24, body.int("cols") ?: 80)
+        val session = terminals.open(command, title, body.int("rows") ?: 24, body.int("cols") ?: 80, project?.key)
         return HttpResponse.json(Json.obj("id" to session.id, "title" to session.title).toString(), 201)
     }
 
@@ -784,6 +786,10 @@ class RemoteServer(
             "cancel" -> buildJob?.cancel()
             "run" -> runLast(project(message.string("project")), runTarget(message))
             "screen.stop" -> screen.stop()
+            "project.close" -> {
+                closeProject(message.string("project").orEmpty())
+                if (id != null) reply(socket, id, null, null)
+            }
             "lsp.sync" -> {
                 val project = project(message.string("project"))
                 intel.sync(project, files(project).resolve(message.string("path")), message.string("text").orEmpty())
@@ -841,6 +847,25 @@ class RemoteServer(
     private fun runTarget(message: JsonObject) =
         RunTarget(message.string("on") == "phone", message.int("w") ?: 1280, message.int("h") ?: 720)
 
+    /** A program to start when its project's build succeeds; compared by identity. */
+    private class PendingRun(val project: String, val target: RunTarget)
+
+    private val pendingRuns = java.util.concurrent.ConcurrentHashMap.newKeySet<PendingRun>()
+
+    /** Held while a program starts, so [closeProject] either prevents the start or ends the program. */
+    private val runLock = Any()
+
+    /**
+     * The browser left [project]: ends the programs it runs, in the console and on the streamed
+     * screen, and does not start the one a build in progress would. Shells keep running, and so
+     * does a program sent to the phone's own screen, which is used there.
+     */
+    private fun closeProject(project: String): Unit = synchronized(runLock) {
+        pendingRuns.removeIf { it.project == project }
+        terminals.closePrograms(project)
+        if (screen.session?.project == project) screen.stop("Project closed")
+    }
+
     /** Two browsers (or two tabs) can ask for a build at the same moment, each on its own socket thread. */
     private val buildStartLock = Any()
 
@@ -851,6 +876,7 @@ class RemoteServer(
             buildDiagnostics.clear()
         }
         buildProject = project.key
+        val pending = run?.let { PendingRun(project.key, it) }?.also(pendingRuns::add)
         // Created stopped and registered as [buildJob] before the build counts as running, so an
         // earlier job that ends meanwhile sees it is no longer current and leaves the flag alone.
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -893,8 +919,12 @@ class RemoteServer(
             broadcast(Json.obj("t" to "build.done").merge(summary))
             intel.refreshDatabase(project)
             onStatusChanged()
-            if (success && run != null) {
-                runCatching { runLast(project, run) }.onFailure { log("Could not run: ${it.message}", true) }
+            if (success && pending != null) {
+                synchronized(runLock) {
+                    if (pendingRuns.remove(pending)) {
+                        runCatching { runLast(project, pending.target) }.onFailure { log("Could not run: ${it.message}", true) }
+                    }
+                }
             }
         }
         buildJob = job
@@ -903,7 +933,10 @@ class RemoteServer(
         // current build may clear the flag: a job that already sent build.done goes on (clangd,
         // running the program), and a newer build may have started meanwhile. Set after
         // [buildJob], since a job that is already complete runs this at once.
-        job.invokeOnCompletion { if (buildJob === job) building = false }
+        job.invokeOnCompletion {
+            pending?.let(pendingRuns::remove)
+            if (buildJob === job) building = false
+        }
         broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
         onStatusChanged()
         job.start()
@@ -952,15 +985,15 @@ class RemoteServer(
         broadcast(Json.obj("t" to "build.diag", "d" to entry))
     }
 
-    private fun runLast(project: Project, target: RunTarget) {
+    private fun runLast(project: Project, target: RunTarget): Unit = synchronized(runLock) {
         val artifact = artifacts[project.key]?.takeIf { it.file.isFile } ?: throw IllegalStateException("Build the project first")
         if (project.config.runtime == io.nativeforge.core.project.model.RuntimeKind.CONSOLE) {
-            val session = terminals.open(backend.consoleCommand(project, artifact), "▶ ${project.name}", 24, 80)
-            broadcast(Json.obj("t" to "run.console", "id" to session.id, "title" to session.title))
+            val session = terminals.open(backend.consoleCommand(project, artifact), "▶ ${project.name}", 24, 80, project.key, program = true)
+            broadcast(Json.obj("t" to "run.console", "id" to session.id, "title" to session.title, "project" to session.project))
         } else if (!target.onPhone) {
             val (width, height) = StreamSize.fit(target.width, target.height, project.config.export.orientation)
             try {
-                screen.start("▶ ${project.name}", project.config.export.orientation) { sink -> backend.streamProgram(project, artifact, width, height, sink) }
+                screen.start("▶ ${project.name}", project.config.export.orientation, project.key) { sink -> backend.streamProgram(project, artifact, width, height, sink) }
             } catch (e: Exception) {
                 logger.warn(TAG, "Could not stream ${project.name}", e)
                 broadcast(Json.obj("t" to "run.device", "ok" to false, "message" to "Could not show the program here: ${e.message}"))

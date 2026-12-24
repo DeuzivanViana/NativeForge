@@ -67,6 +67,8 @@ class ScreenHub(
         val id: String,
         val title: String,
         private val orientation: ExportSettings.Orientation,
+        /** Key of the project whose program this is. */
+        val project: String?,
     ) {
         @Volatile internal var stream: ProgramStream? = null
         @Volatile internal var config: ByteArray? = null
@@ -201,7 +203,7 @@ class ScreenHub(
             if (lastKeyRequest.compareAndSet(last, now)) runCatching { stream?.requestKeyFrame() }
         }
 
-        internal fun json() = Json.obj("id" to id, "title" to title)
+        internal fun json() = Json.obj("id" to id, "title" to title, "project" to project)
     }
 
     /** One browser watching a session. */
@@ -370,10 +372,11 @@ class ScreenHub(
     fun start(
         title: String,
         orientation: ExportSettings.Orientation = ExportSettings.Orientation.UNSPECIFIED,
+        project: String? = null,
         open: (StreamSink) -> ProgramStream,
     ): Session {
         stop("Replaced by a new run")
-        val session = Session(newId(), title, orientation)
+        val session = Session(newId(), title, orientation, project)
         current = session
         try {
             session.stream = open(session.sink)
