@@ -156,10 +156,11 @@ class NfExecTest(unittest.TestCase):
         for command, name in ((["make"], "from-make"), (["ninja"], "from-ninja"),
                               (["python3", "-c", f"import subprocess; subprocess.run(['{self.probe}', 'from-python'])"], "from-python"),
                               (["cmake", "-E", "env", self.probe, "from-cmake"], "from-cmake")):
-            if shutil.which(command[0]) is None:
+            tool = shutil.which(command[0])  # may live outside [env]'s PATH, as on GitHub's runners
+            if tool is None:
                 continue
             with self.subTest(command[0]):
-                done = subprocess.run(command, cwd=project, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+                done = subprocess.run([tool, *command[1:]], cwd=project, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
                 text = done.stdout
                 if command[0] == "ninja":
                     with open(os.path.join(project, "out.txt")) as f:
