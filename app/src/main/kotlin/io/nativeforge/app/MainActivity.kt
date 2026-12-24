@@ -1,17 +1,15 @@
 package io.nativeforge.app
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.nativeforge.app.crash.NewCrashReportsDialog
+import io.nativeforge.app.ui.applySystemBars
 import io.nativeforge.app.ui.navigation.NativeForgeNavHost
 import io.nativeforge.core.ui.theme.NativeForgeTheme
 
@@ -103,12 +101,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         return super.dispatchGenericMotionEvent(event)
-    }
-
-    /** System bar icons follow the app theme, not the phone's light/dark mode. */
-    private fun applySystemBars(dark: Boolean) {
-        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
     companion object {

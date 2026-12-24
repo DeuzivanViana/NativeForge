@@ -30,7 +30,7 @@
             android:taskAffinity=":runner"
             android:autoRemoveFromRecents="true"
             android:screenOrientation="unspecified"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+            android:theme="@style/Theme.NativeForge.Program" />
 
         <!-- SDL2 programs: SDL 2's Java glue, relocated to org.libsdl.sdl2. -->
         <activity
@@ -42,7 +42,7 @@
             android:taskAffinity=":runner"
             android:autoRemoveFromRecents="true"
             android:screenOrientation="unspecified"
-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+            android:theme="@style/Theme.NativeForge.Program" />
 
         <!-- FileOpener: hands files to other apps ("Open with", "Share") as content:// URIs.
              Not exported; another app reads only the file it was granted. The authority starts

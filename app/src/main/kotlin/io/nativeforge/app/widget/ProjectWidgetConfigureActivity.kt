@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.nativeforge.app.NativeForgeApplication
 import io.nativeforge.app.R
+import io.nativeforge.app.ui.applySystemBars
 import io.nativeforge.app.ui.home.ProjectBadge
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.ui.component.CompactTopBar
@@ -71,7 +71,7 @@ class ProjectWidgetConfigureActivity : ComponentActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
+        applySystemBars(container.settings.settings.value.appTheme.palette.isDark)
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle()
             NativeForgeTheme(theme = settings.appTheme) {

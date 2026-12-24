@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import io.nativeforge.app.R
 import io.nativeforge.app.ui.workspace.commands.WorkspaceCommand
 import io.nativeforge.core.ui.component.SectionHeader
+import io.nativeforge.core.ui.component.SystemBarIconsFollowTheme
 
 /** One action of the workspace menu. [checked] is null for plain actions and the current value for switches. */
 internal data class MenuEntry(
@@ -144,6 +145,7 @@ internal fun WorkspaceMenuSheet(menu: WorkspaceMenu, onCommand: (WorkspaceComman
             Box(Modifier.padding(vertical = 8.dp).size(width = 28.dp, height = 3.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
         },
     ) {
+        SystemBarIconsFollowTheme()
         WorkspaceMenuContent(menu, onCommand = { command -> onDismiss(); onCommand(command) })
     }
 }

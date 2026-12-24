@@ -22,6 +22,9 @@
   Scene: six camera sides, parallel lines, auto-rotate, Z axis up, light angle, brightness and
   background. Parts: hide or isolate each part. Info: size, area, volume, open edges (for 3D
   printing), and textures with the missing ones marked. Two fingers now also move the model.
+* Fixed: on Xiaomi phones the navigation bar was white under the file viewer with a dark theme. The bars
+  of the viewer, the web preview, the workspace menu, the widget setup, the terminal and SDL programs
+  that are not full screen now follow the app, not the phone's light or dark mode.
 * The viewer needs OpenGL ES 3. STL files open with Z up, as the programs that write them do.
 * Fixed: glTF nodes that mirror or scale unevenly had wrong lighting; triangle strips and fans were
   not shown; OBJ texture seams showed as edges.

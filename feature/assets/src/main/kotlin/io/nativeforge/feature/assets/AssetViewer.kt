@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,11 +57,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.nativeforge.core.assets.AssetKind
 import io.nativeforge.core.assets.AssetKinds
 import io.nativeforge.core.assets.TgaDecoder
+import io.nativeforge.core.ui.component.FullScreenDialog
 import io.nativeforge.feature.assets.model.ModelViewer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -72,24 +70,22 @@ import java.io.File
 /** Full-screen viewer for images, sounds, 3D models and fonts in the project. */
 @Composable
 fun AssetViewerDialog(file: File, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                        Text(humanSize(file.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.assets_close)) }
+    FullScreenDialog(onDismiss) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    Text(humanSize(file.length()), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (AssetKinds.of(file)) {
-                        AssetKind.IMAGE -> ImageViewer(file)
-                        AssetKind.AUDIO -> AudioPlayer(file)
-                        AssetKind.MODEL -> ModelViewer(file)
-                        AssetKind.FONT -> FontViewer(file)
-                        null -> Message(stringResource(R.string.assets_no_viewer))
-                    }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.assets_close)) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (AssetKinds.of(file)) {
+                    AssetKind.IMAGE -> ImageViewer(file)
+                    AssetKind.AUDIO -> AudioPlayer(file)
+                    AssetKind.MODEL -> ModelViewer(file)
+                    AssetKind.FONT -> FontViewer(file)
+                    null -> Message(stringResource(R.string.assets_no_viewer))
                 }
             }
         }

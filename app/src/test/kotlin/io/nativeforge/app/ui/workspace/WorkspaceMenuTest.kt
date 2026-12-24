@@ -4,7 +4,9 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.view.WindowCompat
 import io.nativeforge.app.ui.workspace.commands.WorkspaceCommand
+import io.nativeforge.core.ui.theme.AppTheme
 import io.nativeforge.core.ui.theme.NativeForgeTheme
 import io.nativeforge.app.testing.clickInSheet
 import io.nativeforge.app.testing.launchComposeActivity
@@ -13,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -51,5 +54,19 @@ class WorkspaceMenuTest {
         assertEquals(ran.size, closed)
         compose.onNodeWithText("Output panel").assertIsOn()
         compose.onNodeWithText("Split editor").assertIsOff()
+    }
+
+    @Test
+    @Config(qualifiers = "+notnight")
+    fun `system bar icons follow the app theme on a phone in light mode`() {
+        val theme = AppTheme.entries.first { it.palette.isDark }
+        launchComposeActivity {
+            NativeForgeTheme(theme = theme) { WorkspaceMenuSheet(workspaceMenu(WorkspaceUiState(), hasTargets = true), onCommand = {}, onDismiss = {}) }
+        }
+        compose.waitForIdle()
+        val window = ShadowDialog.getLatestDialog().window!!
+        val icons = WindowCompat.getInsetsController(window, window.decorView)
+        assertFalse(icons.isAppearanceLightNavigationBars)
+        assertFalse(icons.isAppearanceLightStatusBars)
     }
 }

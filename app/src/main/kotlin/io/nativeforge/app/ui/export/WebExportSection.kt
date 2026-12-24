@@ -41,8 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import io.nativeforge.app.R
 import io.nativeforge.core.ui.component.CompactButtonPadding
@@ -50,6 +48,7 @@ import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
 import io.nativeforge.core.ui.component.FormSection
+import io.nativeforge.core.ui.component.FullScreenDialog
 import io.nativeforge.core.ui.component.NfDialog
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import java.io.ByteArrayInputStream
@@ -146,8 +145,8 @@ private const val PREVIEW_URL = "https://appassets.androidplatform.net/nativefor
 internal fun WebPreviewDialog(page: File, title: String, onDismiss: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val webView = remember { WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding().imePadding()) {
+    FullScreenDialog(onDismiss) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             CompactTopBar(
                 title = stringResource(R.string.export_web_preview_title),
                 subtitle = title,

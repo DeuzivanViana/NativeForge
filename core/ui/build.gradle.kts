@@ -9,4 +9,5 @@ android {
 
 dependencies {
     api(libs.compose.material.icons.extended)
+    implementation(libs.androidx.core.ktx)
 }
