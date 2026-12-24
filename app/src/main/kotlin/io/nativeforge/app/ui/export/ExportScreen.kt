@@ -79,6 +79,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.di.exportViewModel
 import io.nativeforge.core.export.ExportValidator
+import io.nativeforge.core.export.TargetSdkAdvice
 import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.RuntimeKind
@@ -561,6 +562,11 @@ private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewM
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TargetSdkField(
+            selected = settings.targetSdk,
+            advice = TargetSdkAdvice.of(settings, state.project?.config?.runtime ?: RuntimeKind.CONSOLE),
+            onSelect = { value -> viewModel.update { it.copy(targetSdk = value) } },
         )
     }
 }

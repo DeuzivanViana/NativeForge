@@ -62,7 +62,7 @@ class LauncherActivity : Activity() {
         }.getOrNull() ?: emptyArray<String>()
         return declared.filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED && isRuntime(it) &&
-                !AppPermission.isObsoleteOn(it, Build.VERSION.SDK_INT)
+                !AppPermission.isObsoleteOn(it, Build.VERSION.SDK_INT, applicationInfo.targetSdkVersion)
         }.toTypedArray()
     }
 

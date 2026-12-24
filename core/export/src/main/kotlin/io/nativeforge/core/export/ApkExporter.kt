@@ -58,7 +58,7 @@ data class ExportRequest(
 
 /**
  * Produces a standalone APK, or an Android App Bundle, from the runtime template:
- * 1. patches the manifest (package id, label, version...), binary XML for APKs and
+ * 1. patches the manifest (package id, label, version, target API...), binary XML for APKs and
  *    protocol buffer XML for bundles,
  * 2. replaces native libraries with the user's program and the dependencies it loads, per ABI,
  * 3. embeds a [LaunchSpec] telling the runtime what to start,
@@ -264,6 +264,7 @@ class ApkExporter(
         versionName = request.settings.versionName,
         label = request.settings.appName,
         screenOrientation = request.settings.orientation.androidValue,
+        targetSdk = request.settings.targetSdk,
         oldPackageName = TEMPLATE_PACKAGE,
         permissions = request.settings.permissions,
     )

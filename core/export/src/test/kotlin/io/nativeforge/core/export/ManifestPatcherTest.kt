@@ -15,6 +15,7 @@ class ManifestPatcherTest {
             Attr("versionName", 0x0101021c, 0x03, "1.0"),
             Attr("package", 0, 0x03, "io.nativeforge.runtime.template"),
         )
+        .element("uses-sdk", Attr("minSdkVersion", 0x0101020c, 0x10, 26), Attr("targetSdkVersion", 0x01010270, 0x10, 35))
         .element("permission", Attr("name", 0x01010003, 0x03, "io.nativeforge.runtime.template.DYNAMIC_RECEIVER_PERMISSION"))
         .element("application", Attr("label", 0x01010001, 0x03, "NativeForge App"))
         .element(
@@ -30,6 +31,7 @@ class ManifestPatcherTest {
         versionName = "2.1.0",
         label = "My Game ✨",
         screenOrientation = 0,
+        targetSdk = 36,
         oldPackageName = "io.nativeforge.runtime.template",
     )
 
@@ -46,6 +48,7 @@ class ManifestPatcherTest {
         assertEquals("com.example.mygame", manifest["package"])
         assertEquals(42, manifest["versionCode"])
         assertEquals("2.1.0", manifest["versionName"])
+        assertEquals(mapOf<String, Any>("minSdkVersion" to 26, "targetSdkVersion" to 36), elements.getValue("uses-sdk"))
         assertEquals("My Game ✨", elements.getValue("application")["label"])
         assertEquals("com.example.mygame.DYNAMIC_RECEIVER_PERMISSION", elements.getValue("permission")["name"])
 

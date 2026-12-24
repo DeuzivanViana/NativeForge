@@ -116,7 +116,7 @@ and verification before claiming work is done.
 ## Constraints (don't break these)
 
 * **targetSdk 28 for the IDE** is deliberate (exec of downloaded binaries; legacy
-  storage). Exported apps target 35. Don't "upgrade" it.
+  storage). Don't "upgrade" it. Exported apps target what the project chose (`TargetSdk`, 36 by default).
 * **F-Droid**: free dependencies only (Maven Central, Google, JitPack for Termux
   terminal). No Play Services, analytics, ads or crash reporting. Toolchain
   downloads stay opt-in behind `ToolchainConsentDialog`. Prebuilt archives must

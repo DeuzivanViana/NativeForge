@@ -1,6 +1,7 @@
 package io.nativeforge.core.export
 
 import io.nativeforge.core.project.model.ExportSettings
+import io.nativeforge.core.project.model.TargetSdk
 
 /** Validates user-entered export settings before an APK is produced. */
 object ExportValidator {
@@ -29,6 +30,7 @@ object ExportValidator {
         if (settings.versionName.isBlank()) add("Version name must not be empty")
         versionNameProblem(settings.versionName)?.let(::add)
         if (settings.versionCode !in 1..2_100_000_000) add("Version code must be between 1 and 2100000000")
+        if (settings.targetSdk !in TargetSdk.ALL) add("Target API must be between ${TargetSdk.MIN} and ${TargetSdk.MAX}")
         settings.permissions.filterNot { PERMISSION.matches(it) }.forEach { add("\"$it\" is not a valid permission name") }
     }
 

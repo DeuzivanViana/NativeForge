@@ -51,8 +51,13 @@ core/lsp, core/assets: no project dependencies
 Since API 29, apps cannot `execve()` files from their writable data directory.
 An on-device compiler therefore requires `targetSdkVersion 28`, the same choice
 Termux makes. The IDE is distributed outside Google Play for that reason.
-Exported apps are not affected: they target API 35 because they only load
-libraries bundled in their own APK (see `NativeForgeConfig`).
+Exported apps are not affected, because they only load libraries bundled in
+their own APK. Each project chooses the API level they target
+(`ExportSettings.targetSdk`, 28 to 36, 36 by default as Google Play asks): the
+manifest patchers write it over the runtime template's, and `TargetSdkAdvice`
+lists what the choice means for that app, which the Export screen shows. Raising
+`TargetSdk.MAX` means checking the runtime template against that version's
+behavior changes first (Back key, orientation on tablets, system bars, permissions).
 
 ### One IDE APK per architecture
 
@@ -165,9 +170,9 @@ Shared storage (Documents, Download...) is reached with ordinary paths in both
 places, but under different rules: the IDE targets API 28, so programs run from
 it get the classic storage model once the IDE holds READ/WRITE_EXTERNAL_STORAGE
 (SDL programs can ask with `SDL_RequestAndroidPermission`); exported apps target
-35, so on Android 11+ they may create files in Documents and Download without a
-permission and need MANAGE_EXTERNAL_STORAGE ("All files access") to see other
-apps' files. `runtime-template` sets `requestLegacyExternalStorage` for Android 10,
+API 30 or newer unless the user chose less, so on Android 11+ they may create
+files in Documents and Download without a permission and need
+MANAGE_EXTERNAL_STORAGE ("All files access") to see other apps' files. `runtime-template` sets `requestLegacyExternalStorage` for Android 10,
 and its `LauncherActivity` skips the legacy permissions where Android ignores
 them (`AppPermission.isObsoleteOn`). The "Save text to Documents" and "Mini file
 explorer" examples show both paths.

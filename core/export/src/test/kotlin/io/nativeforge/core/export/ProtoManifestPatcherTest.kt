@@ -15,7 +15,7 @@ class ProtoManifestPatcherTest {
             manifest(),
             ManifestPatch(
                 packageName = "com.example.game", versionCode = 42, versionName = "2.1", label = "Game",
-                screenOrientation = 6, oldPackageName = ApkExporter.TEMPLATE_PACKAGE,
+                screenOrientation = 6, targetSdk = 36, oldPackageName = ApkExporter.TEMPLATE_PACKAGE,
             ),
         )
         val values = attributes(patched)
@@ -23,6 +23,9 @@ class ProtoManifestPatcherTest {
         assertEquals("42", values["manifest/versionCode"])
         assertEquals(42L, compiledInt(patched, "manifest", "versionCode"))
         assertEquals("2.1", values["manifest/versionName"])
+        assertEquals("36", values["uses-sdk/targetSdkVersion"])
+        assertEquals(36L, compiledInt(patched, "uses-sdk", "targetSdkVersion"))
+        assertEquals(26L, compiledInt(patched, "uses-sdk", "minSdkVersion"), "the oldest Android stays")
         assertEquals("Game", values["application/label"])
         assertEquals("Game", values["activity/label"])
         assertEquals("sensorLandscape", values["activity/screenOrientation"])
@@ -47,7 +50,7 @@ class ProtoManifestPatcherTest {
         )
         val manifest = ProtoMessage.decode(patched).message(1)!!
         val children = manifest.messages(5).map { it.message(1)!! }
-        assertEquals(listOf("uses-permission", "uses-permission", "permission", "application"), children.map { it.string(3) })
+        assertEquals(listOf("uses-permission", "uses-permission", "uses-sdk", "permission", "application"), children.map { it.string(3) })
         val names = children.take(2).map { it.message(4)!! }
         assertEquals(listOf("android.permission.CAMERA", "android.permission.INTERNET"), names.map { it.string(3) })
         names.forEach {
@@ -57,7 +60,7 @@ class ProtoManifestPatcherTest {
         }
 
         val again = ProtoManifestPatcher().patch(patched, ManifestPatch(permissions = listOf("android.permission.INTERNET")))
-        assertEquals(4, ProtoMessage.decode(again).message(1)!!.messages(5).size, "declared permissions are not repeated")
+        assertEquals(5, ProtoMessage.decode(again).message(1)!!.messages(5).size, "declared permissions are not repeated")
     }
 
     companion object {
@@ -92,6 +95,13 @@ class ProtoManifestPatcherTest {
             val provider = element("provider", listOf(attribute("authorities", "$pkg.androidx-startup", 0x01010018)))
             val application = element("application", listOf(attribute("label", "NativeForge App", ManifestPatcher.ATTR_LABEL)), listOf(activity, provider))
             val permission = element("permission", listOf(attribute("name", "$pkg.PERMISSION", ManifestPatcher.ATTR_NAME)))
+            val usesSdk = element(
+                "uses-sdk",
+                listOf(
+                    attribute("minSdkVersion", "26", 0x0101020c, int = 26),
+                    attribute("targetSdkVersion", "35", ManifestPatcher.ATTR_TARGET_SDK_VERSION, int = 35),
+                ),
+            )
             return element(
                 "manifest",
                 listOf(
@@ -99,7 +109,7 @@ class ProtoManifestPatcherTest {
                     attribute("versionName", "1.0", ManifestPatcher.ATTR_VERSION_NAME),
                     attribute("package", pkg),
                 ),
-                listOf(permission, application),
+                listOf(usesSdk, permission, application),
             ).encode()
         }
 

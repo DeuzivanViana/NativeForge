@@ -12,7 +12,8 @@ android {
     defaultConfig {
         // Must match io.nativeforge.core.export.ApkExporter.TEMPLATE_PACKAGE.
         applicationId = "io.nativeforge.runtime.template"
-        // Exported apps never execute downloaded binaries, so they can target a current API level.
+        // Exported apps never execute downloaded binaries, so they can target a current API level
+        // (each export writes the one the user chose, see TargetSdk in core/project).
         targetSdk = NativeForgeConfig.EXPORTED_APP_TARGET_SDK
         versionCode = 1
         versionName = "1.0"

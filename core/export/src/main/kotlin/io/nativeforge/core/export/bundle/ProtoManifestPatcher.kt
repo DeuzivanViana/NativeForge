@@ -67,6 +67,8 @@ class ProtoManifestPatcher {
                     patch.label?.let { setString(attribute, it) }
                 resourceId == ManifestPatcher.ATTR_SCREEN_ORIENTATION && elementName == "activity" ->
                     patch.screenOrientation?.let { setInt(attribute, it, ORIENTATION_NAMES[it] ?: it.toString()) }
+                resourceId == ManifestPatcher.ATTR_TARGET_SDK_VERSION && elementName == "uses-sdk" ->
+                    patch.targetSdk?.let { setInt(attribute, it, it.toString()) }
                 else -> renamePackagePrefix(attribute, elementName, resourceId, patch)
             }
         }

@@ -55,11 +55,21 @@ class AppPermissionTest {
     fun `legacy storage permissions are not asked for where Android ignores them`() {
         val write = "android.permission.WRITE_EXTERNAL_STORAGE"
         val read = "android.permission.READ_EXTERNAL_STORAGE"
-        assertFalse(AppPermission.isObsoleteOn(write, 29))
-        assertTrue(AppPermission.isObsoleteOn(write, 30))
-        assertFalse(AppPermission.isObsoleteOn(read, 32))
-        assertTrue(AppPermission.isObsoleteOn(read, 33))
-        assertFalse(AppPermission.isObsoleteOn("android.permission.CAMERA", 35))
+        assertFalse(AppPermission.isObsoleteOn(write, sdkInt = 29, targetSdk = 36))
+        assertTrue(AppPermission.isObsoleteOn(write, sdkInt = 30, targetSdk = 36))
+        assertFalse(AppPermission.isObsoleteOn(read, sdkInt = 32, targetSdk = 36))
+        assertTrue(AppPermission.isObsoleteOn(read, sdkInt = 33, targetSdk = 36))
+        assertFalse(AppPermission.isObsoleteOn("android.permission.CAMERA", sdkInt = 36, targetSdk = 36))
+    }
+
+    @Test
+    fun `an app for an older API still asks for the storage permissions on new phones`() {
+        val write = "android.permission.WRITE_EXTERNAL_STORAGE"
+        val read = "android.permission.READ_EXTERNAL_STORAGE"
+        assertFalse(AppPermission.isObsoleteOn(write, sdkInt = 36, targetSdk = 29))
+        assertTrue(AppPermission.isObsoleteOn(write, sdkInt = 36, targetSdk = 30))
+        assertFalse(AppPermission.isObsoleteOn(read, sdkInt = 36, targetSdk = 32))
+        assertTrue(AppPermission.isObsoleteOn(read, sdkInt = 36, targetSdk = 33))
     }
 
     @Test
@@ -67,5 +77,6 @@ class AppPermissionTest {
         val json = """{"name":"game","export":{"appName":"Game","packageId":"com.example.game"}}"""
         val config = io.nativeforge.core.project.ProjectJson.decodeFromString(ProjectConfig.serializer(), json)
         assertEquals(emptyList(), config.export.permissions)
+        assertEquals(TargetSdk.DEFAULT, config.export.targetSdk)
     }
 }

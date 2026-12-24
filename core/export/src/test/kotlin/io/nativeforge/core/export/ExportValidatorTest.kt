@@ -1,6 +1,7 @@
 package io.nativeforge.core.export
 
 import io.nativeforge.core.project.model.ExportSettings
+import io.nativeforge.core.project.model.TargetSdk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,6 +26,14 @@ class ExportValidatorTest {
         assertTrue(ExportValidator.validate(valid.copy(versionName = "1.2.3-beta+4")).isEmpty())
         for (bad in listOf("1.0/../../x", "..", "1\\0", "1.0\n", "9".repeat(65))) {
             assertEquals(1, ExportValidator.validate(valid.copy(versionName = bad)).size, bad)
+        }
+    }
+
+    @Test
+    fun `only the target APIs the export screen offers are accepted`() {
+        for (api in TargetSdk.ALL) assertTrue(ExportValidator.validate(valid.copy(targetSdk = api)).isEmpty(), "$api")
+        for (api in listOf(0, 27, 37)) {
+            assertEquals(listOf("Target API must be between 28 and 36"), ExportValidator.validate(valid.copy(targetSdk = api)))
         }
     }
 

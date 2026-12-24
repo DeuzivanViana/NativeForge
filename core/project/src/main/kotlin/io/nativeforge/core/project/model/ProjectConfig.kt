@@ -106,6 +106,8 @@ data class ExportSettings(
      * as `android.permission.CAMERA`. See [AppPermission] for the ones the export screen offers.
      */
     val permissions: List<String> = emptyList(),
+    /** API level the exported app targets, one of [TargetSdk.ALL]. */
+    val targetSdk: Int = TargetSdk.DEFAULT,
 ) {
     @Serializable
     enum class Format(val displayName: String, val extension: String) {
@@ -177,12 +179,13 @@ enum class AppPermission(
     companion object {
         /**
          * True when asking for [permission] at start on Android [sdkInt] is pointless for an app that
-         * targets API 30 or newer (exported apps target 35): WRITE_EXTERNAL_STORAGE grants nothing from
-         * Android 11 on, and READ_EXTERNAL_STORAGE is refused without a dialog from Android 13 on.
+         * targets [targetSdk]: WRITE_EXTERNAL_STORAGE grants nothing from Android 11 on to apps for
+         * API 30 or newer, and READ_EXTERNAL_STORAGE is refused without a dialog from Android 13 on
+         * to apps for API 33 or newer.
          */
-        fun isObsoleteOn(permission: String, sdkInt: Int): Boolean = when (permission) {
-            WRITE_EXTERNAL_STORAGE -> sdkInt >= 30
-            READ_EXTERNAL_STORAGE -> sdkInt >= 33
+        fun isObsoleteOn(permission: String, sdkInt: Int, targetSdk: Int): Boolean = when (permission) {
+            WRITE_EXTERNAL_STORAGE -> minOf(sdkInt, targetSdk) >= 30
+            READ_EXTERNAL_STORAGE -> minOf(sdkInt, targetSdk) >= 33
             else -> false
         }
 

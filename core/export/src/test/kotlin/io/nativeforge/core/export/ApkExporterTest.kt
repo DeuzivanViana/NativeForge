@@ -7,6 +7,7 @@ import io.nativeforge.core.export.signing.SignatureScheme
 import io.nativeforge.core.export.signing.SigningKeyStore
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.RuntimeKind
+import io.nativeforge.core.project.model.TargetSdk
 import io.nativeforge.core.toolchain.Abi
 import java.io.File
 import java.nio.file.Files
@@ -25,6 +26,7 @@ class ApkExporterTest {
     private fun templateApk(): File {
         val manifest = AxmlTestBuilder()
             .element("manifest", Attr("package", 0, 0x03, ApkExporter.TEMPLATE_PACKAGE))
+            .element("uses-sdk", Attr("targetSdkVersion", 0x01010270, 0x10, 35))
             .build()
         return File(temp, "template.apk").also { file ->
             ZipOutputStream(file.outputStream()).use { zip ->
@@ -116,6 +118,7 @@ class ApkExporterTest {
 
             val manifest = AxmlTestReader.read(apk.getInputStream(apk.getEntry("AndroidManifest.xml")).readBytes())
             assertEquals("com.example.game", manifest.toMap().getValue("manifest")["package"])
+            assertEquals(TargetSdk.DEFAULT, manifest.toMap().getValue("uses-sdk")["targetSdkVersion"])
         }
     }
 

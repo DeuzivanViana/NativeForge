@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **Choose the Android API of exported apps.** Export › Package has a Target API list, from Android 9 (API 28)
+  to Android 16 (API 36). The default is now 36, which Google Play requires; it was always 35 before. The screen
+  warns when the choice matters: refused by Google Play, "built for an older version of Android" on install,
+  limited shared storage, drawing behind the system bars, body sensors. On Android 16 the Back key still reaches
+  the program and tablets still follow the chosen orientation. Existing projects move to 36 at their next export.
 * **Nanquim themes.** The 32 variants of [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme), each
   as an editor theme and a matching app theme: Nanquim, Black and ten tinted backgrounds, ten black palettes
   (Onyx, Aurora, Sakura, Ember...) and the IR family without italics. 82 themes in total.

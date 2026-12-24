@@ -5,13 +5,25 @@
     <!-- The label is a literal string (not a resource) so the IDE can patch it in the binary manifest.
          requestLegacyExternalStorage only matters on Android 10: there it lets programs with the
          Shared storage permission use ordinary paths in shared storage (fopen on Documents/...),
-         as Android 9 and older and 11 and newer allow. Later versions ignore it for target 30+. -->
+         as Android 9 and older and 11 and newer allow. Later versions ignore it for target 30+.
+
+         The exporter writes the target API the user chose over this manifest's (TargetSdk). Two
+         entries keep programs working the same when that is 36, on Android 16 and newer:
+         enableOnBackInvokedCallback=false keeps the Back key reaching them (SDL's AC_BACK,
+         raylib's KEY_BACK, the terminal), and the property keeps the chosen orientation on
+         tablets. API 37 ignores the property. -->
     <application
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false"
         android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="NativeForge App"
-        android:theme="@style/Theme.NativeForgeRuntime">
+        android:theme="@style/Theme.NativeForgeRuntime"
+        tools:targetApi="33">
+
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
 
         <activity
             android:name="io.nativeforge.runtime.template.LauncherActivity"

@@ -122,7 +122,7 @@ static bool failed(JNIEnv *env)
     return true;
 }
 
-/* The targetSdkVersion of the running app: 28 inside the NativeForge IDE, 35 in exported apps. */
+/* The targetSdkVersion of the running app: 28 inside the NativeForge IDE, the one chosen in Export in exported apps. */
 static int target_sdk(void)
 {
     JNIEnv *env = jni();

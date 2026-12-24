@@ -42,8 +42,8 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * classes. [inspect] connects to one device and lists its GATT services as text.
  *
  * Permissions: the IDE targets API 28, so it uses the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN`
- * permissions plus location, which [requestPermissions] asks for. Exported apps target 35:
- * there Android 12 and newer also need `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`, which the
+ * permissions plus location, which [requestPermissions] asks for. Exported apps target
+ * API 36 unless the user picks another: from API 31 on, Android 12 and newer also need `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`, which the
  * Bluetooth export permission declares. Scan results also need location (permission and the
  * system switch) because the manifest does not claim `neverForLocation`.
  *

@@ -12,6 +12,8 @@ data class ManifestPatch(
     val label: String? = null,
     /** `screenOrientation` enum value for activities (see ExportSettings.Orientation.androidValue). */
     val screenOrientation: Int? = null,
+    /** `targetSdkVersion` of `<uses-sdk>`. */
+    val targetSdk: Int? = null,
     /**
      * Replaces this package prefix in string attributes such as permission names
      * and provider authorities, so two exported apps never clash on install.
@@ -135,6 +137,8 @@ class ManifestPatcher {
                     patch.label?.let { attribute.setString(pool, it) }
                 resourceId == ATTR_SCREEN_ORIENTATION && elementName == "activity" ->
                     patch.screenOrientation?.let { attribute.setInt(it) }
+                resourceId == ATTR_TARGET_SDK_VERSION && elementName == "uses-sdk" ->
+                    patch.targetSdk?.let { attribute.setInt(it) }
                 else -> renamePackagePrefix(attribute, pool, elementName, resourceId, patch)
             }
         }
@@ -211,6 +215,7 @@ class ManifestPatcher {
         const val ATTR_SCREEN_ORIENTATION = 0x0101001e
         const val ATTR_VERSION_CODE = 0x0101021b
         const val ATTR_VERSION_NAME = 0x0101021c
+        const val ATTR_TARGET_SDK_VERSION = 0x01010270
 
         private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
         private const val USES_PERMISSION = "uses-permission"

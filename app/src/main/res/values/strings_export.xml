@@ -61,6 +61,16 @@
     <string name="export_section_package">Package</string>
     <string name="export_apk_hint">An APK installs directly on phones and can be shared or published on F-Droid and other stores. Built for %1$s.</string>
     <string name="export_aab_hint">An app bundle is what Google Play asks for; Play builds the APKs for each device. It cannot be installed directly. Sign it with your upload key, and use the same key for every update.</string>
+    <string name="export_target_api">Target API</string>
+    <string name="export_target_api_name">Android %1$s (API %2$d)</string>
+    <string name="export_target_api_recommended">%1$s · recommended</string>
+    <string name="export_target_api_hint">The Android version whose rules the app follows. It runs on Android 8 and newer with any choice.</string>
+    <string name="export_api_play_rejects_bundle">Google Play refuses this bundle: new apps and updates must target API 36 or newer.</string>
+    <string name="export_api_not_for_play">Fine for installing the APK directly, but Google Play only accepts API 36 or newer.</string>
+    <string name="export_api_old_app">When installing it, newer phones may warn that the app was built for an older version of Android.</string>
+    <string name="export_api_storage_limited">Shared storage is limited from API 30 on: on Android 11 and newer the app does not see documents that other apps saved. Turn on \"All files access\" if it needs them, or choose API 29.</string>
+    <string name="export_api_behind_bars">Full screen is off: from API 35 on, Android 15 and newer draw the program behind the status and navigation bars. Keep buttons away from the edges, or turn on Full screen.</string>
+    <string name="export_api_body_sensors">From API 36 on, Android 16 ignores BODY_SENSORS. Add android.permission.health.READ_HEART_RATE for the heart rate sensor.</string>
     <string name="export_key_summary">%1$s · %2$s · valid until %3$d\nSHA-256 %4$s</string>
     <string name="export_password_saved">password saved</string>
     <string name="export_key_actions">Key actions</string>
