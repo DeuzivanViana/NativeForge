@@ -1,6 +1,7 @@
 package io.nativeforge.core.codeintel
 
 import io.nativeforge.core.common.process.BackgroundThreads
+import io.nativeforge.core.common.process.ExecPolicy
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +25,7 @@ class ClangFormatter(
     private val environment: Map<String, String> = emptyMap(),
     /** Longest a run may take; format on save waits for it, so it must never hang. */
     private val timeoutMillis: Long = 30_000,
+    private val execPolicy: ExecPolicy = ExecPolicy.Direct,
 ) {
     val isAvailable: Boolean get() = clangFormat.isFile
 
@@ -36,10 +38,11 @@ class ClangFormatter(
         val style = if (hasStyleFile(file, projectRoot)) "file" else
             fallbackStyle(fallback, indentWidth)
         val command = listOf(clangFormat.path, "--assume-filename=${file.path}", "--style=$style", "--output-replacements-xml")
-        val process = ProcessBuilder(command)
+        val start = execPolicy.prepare(command, environment)
+        val process = ProcessBuilder(start.command)
             .directory(file.parentFile ?: projectRoot)
             .redirectErrorStream(false)
-            .apply { environment().putAll(environment) }
+            .apply { environment().putAll(start.environment) }
             .start()
         val input = text.toByteArray(Charsets.UTF_8)
         // Not plain threads: clang-format exiting before it read everything (a bad style) makes

@@ -48,9 +48,23 @@ core/lsp, core/assets: no project dependencies
 
 ### Executing a toolchain on Android (targetSdk 28)
 
-Since API 29, apps cannot `execve()` files from their writable data directory.
-An on-device compiler therefore requires `targetSdkVersion 28`, the same choice
-Termux makes. The IDE is distributed outside Google Play for that reason.
+Apps that target API 29 or newer cannot `execve()` files from their writable data
+directory. The published IDE therefore keeps `targetSdkVersion 28`, the same choice
+Termux makes outside Google Play.
+
+The `preview` build type (`:app:assembleArm64Preview`, its own application id) targets
+API 36 instead and starts those programs through the system's dynamic linker,
+`/system/bin/linker64 <program>`, which only maps their code. Nothing starts a tool or a
+built program directly: `Toolchain.execPolicy` (`ExecPolicy` in `core/common`) prepares every
+command, and `feature/exec` chooses `Direct` or `LinkerExec` from the device and the app's target.
+With `LinkerExec`, `libnativeforge_exec.so` (`nf_exec.c`) is preloaded into those processes: it wraps
+`exec*` and `posix_spawn*`, so what make, ninja, CMake, the shell or clang start works the same
+way, and answers `/proc/self/exe` with the program instead of the linker. Static programs and raw
+`execve` system calls are not covered. Tests: `test_nf_exec.py` with glibc's loader, and
+`ProgramExecutionTest` on an emulator inside the app's own process (`adb shell` and `run-as` are exempt
+from the rule, so they prove nothing). Design:
+[2026-12-24-linker-exec-design.md](superpowers/specs/2026-12-24-linker-exec-design.md).
+
 Exported apps are not affected, because they only load libraries bundled in
 their own APK. Each project chooses the API level they target
 (`ExportSettings.targetSdk`, 28 to 36, 36 by default as Google Play asks): the

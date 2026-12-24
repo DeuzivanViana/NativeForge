@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.io.IOException
@@ -15,13 +17,14 @@ import java.io.IOException
 /**
  * Projects outside the IDE's private storage.
  *
- * The IDE targets API 28 (see NativeForgeConfig), so Android gives it the classic storage
- * model: with the "Files and media" permission it reads and writes shared storage and SD
- * cards through ordinary paths, which the compiler, CMake, Make, clangd and git need (they
+ * The published IDE targets API 28 (see NativeForgeConfig), so Android gives it the classic
+ * storage model: with the "Files and media" permission it reads and writes shared storage and
+ * SD cards through ordinary paths, which the compiler, CMake, Make, clangd and git need (they
  * cannot work on `content://` URIs). Folders are chosen with the system folder picker; a
  * folder of the device's own storage maps to its path. Folders from other providers (cloud
  * drives) cannot be built in place and are copied into the workspace instead.
- * MANAGE_EXTERNAL_STORAGE ("all files access") is not needed.
+ * The preview build targets a newer API, where Android 11 and later only give that to apps with
+ * "All files access" (MANAGE_EXTERNAL_STORAGE), a switch in the system settings: [allFilesIntent].
  */
 object DeviceFolders {
 
@@ -29,13 +32,26 @@ object DeviceFolders {
 
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 
-    fun hasStorageAccess(context: Context): Boolean = PERMISSIONS.all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
-    }
+    fun hasStorageAccess(context: Context): Boolean =
+        if (needsAllFilesAccess(context)) {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()
+        } else {
+            PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+        }
+
+    /** Whether [PERMISSIONS] no longer open shared storage to this app on this phone. */
+    fun needsAllFilesAccess(context: Context): Boolean =
+        minOf(Build.VERSION.SDK_INT, context.applicationInfo.targetSdkVersion) >= Build.VERSION_CODES.R
+
+    /** The system's "All files access" switch for this app. */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun allFilesIntent(context: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", context.packageName, null))
 
     /** The app's page in system settings, where a permanently denied permission can be granted. */
     fun appSettingsIntent(context: Context): Intent =
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && needsAllFilesAccess(context)) allFilesIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /**

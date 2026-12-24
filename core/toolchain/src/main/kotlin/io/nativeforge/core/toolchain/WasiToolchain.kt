@@ -1,5 +1,6 @@
 package io.nativeforge.core.toolchain
 
+import io.nativeforge.core.common.process.ExecPolicy
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -25,6 +26,8 @@ class WasiToolchain(
         host.prepare()
         linkBuiltins()
     }
+
+    override val execPolicy: ExecPolicy get() = host.execPolicy
 
     override fun environment(): Map<String, String> = host.environment()
 

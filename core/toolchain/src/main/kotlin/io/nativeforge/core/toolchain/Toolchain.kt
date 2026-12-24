@@ -1,5 +1,6 @@
 package io.nativeforge.core.toolchain
 
+import io.nativeforge.core.common.process.ExecPolicy
 import java.io.File
 
 /** A C/C++ toolchain capable of building programs on the device. */
@@ -50,6 +51,9 @@ interface Toolchain {
      * so that tools invoked by third-party build scripts find the sysroot on their own.
      */
     fun prepare() {}
+
+    /** How this toolchain's tools, and the programs built with it, are started. */
+    val execPolicy: ExecPolicy get() = ExecPolicy.Direct
 
     /** Environment every toolchain process must run with. */
     fun environment(): Map<String, String>

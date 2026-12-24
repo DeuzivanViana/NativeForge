@@ -24,13 +24,15 @@ class JvmProcessRunner(
     private val priority: () -> Int = { Thread.NORM_PRIORITY },
     /** How long a cancelled process gets to end after SIGTERM before it is killed. */
     private val stopGraceMillis: Long = STOP_GRACE_MILLIS,
+    private val execPolicy: ExecPolicy = ExecPolicy.Direct,
 ) : ProcessRunner {
 
     override fun run(spec: ProcessSpec): Flow<ProcessEvent> = channelFlow {
-        val builder = ProcessBuilder(spec.command).directory(spec.workingDirectory)
+        val start = execPolicy.prepare(spec.command, spec.environment)
+        val builder = ProcessBuilder(start.command).directory(spec.workingDirectory)
         builder.environment().apply {
             if (spec.clearEnvironment) clear()
-            putAll(spec.environment)
+            putAll(start.environment)
         }
         val process = start(builder, priority().coerceIn(Thread.MIN_PRIORITY, Thread.MAX_PRIORITY))
         process.outputStream.close()

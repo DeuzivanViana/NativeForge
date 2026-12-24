@@ -6,6 +6,7 @@ import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.system.ProgramTargets
+import io.nativeforge.core.common.process.ExecCommand
 import io.nativeforge.core.toolchain.ElfDynamicInfo
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.RuntimeKind
@@ -28,15 +29,16 @@ object ProgramRunner {
         return when (project.config.runtime) {
             RuntimeKind.CONSOLE -> {
                 artifact.file.setExecutable(true, false)
+                val start = consoleCommand(container, project, artifact)
                 startConsole(
                     context,
                     container,
                     ConsoleRequest(
                         title = project.name,
                         workingDirectory = project.root.path,
-                        executable = artifact.file.path,
-                        arguments = project.config.runArguments,
-                        environment = consoleEnvironment(container, artifact),
+                        executable = start.command.first(),
+                        arguments = start.command.drop(1),
+                        environment = start.environment,
                         fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
                         performanceOverlay = project.config.performanceOverlay,
                     ),
@@ -48,12 +50,15 @@ object ProgramRunner {
     }
 
     /**
-     * The environment a console program runs with, in the terminal or the remote IDE's: the
+     * How a console program starts, in the terminal or the remote IDE's. Its environment is the
      * toolchain's, with system libraries that share a name with Termux's preloaded (see
      * [io.nativeforge.core.toolchain.LibraryConflicts]).
      */
-    fun consoleEnvironment(container: AppContainer, artifact: BuildArtifact): Map<String, String> =
-        container.toolchain.programEnvironment(needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty())
+    fun consoleCommand(container: AppContainer, project: Project, artifact: BuildArtifact): ExecCommand =
+        container.toolchain.execPolicy.prepare(
+            listOf(artifact.file.path) + project.config.runArguments,
+            container.toolchain.programEnvironment(needed = ElfDynamicInfo.read(artifact.file)?.needed.orEmpty()),
+        )
 
     /** What a runner host needs to start a graphical program (an already staged [artifact]); clears the last start error. */
     fun launchSpec(context: Context, container: AppContainer, project: Project, artifact: BuildArtifact): LaunchSpec {
@@ -125,16 +130,17 @@ object ProgramRunner {
      */
     fun runTests(context: Context, container: AppContainer, project: Project, buildDir: File) {
         val command = ProgramTargets.testCommand(container.buildProject.request(project), buildDir) ?: return
+        // Tests are built programs too (see consoleCommand).
+        val start = container.toolchain.execPolicy.prepare(command, container.toolchain.programEnvironment())
         startConsole(
             context,
             container,
             ConsoleRequest(
                 title = context.getString(R.string.run_tests_title, project.name),
                 workingDirectory = buildDir.path,
-                executable = command.first(),
-                arguments = command.drop(1),
-                // Tests are built programs too (see consoleEnvironment).
-                environment = container.toolchain.programEnvironment(),
+                executable = start.command.first(),
+                arguments = start.command.drop(1),
+                environment = start.environment,
                 fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
             ),
         )
@@ -149,13 +155,16 @@ object ProgramRunner {
         val setup = ShellSetup(container.layout)
         runCatching { setup.prepare() }
         val shell = setup.shell()
+        val start = container.toolchain.execPolicy.prepare(
+            listOf(shell.executable) + shell.arguments,
+            container.toolchain.environment() + shell.environment + (ShellSetup.APK_ENV to context.applicationInfo.sourceDir),
+        )
         val request = ConsoleRequest(
             title = context.getString(R.string.common_terminal),
             workingDirectory = container.layout.homeDir.path,
-            shell = shell.executable,
-            arguments = shell.arguments,
-            environment = container.toolchain.environment() + shell.environment +
-                (ShellSetup.APK_ENV to context.applicationInfo.sourceDir),
+            shell = start.command.first(),
+            arguments = start.command.drop(1),
+            environment = start.environment,
             fontSizeSp = container.settings.settings.value.terminalFontSizeSp,
         )
         start(context, container, ConsoleContract.shellSessionsIntent(context, request))

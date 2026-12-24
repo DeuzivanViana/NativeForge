@@ -43,6 +43,14 @@ protects against and what it cannot.
 | Stopping a build leaves compilers running | Builds get SIGTERM first (make, ninja and cmake stop their children), then SIGKILL after 2 s |
 | Export file names carry paths (`versionName` "1.0/../x") | `ExportValidator` refuses `/`, `\` and control characters in the version name and control characters in the app name |
 
+### Starting programs at a high target SDK
+
+The preview build starts installed tools and built programs through `/system/bin/linker64`, because Android
+refuses to execute files in app data to apps that target API 29 or newer. This changes how a program starts, not
+which ones may: packages still need HTTPS and a SHA-256, untrusted projects are still not built, and a file without
+execute permission is still refused. The preloaded library comes from the APK (a directory the app cannot
+write to) and goes only into processes the IDE starts, never into the IDE itself or exported apps.
+
 ## Remote access (browser IDE)
 
 Remote access (Home › cast icon) lets a browser on a computer use the IDE: the

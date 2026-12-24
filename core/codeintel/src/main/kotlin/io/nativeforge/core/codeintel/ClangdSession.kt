@@ -208,9 +208,10 @@ class ClangdSession private constructor(
             val databaseDir = ClangdFiles.writeDatabase(request)
             environment["HOME"]?.let { home -> ClangdFiles.writeUserConfig(File(home), toolchain.baseCompileFlags(), options) }
 
-            val process = ProcessBuilder(command(clangd, databaseDir, options, trusted = request.trusted))
+            val start = toolchain.execPolicy.prepare(command(clangd, databaseDir, options, trusted = request.trusted), environment)
+            val process = ProcessBuilder(start.command)
                 .directory(request.project.root)
-                .apply { environment().putAll(environment) }
+                .apply { environment().putAll(start.environment) }
                 .start()
             val connection = JsonRpcConnection(process.inputStream, process.outputStream, "clangd").start()
             val client = LspClient(connection)

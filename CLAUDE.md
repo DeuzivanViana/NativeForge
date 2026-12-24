@@ -31,6 +31,7 @@ Read only what the task needs. Deeper docs:
 | `feature/editor` | Android | Sora editor + TextMate (`src/main/assets/textmate/`) |
 | `feature/terminal` | Android | `ConsoleActivity` (Termux terminal-view, PTY) |
 | `feature/runner` | Android | program hosts (NativeActivity, SDL3, SDL2) in `:runner` process; native shim in `src/main/cpp`; SDL Java glue in `java/org/libsdl/{app,sdl2}` (vendored, don't edit) |
+| `feature/exec` | Android | picks how downloaded and built programs start (`NativeExec`); `libnativeforge_exec.so`, preloaded into them at a high target SDK (`nf_exec.c`, test: `src/test/native/test_nf_exec.py`) |
 | `feature/assets` | Android | asset viewer (images, audio, fonts); GLES 3 model viewer with materials and analysis menus in `model/` |
 | `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
@@ -116,7 +117,8 @@ and verification before claiming work is done.
 ## Constraints (don't break these)
 
 * **targetSdk 28 for the IDE** is deliberate (exec of downloaded binaries; legacy
-  storage). Don't "upgrade" it. Exported apps target what the project chose (`TargetSdk`, 36 by default).
+  storage). Don't "upgrade" it: the `preview` build type tries API 36 with programs started through
+  `linker64` (`ExecPolicy`, `feature/exec`). Start tools and built programs only through `Toolchain.execPolicy`. Exported apps target what the project chose (`TargetSdk`, 36 by default).
 * **F-Droid**: free dependencies only (Maven Central, Google, JitPack for Termux
   terminal). No Play Services, analytics, ads or crash reporting. Toolchain
   downloads stay opt-in behind `ToolchainConsentDialog`. Prebuilt archives must
