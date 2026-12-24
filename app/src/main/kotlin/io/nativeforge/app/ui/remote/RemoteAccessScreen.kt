@@ -1,14 +1,17 @@
 package io.nativeforge.app.ui.remote
 
-import io.nativeforge.app.R
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import io.nativeforge.core.ui.component.readableWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -50,6 +52,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import io.nativeforge.app.R
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.remote.RemoteAccessSettings
 import io.nativeforge.app.remote.RemoteAccessState
@@ -71,9 +76,10 @@ import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.SegmentedChoice
 import io.nativeforge.core.ui.component.SwitchRow
 import io.nativeforge.core.ui.component.ToolbarIconButton
-import kotlinx.coroutines.delay
+import io.nativeforge.core.ui.component.readableWidth
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.delay
 
 /**
  * Remote access: the phone serves the IDE to a browser on a computer on the same network.
@@ -97,6 +103,13 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
         batteryExempt = manager.isIgnoringBatteryOptimizations
         onPauseOrDispose {}
     }
+
+    val start = {
+        manager.start()
+        if (settings.blackScreen) context.startActivity(RemoteScreenActivity.intent(context))
+    }
+    // The server runs without it, but its notification, which can stop it, would not be seen.
+    val notificationRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         CompactTopBar(
@@ -138,8 +151,11 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                     } else {
                         Button(
                             onClick = {
-                                manager.start()
-                                if (settings.blackScreen) context.startActivity(RemoteScreenActivity.intent(context))
+                                if (needsNotificationPermission(context)) {
+                                    notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    start()
+                                }
                             },
                             enabled = !state.starting,
                         ) { Text(stringResource(R.string.remote_start)) }
@@ -361,3 +377,8 @@ private fun requestBatteryExemption(context: android.content.Context) {
         runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
     }
 }
+
+/** Android 13 and newer ask for it themselves only for apps that target an older API. */
+private fun needsNotificationPermission(context: Context): Boolean =
+    minOf(Build.VERSION.SDK_INT, context.applicationInfo.targetSdkVersion) >= Build.VERSION_CODES.TIRAMISU &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

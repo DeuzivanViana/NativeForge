@@ -1,6 +1,7 @@
 package io.nativeforge.core.toolchain
 
 import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.process.ExecPolicy
 import java.io.File
 
 /**
@@ -17,6 +18,7 @@ class ClangToolchain(
     override val apiLevel: Int = DEFAULT_API_LEVEL,
     /** Where Android keeps its own libraries; replaced in tests. */
     private val systemLibraries: File = AndroidSystemLibraries.directory(abi),
+    override val execPolicy: ExecPolicy = ExecPolicy.Direct,
 ) : Toolchain {
 
     override val cCompiler: File get() = File(layout.binDir, "clang")

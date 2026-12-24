@@ -5,6 +5,7 @@ import android.content.Intent
 import io.nativeforge.app.R
 import androidx.compose.ui.res.stringResource
 import android.net.Uri
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -153,6 +154,9 @@ fun HomeScreen(
         }
     }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        folderPicker.launch(null)
+    }
+    val allFilesRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         folderPicker.launch(null)
     }
     // "Save code as .zip": the system's save dialog, so the archive lands where a file manager sees it.
@@ -311,7 +315,14 @@ fun HomeScreen(
     accessPurpose?.let { purpose ->
         StorageAccessDialog(
             purpose = purpose,
-            onAllow = { accessPurpose = null; permissionRequest.launch(DeviceFolders.PERMISSIONS) },
+            onAllow = {
+                accessPurpose = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && DeviceFolders.needsAllFilesAccess(context)) {
+                    allFilesRequest.launch(DeviceFolders.allFilesIntent(context))
+                } else {
+                    permissionRequest.launch(DeviceFolders.PERMISSIONS)
+                }
+            },
             onCopyInstead = { accessPurpose = null; folderPicker.launch(null) },
             onDismiss = { accessPurpose = null },
         )

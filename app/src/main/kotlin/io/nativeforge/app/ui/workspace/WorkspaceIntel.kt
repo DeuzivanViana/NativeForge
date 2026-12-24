@@ -45,7 +45,7 @@ internal class WorkspaceIntel(
     private val state get() = host.state
     private val strings get() = host.strings
     private val intel get() = host.intel
-    private val formatter get() = ClangFormatter(toolchain.clangFormat, toolchain.environment())
+    private val formatter get() = ClangFormatter(toolchain.clangFormat, toolchain.environment(), execPolicy = toolchain.execPolicy)
 
     /**
      * What clangd was last started with: the project's settings and the installed libraries it

@@ -37,6 +37,7 @@ import io.nativeforge.core.usecases.ExportWebUseCase
 import io.nativeforge.core.usecases.ManagedProjectPackages
 import io.nativeforge.core.usecases.ProjectPackages
 import io.nativeforge.core.vcs.GitClient
+import io.nativeforge.feature.exec.NativeExec
 import java.io.File
 
 /**
@@ -58,7 +59,10 @@ class AppContainer(context: Context) {
     /** The architecture this APK was built for (one APK per ABI, see `IdeAbi` in build-logic). */
     val abi: Abi = bundledAbi()
     val layout = ToolchainLayout(appContext.filesDir).also { it.ensureDirectories() }
-    val toolchain: Toolchain = ClangToolchain(layout, abi)
+
+    /** How tools and programs in the app's data start: through the system's linker when Android asks for it. */
+    private val execPolicy = NativeExec.policy(appContext)
+    val toolchain: Toolchain = ClangToolchain(layout, abi, execPolicy = execPolicy)
 
     /** Builds console programs as WebAssembly for the web export (same clang, WASI sysroot). */
     val wasiToolchain by lazy { WasiToolchain(toolchain, layout) }
@@ -119,7 +123,7 @@ class AppContainer(context: Context) {
 
     val buildService = BuildService(
         BuildSystemRegistry.default(),
-        BuildExecutor(JvmProcessRunner(priority = { thermal.level.value.buildThreadPriority })),
+        BuildExecutor(JvmProcessRunner(priority = { thermal.level.value.buildThreadPriority }, execPolicy = execPolicy)),
         isTrusted = { projectTrust.isTrusted(it.root) },
         dispatchers = dispatchers,
     )

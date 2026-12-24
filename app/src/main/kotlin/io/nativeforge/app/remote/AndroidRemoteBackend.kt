@@ -98,12 +98,13 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
     override fun consoleCommand(project: Project, artifact: BuildArtifact): PtyCommand {
         val staged = ProgramRunner.stageIfOutside(context, artifact) ?: artifact
         staged.file.setExecutable(true, false)
+        // Same as a run in the app's terminal, so a program behaves the same in both.
+        val start = ProgramRunner.consoleCommand(container, project, staged)
         return PtyCommand(
-            executable = staged.file.path,
-            arguments = project.config.runArguments,
+            executable = start.command.first(),
+            arguments = start.command.drop(1),
             workingDirectory = project.root.path,
-            // Same as a run in the app's terminal, so a program behaves the same in both.
-            environment = ProgramRunner.consoleEnvironment(container, staged) + ("TERM" to "xterm-256color"),
+            environment = start.environment + ("TERM" to "xterm-256color"),
         )
     }
 
@@ -133,12 +134,16 @@ class AndroidRemoteBackend(private val context: Context, private val container: 
         val setup = ShellSetup(container.layout)
         runCatching { setup.prepare() }
         val shell = setup.shell()
-        return PtyCommand(
-            executable = shell.executable,
-            arguments = shell.arguments,
-            workingDirectory = container.layout.homeDir.path,
-            environment = container.toolchain.environment() + shell.environment +
+        val start = container.toolchain.execPolicy.prepare(
+            listOf(shell.executable) + shell.arguments,
+            container.toolchain.environment() + shell.environment +
                 (ShellSetup.APK_ENV to context.applicationInfo.sourceDir) + ("TERM" to "xterm-256color"),
+        )
+        return PtyCommand(
+            executable = start.command.first(),
+            arguments = start.command.drop(1),
+            workingDirectory = container.layout.homeDir.path,
+            environment = start.environment,
         )
     }
 
