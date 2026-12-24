@@ -54,6 +54,10 @@ class BuildSpeedTest {
         val cache = cmakeCache(CMakeBuildSystem().plan(BuildRequest(cmake, fast)))
         assertEquals(ccache.path, cache["CMAKE_C_COMPILER_LAUNCHER"])
         assertEquals(ccache.path, cache["CMAKE_CXX_COMPILER_LAUNCHER"])
+        // Set to nothing without ccache: a folder configured with it would go on calling it.
+        val without = cmakeCache(CMakeBuildSystem().plan(BuildRequest(cmake, plain)))
+        assertEquals("", without["CMAKE_C_COMPILER_LAUNCHER"])
+        assertEquals("", without["CMAKE_CXX_COMPILER_LAUNCHER"])
 
         val make = project(ProjectConfig(name = "mk", buildSystem = BuildSystemKind.MAKE), "Makefile" to "all:\n")
         fast.make.apply { parentFile.mkdirs(); writeText("") }

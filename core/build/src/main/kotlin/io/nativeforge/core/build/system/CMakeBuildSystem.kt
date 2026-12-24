@@ -95,11 +95,12 @@ class CMakeBuildSystem : BuildSystem {
             definitions["CMAKE_C_COMPILER_LAUNCHER"] = ccache.path
             definitions["CMAKE_CXX_COMPILER_LAUNCHER"] = ccache.path
         }
+        // Also when unused: a build folder configured with ccache keeps calling it otherwise. A preset's
+        // "ccache" or "sccache" may not be installed either; NativeForge knows what is.
+        LAUNCHERS.forEach { definitions.putIfAbsent(it, "") }
         val presetVariables = preset?.variables.orEmpty()
         if (choice != null) {
             definitions[PRESET_VARIABLE] = choice.name
-            // A preset's "ccache" or "sccache" may not be installed; NativeForge knows what is.
-            LAUNCHERS.filter { it in presetVariables }.forEach { definitions.putIfAbsent(it, "") }
             if (!choice.forceRelease) PRESET_WINS.filter { it in presetVariables }.forEach(definitions::remove)
         }
         val initialCache = CMakeInitialCache.write(File(buildDir, INITIAL_CACHE), definitions, extended = presetVariables intersect EXTENDED)

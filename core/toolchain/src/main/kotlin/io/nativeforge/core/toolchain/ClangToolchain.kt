@@ -28,8 +28,15 @@ class ClangToolchain(
     override val make: File get() = File(layout.binDir, "make")
     override val shell: File get() = File("/system/bin/sh")
 
-    /** Termux's `ccache` package, when the user installed it. */
-    override val compilerCache: File? get() = File(layout.binDir, "ccache").takeIf { it.isFile }
+    private val ccache = File(layout.binDir, "ccache")
+    private val ccacheCheck =
+        CompilerCacheCheck(ccache, File(layout.prefix, "libexec/nativeforge/ccache-check.txt"), layout.tmpDir, execPolicy)
+
+    /** Termux's `ccache` package, when the user installed it and it runs on this device. */
+    override val compilerCache: File? get() = ccache.takeIf { it.isFile && !ccacheCheck.isBroken }
+
+    override val warnings: List<String>
+        get() = if (ccache.isFile && ccacheCheck.isBroken) listOf(CCACHE_BROKEN) else emptyList()
 
     override val supportsSplitDwarf: Boolean get() = true
 
@@ -58,6 +65,8 @@ class ClangToolchain(
         listOf("clang.cfg", "clang++.cfg", "cc.cfg", "c++.cfg").forEach { name ->
             SafeFiles.writeTextIfChanged(File(layout.binDir, name), config)
         }
+        // A full disk, for example: ccache then stays in use, as without the check.
+        runCatching { ccacheCheck.check(cCompiler, environment()) }
     }
 
     private fun driverFlags(): List<String> = listOf(
@@ -129,6 +138,9 @@ class ClangToolchain(
 
         /** Upper bound of the ccache folder; ccache evicts the oldest entries beyond it. */
         const val CCACHE_MAX_SIZE = "512M"
+
+        internal const val CCACHE_BROKEN =
+            "Note: ccache does not run on this device, so files are compiled without its cache."
 
         /** Termux packages that make up a complete toolchain (names as in the Termux main repository). */
         val REQUIRED_PACKAGES = listOf("clang", "lld", "cmake", "ninja", "make", "pkg-config", "ndk-sysroot", "libc++", "ccache")

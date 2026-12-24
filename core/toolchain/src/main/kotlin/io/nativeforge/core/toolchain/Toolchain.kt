@@ -52,6 +52,9 @@ interface Toolchain {
      */
     fun prepare() {}
 
+    /** What [prepare] found that the user should know about, one line each; the build goes on. */
+    val warnings: List<String> get() = emptyList()
+
     /** How this toolchain's tools, and the programs built with it, are started. */
     val execPolicy: ExecPolicy get() = ExecPolicy.Direct
 

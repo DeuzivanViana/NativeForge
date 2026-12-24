@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -88,7 +89,7 @@ class BuildExecutor(
                 if (buffered) send(BuildEvent.StepStarted(index, total, step))
                 sendLines(held)
                 // Sent as is: not a compiler line, so the diagnostic parser does not see it.
-                startError?.let { send(BuildEvent.Output(OutputStream.STDERR, it)) }
+                (startError ?: signalMessage(step, exitCode))?.let { send(BuildEvent.Output(OutputStream.STDERR, it)) }
                 send(BuildEvent.StepFinished(step, exitCode))
             }
             return exitCode
@@ -179,6 +180,26 @@ class BuildExecutor(
                     durationMillis = clock() - start,
                 ),
             ),
+        )
+    }
+
+    /** Explains a tool that Android stopped, which prints nothing itself; null for ordinary exit codes. */
+    private fun signalMessage(step: BuildStep, exitCode: Int): String? {
+        val name = SIGNALS[exitCode - SIGNAL_EXIT] ?: return null
+        return "${File(step.process.command.first()).name} was stopped by the system: $name"
+    }
+
+    private companion object {
+        /** A process killed by signal N reports this plus N. */
+        const val SIGNAL_EXIT = 128
+
+        val SIGNALS = mapOf(
+            4 to "illegal instruction (SIGILL): it does not support this device's processor or Android version",
+            6 to "aborted (SIGABRT)",
+            7 to "invalid memory access (SIGBUS)",
+            9 to "killed (SIGKILL), usually because the device ran out of memory",
+            11 to "invalid memory access (SIGSEGV)",
+            31 to "forbidden system call (SIGSYS): it does not support this Android version",
         )
     }
 }

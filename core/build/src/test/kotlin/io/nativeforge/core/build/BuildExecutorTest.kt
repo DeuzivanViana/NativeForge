@@ -91,6 +91,17 @@ class BuildExecutorTest {
     }
 
     @Test
+    fun `a tool killed by the system is explained, an ordinary failure is not`() = runTest {
+        suspend fun lines(exitCode: Int) = BuildExecutor(FakeRunner())
+            .execute(plan(listOf(step("/usr/bin/ccache", parallel = false, exitCode)), jobs = 1)).toList()
+            .filterIsInstance<BuildEvent.Output>().map { it.line }
+
+        assertTrue(lines(132).any { it.startsWith("ccache was stopped by the system: illegal instruction") })
+        assertTrue(lines(1).none { "stopped by the system" in it })
+        assertTrue(lines(128).none { "stopped by the system" in it })
+    }
+
+    @Test
     fun `one job runs the steps one after another`() = runTest {
         val runner = FakeRunner()
         val steps = (1..3).map { step("cc$it", parallel = true) }

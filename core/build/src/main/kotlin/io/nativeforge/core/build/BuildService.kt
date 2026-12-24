@@ -51,6 +51,7 @@ class BuildService(
         runCatching { request.toolchain.prepare() }.onFailure { e ->
             emit(BuildEvent.Output(OutputStream.STDERR, "Warning: could not prepare the toolchain: ${e.message ?: e.javaClass.simpleName}"))
         }
+        request.toolchain.warnings.forEach { emit(BuildEvent.Output(OutputStream.STDOUT, it)) }
         val project = request.project
         val dated = FutureTimestamps.clamp(project.root, clock(), skipped = setOf(project.buildDirectory))
         FutureTimestamps.report(dated, project.root).forEach { emit(BuildEvent.Output(OutputStream.STDOUT, it)) }
