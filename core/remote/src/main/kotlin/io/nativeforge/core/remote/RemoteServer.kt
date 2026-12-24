@@ -352,7 +352,7 @@ class RemoteServer(
 
     /** Closes the connections of browsers that were revoked or logged out. */
     private fun dropRevokedSockets(notify: Boolean = true) {
-        val sockets = mainSockets.toList() + terminals.list().flatMap { it.clients } + screenSockets
+        val sockets = ArrayList(mainSockets) + terminals.list().flatMap { it.clients } + screenSockets
         sockets.forEach { socket ->
             val token = socket.attachment as? String ?: return@forEach
             if (access.authenticate(token) == null) runCatching { socket.close(4001, "Signed out") }

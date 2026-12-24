@@ -7,6 +7,8 @@
   warns when the choice matters: refused by Google Play, "built for an older version of Android" on install,
   limited shared storage, drawing behind the system bars, body sensors. On Android 16 the Back key still reaches
   the program and tablets still follow the chosen orientation. Existing projects move to 36 at their next export.
+* **Fixed:** turning remote access off, or listing terminals, could fail when the last connection or terminal
+  closed at the same moment.
 * **Nanquim themes.** The 32 variants of [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme), each
   as an editor theme and a matching app theme: Nanquim, Black and ten tinted backgrounds, ten black palettes
   (Onyx, Aurora, Sakura, Ember...) and the IR family without italics. 82 themes in total.

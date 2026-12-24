@@ -100,7 +100,8 @@ class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
 
     operator fun get(id: String?): Session? = id?.let(sessions::get)
 
-    fun list(): List<Session> = sessions.values.sortedBy { it.id.drop(1).toIntOrNull() ?: 0 }
+    // Through an array: sortedBy and toList on the live map fail when its only session closes meanwhile.
+    fun list(): List<Session> = sessions.values.toTypedArray().sortedBy { it.id.drop(1).toIntOrNull() ?: 0 }
 
     fun close(id: String) {
         sessions.remove(id)?.close()
@@ -112,7 +113,7 @@ class TerminalHub(private val factory: PtyFactory, private val logger: Logger) {
     }
 
     fun closeAll() {
-        sessions.keys.toList().forEach(::close)
+        sessions.keys.forEach(::close)
     }
 
     /** True while any terminal still runs a process. */

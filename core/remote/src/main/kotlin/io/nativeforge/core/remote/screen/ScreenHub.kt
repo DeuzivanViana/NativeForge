@@ -463,7 +463,7 @@ class ScreenHub(
         if (session.ended) return
         session.ended = true
         if (current === session) current = null
-        session.viewers.toList().forEach { it.finish(reason) }
+        session.viewers.forEach { it.finish(reason) }
         onEvent(Json.obj("t" to "screen.end", "reason" to reason).merge(session.json()))
     }
 

@@ -115,7 +115,8 @@ class HttpServer(
     fun stop() {
         running = false
         runCatching { serverSocket.close() }
-        connections.toList().forEach { it.abort() }
+        // Not toList(): it fails when the last connection ends between its size check and its read.
+        connections.forEach { it.abort() }
         workers.shutdownNow()
     }
 
