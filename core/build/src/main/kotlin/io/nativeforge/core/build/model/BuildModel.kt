@@ -20,6 +20,12 @@ data class BuildRequest(
      * used before running a CMake project's tests. Build systems without targets ignore it.
      */
     val allTargets: Boolean = false,
+    /**
+     * False while the user has not confirmed a project from outside (see
+     * [io.nativeforge.core.project.ProjectTrust]): code intelligence then uses none of the
+     * project's settings that can make clang write files.
+     */
+    val trusted: Boolean = true,
 )
 
 enum class ArtifactKind { EXECUTABLE, SHARED_LIBRARY }

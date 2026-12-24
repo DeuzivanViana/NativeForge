@@ -6,6 +6,7 @@ import io.nativeforge.core.build.model.BuildResult
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.packages.model.InstallEvent
+import io.nativeforge.core.project.ProjectTrust
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.toolchain.Toolchain
@@ -41,11 +42,14 @@ sealed interface ProjectBuildEvent {
  * which an exported app does not contain. Keeping these steps in one place means the three
  * callers can no longer drift apart.
  *
+ * @param isTrusted whether the user trusts the project (see [ProjectTrust]); nothing is installed
+ *   or built for one that is not trusted, and clangd ignores its risky settings.
  * @param runBuild runs one build, normally [io.nativeforge.core.build.BuildService.build].
  */
 class BuildProjectUseCase(
     private val packages: ProjectPackages,
     private val toolchain: Toolchain,
+    private val isTrusted: (Project) -> Boolean,
     private val runBuild: (BuildRequest) -> Flow<BuildEvent>,
 ) {
     /**
@@ -59,6 +63,7 @@ class BuildProjectUseCase(
         buildType = buildType,
         dependencies = packages.nativeDependencies(packageNames(project)),
         allTargets = allTargets,
+        trusted = isTrusted(project),
     )
 
     /** The packages a build of [project] needs: its build system's own (Meson) and the project's. */
@@ -88,6 +93,11 @@ class BuildProjectUseCase(
      * [allTargets] builds every target and looks for no program, before running the tests.
      */
     fun build(project: Project, buildType: BuildType = BuildType.DEBUG, allTargets: Boolean = false): Flow<ProjectBuildEvent> = flow {
+        if (!isTrusted(project)) {
+            emit(ProjectBuildEvent.Build(BuildEvent.Output(OutputStream.STDERR, ProjectTrust.UNTRUSTED_MESSAGE)))
+            emit(ProjectBuildEvent.Build(BuildEvent.Finished(BuildResult(false, null, emptyList(), 0))))
+            return@flow
+        }
         var failed = false
         preparePackages(packageNames(project)).collect { event ->
             emit(event)

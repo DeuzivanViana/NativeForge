@@ -296,8 +296,18 @@ class FileSystemProjectRepository(
      * home screen opens: one too large to be a configuration is refused before it fills the memory.
      */
     private fun readConfig(file: File): ProjectConfig {
+        requireInsideProject(file)
         if (file.length() > MAX_CONFIG_BYTES) throw IOException("the file is too large (${file.length() / 1024} KB)")
-        return ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText())
+        val config = ProjectJson.decodeFromString(ProjectConfig.serializer(), file.readText())
+        val name = DisplayText.withoutControls(config.name)
+        return if (name == config.name) config else config.copy(name = name.ifBlank { file.absoluteFile.parentFile.name })
+    }
+
+    /** A `nativeforge.json` that is a link out of its project would be read from, and saved over, a file elsewhere. */
+    private fun requireInsideProject(file: File) {
+        if (SafeFiles.isSymlink(file) && SafeFiles.resolveInside(file.absoluteFile.parentFile, file.name) == null) {
+            throw IOException("${file.name} is a link to a file outside the project")
+        }
     }
 
     /**
@@ -307,7 +317,9 @@ class FileSystemProjectRepository(
      */
     private fun writeConfig(dir: File, config: ProjectConfig) {
         dir.mkdirs()
-        SafeFiles.writeTextAtomically(File(dir, ProjectConfig.FILE_NAME), ProjectJson.encodeToString(ProjectConfig.serializer(), config))
+        val file = File(dir, ProjectConfig.FILE_NAME)
+        requireInsideProject(file)
+        SafeFiles.writeTextAtomically(file, ProjectJson.encodeToString(ProjectConfig.serializer(), config))
     }
 
     private companion object {

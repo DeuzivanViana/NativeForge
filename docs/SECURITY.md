@@ -25,9 +25,13 @@ protects against and what it cannot.
 | A cloned project holds a huge `nativeforge.json` (a few KB compressed) that fills the memory whenever the project list opens | Configurations over 1 MiB are refused before they are read |
 | One LAN address keeps the remote server's bookkeeping growing | Connection counts are per address and dropped with the address's last connection |
 | A cloned or copied project runs its build scripts as soon as the user taps Build | Projects that came from outside (clone, copied folder, folder opened in place) are recorded in `files/untrusted-projects.json` (`ProjectTrust`); their first build shows what will run (build script, custom flags, packages) and waits for "I trust it". Builds from Export and from the browser are refused or asked the same way. The record is outside the project, so a repository cannot mark itself trusted |
+| Opening a cloned project makes clangd write files: `compilerFlags` in `nativeforge.json`, a `.clangd` file or a `compile_commands.json` in its build folder can hold `-MJ <file>` or `-Xclang -diagnostic-log-file`, which append to any file the IDE can write as soon as a source is opened, before any build | Until the user trusts the project, clangd gets only flags known to be harmless (`EditorFlags`: defines, include folders, warnings, the standard...), runs with `--enable-config=false` and ignores a database that came with the project (`BuildRequest.trusted`). No package is installed for it either |
+| `nativeforge.json` hides what a build runs (line breaks, right-to-left marks, a dangerous flag after long padding) | The confirmation writes such characters out (`DisplayText`), lists targets and the program file too, and says how much was cut; control characters are removed from the project's name |
+| `nativeforge.json` is a link, so saving the settings overwrites a file elsewhere | A link that leads out of the project is neither read nor written |
+| Target names act as options (`-f...`) or name a program outside the build folder (`../../usr/bin/sh`) | `TargetNames` refuses both |
 | Exported APKs pick up private files through links in `assets/` | Only regular files are bundled, and an `assets` folder that is itself a link is ignored |
 | Web exports run injected script or reach the network | The page's Content-Security-Policy allows only its own inline script and style (SHA-256 hashes) and WebAssembly compilation (`default-src 'none'`); the app name and arguments are escaped. The in-app preview loads it as data in a WebView without file, content or network access |
-| Build settings point outside the project (`../../`) | Program file, source folder and icon paths are resolved inside the project |
+| Build settings point outside the project (`../../`) | Program file, source folder and icon paths are resolved inside the project; a source folder outside it is not even listed (`Project.sourceDirectory`) |
 | The editor opens a link to a private file | Links that leave the project are refused; binary and very large files are not opened |
 | Other apps start IDE screens or read files | Every component except the launcher is `exported=false`; the app's FileProvider only shares `exports/` and `crashes/`; `allowBackup=false`. `ProgramFileProvider` (feature/runner) can name any file a program can read, but it is not exported either: another app gets read access to one URI only when a program calls `FileOpener` and the user picks that app in the chooser |
 | Another app crashes the IDE by starting the launcher with extras it cannot unparcel | `MainActivity` reads its one extra inside a try and ignores unreadable intents |
@@ -80,4 +84,6 @@ permissions: CMake configure scripts, Makefile recipes, `build.ninja` commands
 and the program itself can read and change everything the IDE can (projects,
 the toolchain, git settings). Android's sandbox still keeps them away from
 other apps and from system files. **Only build code you trust**, and read a
-cloned project's build scripts first.
+cloned project's build scripts first. Trust covers the project from then on:
+changes a later pull brings to its scripts or `nativeforge.json` are not asked
+about again.

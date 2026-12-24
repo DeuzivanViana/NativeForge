@@ -22,6 +22,7 @@ class MakeBuildSystem : BuildSystem {
         val toolchain = request.toolchain
         val config = project.config
         require(MAKEFILES.any { File(project.root, it).isFile }) { "No Makefile found in ${project.root}" }
+        TargetNames.requireValid(config.buildTarget)
         require(toolchain.make.exists()) { "make is not installed. Reinstall the toolchain from Settings." }
 
         val command = buildList {
@@ -55,6 +56,7 @@ class NinjaBuildSystem : BuildSystem {
         val toolchain = request.toolchain
         val config = project.config
         require(File(project.root, "build.ninja").isFile) { "build.ninja not found in ${project.root}" }
+        TargetNames.requireValid(config.buildTarget)
 
         val command = buildList {
             addAll(listOf(toolchain.ninja.path, "-C", project.root.path, "-j", toolchain.parallelJobs.toString()))

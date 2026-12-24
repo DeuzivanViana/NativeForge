@@ -113,6 +113,45 @@ class ProjectTrustTest {
     }
 
     @Test
+    fun `risks cannot be hidden by padding, line breaks or direction marks`() {
+        val config = ProjectConfig(
+            name = "x",
+            buildSystem = BuildSystemKind.MAKE,
+            compilerFlags = List(60) { "-DPAD$it" } + "-fplugin=./evil.so" + "-DA\u202E\nB",
+            buildTarget = "install",
+            artifactPath = "bin/tool",
+        )
+        val risks = ProjectTrust.risks(Project(File(workspace, "x"), config))
+        assertTrue(risks.any { "-fplugin=./evil.so" in it && "\\u202E\\u000AB" in it }, risks.toString())
+        assertTrue(risks.none { '\n' in it || '\u202E' in it })
+        assertTrue(risks.any { "install" in it } && risks.any { "bin/tool" in it }, risks.toString())
+        val huge = ProjectTrust.risks(Project(File(workspace, "x"), config.copy(compilerFlags = listOf("-D" + "A".repeat(5_000)))))
+        assertTrue(huge.any { "more characters not shown" in it })
+    }
+
+    @Test
+    fun `a configuration that links out of the project is neither read nor overwritten`() = runBlocking<Unit> {
+        val outside = File(appFiles, "settings.json").apply { writeText("""{"name":"private"}""") }
+        val dir = File(workspace, "linked").apply { mkdirs() }
+        Files.createSymbolicLink(File(dir, ProjectConfig.FILE_NAME).toPath(), outside.toPath())
+        assertIs<Outcome.Failure>(repository.open("linked"))
+        assertIs<Outcome.Failure>(repository.importDirectory(dir))
+        assertIs<Outcome.Failure>(repository.saveConfig(Project(dir, ProjectConfig(name = "x")), ProjectConfig(name = "x")))
+        assertTrue(outside.readText() == """{"name":"private"}""")
+    }
+
+    @Test
+    fun `names lose control characters and source folders stay inside the project`() = runBlocking<Unit> {
+        val dir = File(workspace, "odd").apply { mkdirs() }
+        File(dir, ProjectConfig.FILE_NAME).writeText("""{"name":"ga\u202Eme\n","sourceDir":"src/../../../files"}""")
+        val project = assertIs<Outcome.Success<Project>>(repository.open("odd")).value
+        assertTrue(project.name == "game", project.name)
+        assertTrue(project.sourceDirectory == project.root)
+        fun source(path: String) = project.copy(config = project.config.copy(sourceDir = path)).sourceDirectory
+        assertTrue(source("a/../b") == File(dir, "a/../b") && source("..") == dir && source("src") == File(dir, "src"))
+    }
+
+    @Test
     fun `the CMake presets of the configuration are listed`() {
         val config = ProjectConfig(name = "p", buildSystem = BuildSystemKind.CMAKE, cmakePreset = "debug", cmakeReleasePreset = "release")
         val risks = ProjectTrust.risks(Project(File("/tmp/p"), config)).joinToString("\n")

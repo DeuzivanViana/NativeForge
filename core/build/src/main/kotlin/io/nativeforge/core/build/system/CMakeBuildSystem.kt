@@ -46,6 +46,7 @@ class CMakeBuildSystem : BuildSystem {
         val toolchain = request.toolchain
         val config = project.config
         require(File(project.root, "CMakeLists.txt").isFile) { "CMakeLists.txt not found in ${project.root}" }
+        TargetNames.requireValid(config.cmakeTarget, config.runTarget)
         val choice = CMakePresetChoice.of(request)
         val preset = choice?.preset
         val generator = preset?.generator?.let { name -> CMakeGenerator.entries.firstOrNull { it.cmakeName == name } } ?: config.cmakeGenerator
@@ -137,8 +138,8 @@ class CMakeBuildSystem : BuildSystem {
                 // Used only when CMake reported no targets (see resolveArtifact): the usual name,
                 // else the executor picks the newest program of the right kind in the build folder.
                 programTarget.isEmpty() -> CompilerFlags.artifactFile(request, buildDir)
-                kind == ArtifactKind.SHARED_LIBRARY -> File(buildDir, "lib$programTarget.so")
-                else -> File(buildDir, programTarget)
+                kind == ArtifactKind.SHARED_LIBRARY -> TargetNames.programFile(buildDir, "lib$programTarget.so")
+                else -> TargetNames.programFile(buildDir, programTarget)
             }
         val resolver = if (explicit != null) null else { { CMakeRunTarget.resolve(CMakeFileApi.programs(buildDir), programTarget, kind) } }
         val targetName = targets.joinToString(", ").ifEmpty { "all" }

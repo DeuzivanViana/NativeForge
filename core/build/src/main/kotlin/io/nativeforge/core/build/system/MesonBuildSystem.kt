@@ -42,6 +42,7 @@ class MesonBuildSystem : BuildSystem {
         val toolchain = request.toolchain
         val config = project.config
         require(File(project.root, "meson.build").isFile) { "meson.build not found in ${project.root}" }
+        TargetNames.requireValid(config.buildTarget, config.runTarget)
         val meson = mesonScript(request)
         requireNotNull(meson) { "Meson is not installed. Build again to install the meson package, or install it in Packages." }
         require(toolchain.python.exists()) { "Meson needs python, which is not installed. Install the python package in Packages." }
@@ -91,8 +92,8 @@ class MesonBuildSystem : BuildSystem {
         val programTarget = config.runTarget.trim().ifEmpty { config.buildTarget.trim() }
         val artifact = explicit ?: when {
             programTarget.isEmpty() -> CompilerFlags.artifactFile(request, buildDir)
-            kind == ArtifactKind.SHARED_LIBRARY -> File(buildDir, "lib$programTarget.so")
-            else -> File(buildDir, programTarget)
+            kind == ArtifactKind.SHARED_LIBRARY -> TargetNames.programFile(buildDir, "lib$programTarget.so")
+            else -> TargetNames.programFile(buildDir, programTarget)
         }
         val resolver = if (explicit != null) null else {
             { CMakeRunTarget.resolve(MesonIntrospection.programs(buildDir), programTarget, kind, tool = "Meson") }

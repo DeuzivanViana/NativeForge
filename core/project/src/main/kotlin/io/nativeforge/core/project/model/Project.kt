@@ -27,7 +27,12 @@ data class Project(
     val buildRoot: File? = null,
 ) {
     val name: String get() = config.name
-    val sourceDirectory: File get() = config.sourceDir.let { if (it.isBlank() || it == ".") root else File(root, it) }
+
+    /**
+     * The configured source folder, or [root] when the configuration (which may come from a cloned
+     * repository) names one outside the project: opening a project walks this folder.
+     */
+    val sourceDirectory: File get() = config.sourceDir.let { if (it.isBlank() || it == "." || leavesRoot(it)) root else File(root, it) }
     val buildDirectory: File get() = buildRoot ?: File(root, BUILD_DIR)
     val isExternal: Boolean get() = location == ProjectLocation.EXTERNAL
 
@@ -37,6 +42,19 @@ data class Project(
      * path for external ones.
      */
     val key: String get() = if (isExternal) root.path else root.name
+
+    /** Whether [path] climbs above the folder it starts from. Only looks at the text; links are checked where files are used. */
+    private fun leavesRoot(path: String): Boolean {
+        var depth = 0
+        return path.split('/').any { part ->
+            when (part.trim()) {
+                "", "." -> Unit
+                ".." -> depth--
+                else -> depth++
+            }
+            depth < 0
+        }
+    }
 
     fun buildDirectory(type: BuildType): File = File(buildDirectory, type.name.lowercase())
 

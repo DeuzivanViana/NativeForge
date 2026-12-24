@@ -1,6 +1,7 @@
 package io.nativeforge.core.codeintel
 
 import io.nativeforge.core.build.CompileDatabase
+import io.nativeforge.core.build.EditorFlags
 import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.lsp.CompletionResult
 import io.nativeforge.core.lsp.DocumentUri
@@ -207,7 +208,7 @@ class ClangdSession private constructor(
             val databaseDir = ClangdFiles.writeDatabase(request)
             environment["HOME"]?.let { home -> ClangdFiles.writeUserConfig(File(home), toolchain.baseCompileFlags(), options) }
 
-            val process = ProcessBuilder(command(clangd, databaseDir, options))
+            val process = ProcessBuilder(command(clangd, databaseDir, options, trusted = request.trusted))
                 .directory(request.project.root)
                 .apply { environment().putAll(environment) }
                 .start()
@@ -228,8 +229,12 @@ class ClangdSession private constructor(
          * clangd's command line. Light on a phone: a bounded worker pool, preambles on disk
          * instead of in memory, and the background index on the lowest priority so typing,
          * completion and builds come first.
+         *
+         * A project the user has not [trusted] yet cannot configure clangd: its `.clangd` file can
+         * add any compiler flag, also ones that write files (see [EditorFlags]). clangd has one
+         * switch for that file and the user config, whose flags the database repeats.
          */
-        fun command(clangd: File, databaseDir: File, options: CodeIntelOptions): List<String> = buildList {
+        fun command(clangd: File, databaseDir: File, options: CodeIntelOptions, trusted: Boolean = true): List<String> = buildList {
             add(clangd.path)
             add("--compile-commands-dir=${databaseDir.path}")
             add("--background-index=${options.backgroundIndex}")
@@ -241,7 +246,12 @@ class ClangdSession private constructor(
             add("--function-arg-placeholders=false")
             add("--limit-results=100")
             add("--log=" + (System.getenv("NF_CLANGD_LOG") ?: "error"))
-            if (options.clangTidy) add("--clang-tidy")
+            if (!trusted) {
+                add("--enable-config=false")
+                add("--clang-tidy=false")
+            } else if (options.clangTidy) {
+                add("--clang-tidy")
+            }
         }
     }
 }
@@ -270,12 +280,13 @@ object ClangdFiles {
 
     /**
      * Writes compile_commands.json: CMake's or Meson's own database when it already configured
-     * the project, otherwise one with the flags NativeForge would build with.
+     * the project, otherwise one with the flags NativeForge would build with. In a project that
+     * is not trusted yet nothing was configured here: a database in its build folder came with it.
      */
     fun writeDatabase(request: BuildRequest): File {
         val dir = databaseDirectory(request).apply { mkdirs() }
         val target = File(dir, "compile_commands.json")
-        val generated = request.project.config.buildSystem in GENERATED_DATABASES
+        val generated = request.trusted && request.project.config.buildSystem in GENERATED_DATABASES
         val cmake = if (generated) CompileDatabase.cmakeDatabase(request) else null
         val json = cmake?.readText() ?: CompileDatabase.toJson(CompileDatabase.commands(request))
         SafeFiles.writeTextIfChanged(target, json)

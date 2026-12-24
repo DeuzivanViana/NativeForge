@@ -80,13 +80,27 @@ class ProjectTrust(private val file: File) {
             }
             if (config.cmakeOptions.isNotEmpty()) add("CMake options: " + shorten(config.cmakeOptions.map { (k, v) -> "-D$k=$v" }))
             if (config.mesonOptions.isNotEmpty()) add("Meson options: " + shorten(config.mesonOptions.map { (k, v) -> "-D$k=$v" }))
+            val targets = when (config.buildSystem) {
+                BuildSystemKind.SINGLE -> emptyList()
+                BuildSystemKind.CMAKE -> listOf(config.cmakeTarget, config.runTarget)
+                BuildSystemKind.MESON -> listOf(config.buildTarget, config.runTarget)
+                else -> listOf(config.buildTarget)
+            }.filter(String::isNotBlank).distinct()
+            if (targets.isNotEmpty()) add("Build targets: " + shorten(targets))
+            config.artifactPath?.takeIf { it.isNotBlank() && config.buildSystem != BuildSystemKind.SINGLE }?.let {
+                add("Runs the program file: " + shorten(listOf(it)))
+            }
             if (config.packages.isNotEmpty()) add("Installs packages: " + shorten(config.packages))
             add("The program itself runs with NativeForge's permissions")
         }
 
-        private fun shorten(items: List<String>, max: Int = 160): String {
-            val text = items.joinToString(" ")
-            return if (text.length > max) text.take(max) + "…" else text
+        /**
+         * One readable line. The dialog scrolls, so the limit is generous, and what is cut is
+         * announced: padding must not push a dangerous flag out of sight unnoticed.
+         */
+        private fun shorten(items: List<String>, max: Int = 2_000): String {
+            val text = DisplayText.visible(items.joinToString(" "))
+            return if (text.length > max) text.take(max) + "… (${text.length - max} more characters not shown; read nativeforge.json)" else text
         }
     }
 }

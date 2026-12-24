@@ -53,6 +53,9 @@ internal class WorkspaceIntel(
      */
     private var inputs: Pair<ProjectConfig, List<NativeDependency>>? = null
 
+    /** clangd was started for a project the user had not trusted yet, without its flags and `.clangd` file. */
+    private var startedUntrusted = false
+
     /** Last code intelligence and clang-tidy switches seen in Settings. */
     private var switches: Pair<Boolean, Boolean>? = null
 
@@ -83,6 +86,7 @@ internal class WorkspaceIntel(
         // The request a build would use, so clangd sees the same flags and headers.
         val request = buildProject.request(project)
         inputs = project.config to request.dependencies
+        startedUntrusted = !request.trusted
         // Threads and the background index follow the cores and the free memory. In the
         // background (Settings or Packages on top) clangd starts when the workspace is back.
         intel.restart(request, CodeIntelOptions.forDevice(clangTidy = current.clangTidy), clearIndex)
@@ -131,11 +135,12 @@ internal class WorkspaceIntel(
 
     /**
      * A build ended (succeeded, failed or was cancelled). Restarts clangd when libraries were
-     * installed during it; otherwise only rewrites the compilation database (CMake may have
+     * installed during it, or when the user trusted the project to build it; otherwise only rewrites the compilation database (CMake may have
      * written a more exact one).
      */
     fun buildFinished() {
-        if (restartAfterBuild) {
+        val trustedNow = startedUntrusted && inputs != null && host.project?.let { buildProject.request(it).trusted } == true
+        if (restartAfterBuild || trustedNow) {
             val clearIndex = clearIndexAfterBuild
             restartAfterBuild = false
             clearIndexAfterBuild = false

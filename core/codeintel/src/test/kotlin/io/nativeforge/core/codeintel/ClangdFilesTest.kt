@@ -89,12 +89,52 @@ class ClangdFilesTest {
         assertEquals(written, File(ClangdFiles.writeDatabase(meson), "compile_commands.json").readText())
     }
 
-    /** Only paths matter here: nothing is compiled. */
-    private class NoToolchain(dir: File) : Toolchain {
+    @Test
+    fun `a project that is not trusted yet configures neither clangd nor its database`() {
+        val dir = File(root, "cloned")
+        val planted = """[{"directory": "x", "file": "main.c", "command": "cc -MJ /victim main.c"}]"""
+        File(dir, "build/debug/compile_commands.json").apply { parentFile.mkdirs(); writeText(planted) }
+        val config = ProjectConfig(name = "c", buildSystem = io.nativeforge.core.project.model.BuildSystemKind.CMAKE)
+        val cloned = BuildRequest(Project(dir, config), NoToolchain(root), trusted = false)
+        assertFalse("/victim" in File(ClangdFiles.writeDatabase(cloned), "compile_commands.json").readText())
+
+        val command = ClangdSession.command(File("/x/clangd"), File("/db"), CodeIntelOptions(clangTidy = true), trusted = false)
+        assertTrue("--enable-config=false" in command && "--clang-tidy=false" in command && "--clang-tidy" !in command)
+        assertTrue("--enable-config=false" !in ClangdSession.command(File("/x/clangd"), File("/db"), CodeIntelOptions()))
+    }
+
+    /** With a clangd on this computer: `-MJ` in either file really appends to the victim when trusted. */
+    @Test
+    fun `opening a source of an untrusted project writes nowhere else`() {
+        val installed = File("/usr/bin")
+        assumeTrue("clangd is not installed here", File(installed, "clangd").canExecute())
+        val victim = File(root, "victim").apply { writeText("untouched") }
+        val dir = File(root, "hostile")
+        val source = File(dir, "src/main.c").apply { parentFile.mkdirs() }
+        val text = "int main(void) { return undefined_thing; }\n"
+        source.writeText(text)
+        File(dir, ".clangd").writeText("CompileFlags:\n  Add: [-MJ, ${victim.path}]\n")
+        val config = ProjectConfig(name = "h", compilerFlags = listOf("-MJ", victim.path, "-Xclang", "-diagnostic-log-file", "-Xclang", victim.path))
+        val request = BuildRequest(Project(dir, config), NoToolchain(root, installed), trusted = false)
+
+        val session = ClangdSession.start(request, CodeIntelOptions(backgroundIndex = false))
+        try {
+            val parsed = java.util.concurrent.CountDownLatch(1)
+            session.onDiagnostics = { _, list -> if (list.isNotEmpty()) parsed.countDown() }
+            session.sync(source, text)
+            assertTrue(parsed.await(30, java.util.concurrent.TimeUnit.SECONDS), "clangd parsed the file: ${session.recentLog()}")
+        } finally {
+            session.stop()
+        }
+        assertEquals("untouched", victim.readText())
+    }
+
+    /** Only paths matter here, unless [bin] holds real tools. */
+    private class NoToolchain(dir: File, bin: File = File(dir, "bin")) : Toolchain {
         override val abi = Abi.ARM64_V8A
         override val apiLevel = 24
-        override val cCompiler = File(dir, "bin/clang")
-        override val cxxCompiler = File(dir, "bin/clang++")
+        override val cCompiler = File(bin, "clang")
+        override val cxxCompiler = File(bin, "clang++")
         override val cmake = File(dir, "bin/cmake")
         override val ninja = File(dir, "bin/ninja")
         override val make = File(dir, "bin/make")

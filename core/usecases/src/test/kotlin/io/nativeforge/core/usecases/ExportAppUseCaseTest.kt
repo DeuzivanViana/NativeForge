@@ -36,7 +36,7 @@ class ExportAppUseCaseTest {
         trusted: Boolean = true,
         result: Outcome<File> = Outcome.Success(File(root, "out.apk")),
     ) = ExportAppUseCase(
-        builder = BuildProjectUseCase(FakePackages(), TestToolchain(root), builds::run),
+        builder = BuildProjectUseCase(FakePackages(), TestToolchain(root), { true }, builds::run),
         isTrusted = { trusted },
         packageApp = { request -> requests += request; result },
     )

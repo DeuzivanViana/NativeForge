@@ -21,7 +21,8 @@ class BuildProjectUseCaseTest {
     private val project = Project(File(root, "game"), ProjectConfig(name = "game", packages = listOf("sdl3", "glm")))
     private val builds = FakeBuilds(program = File(root, "game/build/game"))
 
-    private fun useCase(packages: FakePackages) = BuildProjectUseCase(packages, TestToolchain(root), builds::run)
+    private fun useCase(packages: FakePackages, trusted: Boolean = true) =
+        BuildProjectUseCase(packages, TestToolchain(root), { trusted }, builds::run)
 
     @Test
     fun `missing packages are installed before the build, which gets their headers`() = runTest {
@@ -110,6 +111,17 @@ class BuildProjectUseCaseTest {
         assertEquals("Failed to install sdl3: checksum", error.line)
         val finished = assertIs<BuildEvent.Finished>(events.last())
         assertFalse(finished.result.success)
+    }
+
+    @Test
+    fun `an untrusted project installs no packages and builds nothing`() = runTest {
+        val packages = FakePackages()
+        val events = useCase(packages, trusted = false).build(project).toList()
+
+        assertTrue(packages.installCalls.isEmpty() && packages.bundledUpdates == 0 && builds.requests.isEmpty())
+        val finished = assertIs<BuildEvent.Finished>((events.last() as ProjectBuildEvent.Build).event)
+        assertFalse(finished.result.success)
+        assertFalse(useCase(packages, trusted = false).request(project).trusted, "clangd learns it too")
     }
 
     @Test

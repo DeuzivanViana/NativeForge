@@ -5,6 +5,7 @@ import io.nativeforge.core.build.system.CompilerFlags
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
+import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.SourceFiles
 import java.io.File
 
@@ -17,10 +18,20 @@ data class CompileCommand(val directory: File, val file: File, val arguments: Li
  *
  * CMake projects have a more exact database written by CMake itself
  * ([cmakeDatabase]); it is preferred when it exists.
+ *
+ * Until the user trusts a project from outside, only the [EditorFlags] of its flags are used.
  */
 object CompileDatabase {
 
     fun commands(request: BuildRequest): List<CompileCommand> {
+        val project = if (request.trusted) request.project else withSafeFlags(request.project)
+        return commandsFor(request.copy(project = project))
+    }
+
+    private fun withSafeFlags(project: Project): Project =
+        project.copy(config = project.config.copy(compilerFlags = EditorFlags.safe(project.config.compilerFlags)))
+
+    private fun commandsFor(request: BuildRequest): List<CompileCommand> {
         val project = request.project
         val toolchain = request.toolchain
         val root = if (project.config.buildSystem == BuildSystemKind.SINGLE) project.sourceDirectory else project.root

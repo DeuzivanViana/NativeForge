@@ -134,7 +134,7 @@ class AppContainer(context: Context) {
     private val isTrusted: (Project) -> Boolean = { projectTrust.isTrusted(it.root) }
 
     /** Updates libraries, installs missing packages and builds: the Build button, the remote IDE and exports. */
-    val buildProject = BuildProjectUseCase(projectPackages, toolchain, buildService::build)
+    val buildProject = BuildProjectUseCase(projectPackages, toolchain, isTrusted, buildService::build)
 
     /** Export as an APK or app bundle (Export screen). */
     val exportApp by lazy { ExportAppUseCase(buildProject, isTrusted, { apkExporter.export(it) }, dispatchers) }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* **Cloned projects cannot write outside themselves when opened.** Flags in `nativeforge.json`, a `.clangd`
+  file or a planted `compile_commands.json` could make clangd write to any of the IDE's files before the user
+  trusted the project; clangd now gets only harmless flags until then. The confirmation shows hidden characters,
+  targets and long flags, and target names and links that lead out of the project are refused.
 * **Remote access with the app's current look.** The browser IDE has a new projects page (icons, colors,
   languages, libraries, branch; search, sort, clone, duplicate, appearance, read-only, download as zip)
   and a new workspace: side bar, search and replace in the project, source control (stage, commit,
