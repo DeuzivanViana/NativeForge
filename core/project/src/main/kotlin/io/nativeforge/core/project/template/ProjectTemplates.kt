@@ -779,6 +779,26 @@ object ProjectTemplates {
             sources = { mapOf("src/main.cpp" to TemplateResources.read("raylib-3d-physics/main.cpp")) },
         ),
         SimpleTemplate(
+            id = "raylib-textured-model",
+            displayName = "Textured 3D model",
+            description = "raylib: a detailed glTF model with textures and real materials to turn around.",
+            details = "Loads assets/flight_helmet.glb, a pilot's helmet with 95,000 triangles and six materials (leather, " +
+                "rubber, metal, wood, plastic and glass), and shows it: drag to turn, pinch to zoom. A short shader uses " +
+                "the color, normal, roughness, metal and occlusion textures. Change one line to show your own .glb. The " +
+                "IDE's model viewer opens the same file with a tap in the explorer. The model is Khronos' Flight Helmet (CC0).",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.NATIVE_ACTIVITY,
+            languages = listOf(Language.C),
+            packages = listOf("raylib"),
+            sources = {
+                mapOf(
+                    "src/main.c" to TemplateResources.read("raylib-textured-model/main.c"),
+                    "src/shader.h" to TemplateResources.read("raylib-textured-model/shader.h"),
+                )
+            },
+            assets = mapOf("assets/flight_helmet.glb" to TemplateResources.asset("raylib-textured-model/flight_helmet.glb")),
+        ),
+        SimpleTemplate(
             id = "gles-cube",
             displayName = "3D cube with shaders",
             description = "OpenGL ES 3 + GLM math on an SDL3 window.",
@@ -960,6 +980,8 @@ class SimpleTemplate(
     private val mesonBuild: (() -> String)? = null,
     /** Android permissions the exported app declares, e.g. NFC for an example that reads tags. */
     private val exportPermissions: List<String> = emptyList(),
+    /** Binary files, by their path in the project (see [GeneratedProject.assets]). */
+    private val assets: Map<String, TemplateAsset> = emptyMap(),
 ) : ProjectTemplate {
 
     override val requiredPackages: List<String> get() = packages
@@ -997,7 +1019,7 @@ class SimpleTemplate(
         }
         files[".gitignore"] = "build/\n"
         val rendered = files.mapValues { (_, content) -> content.replace("@PROJECT_NAME@", projectName) }
-        return GeneratedProject(generatedConfig, rendered)
+        return GeneratedProject(generatedConfig, rendered, assets)
     }
 
     companion object {

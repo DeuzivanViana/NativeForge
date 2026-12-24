@@ -24,14 +24,14 @@ Read only what the task needs. Deeper docs:
 | `core/export` | JVM | AXML/proto manifest patchers, `ApkExporter`, apksig signing, keystores |
 | `core/vcs` | JVM | JGit wrapper `GitClient` |
 | `core/lsp`, `core/codeintel` | JVM | LSP client; clangd session, compile DB, clang-format |
-| `core/assets` | JVM | OBJ/STL/PLY/glTF/TGA parsers |
+| `core/assets` | JVM | OBJ/MTL, STL, PLY, glTF and TGA parsers, materials, model measurements, orbit camera |
 | `core/usecases` | JVM | operations that combine modules: `BuildProjectUseCase` (update libs, install packages, build; used by the Build button, clangd, remote IDE, exports), `ExportAppUseCase`, `ExportWebUseCase` |
 | `core/remote` | JVM | remote web IDE: HTTPS/WebSocket server, pairing, file API, terminals, clangd bridge; web UI in `src/main/resources/.../web/` (vendored JS via `web/vendor.sh`) |
 | `core/ui` | Android | Compose theme, shared components |
 | `feature/editor` | Android | Sora editor + TextMate (`src/main/assets/textmate/`) |
 | `feature/terminal` | Android | `ConsoleActivity` (Termux terminal-view, PTY) |
 | `feature/runner` | Android | program hosts (NativeActivity, SDL3, SDL2) in `:runner` process; native shim in `src/main/cpp`; SDL Java glue in `java/org/libsdl/{app,sdl2}` (vendored, don't edit) |
-| `feature/assets` | Android | asset viewer (images, audio, GLES model preview) |
+| `feature/assets` | Android | asset viewer (images, audio, fonts); GLES 3 model viewer with materials and analysis menus in `model/` |
 | `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |

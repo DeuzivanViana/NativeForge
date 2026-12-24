@@ -11,7 +11,12 @@ import io.nativeforge.core.project.model.RuntimeKind
 data class GeneratedProject(
     val config: ProjectConfig,
     val files: Map<String, String>,
-)
+    /** Files that are not text (models, images), by their path in the project. */
+    val assets: Map<String, TemplateAsset> = emptyMap(),
+) {
+    /** Every file of the project, without `nativeforge.json`. */
+    val paths: Set<String> get() = files.keys + assets.keys
+}
 
 /** Groups templates in the "New project" screen. */
 enum class TemplateCategory(val displayName: String) {

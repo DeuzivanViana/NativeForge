@@ -385,8 +385,24 @@ edits first.
 
 `core/assets` holds pure-JVM parsers (OBJ, STL, PLY, glTF/GLB, TGA) so they can
 be unit tested; `feature/assets` renders them (Compose for images, audio and
-fonts, a GLES2 `GLSurfaceView` for models). Opening a file whose extension maps
+fonts, a GLES 3 `GLSurfaceView` for models). Opening a file whose extension maps
 to an `AssetKind` shows the viewer instead of the editor.
+
+A model becomes one `Mesh`: vertex arrays, `MeshPart`s (runs of triangles with one
+material), metallic-roughness `Material`s and `TextureSource`s, which stay encoded until
+they are drawn. In `feature/assets/model`:
+
+* `ModelRenderer` draws the parts, solid ones first and translucent ones from back to front,
+  with `GpuMesh` (buffers), `GpuTextures` and `ModelShaders`. It only draws when asked.
+  The studio light is a formula in the shader, so there is no environment image to load.
+* `GpuTextures` decodes one image per frame, so the model appears at once and can be turned
+  meanwhile. `TextureBudget` shrinks images to keep all of them within 192 MB.
+* `ModelTools` holds the menus. They change an immutable `ModelViewOptions`, which the GL
+  thread reads; the camera is an immutable `OrbitCamera` (`core/assets`, tested there).
+
+To add a view of the surface: an entry in `Shading`, its string and a line in the fragment
+shader. The renderer calls nothing of Android but `GLES30`, so it can also run on a computer
+over a small stand-in for that class.
 
 ### Remote access (browser IDE)
 

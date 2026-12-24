@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+* **3D models with textures and materials.** The model viewer now shows glTF/GLB, OBJ (with its MTL)
+  and PLY as their authors made them: base color, normal, roughness, metallic, occlusion and
+  emission maps, transparency, glass, cutouts and vertex colors, under studio light. Textures are
+  looked for next to the model even when the file has the paths of another computer.
+* **Tools to examine models**, in four menus. View: each channel of the material alone, clay,
+  UV checker, face sides (finds inverted faces), X-ray, wireframe, grid and bounding box.
+  Scene: six camera sides, parallel lines, auto-rotate, Z axis up, light angle, brightness and
+  background. Parts: hide or isolate each part. Info: size, area, volume, open edges (for 3D
+  printing), and textures with the missing ones marked. Two fingers now also move the model.
+* The viewer needs OpenGL ES 3. STL files open with Z up, as the programs that write them do.
+* Fixed: glTF nodes that mirror or scale unevenly had wrong lighting; triangle strips and fans were
+  not shown; OBJ texture seams showed as edges.
+* **New example: Textured 3D model.** `raylib-textured-model` (C, raylib) loads a pilot's helmet with
+  95,000 triangles and six materials and shows it with a short physically based shader. Templates can
+  now bring binary files.
 * **New example: Pixelcam, an old phone's camera.** `sdl3-pixelcam` (C, SDL3) reads Android's camera
   with the NDK's Camera2 API and puts each frame through the lens, sensor, processing, JPEG and
   screen of a phone from 2002 to 2006, live and in the photos it saves. Four phones to choose from.

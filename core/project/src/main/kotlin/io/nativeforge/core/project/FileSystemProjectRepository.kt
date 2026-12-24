@@ -92,6 +92,10 @@ class FileSystemProjectRepository(
                         writeText(content)
                     }
                 }
+                generated.assets.forEach { (relativePath, asset) ->
+                    val target = File(dir, relativePath).apply { parentFile?.mkdirs() }
+                    asset.open().use { input -> target.outputStream().use { input.copyTo(it) } }
+                }
                 writeConfig(dir, generated.config)
                 // Made by the IDE from a template: nothing to confirm (also clears a deleted namesake).
                 trust?.trust(dir)

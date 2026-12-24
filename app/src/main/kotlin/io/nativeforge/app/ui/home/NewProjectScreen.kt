@@ -185,7 +185,7 @@ fun NewProjectScreen(
     )
     // Generating a template reads its sources from the APK: in the background, only for the names.
     val files by produceState(emptyList<String>(), template, options) {
-        value = withContext(io) { template.generate(trimmed.ifEmpty { "project" }, options).files.keys.sorted() }
+        value = withContext(io) { template.generate(trimmed.ifEmpty { "project" }, options).paths.sorted() }
     }
     val canCreate = trimmed.isNotEmpty() && nameError == null
 

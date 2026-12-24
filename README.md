@@ -35,7 +35,7 @@ touch screen or with a physical keyboard and mouse, using VS Code shortcuts.
 ### Assets, export and settings
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09_model_viewer.jpg" width="24%" alt="Asset viewer: glTF 3D model preview">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09_model_viewer.jpg" width="24%" alt="Asset viewer: glTF model of a pilot's helmet with its textures, and the menu of surface views">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10_export.jpg" width="24%" alt="Export: app name, package id, version, icon and display">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_export_signing.jpg" width="24%" alt="Export: permissions, APK or App Bundle and signing key">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/12_settings.jpg" width="24%" alt="Settings: app and editor themes, font size and editor options">
@@ -113,7 +113,7 @@ with an embedded Python: exact calculator, factoring, primes and Braille plots).
 | Code intelligence | clangd: completion (also after `.`, `->` and `::`), live errors and warnings, go to definition, find references, parameter hints, rename, symbol information; optional clang-tidy | `core/lsp`, `core/codeintel`, `app/.../intel` |
 | Formatter | clang-format with a project `.clang-format` or a chosen style (LLVM, Google, Chromium, Mozilla, WebKit, Microsoft, GNU), optional format on save | `core/codeintel` |
 | Keyboard and mouse | VS Code shortcuts (command palette, quick open, build, go to line, move lines, comment...), Ctrl+wheel zoom | `app/.../workspace/commands` |
-| Asset viewer | Images (PNG, JPEG, WebP, GIF, BMP, TGA), sounds, 3D models (OBJ, STL, PLY, glTF/GLB) and fonts | `core/assets`, `feature/assets` |
+| Asset viewer | Images (PNG, JPEG, WebP, GIF, BMP, TGA), sounds, fonts and 3D models (OBJ with MTL, STL, PLY, glTF/GLB) with textures and physically based materials, plus tools to examine them: material channels, UV checker, face sides, wireframe, X-ray, parts, camera presets, measurements | `core/assets`, `feature/assets` |
 | Projects | Projects in NativeForge's storage, or in any folder of the phone or SD card, opened and built where they are (Open folder; the files stay visible to other apps); folders from cloud drives can be imported as a copy | `core/project`, `app/.../storage` |
 | Explorer | Collapsible tree with file icons, new file/folder, rename, delete, add to .gitignore; Changes tab with staging, diffs, commit/amend, pull, push and git tools | `app/.../workspace` |
 | Git | Clone over HTTPS (no submodules, hooks or symlinks); branches (create, switch, merge, delete), history with per-commit diffs and revert, staging, amend, undo last commit, stash, remotes, fetch/pull/push with upstream, tags, conflict resolution; sign-in per server, optionally remembered encrypted | `core/vcs` (JGit) |
@@ -123,7 +123,7 @@ with an embedded Python: exact calculator, factoring, primes and Braille plots).
 | Packages | 28 bundled Android libraries (SDL3 and SDL2 + image/ttf/mixer, Dear ImGui, LVGL, Slint (with its compiler running on the phone), raylib + raygui, SFML, Allegro 5, Box2D, Box3D, Lua, SQLite, GLM, EnTT, flecs, JSON, stb, miniaudio, GLES, Vulkan), your own HTTPS package repositories (Settings), plus Termux libraries for console programs; any number per project | `core/packages`, `packages/` |
 | Terminal | Termux terminal emulator with a PTY, extra keys bar | `feature/terminal` |
 | Graphics | NativeActivity host + native shim (raylib, SFML, OpenGL ES) and SDLActivity hosts for SDL3 and SDL2 | `feature/runner` |
-| Templates | Console, raylib, SDL3, SDL2, Dear ImGui, LVGL, Slint, SFML, Allegro, OpenGL ES and Vulkan, in C or C++ (C libraries are used from C++ through their `extern "C"` headers), with the built-in build, CMake or a Makefile; example projects sized from the screen: 2D physics (raylib + Box2D), 3D physics (raylib + Box3D), voxel sandbox (raylib + Box3D), LVGL widgets demo, to-do list and calculator, OpenGL ES cube (SDL3 + GLM), touch synthesizer (SDL3 audio), snake game (SDL3), finger painting (raylib + raygui), particles (raylib + EnTT), phone dashboard (Slint + JNI), Lua console, SQLite to-do list and JSON address book; complete tools: file manager (Inode), Wi-Fi network scanner (NetSpecter), NFC toolkit (TagShell), crypto and encoding bench (Bitsmith), SQLite workbench (Strata), disk space map (Spacemap), sensor lab (Seismo), network diagnostics (Tracer), Bluetooth scanner (Halo) and exact calculator in Cython (Quanta) | `core/project` |
+| Templates | Console, raylib, SDL3, SDL2, Dear ImGui, LVGL, Slint, SFML, Allegro, OpenGL ES and Vulkan, in C or C++ (C libraries are used from C++ through their `extern "C"` headers), with the built-in build, CMake or a Makefile; example projects sized from the screen: 2D physics (raylib + Box2D), 3D physics (raylib + Box3D), textured 3D model (raylib + glTF), voxel sandbox (raylib + Box3D), LVGL widgets demo, to-do list and calculator, OpenGL ES cube (SDL3 + GLM), touch synthesizer (SDL3 audio), snake game (SDL3), finger painting (raylib + raygui), particles (raylib + EnTT), phone dashboard (Slint + JNI), Lua console, SQLite to-do list and JSON address book; complete tools: file manager (Inode), Wi-Fi network scanner (NetSpecter), NFC toolkit (TagShell), crypto and encoding bench (Bitsmith), SQLite workbench (Strata), disk space map (Spacemap), sensor lab (Seismo), network diagnostics (Tracer), Bluetooth scanner (Halo) and exact calculator in Cython (Quanta) | `core/project` |
 | Remote access | Use the IDE from a computer's browser on the same Wi-Fi or VPN, with the app's look: projects, explorer, editor with clangd, build and run, problems, terminals, and graphical programs streamed as video with keyboard, mouse and touch sent back. HTTPS with a certificate made on the phone, one-time pairing codes, local networks only; keeps running with the screen off and stops when idle | `core/remote`, `app/.../remote` |
 | Export | APK or Android App Bundle (AAB) for Google Play from a prebuilt runtime template (binary or proto manifest patched on the device), libraries and the project's `assets/`, custom icon, orientation, full screen, keep screen on, release or debug; signed with apksig using the device key or your own keystore (create, or import JKS/PKCS#12/BKS, back up). Console programs also export to the web: clang builds them for WebAssembly (WASI) and they run in any browser from one self-contained `index.html` with a terminal | `core/export`, `app/.../signing`, `runtime-template` |
 
@@ -170,13 +170,13 @@ core/export          Binary manifest patcher, APK assembler, signing         (JV
 core/vcs             Git client (JGit): clone, branches, history, sync       (JVM)
 core/lsp             JSON-RPC and Language Server Protocol client             (JVM)
 core/codeintel       clangd session, compile database, clang-format          (JVM)
-core/assets          Asset kinds, model parsers (OBJ/STL/PLY/glTF), TGA      (JVM)
+core/assets          Asset kinds, 3D models and materials, TGA                (JVM)
 core/remote          Remote web IDE: HTTPS/WebSocket server and web UI        (JVM)
 core/ui              Compose theme and shared components
 feature/editor       Code editor (Sora + TextMate)
 feature/terminal     Console activity (Termux terminal-view)
 feature/runner       Graphical program hosts + native shim
-feature/assets       Asset viewer (images, audio, OpenGL ES model preview)
+feature/assets       Asset viewer (images, audio, OpenGL ES model viewer)
 build-logic/         Gradle convention plugins
 ```
 

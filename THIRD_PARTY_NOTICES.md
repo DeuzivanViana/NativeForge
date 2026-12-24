@@ -55,6 +55,7 @@
 | [CPython](https://www.python.org/) 3.14.9 built for WebAssembly, with its bundled expat, libmpdec and HACL* | Bundled `python-wasi` package, linked into web exports of Cython programs | PSF-2.0, MIT, BSD-2-Clause |
 | EGL, OpenGL ES and KHR headers from the Android NDK r27c (Khronos Group) | Bundled `opengles` package | Khronos (MIT-style) / Apache-2.0 |
 | clangd, clang-format and clang-tidy ([LLVM](https://llvm.org/), from the Termux `clang` package, downloaded at run time) | Code intelligence and formatting | Apache-2.0 WITH LLVM-exception |
+| [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet) from Khronos' glTF Sample Assets, with smaller textures (`tools/make-flight-helmet.py`) | Model of the "Textured 3D model" example | CC0-1.0 |
 | Packages downloaded at run time from the [Termux repository](https://github.com/termux/termux-packages) | Toolchain and libraries | Per package |
 
 Grammar and theme JSON files were taken from the `tm-grammars` 1.32.22 and

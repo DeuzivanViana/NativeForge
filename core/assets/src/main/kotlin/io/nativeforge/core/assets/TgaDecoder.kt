@@ -1,7 +1,15 @@
 package io.nativeforge.core.assets
 
 /** Decoded image as ARGB pixels, row by row from the top. */
-class DecodedImage(val width: Int, val height: Int, val argb: IntArray)
+class DecodedImage(val width: Int, val height: Int, val argb: IntArray) {
+    /** One of every [sample] pixels in each direction. */
+    fun reduced(sample: Int): DecodedImage {
+        if (sample <= 1) return this
+        val w = maxOf(1, width / sample)
+        val h = maxOf(1, height / sample)
+        return DecodedImage(w, h, IntArray(w * h) { argb[it / w * sample * width + it % w * sample] })
+    }
+}
 
 /**
  * TGA images (common in game assets; Android cannot decode them): true-color 24/32-bit

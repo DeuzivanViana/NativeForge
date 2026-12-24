@@ -1,16 +1,25 @@
 package io.nativeforge.core.assets
 
-import java.io.File
 import kotlin.math.sqrt
 
 /**
- * A triangle mesh ready for drawing: positions and normals per vertex (xyz), and
- * triangle indices. Models are flattened into one mesh (node transforms applied).
+ * A triangle mesh ready for drawing: positions and normals per vertex (xyz), and triangle
+ * indices. Models are flattened into one mesh (node transforms applied) whose [parts] are the
+ * runs of triangles that share a material.
  */
 class Mesh(
     val positions: FloatArray,
     val normals: FloatArray,
     val indices: IntArray,
+    /** Texture coordinates (uv per vertex, v = 0 at the top of the image), or null. */
+    val texCoords: FloatArray? = null,
+    /** Vertex colors: 4 bytes each, sRGB red, green and blue, then alpha; or null. */
+    val colors: ByteArray? = null,
+    val materials: List<Material> = listOf(if (colors != null) Material.VERTEX_COLORS else Material.PLAIN),
+    val parts: List<MeshPart> = listOf(MeshPart("", 0, indices.size, 0)),
+    val textures: List<TextureSource> = emptyList(),
+    /** Images the model names that are not next to it. */
+    val missingTextures: List<String> = emptyList(),
 ) {
     val vertexCount: Int get() = positions.size / 3
     val triangleCount: Int get() = indices.size / 3
@@ -31,9 +40,9 @@ class Mesh(
 
     companion object {
         /** Builds a mesh, computing smooth normals when [normals] is null or the wrong size. */
-        fun of(positions: FloatArray, indices: IntArray, normals: FloatArray? = null): Mesh {
+        fun of(positions: FloatArray, indices: IntArray, normals: FloatArray? = null, texCoords: FloatArray? = null, colors: ByteArray? = null): Mesh {
             val n = if (normals != null && normals.size == positions.size) normals else computeNormals(positions, indices)
-            return Mesh(positions, n, indices)
+            return Mesh(positions, n, indices, texCoords, colors)
         }
 
         fun computeNormals(positions: FloatArray, indices: IntArray): FloatArray {
@@ -46,7 +55,9 @@ class Mesh(
                 val ux = positions[b] - positions[a]; val uy = positions[b + 1] - positions[a + 1]; val uz = positions[b + 2] - positions[a + 2]
                 val vx = positions[c] - positions[a]; val vy = positions[c + 1] - positions[a + 1]; val vz = positions[c + 2] - positions[a + 2]
                 val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx
-                for (v in intArrayOf(a, b, c)) { normals[v] += nx; normals[v + 1] += ny; normals[v + 2] += nz }
+                normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz
+                normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz
+                normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz
             }
             for (i in normals.indices step 3) {
                 val len = sqrt(normals[i] * normals[i] + normals[i + 1] * normals[i + 1] + normals[i + 2] * normals[i + 2])
@@ -57,78 +68,51 @@ class Mesh(
     }
 }
 
-/** Reads 3D model files into a [Mesh]. */
-object ModelLoader {
-    /** Upper bound that keeps the viewer responsive on phones. */
-    const val MAX_TRIANGLES = 2_000_000
+/**
+ * Collects the triangles of each part of a model. Parts beyond [MAX_PARTS] would each cost a
+ * draw call and a line in the viewer, so models with more are grouped by material alone.
+ */
+internal class PartCollector {
+    private class Group(val name: String, val material: Int) { val indices = IntList() }
 
-    /** Most vertices a model may have (a triangle soup of [MAX_TRIANGLES] has three per triangle). */
-    const val MAX_VERTICES = MAX_TRIANGLES * 3
+    private val groups = LinkedHashMap<Pair<String, Int>, Group>()
+    private var current: Group? = null
+    var indexCount = 0
+        private set
 
-    /**
-     * Largest model file read, and largest external glTF buffer. Files come from projects that
-     * may have been cloned from anywhere; this keeps a huge or endless file (a device file such
-     * as `/dev/zero` behind a glTF buffer URI) from exhausting the app's memory.
-     */
-    const val MAX_FILE_BYTES = 256L * 1024 * 1024
-
-    fun load(file: File): Mesh = when (file.extension.lowercase()) {
-        "obj" -> ObjParser.parse(String(readLimited(file), Charsets.UTF_8))
-        "stl" -> StlParser.parse(readLimited(file))
-        "ply" -> PlyParser.parse(readLimited(file))
-        "glb" -> GltfParser.parseGlb(readLimited(file))
-        "gltf" -> GltfParser.parseGltf(String(readLimited(file), Charsets.UTF_8)) { uri -> readLimited(externalBuffer(file, uri)) }
-        else -> throw IllegalArgumentException("Unsupported model format: .${file.extension}")
-    }.also { mesh ->
-        require(mesh.triangleCount <= MAX_TRIANGLES) { "The model has ${mesh.triangleCount} triangles; the viewer shows up to $MAX_TRIANGLES" }
-        validate(mesh)
+    /** The triangles added next belong to this part (continued when it already exists). */
+    fun select(name: String, material: Int) {
+        val group = current
+        if (group != null && group.name == name && group.material == material) return
+        current = groups.getOrPut(name to material) { Group(name, material) }
     }
 
-    /**
-     * Checks that every index names an existing vertex. The viewer hands the indices to OpenGL
-     * ES, which has no bounds checks: an index past the vertex buffer reads GPU memory out of
-     * bounds and can take the whole app down in the driver.
-     */
-    fun validate(mesh: Mesh) {
-        require(mesh.positions.size % 3 == 0 && mesh.normals.size == mesh.positions.size) { "Damaged model: vertex data does not line up" }
-        require(mesh.vertexCount <= MAX_VERTICES) { "The model has ${mesh.vertexCount} vertices; the viewer shows up to $MAX_VERTICES" }
-        require(mesh.indices.size % 3 == 0) { "Damaged model: an incomplete triangle" }
-        val count = mesh.vertexCount
-        for (index in mesh.indices) require(index in 0 until count) { "Damaged model: a triangle uses vertex $index of $count" }
+    fun triangle(a: Int, b: Int, c: Int) {
+        val indices = checkNotNull(current) { "No part selected" }.indices
+        indices += a; indices += b; indices += c
+        indexCount += 3
+        require(indexCount / 3 <= ModelLoader.MAX_TRIANGLES) { "The model has more than ${ModelLoader.MAX_TRIANGLES} triangles" }
     }
 
-    /**
-     * The file a glTF buffer [uri] names: a regular file in the model's folder or below it.
-     * Absolute paths, `..` that leave the folder, links that point elsewhere and device files
-     * are refused, so a model cannot make the viewer read other files of the app or the phone.
-     */
-    fun externalBuffer(model: File, uri: String): File {
-        require(!uri.contains(':') && !uri.startsWith("/") && '\u0000' !in uri) { "glTF buffer outside the model's folder: $uri" }
-        val folder = (model.absoluteFile.parentFile ?: File(".")).canonicalFile
-        val target = File(folder, uri).canonicalFile
-        require(target.path.startsWith(folder.path + File.separator)) { "glTF buffer outside the model's folder: $uri" }
-        require(target.isFile) { "Missing glTF buffer: $uri" }
-        return target
-    }
-
-    /** Reads a regular file of at most [MAX_FILE_BYTES]. */
-    fun readLimited(file: File, limit: Long = MAX_FILE_BYTES): ByteArray {
-        require(file.isFile) { "Not a regular file: ${file.name}" }
-        val length = file.length()
-        require(length <= limit) { "${file.name} is ${length shr 20} MB; the viewer reads files up to ${limit shr 20} MB" }
-        val bytes = file.inputStream().use { input ->
-            val out = java.io.ByteArrayOutputStream(length.toInt().coerceAtLeast(32))
-            val buffer = ByteArray(64 * 1024)
-            var total = 0L
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                total += read
-                require(total <= limit) { "${file.name} is larger than ${limit shr 20} MB" }
-                out.write(buffer, 0, read)
-            }
-            out.toByteArray()
+    fun build(materials: List<Material>): Pair<IntArray, List<MeshPart>> {
+        val all = IntArray(indexCount)
+        val parts = ArrayList<MeshPart>()
+        var at = 0
+        fun append(name: String, material: Int, members: List<Group>) {
+            val first = at
+            for (group in members) { group.indices.copyInto(all, at); at += group.indices.size }
+            if (at > first) parts += MeshPart(name, first, at - first, material)
         }
-        return bytes
+        val used = groups.values.filter { it.indices.size > 0 }
+        if (used.size <= MAX_PARTS) {
+            used.forEach { append(it.name, it.material, listOf(it)) }
+        } else {
+            used.groupBy { it.material }.forEach { (material, members) -> append(materials[material].name, material, members) }
+        }
+        return all to parts
+    }
+
+    companion object {
+        const val MAX_PARTS = 256
     }
 }

@@ -35,7 +35,7 @@ class NewProjectChoicesTest {
                 "sdl3-nfc", "slint-dashboard", "sdl3-file-explorer", "sdl3-documents", "android-raylib", "sdl3-snake",
                 "lvgl-tasks", "android-console", "sdl3-synth",
                 // Short demos of a library.
-                "raylib-3d-physics", "gles-cube", "sqlite-todo", "raylib-paint", "lua-console", "lvgl-calculator",
+                "raylib-3d-physics", "raylib-textured-model", "gles-cube", "sqlite-todo", "raylib-paint", "lua-console", "lvgl-calculator",
                 "json-contacts", "raylib-physics", "ecs-particles", "lvgl-widgets-demo",
             ),
             ProjectTemplates.search("", TemplateCategory.EXAMPLE).map { it.id },

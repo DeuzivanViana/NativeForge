@@ -43,6 +43,19 @@ class FileSystemProjectRepositoryTest {
     }
 
     @Test
+    fun `binary files of a template arrive unchanged`() = runBlocking<Unit> {
+        val template = ProjectTemplates.all.first { it.id == "raylib-textured-model" }
+        val generated = template.generate("helmet")
+        assertTrue("assets/flight_helmet.glb" in generated.paths && "src/main.c" in generated.paths)
+        val project = repository.create("helmet", template).getOrNull()!!
+        val original = generated.assets.getValue("assets/flight_helmet.glb").open().use { it.readBytes() }
+        assertEquals("glTF", String(original, 0, 4))
+        assertTrue(original.contentEquals(File(project.root, "assets/flight_helmet.glb").readBytes()))
+        // The program opens the file by this name.
+        assertTrue("\"assets/flight_helmet.glb\"" in File(project.root, "src/main.c").readText())
+    }
+
+    @Test
     fun `new projects use the tab width from Settings`() = runBlocking<Unit> {
         var width = 2
         val repository = FileSystemProjectRepository(workspace, tabWidth = { width })

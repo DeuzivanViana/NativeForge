@@ -1,7 +1,6 @@
 package io.nativeforge.feature.assets
 
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -59,14 +58,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.nativeforge.core.assets.AssetKind
 import io.nativeforge.core.assets.AssetKinds
-import io.nativeforge.core.assets.Mesh
-import io.nativeforge.core.assets.ModelLoader
 import io.nativeforge.core.assets.TgaDecoder
+import io.nativeforge.feature.assets.model.ModelViewer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -99,7 +96,7 @@ fun AssetViewerDialog(file: File, onDismiss: () -> Unit) {
     }
 }
 
-private sealed interface Loaded<out T> {
+internal sealed interface Loaded<out T> {
     data object Loading : Loaded<Nothing>
     data class Ready<T>(val value: T) : Loaded<T>
     data class Failed(val message: String) : Loaded<Nothing>
@@ -237,40 +234,6 @@ private fun AudioPlayer(file: File) {
 }
 
 @Composable
-private fun ModelViewer(file: File) {
-    val context = LocalContext.current
-    val mesh by produceState<Loaded<Mesh>>(Loaded.Loading, file) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { ModelLoader.load(file) }.fold({ Loaded.Ready(it) }, { Loaded.Failed(it.message ?: context.getString(R.string.assets_model_read_failed)) })
-        }
-    }
-    var wireframe by remember { mutableStateOf(false) }
-    when (val state = mesh) {
-        Loaded.Loading -> Message(stringResource(R.string.assets_loading_model))
-        is Loaded.Failed -> Message(state.message)
-        is Loaded.Ready -> Column(Modifier.fillMaxSize()) {
-            val view = remember { mutableStateOf<ModelSurfaceView?>(null) }
-            AndroidView(
-                factory = { context -> ModelSurfaceView(context, state.value).also { view.value = it } },
-                update = { it.setWireframe(wireframe) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    pluralStringResource(R.plurals.assets_vertex_count, state.value.vertexCount, state.value.vertexCount) + " · " +
-                        pluralStringResource(R.plurals.assets_triangle_count, state.value.triangleCount, state.value.triangleCount) + "\n" +
-                        stringResource(R.string.assets_model_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(selected = wireframe, onClick = { wireframe = !wireframe }, label = { Text(stringResource(R.string.assets_wireframe)) })
-                IconButton(onClick = { view.value?.resetCamera() }) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.assets_reset_view)) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun FontViewer(file: File) {
     val typeface = remember(file) { runCatching { Typeface.createFromFile(file) }.getOrNull() }
     if (typeface == null) return Message(stringResource(R.string.assets_font_load_failed))
@@ -288,7 +251,7 @@ private fun FontViewer(file: File) {
 }
 
 @Composable
-private fun Message(text: String) {
+internal fun Message(text: String) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
