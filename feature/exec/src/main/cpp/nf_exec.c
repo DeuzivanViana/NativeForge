@@ -82,8 +82,6 @@ static int absolute(const char *path, char out[PATH_MAX]) {
 }
 
 static char *(*real_realpath)(const char *, char *);
-static ssize_t (*real_readlink)(const char *, char *, size_t);
-static ssize_t (*real_readlinkat)(int, const char *, char *, size_t);
 typedef int (*spawn_fn)(pid_t *, const char *, const void *, const void *, char *const[], char *const[]);
 static spawn_fn real_spawn;
 static const char *own_path;
@@ -92,11 +90,18 @@ static const char *own_path;
 __attribute__((constructor)) static void setup(void) {
     if (own_path != NULL) return;
     real_realpath = (char *(*)(const char *, char *)) dlsym(RTLD_NEXT, "realpath");
-    real_readlink = (ssize_t (*)(const char *, char *, size_t)) dlsym(RTLD_NEXT, "readlink");
-    real_readlinkat = (ssize_t (*)(int, const char *, char *, size_t)) dlsym(RTLD_NEXT, "readlinkat");
     real_spawn = (spawn_fn) dlsym(RTLD_NEXT, "posix_spawn"); /* Android 9 and newer */
     Dl_info info;
     if (dladdr((void *) &setup, &info) != 0) own_path = info.dli_fname;
+}
+
+/* Asks the kernel: Android's readlink() calls readlinkat(), which would come back to this library. */
+static ssize_t kernel_readlinkat(int fd, const char *path, char *out, size_t size) {
+    return (ssize_t) syscall(SYS_readlinkat, fd, path, out, size);
+}
+
+static int is_linker(const char *path) {
+    return strcmp(path, NF_LINKER64) == 0 || strcmp(path, NF_LINKER32) == 0;
 }
 
 /* Reads up to HEADER - 1 bytes and terminates them. */
@@ -136,11 +141,18 @@ static int parse_script(char *line, const char **interpreter, const char **argum
 }
 
 /* Decides how to start [path]. Returns 0, or -1 with errno set as execve() would. */
-static int resolve(const char *path, const char *argv0, struct launch *out) {
+static int resolve(const char *path, char *const argv[], struct launch *out) {
+    int named = argv != NULL && argv[0] != NULL;
     out->path = path;
     out->linked = 0;
-    out->head[0] = argv0;
+    out->head[0] = named ? argv[0] : path;
     out->head_count = 1;
+    memcpy(out->self, SELF_EXE, strlen(SELF_EXE));
+    /* Already a linker command: Android's posix_spawn() ends in execve(), so ours come by twice. */
+    if (is_linker(path) && named && argv[1] != NULL) {
+        out->linked = real_realpath != NULL && real_realpath(argv[1], out->self + strlen(SELF_EXE)) != NULL;
+        return 0;
+    }
     const char *current = path;
     for (int depth = 0;; depth++) {
         if (strcmp(current, "/proc/self/exe") == 0) {
@@ -148,7 +160,6 @@ static int resolve(const char *path, const char *argv0, struct launch *out) {
             if (self != NULL) current = self;
         }
         char *real = out->self + strlen(SELF_EXE);
-        memcpy(out->self, SELF_EXE, strlen(SELF_EXE));
         out->path = current;
         if (real_realpath == NULL || real_realpath(current, real) == NULL) {
             /* Outside the app's files the kernel knows better, for example a path only root can walk. */
@@ -263,7 +274,7 @@ static void write_preload(char *const envp[], char *out) {
 /* Resolves path and defines new_argv and new_envp on the caller's stack. */
 #define PREPARE(path, argv, envp, on_error)                                                      \
     struct launch launch;                                                                        \
-    if (resolve(path, (argv) != NULL && (argv)[0] != NULL ? (argv)[0] : (path), &launch) != 0) { \
+    if (resolve(path, argv, &launch) != 0) {                                                     \
         on_error;                                                                                \
     }                                                                                            \
     const char *new_argv[MAX_HEAD + count(argv) + 1];                                            \
@@ -420,9 +431,9 @@ static const char *own_exe(const char *path) {
     }
     if (strcmp(p, "exe") != 0) return NULL;
     const char *self = getenv("NF_SELF_EXE");
-    if (self == NULL || real_readlink == NULL) return NULL;
+    if (self == NULL) return NULL;
     char actual[PATH_MAX];
-    ssize_t length = real_readlink("/proc/self/exe", actual, sizeof actual - 1);
+    ssize_t length = kernel_readlinkat(AT_FDCWD, "/proc/self/exe", actual, sizeof actual - 1);
     if (length <= 0) return NULL;
     actual[length] = '\0';
     const char *name = strrchr(actual, '/');
@@ -437,23 +448,19 @@ static ssize_t copy_link(const char *target, char *out, size_t size) {
 }
 
 EXPORT ssize_t readlink(const char *path, char *out, size_t size) {
-    setup();
     int saved = errno;
     const char *self = own_exe(path);
     errno = saved;
     if (self != NULL) return copy_link(self, out, size);
-    if (real_readlink == NULL) { errno = ENOSYS; return -1; }
-    return real_readlink(path, out, size);
+    return kernel_readlinkat(AT_FDCWD, path, out, size);
 }
 
 EXPORT ssize_t readlinkat(int fd, const char *path, char *out, size_t size) {
-    setup();
     int saved = errno;
     const char *self = own_exe(path);
     errno = saved;
     if (self != NULL) return copy_link(self, out, size);
-    if (real_readlinkat == NULL) { errno = ENOSYS; return -1; }
-    return real_readlinkat(fd, path, out, size);
+    return kernel_readlinkat(fd, path, out, size);
 }
 
 /* What _FORTIFY_SOURCE turns readlink() into when it cannot check the size while compiling. */

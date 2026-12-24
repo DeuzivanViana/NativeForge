@@ -28,6 +28,8 @@ class NfExecTest(unittest.TestCase):
             SOURCE, "-o", cls.library, "-ldl"], check=True)
         cls.probe = os.path.join(cls.bin, "probe")
         subprocess.run(["cc", "-pie", "-fPIE", os.path.join(HERE, "probe.c"), "-o", cls.probe], check=True)
+        cls.bionic = os.path.join(cls.root, "libbionic.so")
+        subprocess.run(["cc", "-shared", "-fPIC", "-U_FORTIFY_SOURCE", os.path.join(HERE, "bionic.c"), "-o", cls.bionic], check=True)
         cls.link = os.path.join(cls.bin, "probe++")
         os.symlink("probe", cls.link)
 
@@ -64,6 +66,21 @@ class NfExecTest(unittest.TestCase):
                 self.assert_linked(out, self.probe)
                 self.assertEqual(["one", "two words"], [out["arg1"], out["arg2"]], done.stdout)
                 self.assertIn(self.library, out["preload"])
+
+    def test_a_libc_that_calls_its_own_public_functions(self):
+        # Android's readlink() calls readlinkat(), and its posix_spawn() calls execve(): both come back here.
+        both = f"{self.library}:{self.bionic}"
+        for how in ("execv", "vfork", "spawn", "spawnp"):
+            with self.subTest(how):
+                out, done = self.run_program(self.probe, self.link, "one", how=how, preload=both)
+                self.assertEqual(0, done.returncode, done.stdout)
+                self.assert_linked(out, self.probe, argv0=self.link)
+                self.assertEqual("one", out["arg1"])
+
+    def test_a_program_that_names_the_linker_itself(self):
+        out, _ = self.run_program(self.link, LOADER, self.probe, "one", how="execv", NF_SELF_EXE="/stale")
+        self.assertEqual([self.probe, "one"], [out["arg0"], out["arg1"]])
+        self.assertEqual(self.probe, out["readlink"])
 
     def test_names_are_found_on_path(self):
         for how in ("execvp", "execlp", "spawnp", "vfork"):

@@ -9,7 +9,7 @@ status=$?
 adb logcat -d > logcat.txt || true
 # What Android refused to the app and its programs, next to the test results.
 echo "::group::Crashes"
-grep -E ' F (DEBUG|libc) *:|NFDIAG' logcat.txt | cut -c1-260 | head -400 || true
+grep -E ' F (DEBUG|libc) *:' logcat.txt | cut -c1-260 | head -200 || true
 echo "::endgroup::"
 echo "::group::SELinux denials and linker errors"
 grep -E 'avc: +denied.*nativeforge|CANNOT LINK|linker +: ' logcat.txt | tail -60 || true
