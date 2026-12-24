@@ -167,8 +167,9 @@ class CodeEditorController {
         // Whether Enter on a phone keyboard accepts a suggestion is a setting (applyPreferences).
         // When it does, the first suggestion is shown highlighted so Enter's choice is visible.
         runCatching {
-            view.getComponent(EditorAutoCompletion::class.java)
-                .setAdapter(HighlightFirstCompletionAdapter { this.preferences.enterAcceptsCompletion })
+            val completion = view.getComponent(EditorAutoCompletion::class.java)
+            completion.setLayout(SuggestionListLayout())
+            completion.setAdapter(SuggestionListAdapter { this.preferences.enterAcceptsCompletion })
         }
         // Pinch zoom stays inside the sizes Settings offers (sora's own limits are 8 to 26 sp).
         view.setScaleTextSizes(spToPx(view, EditorFontSize.RANGE.first.toFloat()), spToPx(view, EditorFontSize.RANGE.last.toFloat()))

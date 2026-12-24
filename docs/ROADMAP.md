@@ -6,6 +6,10 @@
   file or a planted `compile_commands.json` could make clangd write to any of the IDE's files before the user
   trusted the project; clangd now gets only harmless flags until then. The confirmation shows hidden characters,
   targets and long flags, and target names and links that lead out of the project are refused.
+* **New look for code suggestions.** Each suggestion is one line in the code font: a small tile with the
+  kind, the name with the typed letters in color, dimmed parameters, and the type at the right, or the
+  header when accepting it adds an `#include`. More suggestions fit, long signatures no longer wrap
+  over several lines, and the list no longer jumps while clangd answers.
 * **Remote access with the app's current look.** The browser IDE has a new projects page (icons, colors,
   languages, libraries, branch; search, sort, clone, duplicate, appearance, read-only, download as zip)
   and a new workspace: side bar, search and replace in the project, source control (stage, commit,

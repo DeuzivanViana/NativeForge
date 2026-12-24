@@ -7,7 +7,6 @@ import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
 import io.github.rosemoe.sora.lang.completion.CompletionItem
 import io.github.rosemoe.sora.lang.completion.CompletionItemKind
 import io.github.rosemoe.sora.lang.completion.CompletionPublisher
-import io.github.rosemoe.sora.lang.completion.SimpleCompletionIconDrawer
 import io.github.rosemoe.sora.lang.format.Formatter
 import io.github.rosemoe.sora.lang.smartEnter.NewlineHandleResult
 import io.github.rosemoe.sora.lang.smartEnter.NewlineHandler
@@ -18,6 +17,7 @@ import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 import io.nativeforge.core.common.text.SmartIndent
+import io.nativeforge.core.lsp.CompletionDisplay
 import io.nativeforge.core.lsp.CompletionKind
 import io.nativeforge.core.lsp.CompletionTriggers
 import io.nativeforge.core.lsp.CompletionResult
@@ -132,7 +132,10 @@ internal class IntelligentLanguage(
 internal class LspEditorCompletionItem(
     private val item: LspCompletionItem,
     prefixLength: Int,
-) : CompletionItem(item.label, item.detail ?: "", SimpleCompletionIconDrawer.draw(kindOf(item.kind))) {
+) : CompletionItem(item.label, item.detail ?: "") {
+
+    /** The parts [SuggestionListAdapter] shows; only worked out for rows that reach the screen. */
+    val display: CompletionDisplay by lazy(LazyThreadSafetyMode.NONE) { CompletionDisplay.of(item) }
 
     init {
         this.prefixLength = prefixLength

@@ -149,6 +149,18 @@ object PopupPalette {
         return list.background to list.text
     }
 
+    /**
+     * [hue] moved towards black or white only as far as needed to be read on all [backgrounds]:
+     * one set of icon colours then works on dark and light themes.
+     */
+    fun readableHue(hue: Int, vararg backgrounds: Int): Int {
+        val target = Contrast.blackOrWhite(backgrounds.first())
+        return (0..HUE_STEPS).map { Contrast.mix(hue, target, it.toDouble() / HUE_STEPS) }
+            .firstOrNull { color -> backgrounds.all { Contrast.ratio(color, it) >= TEXT_CONTRAST } } ?: target
+    }
+
+    private const val HUE_STEPS = 10
+
     private fun rowFits(row: Int, background: Int, text: Int): Boolean =
         Contrast.ratio(text, row) >= TEXT_CONTRAST && Contrast.ratio(row, background) >= ROW_CONTRAST
 

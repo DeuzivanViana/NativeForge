@@ -159,4 +159,13 @@ class PopupPaletteTest {
         // Background fine, text unreadable: only the text changes.
         assertEquals(0xFF2A2A2A.toInt() to list.text, PopupPalette.readablePair(0xFF2A2A2A.toInt(), 0xFF303030.toInt(), list))
     }
+
+    @Test
+    fun `an icon hue stays where it is readable and moves where it is not`() {
+        val blue = 0xFF61AFEF.toInt()
+        assertEquals(blue, PopupPalette.readableHue(blue, Contrast.BLACK))
+        val onLight = PopupPalette.readableHue(blue, Contrast.WHITE, 0xFFDDDDDD.toInt())
+        assertTrue(Contrast.ratio(onLight, Contrast.WHITE) >= PopupPalette.TEXT_CONTRAST)
+        assertTrue(Contrast.ratio(onLight, 0xFFDDDDDD.toInt()) >= PopupPalette.TEXT_CONTRAST)
+    }
 }
