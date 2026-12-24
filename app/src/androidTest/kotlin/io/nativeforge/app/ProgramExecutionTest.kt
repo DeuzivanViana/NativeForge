@@ -137,6 +137,24 @@ class ProgramExecutionTest {
         }
     }
 
+    @Test
+    fun aaDiagnose() {
+        val bin = container.layout.binDir
+        fun attempt(label: String, tool: String, vararg args: String, change: (Map<String, String>) -> Map<String, String> = { it }) {
+            val start = container.toolchain.execPolicy.prepare(listOf(File(bin, tool).path) + args, container.toolchain.environment())
+            val process = ProcessBuilder(start.command).redirectErrorStream(true).apply { environment().putAll(change(start.environment)); if ("LD_PRELOAD" !in change(start.environment)) environment().remove("LD_PRELOAD") }.start()
+            val out = process.inputStream.bufferedReader().readText()
+            val code = process.waitFor()
+            android.util.Log.e("NFDIAG", "$label $tool => $code")
+            if (code != 0) out.lines().take(60).forEach { android.util.Log.e("NFDIAG", "  | $it") }
+        }
+        for (tool in listOf("clang", "clang-format", "ld.lld", "cmake", "ninja", "make", "ccache", "clangd")) {
+            attempt("preload", tool, "--version")
+            attempt("linker-only", tool, "--version") { it - "LD_PRELOAD" }
+            attempt("preload-noself", tool, "--version") { it - "NF_SELF_EXE" }
+        }
+    }
+
     private fun project(name: String, template: String, system: BuildSystemKind, language: Language?): Project = runBlocking {
         val chosen = assertNotNull(ProjectTemplates.byId(template))
         val options = chosen.defaultOptions().let { it.copy(buildSystem = system, language = language ?: it.language) }
