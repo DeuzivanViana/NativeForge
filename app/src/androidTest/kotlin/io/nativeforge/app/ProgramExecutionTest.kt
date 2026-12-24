@@ -1,7 +1,9 @@
 package io.nativeforge.app
 
+import java.io.ByteArrayOutputStream
 import android.app.ActivityManager
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,6 +24,9 @@ import io.nativeforge.core.remote.PtyCommand
 import io.nativeforge.core.toolchain.ClangToolchain
 import io.nativeforge.core.toolchain.ShellSetup
 import io.nativeforge.app.run.ProgramRunner
+import io.nativeforge.core.project.model.ExportSettings
+import io.nativeforge.core.usecases.AppExportEvent
+import io.nativeforge.core.usecases.ExportAppUseCase
 import io.nativeforge.feature.exec.NativeExec
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -30,10 +35,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
+import java.util.jar.JarFile
 import kotlin.concurrent.thread
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -126,6 +133,46 @@ class ProgramExecutionTest {
         }
     }
 
+    /** Exported apps are signed by code that runs here, then installed and opened as a user would. */
+    @Test
+    fun exportedAppsInstallAndStart() {
+        for (template in listOf("console", "gles-cube")) {
+            val packageId = "io.nativeforge.exported.${template.replace('-', '_')}"
+            val project = project("export-$template", template, BuildSystemKind.SINGLE, null)
+            val apk = export(project, ExportSettings(appName = "Exported", packageId = packageId))
+            // The installer reads from the shell's folder, and Android 11's shell cannot read Android/data.
+            @Suppress("DEPRECATION")
+            val shared = File(context.externalMediaDirs.first(), "exported.apk")
+            apk.copyTo(shared, overwrite = true)
+            shell("cp ${shared.path} $SHELL_APK")
+            assertContains(shell("pm install -r $SHELL_APK"), "Success", message = template)
+            try {
+                shell("logcat -c")
+                shell("monkey -p $packageId -c android.intent.category.LAUNCHER 1")
+                assertTrue(waitFor(20_000) { packageId in shell("ps -A") }, "$template started")
+                Thread.sleep(5_000)
+                val crashes = shell("logcat -d -s AndroidRuntime:E DEBUG:F libc:F")
+                assertTrue(packageId !in crashes, "$template crashed:\n$crashes")
+                assertContains(shell("ps -A"), packageId, message = "$template is still running")
+            } finally {
+                shell("pm uninstall $packageId")
+                shell("rm $SHELL_APK")
+            }
+        }
+    }
+
+    @Test
+    fun anAppBundleIsExported() {
+        val settings = ExportSettings(appName = "Bundle", packageId = "io.nativeforge.exported.bundle", format = ExportSettings.Format.AAB)
+        val bundle = export(project("export-bundle", "gles-cube", BuildSystemKind.SINGLE, null), settings)
+        // Reading an entry to its end makes JarFile check the signature.
+        JarFile(bundle).use { jar ->
+            val dex = assertNotNull(jar.getJarEntry("base/dex/classes.dex"))
+            jar.getInputStream(dex).use { it.copyTo(ByteArrayOutputStream()) }
+            assertTrue(dex.certificates.orEmpty().isNotEmpty(), "the bundle is signed")
+        }
+    }
+
     @Test
     fun remoteAccessStarts() {
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -151,6 +198,26 @@ class ProgramExecutionTest {
         val log = events.filterIsInstance<BuildEvent.Output>().joinToString("\n") { it.line }
         val result = events.filterIsInstance<BuildEvent.Finished>().lastOrNull()?.result
         assertNotNull(result?.takeIf { it.success }?.artifact, "${project.name} did not build:\n$log\n${events.takeLast(3)}")
+    }
+
+    private fun export(project: Project, settings: ExportSettings): File = runBlocking {
+        val input = ExportAppUseCase.Input(
+            project = project,
+            settings = settings,
+            signingKey = container.signingKeyStore.loadOrCreate(),
+            abi = container.abi,
+            templateApk = container::runtimeTemplateApk,
+            bundleSkeleton = container::runtimeBundleSkeleton,
+            outputDirectory = container.exportsDirectory,
+        )
+        val last = container.exportApp.export(input).toList().last()
+        assertIs<AppExportEvent.Done>(last, "${project.name}: $last").file
+    }
+
+    /** Runs a command as `adb shell` does, without a shell's syntax. */
+    private fun shell(command: String): String {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(output).bufferedReader().use { it.readText() }
     }
 
     /** Runs a tool the way builds do, without a terminal. */
@@ -186,6 +253,8 @@ class ProgramExecutionTest {
     }
 
     private companion object {
+        const val SHELL_APK = "/data/local/tmp/nativeforge-exported.apk"
+
         const val PROGRAM = """
 #include <limits.h>
 #include <stdio.h>

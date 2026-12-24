@@ -53,6 +53,10 @@ jobs:
       - name: Check the bundled packages in the arm64-v8a APK
         run: python3 .github/scripts/check-apk-packages.py "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)" arm64-v8a
 
+      # core/* is compiled and tested with the JDK, which has methods that older phones lack.
+      - name: Check that the core modules run on the oldest supported Android
+        run: python3 .github/scripts/check-android-api.py "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)"
+
       # Every exported app carries the runtime template: keep it shrunk and free of IDE files.
       - name: Check the runtime template size
         run: |
@@ -204,6 +208,7 @@ jobs:
 
   # Installs the toolchain, builds and runs programs inside the app's own process, where Android's
   # rule about executing downloaded files applies: at the published target SDK and at the preview's.
+  # On the oldest supported Android, the first that needs its linker (10) and the newest tested one.
   run-programs:
     name: Run programs (${{ matrix.name }}, emulator)
     runs-on: ubuntu-latest
@@ -212,8 +217,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: API 28 target, preview: "false" }
-          - { name: API 36 target, preview: "true" }
+          - { name: "API 28 target, Android 16", preview: "false", api: 36, image: google_apis }
+          - { name: "API 36 target, Android 16", preview: "true", api: 36, image: google_apis }
+          - { name: "API 28 target, Android 8.0", preview: "false", api: 26, image: default }
+          - { name: "API 36 target, Android 8.0", preview: "true", api: 26, image: default }
+          - { name: "API 36 target, Android 10", preview: "true", api: 29, image: default }
     steps:
       - uses: actions/checkout@v4
 
@@ -236,10 +244,12 @@ jobs:
       - name: Run the instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.image }}
           arch: x86_64
           ram-size: 4096M
+          # The emulator's own default is 16 MB per app, which no phone has: unpacking .xz alone takes 8 MB.
+          heap-size: 256M
           disk-size: 8G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -248,7 +258,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: run-programs-${{ matrix.preview }}
+          name: run-programs-${{ matrix.preview }}-api${{ matrix.api }}
           path: |
             app/build/reports/androidTests/
             logcat.txt

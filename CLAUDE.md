@@ -112,6 +112,8 @@ and verification before claiming work is done.
 * Every logic change in `core/*` comes with a JVM test.
 * Escape `}` and `]` in regular expressions: Android's engine refuses patterns the JVM tests accept
   (`.github/scripts/check-android-regex.py` compiles them all with ICU; CI runs it).
+* The app runs from Android 8 (`MIN_SDK` 26) on. `core/*` compiles against the JDK, so it can call Java methods
+  that older phones lack: `.github/scripts/check-android-api.py <apk>` finds them, CI runs it.
 * `.gitignore` ignores `build/` only per module: `core/build` is a source module.
 
 ## Constraints (don't break these)

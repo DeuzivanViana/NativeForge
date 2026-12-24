@@ -3,6 +3,7 @@ package io.nativeforge.core.export
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
+import io.nativeforge.core.common.io.readAtMost
 import io.nativeforge.core.common.outcomeOf
 import io.nativeforge.core.export.axml.ManifestPatch
 import io.nativeforge.core.export.axml.ManifestPatcher
@@ -344,7 +345,7 @@ class ApkExporter(
                 val entry = zip.entries().asSequence().firstOrNull { !it.isDirectory && it.name.endsWith("/$ICON_FOREGROUND") }
                     ?: return@use null
                 if (entry.size > MAX_ICON_BYTES) return@use null
-                zip.getInputStream(entry).use { it.readNBytes(MAX_ICON_BYTES.toInt() + 1) }
+                zip.getInputStream(entry).use { it.readAtMost(MAX_ICON_BYTES.toInt() + 1) }
                     .takeIf { it.size <= MAX_ICON_BYTES }
             }
         }.getOrNull()

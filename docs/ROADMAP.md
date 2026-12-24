@@ -5,6 +5,12 @@
 * **Preview build for a current Android API.** A second app, "NativeForge Preview", targets API 36 and starts the
   compiler, the terminal's tools and your programs through Android's own linker, as Termux does on Google Play.
   It installs beside NativeForge with its own projects and packages. The normal app stays on API 28 and works as before.
+* **Tested on Android 8, 10 and 16.** Every change now installs the compiler, builds and runs programs, exports,
+  installs and opens an app, and uses git on emulators with these versions, and a check refuses Java
+  methods that Android 8 lacks.
+* **Builds go on without ccache where it crashes.** Every compile used to fail then. The build says that it
+  goes without the cache, and a tool that Android stops now gets a line that says why.
+* **Fixed:** the Export screen showed no default icon on Android 8 to 12.
 * **Choose the Android API of exported apps.** Export › Package has a Target API list, from Android 9 (API 28)
   to Android 16 (API 36). The default is now 36, which Google Play requires; it was always 35 before. The screen
   warns when the choice matters: refused by Google Play, "built for an older version of Android" on install,

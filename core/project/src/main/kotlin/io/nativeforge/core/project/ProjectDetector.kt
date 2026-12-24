@@ -1,5 +1,6 @@
 package io.nativeforge.core.project
 
+import io.nativeforge.core.common.io.readAtMost
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.Language
 import io.nativeforge.core.project.model.Project
@@ -55,7 +56,7 @@ object ProjectDetector {
         val includes = mutableSetOf<String>()
         var hasAndroidMain = false
         sources.forEach { file ->
-            val text = runCatching { file.inputStream().use { it.readNBytesCompat(MAX_BYTES_PER_FILE) }.decodeToString() }.getOrDefault("")
+            val text = runCatching { file.inputStream().use { it.readAtMost(MAX_BYTES_PER_FILE) }.decodeToString() }.getOrDefault("")
             INCLUDE.findAll(text).forEach { includes += it.groupValues[1] }
             if ("android_main" in text || "ANativeActivity_onCreate" in text) hasAndroidMain = true
         }
@@ -83,15 +84,4 @@ object ProjectDetector {
     }
 
     private val GRAPHICAL = setOf("raylib", "sfml", "native-app-glue", "opengles")
-
-    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
-        val buffer = ByteArray(max)
-        var total = 0
-        while (total < max) {
-            val read = read(buffer, total, max - total)
-            if (read < 0) break
-            total += read
-        }
-        return buffer.copyOf(total)
-    }
 }

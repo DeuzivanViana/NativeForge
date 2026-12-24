@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontFamily
+import io.nativeforge.core.common.io.readAtMost
 import io.nativeforge.core.ui.theme.LocalAppPalette
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -118,7 +119,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
             val bytes = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     // Keystores are a few kilobytes; refuse anything that is obviously something else.
-                    input.readNBytesCompat(MAX_KEYSTORE_BYTES + 1)
+                    input.readAtMost(MAX_KEYSTORE_BYTES + 1)
                 }
             }.getOrNull()
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "keystore"
@@ -602,17 +603,6 @@ private fun KeyRow(
 }
 
 private fun appAbi(state: ExportUiState): String = state.abi
-
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    while (out.size() < limit) {
-        val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
-        if (read < 0) break
-        out.write(buffer, 0, read)
-    }
-    return out.toByteArray()
-}
 
 private const val MAX_KEYSTORE_BYTES = 1 shl 20
 
