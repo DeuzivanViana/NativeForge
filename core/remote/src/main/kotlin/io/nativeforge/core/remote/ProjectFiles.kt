@@ -1,6 +1,7 @@
 package io.nativeforge.core.remote
 
 import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.text.SourceText
 import java.io.File
 import java.io.IOException
 
@@ -66,7 +67,7 @@ class ProjectFiles(root: File, private val hiddenDirectories: Set<File> = emptyS
         if (file.length() > MAX_TEXT_BYTES) throw FileAccessException(413, "File is larger than ${MAX_TEXT_BYTES / (1024 * 1024)} MB")
         val bytes = file.readBytes()
         val binary = bytes.take(8000).any { it == 0.toByte() }
-        return ReadResult(if (binary) null else String(bytes, Charsets.UTF_8), file.length(), file.lastModified())
+        return ReadResult(if (binary) null else SourceText.decode(bytes), file.length(), file.lastModified())
     }
 
     data class ReadResult(val text: String?, val size: Long, val modified: Long)
@@ -88,6 +89,11 @@ class ProjectFiles(root: File, private val hiddenDirectories: Set<File> = emptyS
         // so an edited build script stays executable.
         SafeFiles.writeBytesAtomically(file, bytes)
         file.lastModified()
+    }
+
+    /** [write] for text typed in the browser: the file keeps its encoding (see [SourceText]). */
+    fun writeText(relative: String, text: String, expectedModified: Long? = null): Long = synchronized(WRITE_LOCK) {
+        write(relative, SourceText.encode(text, resolve(relative)), expectedModified)
     }
 
     fun createDirectory(relative: String) {

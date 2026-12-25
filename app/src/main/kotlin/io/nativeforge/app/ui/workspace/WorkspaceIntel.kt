@@ -8,7 +8,7 @@ import io.nativeforge.core.codeintel.ClangdSession
 import io.nativeforge.core.codeintel.CodeIntelOptions
 import io.nativeforge.core.codeintel.ReferenceResults
 import io.nativeforge.core.codeintel.TextEdits
-import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.text.SourceText
 import io.nativeforge.core.lsp.DiagnosticSeverity
 import io.nativeforge.core.lsp.DocumentUri
 import io.nativeforge.core.lsp.SignatureHelp
@@ -347,7 +347,7 @@ internal class WorkspaceIntel(
                         host.save(file.path)
                     }
                     else -> withContext(host.io) {
-                        SafeFiles.writeTextAtomically(file, TextEdits.apply(file.readText(), edits))
+                        SourceText.write(file, TextEdits.apply(SourceText.read(file), edits))
                     }
                 }
             }

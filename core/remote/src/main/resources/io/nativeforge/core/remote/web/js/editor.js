@@ -33,6 +33,15 @@ export function usesTabs(path, text) {
   return tabs > spaces;
 }
 
+/** CodeMirror keeps every line ending as "\n". */
+const withLf = (text) => text.replace(/\r\n?/g, '\n');
+
+/** The line ending most lines of [text] have: a file from Windows is saved as one. */
+export function lineEnding(text) {
+  const crlf = text.split('\r\n').length - 1;
+  return crlf * 2 > withLf(text).split('\n').length - 1 ? '\r\n' : '\n';
+}
+
 export function lspPosition(doc, offset) {
   const line = doc.lineAt(offset);
   return { line: line.number - 1, ch: offset - line.from };
@@ -68,7 +77,8 @@ function applyEdits(view, edits) {
 export class FileEditor {
   constructor(parent, text, ctx) {
     this.ctx = ctx;
-    this.savedText = text;
+    this.savedText = withLf(text);
+    this.eol = lineEnding(text);
     this.tabs = usesTabs(ctx.path, text);
     this.clangd = isClangdFile(ctx.path);
     this.themeConf = new Compartment();
@@ -185,6 +195,8 @@ export class FileEditor {
   }
 
   get text() { return this.view.state.doc.toString(); }
+  /** [text] as it goes to the file, with the file's own line endings. */
+  toFile(text) { return this.eol === '\n' ? text : text.replaceAll('\n', this.eol); }
   get dirty() { return this.text !== this.savedText; }
   markSaved(text) { this.savedText = text; this.ctx.onChange(this.dirty); }
 
@@ -201,7 +213,10 @@ export class FileEditor {
   }
 
   /** Replaces the whole text (file changed on the phone) keeping the cursor where possible. */
-  replaceText(text) {
+  replaceText(fileText) {
+    this.eol = lineEnding(fileText);
+    const text = withLf(fileText);
+    if (text === this.text) { this.markSaved(text); return; }
     const head = Math.min(this.view.state.selection.main.head, text.length);
     this.view.dispatch({ changes: { from: 0, to: this.view.state.doc.length, insert: text }, selection: { anchor: head } });
     this.markSaved(text);

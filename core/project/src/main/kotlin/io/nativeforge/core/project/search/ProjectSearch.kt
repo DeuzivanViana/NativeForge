@@ -1,5 +1,6 @@
 package io.nativeforge.core.project.search
 
+import io.nativeforge.core.common.text.SourceText
 import io.nativeforge.core.project.model.Project
 import java.io.File
 import java.nio.file.Files
@@ -91,7 +92,7 @@ object ProjectSearch {
         var total = 0
         for (file in searchableFiles(root)) {
             checkCancelled()
-            val text = textOf(file) ?: runCatching { file.readText() }.getOrNull() ?: continue
+            val text = textOf(file) ?: runCatching { SourceText.read(file) }.getOrNull() ?: continue
             val matches = find(text, regex, maxMatches - total, checkCancelled)
             if (matches.isEmpty()) continue
             files += FileMatches(file, file.relativeTo(root).path, matches)

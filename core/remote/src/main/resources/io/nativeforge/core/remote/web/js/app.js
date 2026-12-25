@@ -93,7 +93,6 @@ async function boot() {
   app.colors = data.colors;
   app.git = data.git;
   app.device = data.device;
-  app.bootBuild = data.build;
   app.bootTerminals = data.terminals;
   app.intel = data.intel;
   app.screen = data.screen; // the program shown in the browser, if one runs

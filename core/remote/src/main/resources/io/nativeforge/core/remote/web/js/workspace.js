@@ -149,13 +149,13 @@ export class Workspace {
     this.setIntel(app.intel);
 
     this.offs.push(
-      ch.on('build.start', (m) => this.onBuildStart(m)),
+      ch.on('build.start', (m) => { if (this.ownBuild(m)) this.onBuildStart(m); }),
       ch.on('build.untrusted', (m) => this.onBuildUntrusted(m)),
-      ch.on('build.log', (m) => this.appendLog(m.line, m.err, m.spans)),
-      ch.on('build.diag', (m) => this.addProblem(m.d)),
-      ch.on('build.done', (m) => this.onBuildDone(m)),
+      ch.on('build.log', (m) => { if (this.ownBuild(m)) this.appendLog(m.line, m.err, m.spans); }),
+      ch.on('build.diag', (m) => { if (this.ownBuild(m)) this.addProblem(m.d); }),
+      ch.on('build.done', (m) => { if (this.ownBuild(m)) this.onBuildDone(m); }),
       ch.on('run.console', (m) => m.project === this.key && this.attachTerminal(m.id, m.title, true)),
-      ch.on('run.device', (m) => { this.appendLog(m.message, !m.ok); toast(m.message, m.ok ? 'ok' : 'err'); }),
+      ch.on('run.device', (m) => { if (m.project !== this.key) return; this.appendLog(m.message, !m.ok); toast(m.message, m.ok ? 'ok' : 'err'); }),
       // Another project's program (from another tab) is only offered in the status bar.
       ch.on('screen.start', (m) => (m.project === this.key ? this.openScreen(m) : this.updateScreenItem())),
       ch.on('screen.end', (m) => { if (this.screen?.id === m.id && m.reason) this.appendLog(`Program ended: ${m.reason}`, false); this.updateScreenItem(); }),
@@ -180,12 +180,8 @@ export class Workspace {
       location.hash = '#/';
       return;
     }
-    const b = app.bootBuild;
-    if (b && b.project === this.key) {
-      b.log.forEach((l) => this.appendLog(l.line, l.err, l.spans));
-      b.diagnostics.forEach((d) => this.addProblem(d));
-      if (b.running) this.onBuildStart({}); else if (b.last) this.setStatus(b.last.ok ? 'ok' : 'err', b.last.ok ? 'Built' : 'Failed');
-    }
+    await this.syncBuild();
+    if (this.disposed) return;
     // The project's shells from before, and those of no project left by a reloaded page.
     const orphans = (app.bootTerminals || []).filter((t) => !t.project);
     app.bootTerminals = [];
@@ -253,7 +249,7 @@ export class Workspace {
       try {
         const file = await api('/api/file', { query: { project: this.key, path: t.path } });
         if (file.binary || t.editor.dirty || !this.tabs.includes(t)) continue;
-        if (file.text !== t.editor.text) t.editor.replaceText(file.text);
+        t.editor.replaceText(file.text);
         t.modified = file.modified;
       } catch (e) { if (e instanceof ApiError && e.status === 404 && !t.editor.dirty) this.closeTab(t, true); }
     }
@@ -935,7 +931,7 @@ export class Workspace {
     if (!auto && app.theme.formatOnSave && tab.editor.clangd) await tab.editor.format(4000);
     const text = tab.editor.text;
     try {
-      const r = await api('/api/file', { method: 'PUT', query: { project: this.key, path: tab.path, expected: tab.modified }, raw: new TextEncoder().encode(text) });
+      const r = await api('/api/file', { method: 'PUT', query: { project: this.key, path: tab.path, expected: tab.modified, text: 1 }, raw: new TextEncoder().encode(tab.editor.toFile(text)) });
       tab.modified = r.modified;
       tab.editor.markSaved(text);
       return true;
@@ -979,9 +975,47 @@ export class Workspace {
   resync() {
     for (const t of this.tabs) if (t.editor.clangd) t.editor.sync();
     this.filesChanged('');
+    this.syncBuild();
   }
 
   // ---- build and run
+  /** Another tab or browser may build another project: its messages are not for this one. */
+  ownBuild(m) {
+    this.buildEvents = (this.buildEvents || 0) + 1;
+    return m.project === this.key;
+  }
+
+  /** Shows the build as the phone knows it: when the project opens, and after a lost connection hid some of it. */
+  syncBuild() {
+    this.buildSync ||= this.readBuild().catch(() => { /* asked again when the connection is back */ }).finally(() => { this.buildSync = null; });
+    return this.buildSync;
+  }
+
+  async readBuild() {
+    let b;
+    let seen;
+    // A message that arrives during the request may be newer than the answer: ask again.
+    let tries = 0;
+    do {
+      seen = this.buildEvents;
+      b = await api('/api/build');
+      if (this.disposed) return;
+    } while (seen !== this.buildEvents && ++tries < 5);
+    if (b.project !== this.key) {
+      if (this.isBuilding) { this.building(false); this.status.style.display = 'none'; }
+      return;
+    }
+    if (b.id === this.buildId && !b.running && !this.isBuilding) return; // nothing was missed
+    this.clearLog();
+    this.onBuildStart(b);
+    b.log.forEach((l) => this.appendLog(l.line, l.err, l.spans));
+    b.diagnostics.forEach((d) => this.addProblem(d));
+    if (b.running) return;
+    this.building(false);
+    if (b.last?.project === this.key) this.setStatus(b.last.ok ? 'ok' : 'err', b.last.ok ? 'Built' : 'Failed');
+    else this.status.style.display = 'none';
+  }
+
   async build(run, trust = false) {
     if (!await this.saveAll()) return;
     this.clearLog();
@@ -1037,7 +1071,8 @@ export class Workspace {
     if (hidden) this.screenItem.lastChild.textContent = `${app.screen.title} is running · show`;
   }
 
-  onBuildStart() {
+  onBuildStart(m) {
+    this.buildId = m.id;
     this.buildProblems = [];
     this.renderProblems();
     this.setStatus('run', 'Building…');
@@ -1045,13 +1080,13 @@ export class Workspace {
   }
 
   onBuildDone(m) {
-    if (m.project !== this.key) return;
     this.setStatus(m.ok ? 'ok' : 'err', m.ok ? `Built in ${(m.millis / 1000).toFixed(1)}s` : 'Build failed');
     this.building(false);
     if (!m.ok && this.buildProblems.some((p) => p.severity === 'error')) this.showPanel('problems');
   }
 
   building(on) {
+    this.isBuilding = on;
     this.runBtn.style.display = on ? 'none' : '';
     this.buildBtn.disabled = on;
     this.stopBtn.style.display = on ? '' : 'none';

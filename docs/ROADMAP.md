@@ -8,6 +8,12 @@
   IDE use it.
 * **Fixed:** converting a project's indentation damaged the accents of files that are not UTF-8. They now stay as
   they are.
+* **Fixed:** saving, replacing in or renaming a symbol in a file that is not UTF-8 (older C code is often Latin-1)
+  replaced its accents for good. Such files now show their accents and keep their encoding, in the app and in the
+  browser IDE.
+* **Fixed in the browser IDE:** files with Windows line endings counted as edited and were rewritten by every build;
+  a project showed the build of another one and stayed on "Building…"; and so did a page that lost its connection
+  during a build.
 * **Long actions answer the tap at once and say what they do.** Export showed nothing until the first source file was
   compiled: opening (or making) the signing key, saving and checking the libraries were silent, and a parallel build
   only reported a file when it was done. Exports, builds and installs now show from the first frame the step, the

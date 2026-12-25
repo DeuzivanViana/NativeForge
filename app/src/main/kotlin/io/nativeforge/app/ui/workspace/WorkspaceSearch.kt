@@ -1,7 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
-import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.text.SourceText
 import io.nativeforge.core.project.search.ProjectSearch
 import io.nativeforge.core.project.search.SearchMatch
 import io.nativeforge.core.project.search.SearchQuery
@@ -131,8 +131,8 @@ internal class WorkspaceSearch(private val host: WorkspaceHost) {
             else -> {
                 val written = withContext(host.io) {
                     runCatching {
-                        val (text, count) = ProjectSearch.replace(file.readText(), search.query, search.replacement)
-                        if (count > 0) SafeFiles.writeTextAtomically(file, text)
+                        val (text, count) = ProjectSearch.replace(SourceText.read(file), search.query, search.replacement)
+                        if (count > 0) SourceText.write(file, text)
                         text to count
                     }
                 }.getOrNull() ?: return null

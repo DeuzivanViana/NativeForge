@@ -1,5 +1,6 @@
 package io.nativeforge.core.codeintel
 
+import io.nativeforge.core.common.text.SourceText
 import io.nativeforge.core.lsp.Location
 import io.nativeforge.core.project.search.FileMatches
 import io.nativeforge.core.project.search.ProjectSearch
@@ -39,7 +40,7 @@ object ReferenceResults {
             .map { (file, refs) -> file to refs }
             .sortedBy { (file, _) -> file.relativeTo(root.absoluteFile).path.lowercase() }
             .mapNotNull { (file, refs) ->
-                val text = textOf(file) ?: runCatching { file.readText() }.getOrNull() ?: return@mapNotNull null
+                val text = textOf(file) ?: runCatching { SourceText.read(file) }.getOrNull() ?: return@mapNotNull null
                 val matches = refs
                     .sortedWith(compareBy({ it.range.start.line }, { it.range.start.character }))
                     .mapNotNull { ref ->

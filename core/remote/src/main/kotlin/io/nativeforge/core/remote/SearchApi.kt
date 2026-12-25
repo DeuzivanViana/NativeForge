@@ -55,7 +55,7 @@ internal class SearchApi(
             val text = files.readText(path).text ?: continue
             val (updated, count) = ProjectSearch.replace(text, query, replacement, check)
             if (count == 0) continue
-            files.write(path, updated.toByteArray())
+            files.writeText(path, updated)
             total += count
             changed += path
             onChanged(path)

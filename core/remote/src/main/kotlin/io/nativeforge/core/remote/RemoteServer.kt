@@ -128,6 +128,9 @@ class RemoteServer(
      */
     @Volatile private var building = false
     @Volatile private var buildProject: String? = null
+
+    /** Counts builds, so a browser can tell whether it missed one. */
+    @Volatile private var buildId = 0
     private val buildLog = ArrayDeque<JsonObject>()
     private val buildDiagnostics = ArrayList<JsonObject>()
     @Volatile private var lastBuild: JsonObject? = null
@@ -254,6 +257,7 @@ class RemoteServer(
                 if (request.isWebSocketUpgrade) Upgrade(ScreenChannel(token, request.query["id"])) else Respond(HttpResponse.error(400, "WebSocket expected"))
             "/api/logout" -> { access.logout(token); Respond(HttpResponse.json("{}").header("Set-Cookie", clearCookie())) }
             "/api/bootstrap" -> Respond(HttpResponse.json(bootstrap(browser).toString()))
+            "/api/build" -> Respond(HttpResponse.json(buildStateJson().toString()))
             "/api/theme" -> Respond(HttpResponse.json(themeJson().toString()))
             "/api/projects" -> if (get) Respond(HttpResponse.json(projectsJson().toString())) else Respond(createProject(request))
             "/api/projects/remove" -> Respond(removeProject(request))
@@ -393,7 +397,6 @@ class RemoteServer(
         "icons" to ProjectIcon.entries.map { it.id },
         "colors" to ProjectColor.entries.map { mapOf("id" to it.id, "color" to "#%06X".format(it.argb and 0xFFFFFF)) },
         "git" to (git != null),
-        "build" to buildStateJson(),
         "intel" to intel.status,
         "terminals" to terminalsJson(),
         "screen" to screen.session?.let { Json.obj("id" to it.id, "title" to it.title, "project" to it.project) },
@@ -574,7 +577,9 @@ class RemoteServer(
         val project = project(request.query["project"])
         val files = writableFiles(project)
         val path = request.query["path"].orEmpty()
-        val modified = files.write(path, request.body, request.query["expected"]?.toLongOrNull())
+        val expected = request.query["expected"]?.toLongOrNull()
+        // The editor saves text; an upload keeps its bytes.
+        val modified = if (request.query["text"] == "1") files.writeText(path, String(request.body, Charsets.UTF_8), expected) else files.write(path, request.body, expected)
         val file = files.resolve(path)
         intel.saved(file)
         broadcast(Json.obj("t" to "fs", "project" to project.key, "path" to path))
@@ -833,8 +838,10 @@ class RemoteServer(
 
     // ---------------------------------------------------------------- build and run
 
+    /** The current or last build, for a page that was just opened or lost its connection meanwhile. */
     private fun buildStateJson() = synchronized(buildLog) {
         Json.obj(
+            "id" to buildId,
             "running" to building,
             "project" to buildProject,
             "log" to buildLog.toList(),
@@ -878,6 +885,8 @@ class RemoteServer(
             buildDiagnostics.clear()
         }
         buildProject = project.key
+        val id = buildId + 1
+        buildId = id
         val pending = run?.let { PendingRun(project.key, it) }?.also(pendingRuns::add)
         // Created stopped and registered as [buildJob] before the build counts as running, so an
         // earlier job that ends meanwhile sees it is no longer current and leaves the flag alone.
@@ -889,27 +898,27 @@ class RemoteServer(
                 backend.build(project).collect { event ->
                     when (event) {
                         is BuildEvent.StepLaunched -> Unit
-                        is BuildEvent.StepStarted -> log("[${event.index + 1}/${event.total}] ${event.step.description}", false)
+                        is BuildEvent.StepStarted -> log(project, "[${event.index + 1}/${event.total}] ${event.step.description}", false)
                         is BuildEvent.Output -> {
                             val parsed = AnsiText.parse(event.styled, styles[event.stream] ?: AnsiStyle.DEFAULT)
                             styles[event.stream] = parsed.endStyle
-                            log(parsed.text, event.stream == OutputStream.STDERR, parsed.spans)
+                            log(project, parsed.text, event.stream == OutputStream.STDERR, parsed.spans)
                         }
                         is BuildEvent.DiagnosticReported -> diagnostic(project, event.diagnostic)
-                        is BuildEvent.StepFinished -> if (event.exitCode != 0) log("Step failed with exit code ${event.exitCode}", true)
+                        is BuildEvent.StepFinished -> if (event.exitCode != 0) log(project, "Step failed with exit code ${event.exitCode}", true)
                         is BuildEvent.Finished -> finished = event
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                log("Build cancelled", true)
+                log(project, "Build cancelled", true)
             } catch (e: Exception) {
-                log("Build failed: ${e.message}", true)
+                log(project, "Build failed: ${e.message}", true)
             }
             val result = finished?.result
             val success = result?.success == true
             result?.artifact?.let { artifacts[project.key] = it }
             if (result != null) {
-                log(if (success) "Build succeeded in %.1fs".format(result.durationMillis / 1000.0) else "Build failed", !success)
+                log(project, if (success) "Build succeeded in %.1fs".format(result.durationMillis / 1000.0) else "Build failed", !success)
             }
             val summary = Json.obj(
                 "project" to project.key,
@@ -925,7 +934,7 @@ class RemoteServer(
             if (success && pending != null) {
                 synchronized(runLock) {
                     if (pendingRuns.remove(pending)) {
-                        runCatching { runLast(project, pending.target) }.onFailure { log("Could not run: ${it.message}", true) }
+                        runCatching { runLast(project, pending.target) }.onFailure { log(project, "Could not run: ${it.message}", true) }
                     }
                 }
             }
@@ -940,14 +949,14 @@ class RemoteServer(
             pending?.let(pendingRuns::remove)
             if (buildJob === job) building = false
         }
-        broadcast(Json.obj("t" to "build.start", "project" to project.key, "run" to (run != null)))
+        broadcast(Json.obj("t" to "build.start", "id" to id, "project" to project.key, "run" to (run != null)))
         onStatusChanged()
         job.start()
     }
 
     private fun JsonObject.merge(other: JsonObject) = JsonObject(toMap() + other.toMap())
 
-    private fun log(line: String, error: Boolean, spans: List<AnsiSpan> = emptyList()) {
+    private fun log(project: Project, line: String, error: Boolean, spans: List<AnsiSpan> = emptyList()) {
         val fields = arrayOf<Pair<String, Any?>>("line" to line, "err" to error) +
             if (spans.isEmpty()) emptyArray() else arrayOf<Pair<String, Any?>>("spans" to spans.map(::spanJson))
         val entry = Json.obj(*fields)
@@ -955,7 +964,7 @@ class RemoteServer(
             buildLog.addLast(entry)
             while (buildLog.size > MAX_LOG_LINES) buildLog.removeFirst()
         }
-        broadcast(Json.obj("t" to "build.log", *fields))
+        broadcast(Json.obj("t" to "build.log", "project" to project.key, *fields))
     }
 
     /** `{s, e, fg, bg, b, d, i, u, x}`: colors are a palette index (0-255) or "#RRGGBB". */
@@ -985,7 +994,7 @@ class RemoteServer(
             "column" to diagnostic.column,
         )
         synchronized(buildLog) { if (buildDiagnostics.size < MAX_DIAGNOSTICS) buildDiagnostics += entry }
-        broadcast(Json.obj("t" to "build.diag", "d" to entry))
+        broadcast(Json.obj("t" to "build.diag", "project" to project.key, "d" to entry))
     }
 
     private fun runLast(project: Project, target: RunTarget): Unit = synchronized(runLock) {
@@ -999,13 +1008,14 @@ class RemoteServer(
                 screen.start("▶ ${project.name}", project.config.export.orientation, project.key) { sink -> backend.streamProgram(project, artifact, width, height, sink) }
             } catch (e: Exception) {
                 logger.warn(TAG, "Could not stream ${project.name}", e)
-                broadcast(Json.obj("t" to "run.device", "ok" to false, "message" to "Could not show the program here: ${e.message}"))
+                broadcast(Json.obj("t" to "run.device", "project" to project.key, "ok" to false, "message" to "Could not show the program here: ${e.message}"))
             }
         } else {
             val error = backend.runOnDevice(project, artifact)
             broadcast(
                 Json.obj(
                     "t" to "run.device",
+                    "project" to project.key,
                     "ok" to (error == null),
                     "message" to (error ?: "${project.name} is running on the phone's screen"),
                 ),

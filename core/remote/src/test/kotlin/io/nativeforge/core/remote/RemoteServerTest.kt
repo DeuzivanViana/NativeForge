@@ -140,6 +140,26 @@ class RemoteServerTest {
     }
 
     @Test
+    fun `text saved in the browser keeps the encoding of a Latin-1 file`() {
+        val auth = mapOf("Cookie" to pairedCookie(), "Origin" to origin, "Content-Type" to "application/json")
+        assertEquals(201, call("POST", "/api/projects", auth, """{"name":"latin","template":"console","language":"C"}""".toByteArray()).status)
+        val file = File(dir, "projects/latin/src/old.c")
+        file.writeBytes("// ação\n".toByteArray(Charsets.ISO_8859_1))
+        assertTrue("ação" in call("GET", "/api/file?project=latin&path=src/old.c", auth).text)
+
+        assertEquals(200, call("PUT", "/api/file?project=latin&path=src/old.c&text=1", auth, "// ação, não\n".toByteArray()).status)
+        assertEquals("// ação, não\n", file.readText(Charsets.ISO_8859_1))
+
+        val replace = """{"project":"latin","text":"ação","replacement":"opção","paths":["src/old.c"]}"""
+        assertEquals(200, call("POST", "/api/replace", auth, replace.toByteArray()).status)
+        assertEquals("// opção, não\n", file.readText(Charsets.ISO_8859_1))
+
+        // An upload is not text: its bytes stay as they are.
+        assertEquals(200, call("PUT", "/api/file?project=latin&path=src/old.c", auth, "// é\n".toByteArray()).status)
+        assertEquals("// é\n", file.readText())
+    }
+
+    @Test
     fun `the browser gets the project's own tab width`() {
         val auth = mapOf("Cookie" to pairedCookie(), "Origin" to origin, "Content-Type" to "application/json")
         assertEquals(201, call("POST", "/api/projects", auth, """{"name":"tabs","template":"console","language":"C"}""".toByteArray()).status)

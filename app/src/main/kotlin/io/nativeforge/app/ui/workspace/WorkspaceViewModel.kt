@@ -12,7 +12,7 @@ import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.system.CMakeProgram
 import io.nativeforge.core.common.Outcome
-import io.nativeforge.core.common.SafeFiles
+import io.nativeforge.core.common.text.SourceText
 import io.nativeforge.core.lsp.SignatureHelp
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
@@ -279,7 +279,7 @@ class WorkspaceViewModel(
             else -> {
                 // Stamped before reading: a write in between only causes one extra reload.
                 diskChanges.remember(file.path)
-                return EditorDocument(file.path, file.readText())
+                return EditorDocument(file.path, SourceText.read(file))
             }
         }
         if (explain) showMessage(container.strings.get(reason, file.name))
@@ -489,7 +489,7 @@ class WorkspaceViewModel(
             // One save of a file at a time: an auto save and an explicit save must not race.
             saveLock.withLock {
                 runCatching {
-                    SafeFiles.writeTextAtomically(File(path), text)
+                    SourceText.write(File(path), text)
                     diskChanges.remember(path)
                 }
             }
@@ -775,7 +775,7 @@ class WorkspaceViewModel(
         // Persist unsaved edits when the screen goes away (never in read-only mode: see save()).
         if (_state.value.readOnly) return
         documents.forEach { (path, document) ->
-            if (path in _state.value.dirtyFiles) runCatching { SafeFiles.writeTextAtomically(File(path), document.text()) }
+            if (path in _state.value.dirtyFiles) runCatching { SourceText.write(File(path), document.text()) }
         }
     }
 

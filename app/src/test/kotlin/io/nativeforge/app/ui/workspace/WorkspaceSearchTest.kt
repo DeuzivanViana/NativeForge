@@ -68,6 +68,22 @@ class WorkspaceSearchTest {
     }
 
     @Test
+    fun `replace keeps the encoding of a Latin-1 file`() = runTest {
+        val (host, search) = setUp()
+        val file = host.write("src/a.c", "")
+        host.documents.remove(file.path)
+        file.writeBytes("int score; // ação".toByteArray(Charsets.ISO_8859_1))
+        search.search(SearchQuery("score"))
+        advanceUntilIdle()
+
+        search.setReplacement("points")
+        search.replaceAll()
+        advanceUntilIdle()
+
+        assertEquals("int points; // ação", file.readText(Charsets.ISO_8859_1))
+    }
+
+    @Test
     fun `replace rewrites closed files and edits unsaved ones in memory`() = runTest {
         val (host, search) = setUp()
         host.state.value = host.state.value.copy(git = io.nativeforge.core.vcs.GitStatus(branch = "main", changes = emptyMap()))

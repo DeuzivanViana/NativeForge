@@ -234,6 +234,22 @@ class RemoteHardeningTest {
     }
 
     @Test
+    fun `build messages name their project and the build can be asked for again`() {
+        val cookie = pairedCookie()
+        val auth = mapOf("Cookie" to cookie, "Origin" to origin)
+        assertEquals(201, status("POST", "/api/projects", auth, """{"name":"named","template":"console","language":"C"}""".toByteArray()))
+        connect().use { socket ->
+            val input = openSocket(socket, cookie)
+            sendText(socket, """{"t":"build","project":"named"}""")
+            val log = readUntil(input) { "build.log" in it }
+            assertTrue("\"project\":\"named\"" in log, log)
+            readUntil(input) { "build.done" in it }
+        }
+        // What a browser that lost its connection during the build asks for.
+        assertEquals(200, status("GET", "/api/build", auth, ByteArray(0)))
+    }
+
+    @Test
     fun `an earlier build that ends late does not mark a newer one as finished`() {
         val cookie = pairedCookie()
         val auth = mapOf("Cookie" to cookie, "Origin" to origin)
