@@ -559,8 +559,14 @@ class WorkspaceViewModel(
 
     fun convertIndentation() = indentation.convertFile()
 
-    /** Gives every source file of the project the tab width from Settings. */
+    /** Gives every source file of the project its tab width. */
     fun convertProjectIndentation() = indentation.convertProject()
+
+    /**
+     * Sets the open project's tab width (null follows Settings). With [convert], the code that
+     * is already there changes to it too.
+     */
+    fun setTabWidth(width: Int?, convert: Boolean) = config.setTabWidth(width) { if (convert) indentation.convertProject() }
 
     /**
      * "Reanalyze project": re-reads nativeforge.json, then restarts clangd with the installed

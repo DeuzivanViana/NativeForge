@@ -412,6 +412,8 @@ class RemoteServer(
         "runtime" to project.config.runtime.name,
         "packages" to project.config.packages,
         "readOnly" to project.config.readOnly,
+        // Null: the browser uses the tab width from its settings.
+        "tabWidth" to project.config.ownTabWidth,
         "modified" to project.root.lastModified(),
         "icon" to project.config.appearance.iconFor(project.config.runtime).id,
         "color" to project.config.appearance.chosenColor?.let { "#%06X".format(it.argb and 0xFFFFFF) },

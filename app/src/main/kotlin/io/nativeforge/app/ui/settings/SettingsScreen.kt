@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.nativeforge.core.ui.component.FieldLabel
 import io.nativeforge.core.ui.component.FormSection
 import io.nativeforge.core.ui.component.NfTextField
+import io.nativeforge.core.ui.component.SegmentedChoice
 import io.nativeforge.core.ui.component.SwitchRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -115,7 +116,16 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenPrivacy
                     update { it.withEditorFontSize(EditorFontSize.step(it.editor.fontSizeSp, delta).toFloat()) }
                 }
                 Hint(stringResource(R.string.settings_editor_font_size_hint))
-                TabWidthSetting(settings.editor.tabWidth)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.settings_tab_width), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    SegmentedChoice(
+                        options = AppSettings.TAB_WIDTHS,
+                        selected = settings.editor.tabWidth,
+                        onSelect = { width -> update { it.copy(editor = it.editor.copy(tabWidth = width)) } },
+                        label = { stringResource(R.string.settings_tab_width_spaces, it) },
+                        modifier = Modifier.width(240.dp),
+                    )
+                }
                 SwitchRow(stringResource(R.string.settings_word_wrap), settings.editor.wordWrap, { on -> update { it.copy(editor = it.editor.copy(wordWrap = on)) } },
                     subtitle = stringResource(R.string.settings_word_wrap_summary))
                 SwitchRow(stringResource(R.string.settings_line_numbers), settings.editor.lineNumbers, { on -> update { it.copy(editor = it.editor.copy(lineNumbers = on)) } })

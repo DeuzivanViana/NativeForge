@@ -375,7 +375,7 @@ internal class WorkspaceIntel(
         val current = settings.value
         val result = host.whileBusy(strings.get(R.string.progress_formatting)) {
             withContext(host.io) {
-                runCatching { formatter.format(document.text(), file, root, current.formatStyle, current.editor.tabWidth) }
+                runCatching { formatter.format(document.text(), file, root, current.formatStyle, host.state.value.tabWidth(current.editor.tabWidth)) }
             }
         }
         result.onSuccess { replacements ->

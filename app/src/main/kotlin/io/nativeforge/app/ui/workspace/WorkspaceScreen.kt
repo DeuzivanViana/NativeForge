@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -127,6 +128,7 @@ fun WorkspaceScreen(
     // projectName is the project's key: a folder name, or a path for folders opened from the device.
     val displayName = state.project?.name ?: File(projectName).name
     val settings by container.settings.settings.collectAsStateWithLifecycle()
+    val editorPreferences = settings.editor.copy(tabWidth = state.tabWidth(settings.editor.tabWidth))
     val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val explorerSwipe = rememberExplorerSwipeConfig()
@@ -148,6 +150,7 @@ fun WorkspaceScreen(
     var paletteOpen by remember { mutableStateOf(false) }
     var quickOpen by remember { mutableStateOf(false) }
     var goToLineOpen by remember { mutableStateOf(false) }
+    var tabWidthOpen by rememberSaveable { mutableStateOf(false) }
     var convertProjectOpen by remember { mutableStateOf(false) }
     var projectSearchOpen by rememberSaveable { mutableStateOf(false) }
     var renameFrom by remember { mutableStateOf<String?>(null) }
@@ -238,6 +241,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.RENAME -> renameFrom = editor.wordAtCaret()
             WorkspaceCommand.SHOW_HOVER -> viewModel.showHover()
             WorkspaceCommand.FORMAT -> viewModel.formatDocument()
+            WorkspaceCommand.TAB_WIDTH -> viewModel.refreshConfig { tabWidthOpen = true }
             WorkspaceCommand.CONVERT_INDENTATION -> viewModel.convertIndentation()
             WorkspaceCommand.CONVERT_PROJECT_INDENTATION -> convertProjectOpen = true
             WorkspaceCommand.REANALYZE -> viewModel.reanalyzeProject()
@@ -268,7 +272,7 @@ fun WorkspaceScreen(
             WorkspaceCommand.SETTINGS -> onOpenSettings()
         }
     }
-    val dialogOpen = menuOpen || paletteOpen || quickOpen || goToLineOpen || convertProjectOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
+    val dialogOpen = menuOpen || paletteOpen || quickOpen || goToLineOpen || tabWidthOpen || convertProjectOpen || projectSearchOpen || renameFrom != null || newFileDialog ||
         librariesOpen || buildSettingsOpen || runTargetOpen || state.assetFile != null || state.diff != null || state.hoverText != null ||
         state.references != null || state.gitSheet != null || state.gitSignIn != null
     KeyboardPanelEffect(
@@ -382,7 +386,7 @@ fun WorkspaceScreen(
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     CodeEditor(
                         controller = viewModel.editor,
-                        preferences = settings.editor,
+                        preferences = editorPreferences,
                         onFontSizeChange = saveEditorFontSize,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
@@ -397,7 +401,7 @@ fun WorkspaceScreen(
                             )
                             CodeEditor(
                                 controller = viewModel.splitEditor,
-                                preferences = settings.editor,
+                                preferences = editorPreferences,
                                 onFontSizeChange = saveEditorFontSize,
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                             )
@@ -448,7 +452,8 @@ fun WorkspaceScreen(
                 StatusBar(
                     state = state,
                     editor = focusedEditor,
-                    tabWidth = settings.editor.tabWidth,
+                    tabWidth = editorPreferences.tabWidth,
+                    onTabWidth = { runCommand(WorkspaceCommand.TAB_WIDTH) },
                     onTogglePanel = viewModel::togglePanel,
                 )
             }
@@ -512,10 +517,21 @@ fun WorkspaceScreen(
         )
     }
 
+    if (tabWidthOpen) state.project?.let { project ->
+        TabWidthDialog(
+            projectName = project.name,
+            current = project.config.ownTabWidth,
+            settingsWidth = settings.editor.tabWidth,
+            readOnly = state.readOnly,
+            onApply = { width, convert -> tabWidthOpen = false; viewModel.setTabWidth(width, convert) },
+            onDismiss = { tabWidthOpen = false },
+        )
+    }
+
     if (convertProjectOpen) {
         NfConfirmDialog(
             title = stringResource(R.string.editor_indentation_project_title),
-            message = stringResource(R.string.editor_indentation_project_text, settings.editor.tabWidth),
+            message = stringResource(R.string.editor_indentation_project_text, editorPreferences.tabWidth),
             confirmLabel = stringResource(R.string.editor_indentation_project_confirm),
             onConfirm = { convertProjectOpen = false; viewModel.convertProjectIndentation() },
             onDismiss = { convertProjectOpen = false },
@@ -699,7 +715,7 @@ private fun BuildProgressRow(progress: StateFlow<TaskStatus?>) {
 
 /** VS Code-style status bar: build state and problem counts on the left, caret and file info on the right. */
 @Composable
-private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tabWidth: Int, onTogglePanel: () -> Unit) {
+private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tabWidth: Int, onTabWidth: () -> Unit, onTogglePanel: () -> Unit) {
     val diagnostics = LocalDiagnosticColors.current
     // Live clangd results for the open file when available, otherwise the last build's.
     val live = state.intelStatus == IntelStatus.Ready
@@ -747,7 +763,7 @@ private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tab
             Spacer(Modifier.weight(1f))
             CaretPosition(editor)
             Spacer(Modifier.width(12.dp))
-            IndentationLabel(editor, tabWidth)
+            IndentationLabel(editor, tabWidth, onTabWidth)
             Spacer(Modifier.width(12.dp))
             StatusText(languageOf(state.activeFile))
         }
@@ -769,11 +785,13 @@ private fun CaretPosition(editor: CodeEditorController) {
     StatusText(stringResource(R.string.workspace_status_position, editorState.line, editorState.column))
 }
 
-/** Reads the editor's state here, like [CaretPosition], so that opening a file recomposes only this. */
+/** Opens the project's tab width. Reads the editor's state here, like [CaretPosition], so that opening a file recomposes only this. */
 @Composable
-private fun IndentationLabel(editor: CodeEditorController, tabWidth: Int) {
+private fun IndentationLabel(editor: CodeEditorController, tabWidth: Int, onClick: () -> Unit) {
     val editorState by editor.state.collectAsStateWithLifecycle()
-    StatusText(stringResource(if (editorState.usesTabs) R.string.workspace_status_tabs else R.string.workspace_status_spaces, tabWidth))
+    Box(Modifier.fillMaxHeight().clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+        StatusText(stringResource(if (editorState.usesTabs) R.string.workspace_status_tabs else R.string.workspace_status_spaces, tabWidth))
+    }
 }
 
 @Composable

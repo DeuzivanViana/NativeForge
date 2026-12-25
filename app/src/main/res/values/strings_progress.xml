@@ -30,6 +30,7 @@
     <string name="progress_cleaning">Cleaning the build folder…</string>
     <string name="progress_finding_references">Finding references…</string>
     <string name="progress_renaming_symbol">Renaming the symbol…</string>
+    <string name="progress_converting_indentation">Converting the indentation…</string>
     <string name="progress_formatting">Running clang-format…</string>
     <string name="progress_reading_repository">Reading the repository…</string>
     <string name="progress_removing_package">Removing %1$s…</string>

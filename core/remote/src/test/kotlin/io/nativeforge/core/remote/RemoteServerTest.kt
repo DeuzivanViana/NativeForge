@@ -140,6 +140,16 @@ class RemoteServerTest {
     }
 
     @Test
+    fun `the browser gets the project's own tab width`() {
+        val auth = mapOf("Cookie" to pairedCookie(), "Origin" to origin, "Content-Type" to "application/json")
+        assertEquals(201, call("POST", "/api/projects", auth, """{"name":"tabs","template":"console","language":"C"}""".toByteArray()).status)
+        assertTrue("\"tabWidth\":null" in call("GET", "/api/tree?project=tabs", auth).text)
+        val config = File(dir, "projects/tabs/nativeforge.json")
+        config.writeText(config.readText().replace("\"tabWidth\": null", "\"tabWidth\": 8"))
+        assertTrue("\"tabWidth\":8" in call("GET", "/api/tree?project=tabs", auth).text)
+    }
+
+    @Test
     fun `a read-only project can be read but not changed`() {
         val auth = mapOf("Cookie" to pairedCookie(), "Origin" to origin, "Content-Type" to "application/json")
         assertEquals(201, call("POST", "/api/projects", auth, """{"name":"locked","template":"console","language":"C"}""".toByteArray()).status)

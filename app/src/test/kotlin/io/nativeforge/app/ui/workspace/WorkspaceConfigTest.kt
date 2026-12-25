@@ -82,6 +82,20 @@ class WorkspaceConfigTest {
     }
 
     @Test
+    fun `the tab width is written and in place before what follows, and null goes back to Settings`() = runTest {
+        val (host, config) = setUp()
+        val widths = mutableListOf<Int>()
+        config.setTabWidth(8) { widths += host.state.value.tabWidth(2) }
+        advanceUntilIdle()
+        assertTrue("\"tabWidth\": 8" in host.configFile().readText())
+
+        config.setTabWidth(null) { widths += host.state.value.tabWidth(2) }
+        advanceUntilIdle()
+        assertEquals(listOf(8, 2), widths)
+        assertNull(host.state.value.project!!.config.tabWidth)
+    }
+
+    @Test
     fun `an invalid file keeps the last values and says why`() = runTest {
         val (host, config) = setUp()
         host.configFile().writeText("{ not json")

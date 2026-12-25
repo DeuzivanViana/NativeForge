@@ -65,6 +65,27 @@ class WorkspaceIndentationTest {
     }
 
     @Test
+    fun `the project's own tab width wins over the one from Settings`() = runTest {
+        val (host, indentation) = setUp()
+        host.state.value = host.state.value.let { it.copy(project = it.project!!.let { p -> p.copy(config = p.config.copy(tabWidth = 4)) }) }
+        val source = host.write("src/a.c", TWO)
+        indentation.convertProject()
+        advanceUntilIdle()
+        assertEquals(FOUR, source.readText())
+    }
+
+    @Test
+    fun `a file that is not UTF-8 is left alone and reported`() = runTest {
+        val (host, indentation) = setUp()
+        val bytes = "// caf\u00e9\n$FOUR".toByteArray(Charsets.ISO_8859_1)
+        val file = host.write("src/old.c", "").apply { writeBytes(bytes) }
+        indentation.convertProject()
+        advanceUntilIdle()
+        assertTrue(bytes.contentEquals(file.readBytes()))
+        assertTrue("1" in host.messages.single(), host.messages.single())
+    }
+
+    @Test
     fun `a read-only project is not converted`() = runTest {
         val (host, indentation) = setUp()
         val source = host.write("src/a.c", FOUR)

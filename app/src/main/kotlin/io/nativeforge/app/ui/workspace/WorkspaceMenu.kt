@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.outlined.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
@@ -96,6 +97,7 @@ internal fun workspaceMenu(state: WorkspaceUiState, hasTargets: Boolean) = Works
                 MenuEntry(WorkspaceCommand.GO_TO_DEFINITION, R.string.workspace_menu_go_to_definition, Icons.AutoMirrored.Outlined.Shortcut),
                 MenuEntry(WorkspaceCommand.RENAME, R.string.workspace_menu_rename_symbol, Icons.Outlined.DriveFileRenameOutline),
                 MenuEntry(WorkspaceCommand.REANALYZE, R.string.workspace_menu_reanalyze, Icons.Outlined.Refresh),
+                MenuEntry(WorkspaceCommand.TAB_WIDTH, R.string.settings_tab_width, Icons.AutoMirrored.Outlined.FormatIndentIncrease),
             ),
         ),
         MenuGroup(

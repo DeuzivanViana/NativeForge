@@ -97,6 +97,9 @@ data class WorkspaceUiState(
 ) {
     /** The project is in read-only mode: viewed and run, not edited (see [ProjectConfig.readOnly]). */
     val readOnly: Boolean get() = project?.config?.readOnly == true
+
+    /** The open project's tab width; [default] is the one from Settings. */
+    fun tabWidth(default: Int): Int = project?.config?.tabWidthOr(default) ?: default
 }
 
 /** The references of [symbol] listed by "Find references". */

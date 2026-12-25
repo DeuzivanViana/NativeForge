@@ -8,7 +8,7 @@ import java.io.IOException
 import java.nio.ByteBuffer
 
 /**
- * Gives a project's source files the tab width from Settings. Only code: in documents, data and
+ * Gives a project's source files its tab width. Only code: in documents, data and
  * YAML the spaces at the start of a line can be part of the content.
  */
 object ProjectIndentation {
@@ -24,27 +24,6 @@ object ProjectIndentation {
 
     /** The source files of the project in [root], without its build folder. */
     fun sourceFiles(root: File): List<File> = ProjectSearch.searchableFiles(root).filter { isSource(it.name) }
-
-    /** Files that [convert] rewrote, and those it left as they were because it could not. */
-    data class Conversion(val changed: Int = 0, val failed: Int = 0)
-
-    /**
-     * Rewrites the source files of the project in [root] with [width] spaces per step.
-     * [checkCancelled] is called before each file and may throw to stop.
-     */
-    fun convert(root: File, width: Int, checkCancelled: () -> Unit = {}): Conversion {
-        var changed = 0
-        var failed = 0
-        for (file in sourceFiles(root)) {
-            checkCancelled()
-            try {
-                if (convertFile(file, width) != null) changed++
-            } catch (_: IOException) {
-                failed++
-            }
-        }
-        return Conversion(changed, failed)
-    }
 
     /**
      * Rewrites [file] with [width] spaces per step and returns its new text, or null when there

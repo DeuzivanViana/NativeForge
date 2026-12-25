@@ -144,8 +144,17 @@ export class FileEditor {
     if (this.clangd) this.sync();
   }
 
+  /** The project's own tab width, or the one from Settings. */
+  get tabWidth() { return this.ctx.tabWidth || this.ctx.theme.tabWidth || 4; }
+
+  setTabWidth(width) {
+    if (width === this.ctx.tabWidth) return;
+    this.ctx.tabWidth = width;
+    this.setTheme(this.ctx.theme);
+  }
+
   prefs(theme) {
-    const tab = theme.tabWidth || 4;
+    const tab = this.tabWidth;
     return [
       EditorState.tabSize.of(tab),
       indentUnit.of(this.tabs ? '\t' : ' '.repeat(tab)),
@@ -295,7 +304,7 @@ export class FileEditor {
       const state = this.view.state;
       const pos = lspPosition(state.doc, state.selection.main.head);
       const edits = await this.ctx.channel.request('lsp.format', {
-        project: this.ctx.project, path: this.ctx.path, text: state.doc.toString(), line: pos.line, ch: pos.ch, tabSize: this.ctx.theme.tabWidth || 4,
+        project: this.ctx.project, path: this.ctx.path, text: state.doc.toString(), line: pos.line, ch: pos.ch, tabSize: this.tabWidth,
       }, timeoutMs);
       if (edits && this.view.state.doc === state.doc) applyEdits(this.view, edits);
     } catch { /* ignore */ }

@@ -11,16 +11,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Gives code that already exists the tab width from Settings: the focused file or the whole project. */
+/** Gives code that already exists the project's tab width: the focused file or the whole project. */
 internal class WorkspaceIndentation(private val host: WorkspaceHost, private val settings: StateFlow<AppSettings>) {
     private val strings get() = host.strings
-    private val width get() = settings.value.editor.tabWidth
+    private val width get() = host.state.value.tabWidth(settings.value.editor.tabWidth)
     private var job: Job? = null
 
     /** Converts the focused file; lines keep everything but their indentation. */
     fun convertFile() {
         if (host.refuseIfReadOnly()) return
-        val message = when (host.focusedEditor.convertIndentation()) {
+        val message = when (host.focusedEditor.convertIndentation(width)) {
             null -> R.string.editor_indentation_tabs
             0 -> R.string.editor_indentation_unchanged
             else -> R.string.editor_indentation_converted
@@ -40,11 +40,13 @@ internal class WorkspaceIndentation(private val host: WorkspaceHost, private val
         job = host.scope.launch {
             var changed = 0
             var failed = 0
-            for (file in withContext(host.io) { ProjectIndentation.sourceFiles(root) }) {
-                when (convert(file, width)) {
-                    true -> changed++
-                    false -> Unit
-                    null -> failed++
+            host.whileBusy(strings.get(R.string.progress_converting_indentation)) {
+                for (file in withContext(host.io) { ProjectIndentation.sourceFiles(root) }) {
+                    when (convert(file, width)) {
+                        true -> changed++
+                        false -> Unit
+                        null -> failed++
+                    }
                 }
             }
             val summary = if (changed == 0) strings.get(R.string.editor_indentation_project_unchanged, width)
@@ -60,7 +62,7 @@ internal class WorkspaceIndentation(private val host: WorkspaceHost, private val
         val controller = host.editorShowing(path)
         val document = host.documents[path]
         return when {
-            controller != null && document != null -> (controller.convertIndentation() ?: 0) > 0
+            controller != null && document != null -> (controller.convertIndentation(width) ?: 0) > 0
             document != null && path in host.state.value.dirtyFiles -> {
                 val text = Indent.reindent(document.text(), width) ?: return false
                 host.documents[path] = EditorDocument(path, text)

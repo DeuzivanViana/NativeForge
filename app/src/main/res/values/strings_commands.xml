@@ -23,6 +23,7 @@
     <string name="command_rename">Rename symbol</string>
     <string name="command_show_hover">Show type and documentation</string>
     <string name="command_format">Format document</string>
+    <string name="command_tab_width">Tab width of this project…</string>
     <string name="command_convert_indentation">Convert file indentation to the tab width</string>
     <string name="command_convert_project_indentation">Convert project indentation to the tab width</string>
     <string name="command_reanalyze">Reanalyze project</string>

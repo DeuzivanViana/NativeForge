@@ -78,11 +78,31 @@ internal class WorkspaceConfig(
             if (enabled) host.saveAll()
             val project = fresh() ?: return@launch
             if (project.config.readOnly != enabled) save(project, project.config.copy(readOnly = enabled)) ?: return@launch
-            // nativeforge.json open in a tab would otherwise show (and later save) the old value.
-            val configPath = File(project.root, ProjectConfig.FILE_NAME).path
-            if (configPath in host.documents && configPath !in state.value.dirtyFiles) host.reloadOpenDocuments()
+            reloadOpenConfig(project)
             host.showMessage(host.strings.get(if (enabled) R.string.read_only_on else R.string.read_only_off))
         }
+    }
+
+    /**
+     * Gives the project its own tab width, or null to follow Settings, then runs [then] with the
+     * new one in place. The files keep the indentation they have.
+     */
+    fun setTabWidth(width: Int?, then: () -> Unit) {
+        if (host.project == null) return
+        host.scope.launch {
+            val project = fresh() ?: return@launch
+            if (project.config.tabWidth != width) {
+                save(project, project.config.copy(tabWidth = width)) ?: return@launch
+                reloadOpenConfig(project)
+            }
+            then()
+        }
+    }
+
+    /** nativeforge.json open in a tab would otherwise show (and later save) the values from before a change. */
+    private fun reloadOpenConfig(project: Project) {
+        val path = File(project.root, ProjectConfig.FILE_NAME).path
+        if (path in host.documents && path !in state.value.dirtyFiles) host.reloadOpenDocuments()
     }
 
     /** Writes [config] for [project] and publishes the result; null (with a message) when writing failed. */

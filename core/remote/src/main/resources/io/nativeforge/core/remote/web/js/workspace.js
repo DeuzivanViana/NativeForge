@@ -217,7 +217,11 @@ export class Workspace {
     this.setBranch(this.project.branch);
     this.targetEl.style.display = this.project.hasTargets && this.project.runTarget ? '' : 'none';
     fill(this.targetEl, icon('jump', 'i s'), h('span', { class: 'ellipsis' }, this.project.runTarget || ''));
-    for (const t of this.tabs) t.editor.setReadOnly(this.readOnly);
+    for (const t of this.tabs) {
+      t.editor.setReadOnly(this.readOnly);
+      if (t.editor instanceof FileEditor) t.editor.setTabWidth(this.project.tabWidth);
+    }
+    this.updatePrefsItem();
     this.titleEl.title = this.project.path;
     document.title = `${this.project.name} · NativeForge`;
     this.entries = data.entries;
@@ -769,7 +773,7 @@ export class Workspace {
   textEditor(host, tab, text) {
     const { path } = tab;
     return new FileEditor(host, text, {
-      project: this.key, path, channel: app.channel, theme: app.theme, readOnly: this.readOnly,
+      project: this.key, path, channel: app.channel, theme: app.theme, readOnly: this.readOnly, tabWidth: this.project?.tabWidth,
       onChange: (dirty) => {
         tab.el.classList.toggle('dirty', dirty);
         clearTimeout(tab.autoSave); // Settings › Auto save: a second after the last change
@@ -1232,7 +1236,7 @@ export class Workspace {
 
   updatePrefsItem() {
     const t = app.theme;
-    fill(this.prefsEl, icon('settings', 'i s'), `${Math.round(t.fontSize || 13)} px · Spaces: ${t.tabWidth || 4}${t.uiScale && t.uiScale !== 100 ? ` · ${t.uiScale}%` : ''}`);
+    fill(this.prefsEl, icon('settings', 'i s'), `${Math.round(t.fontSize || 13)} px · Spaces: ${this.project?.tabWidth || t.tabWidth || 4}${t.uiScale && t.uiScale !== 100 ? ` · ${t.uiScale}%` : ''}`);
   }
 
   dispose() {

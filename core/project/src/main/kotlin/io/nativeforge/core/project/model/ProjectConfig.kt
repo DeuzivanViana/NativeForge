@@ -278,13 +278,27 @@ data class ProjectConfig(
      * settings dialogs (which write this file, also to turn the mode off) still work.
      */
     val readOnly: Boolean = false,
+    /**
+     * Spaces per indentation step in this project's files. Null, as in new projects, follows the
+     * tab width from the IDE's settings; read it through [ownTabWidth] or [tabWidthOr].
+     */
+    val tabWidth: Int? = null,
     /** Icon and colour of the project in the IDE's project list; automatic by default. */
     val appearance: ProjectAppearance = ProjectAppearance(),
     /** The project's home screen widget (see [io.nativeforge.core.project.widget]). */
     val widget: WidgetSettings = WidgetSettings(),
     val export: ExportSettings = ExportSettings(appName = name, packageId = defaultPackageId(name)),
 ) {
+    /** [tabWidth], unless a hand-edited file asks for one that makes no sense. */
+    val ownTabWidth: Int? get() = tabWidth?.takeIf { it in TAB_WIDTHS }
+
+    /** The tab width to use: the project's own, or [default] (the one from Settings). */
+    fun tabWidthOr(default: Int): Int = ownTabWidth ?: default
+
     companion object {
+        /** Tab widths a hand-edited file may ask for. */
+        private val TAB_WIDTHS = 1..16
+
         const val FILE_NAME = "nativeforge.json"
 
         /** Derives a valid Java package id such as `io.nativeforge.user.my_game` from a project name. */

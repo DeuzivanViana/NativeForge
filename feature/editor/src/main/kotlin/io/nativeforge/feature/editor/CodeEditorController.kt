@@ -667,16 +667,16 @@ class CodeEditorController {
     }
 
     /**
-     * Changes the open file's indentation to the width from Settings, as one undo step. Returns
+     * Changes the open file's indentation to [width] spaces per step, as one undo step. Returns
      * how many lines changed, or null when the file is indented with tabs (their width on screen
-     * already follows Settings).
+     * already follows the tab width).
      */
-    fun convertIndentation(): Int? {
+    fun convertIndentation(width: Int = indent.width): Int? {
         if (readOnly) return 0
         if (indent.tabs) return null
         val text = document?.text() ?: return 0
         val from = Indent.detectWidth(text.lineSequence()) ?: return 0
-        val edits = Indent.convert(text, from, indent.width)
+        val edits = Indent.convert(text, from, width)
         applyReplacements(edits.map { Triple(it.offset, it.length, " ".repeat(it.spaces)) })
         return edits.size
     }

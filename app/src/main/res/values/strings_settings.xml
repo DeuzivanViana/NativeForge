@@ -12,15 +12,6 @@
     <string name="settings_editor_font_size_hint">Pinch the editor, or press Ctrl+= and Ctrl+-, to change it from the editor too.</string>
     <string name="settings_tab_width">Tab width</string>
     <string name="settings_tab_width_spaces">%1$d spaces</string>
-    <string name="settings_tab_width_apply">Apply to existing projects…</string>
-    <string name="settings_tab_width_apply_title">Apply to existing projects?</string>
-    <string name="settings_tab_width_apply_text">What you type and new projects already use %1$d spaces. This rewrites the indentation of the source files in every project on the list, opened folders, cloned repositories and libraries copied into projects included; Git will show those files as changed. Files indented with tabs and read-only projects stay as they are. This cannot be undone in the editor.</string>
-    <string name="settings_tab_width_apply_confirm">Apply to all</string>
-    <string name="settings_tab_width_applying">Setting the indentation to %1$d spaces…</string>
-    <string name="settings_tab_width_applied">Indentation set to %1$d spaces: %2$s in %3$s.</string>
-    <string name="settings_tab_width_nothing">No file had to change to use %1$d spaces.</string>
-    <string name="settings_tab_width_failed">Left as they were, because they could not be written or are not UTF-8 text: %1$s.</string>
-    <string name="settings_tab_width_read_only">Read-only projects skipped: %1$s.</string>
     <string name="settings_word_wrap">Word wrap</string>
     <string name="settings_word_wrap_summary">Wrap long lines instead of scrolling sideways</string>
     <string name="settings_line_numbers">Line numbers</string>
