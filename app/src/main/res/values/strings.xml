@@ -31,6 +31,10 @@
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
+    <plurals name="common_project_count">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
     <string name="common_light">Light</string>
     <string name="common_none">None</string>
     <string name="common_orientation_auto">Auto</string>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* **The tab width reaches the projects you already have.** Changing it in Settings only affected new lines and new
+  projects; code that existed kept its indentation unless each project was converted from its own menu. Settings now
+  offers to apply the new width to every project at once, when it changes and from "Apply to existing projects…".
+  Read-only projects and files indented with tabs stay as they are, and so do files that are not UTF-8, whose
+  accents the project's own conversion command used to damage.
 * **Long actions answer the tap at once and say what they do.** Export showed nothing until the first source file was
   compiled: opening (or making) the signing key, saving and checking the libraries were silent, and a parallel build
   only reported a file when it was done. Exports, builds and installs now show from the first frame the step, the

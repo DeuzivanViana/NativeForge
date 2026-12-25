@@ -2,7 +2,6 @@ package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
 import io.nativeforge.app.settings.AppSettings
-import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.text.Indent
 import io.nativeforge.core.project.ProjectIndentation
 import io.nativeforge.feature.editor.EditorDocument
@@ -69,9 +68,8 @@ internal class WorkspaceIndentation(private val host: WorkspaceHost, private val
                 true
             }
             else -> {
-                val text = withContext(host.io) {
-                    runCatching { Indent.reindent(file.readText(), width)?.also { SafeFiles.writeTextAtomically(file, it) } }
-                }.getOrElse { return null } ?: return false
+                val text = withContext(host.io) { runCatching { ProjectIndentation.convertFile(file, width) } }
+                    .getOrElse { return null } ?: return false
                 if (host.documents.remove(path) != null) host.intel.textChanged(path, text)
                 true
             }

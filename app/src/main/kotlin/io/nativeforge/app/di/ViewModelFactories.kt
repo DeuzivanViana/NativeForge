@@ -7,6 +7,7 @@ import io.nativeforge.app.ui.export.ExportRuntime
 import io.nativeforge.app.ui.export.ExportViewModel
 import io.nativeforge.app.ui.home.HomeViewModel
 import io.nativeforge.app.ui.packages.PackagesViewModel
+import io.nativeforge.app.ui.settings.TabWidthViewModel
 
 /** Access to the [AppContainer] from composables. */
 @Composable
@@ -29,6 +30,8 @@ fun AppContainer.homeViewModel() = HomeViewModel(
 )
 
 fun AppContainer.packagesViewModel() = PackagesViewModel(packageManager, strings)
+
+fun AppContainer.tabWidthViewModel() = TabWidthViewModel(settings, projectRepository, strings, dispatchers)
 
 fun AppContainer.exportViewModel(projectName: String) = ExportViewModel(
     projectName = projectName,
