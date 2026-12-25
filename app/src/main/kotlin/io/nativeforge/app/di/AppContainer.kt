@@ -62,9 +62,12 @@ class AppContainer(context: Context) {
     val abi: Abi = bundledAbi()
     val layout = ToolchainLayout(appContext.filesDir).also { it.ensureDirectories() }
 
+    /** Where Android extracted the APK's native libraries; null in JVM tests, which have none. */
+    val nativeLibraries: File? = appContext.applicationInfo.nativeLibraryDir?.let(::File)
+
     /** How tools and programs in the app's data start: through the system's linker when Android asks for it. */
     private val execPolicy = NativeExec.policy(appContext)
-    val toolchain: Toolchain = ClangToolchain(layout, abi, execPolicy = execPolicy)
+    val toolchain: Toolchain = ClangToolchain(layout, abi, execPolicy = execPolicy, nativeLibraries = nativeLibraries)
 
     /** Builds console programs as WebAssembly for the web export (same clang, WASI sysroot). */
     val wasiToolchain by lazy { WasiToolchain(toolchain, layout) }

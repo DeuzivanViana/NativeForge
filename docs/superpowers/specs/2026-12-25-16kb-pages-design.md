@@ -25,14 +25,18 @@ in every exported app, graphical ones too. Every other library that reaches an a
 * After an export, the program and the libraries it loads are checked, and the screen names those that are not
   ready. It is a warning: the app still works on the phones with 4 KB pages.
 * CI: `check-page-size.py` checks each IDE APK, the runtime template in it and the bundled packages, and the
-  "Run programs" job also runs on an emulator with 16 KB pages. Termux's `libandroid-spawn.so`, which ccache and
-  CMake need, is linked for 4 KB, so the job turns on the linker's compatibility mode for it.
+  "Run programs" job also runs on an emulator with 16 KB pages.
+
+### Building on a phone with 16 KB pages
+
+Of the 496 programs and libraries in the toolchain's Termux packages, one is linked for 4 KB (checked on 2026-12-25, arm64
+and x86_64 alike): `libandroid-spawn.so`, without which CMake and ccache do not start. `feature/exec` builds the same
+source for 16 KB, and `SpawnLibrary` puts it in place of the installed one before builds, when a terminal opens and
+after `pkg` commands. A library that is ready, such as a future Termux update, is kept. A package that the user adds
+from Termux can still have a library that is not ready.
 
 ## Limits
 
-* **The IDE cannot build programs on a phone with 16 KB pages yet**, because of `libandroid-spawn.so`: the only one of
-  the 496 programs and libraries in the toolchain's Termux packages that is not ready (checked on 2026-12-25; the
-  arm64 and x86_64 packages are alike). Exported apps do not contain it.
 * Code that assumes 4096-byte pages (`mmap` offsets, `mprotect`) is not detected.
 * 32-bit libraries are not checked: only 64-bit devices have 16 KB pages.
 * The NDK's `libvulkan.so` stub is for linking only and never packaged, so it is exempt.

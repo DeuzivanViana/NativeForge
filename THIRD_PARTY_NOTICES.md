@@ -18,6 +18,7 @@ Settings > About > Licenses.
 | [AndroidX and Jetpack Compose](https://github.com/androidx/androidx) | Apache-2.0 | User interface and platform libraries, with the Material icons |
 | [JSpecify](https://github.com/jspecify/jspecify) | Apache-2.0 | Annotations used by AndroidX and coroutines |
 | [Termux terminal-view and terminal-emulator](https://github.com/termux/termux-app) | Apache-2.0 | Terminal; its termux.c (v0.118.1, unchanged) is compiled here |
+| [libandroid-spawn](https://github.com/termux/termux-packages) 0.3 | BSD-2-Clause | posix_spawn from Android, as packaged by Termux; compiled here for the downloaded CMake and ccache |
 | [SDL 3 and SDL 2 Java glue](https://github.com/libsdl-org/SDL) | Zlib | org.libsdl.app, and the SDL 2 one relocated to org.libsdl.sdl2 |
 | [Sora Editor](https://github.com/Rosemoe/sora-editor) | LGPL-2.1-or-later | Code editor widget and its TextMate support |
 | [TM4E](https://github.com/eclipse-tm4e/tm4e) | EPL-2.0 | TextMate engine inside Sora Editor's language-textmate; combined with NativeForge under the additional permission in LICENSE.exception |

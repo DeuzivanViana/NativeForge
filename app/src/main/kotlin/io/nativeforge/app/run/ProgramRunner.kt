@@ -152,7 +152,7 @@ object ProgramRunner {
      * command), otherwise Android's sh.
      */
     fun openShell(context: Context, container: AppContainer) {
-        val setup = ShellSetup(container.layout)
+        val setup = ShellSetup(container.layout, container.nativeLibraries)
         runCatching { setup.prepare() }
         val shell = setup.shell()
         val start = container.toolchain.execPolicy.prepare(

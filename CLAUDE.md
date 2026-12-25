@@ -137,6 +137,7 @@ and verification before claiming work is done.
 * SDL Java glue must match the bundled SDL version (see `packages/README.md`).
 * 64-bit native libraries must be linked for 16 KB pages (`-Wl,-z,max-page-size=16384`); `.github/scripts/check-page-size.py <apk>`
   checks. `feature/terminal/src/main/cpp/termux.c` is Termux's own file: update it with the `termux` version.
+  `SpawnLibrary` replaces the toolchain package's `libandroid-spawn.so`, which is not ready, with the one from `feature/exec`.
 
 ## Common tasks
 

@@ -19,7 +19,11 @@ import java.io.File
  * APK (`io.nativeforge.app.cli.PkgMain`), so packages installed from the terminal and from
  * the Packages screen are the same packages.
  */
-class ShellSetup(private val layout: ToolchainLayout) {
+class ShellSetup(
+    private val layout: ToolchainLayout,
+    /** Where Android put the app's own native libraries (see [SpawnLibrary]). */
+    private val nativeLibraries: File? = null,
+) {
 
     val bash: File get() = File(layout.binDir, "bash")
     val bashrc: File get() = File(layout.prefix, "etc/nativeforge/bashrc")
@@ -37,6 +41,7 @@ class ShellSetup(private val layout: ToolchainLayout) {
      */
     fun prepare() {
         layout.ensureDirectories()
+        runCatching { SpawnLibrary.update(layout.libDir, nativeLibraries) }
         writeIfChanged(bashrc, BASHRC, executable = false)
         writeIfChanged(shrc, SHRC, executable = false)
         writeIfChanged(pkgScript, PKG_SCRIPT, executable = true)

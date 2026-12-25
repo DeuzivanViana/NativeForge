@@ -19,6 +19,8 @@ class ClangToolchain(
     /** Where Android keeps its own libraries; replaced in tests. */
     private val systemLibraries: File = AndroidSystemLibraries.directory(abi),
     override val execPolicy: ExecPolicy = ExecPolicy.Direct,
+    /** Where Android put the app's own native libraries (see [SpawnLibrary]). */
+    private val nativeLibraries: File? = null,
 ) : Toolchain {
 
     override val cCompiler: File get() = File(layout.binDir, "clang")
@@ -51,6 +53,7 @@ class ClangToolchain(
      * CFLAGS/LDFLAGS: Termux's built-in sysroot path does not exist in this app.
      */
     override fun prepare() {
+        runCatching { SpawnLibrary.update(layout.libDir, nativeLibraries) }
         if (!cCompiler.exists()) return
         // ninja, make and cmake call Termux's /data/data/com.termux/.../bin/sh (see TermuxShellPatch).
         runCatching { TermuxShellPatch.patchDirectory(layout.binDir, File(layout.prefix, "libexec/nativeforge/shell-patch.txt")) }

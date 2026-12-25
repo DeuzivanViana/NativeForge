@@ -104,10 +104,10 @@ class ProgramExecutionTest {
             setExecutable(true)
         }
         // A pipeline, a link (clang++), a script, a tool that starts another, and the package manager.
-        val commands = "clang++ --version | head -n 1; ${script.path} works; echo x | xargs -I{} env echo xargs-{}; " +
+        val commands = "clang++ --version | head -n 1; cmake --version | head -n 1; ${script.path} works; echo x | xargs -I{} env echo xargs-{}; " +
             "find ${script.path} -exec cat {} \\; | grep -c script; pkg list-installed | grep -m1 '^clang'; echo end=\$?"
         val output = run(shell.copy(arguments = shell.arguments + listOf("-i", "-c", commands)))
-        for (expected in listOf("clang version", "script works", "xargs-x", "end=0")) assertContains(output, expected)
+        for (expected in listOf("clang version", "cmake version", "script works", "xargs-x", "end=0")) assertContains(output, expected)
     }
 
     @Test

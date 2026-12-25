@@ -83,6 +83,17 @@
     },
     {
       "group": "app",
+      "name": "libandroid-spawn",
+      "version": "0.3",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/termux/termux-packages",
+      "description": "posix_spawn from Android, as packaged by Termux; compiled here for the downloaded CMake and ccache",
+      "texts": [
+        "libandroid-spawn.txt"
+      ]
+    },
+    {
+      "group": "app",
       "name": "SDL 3 and SDL 2 Java glue",
       "license": "Zlib",
       "url": "https://github.com/libsdl-org/SDL",

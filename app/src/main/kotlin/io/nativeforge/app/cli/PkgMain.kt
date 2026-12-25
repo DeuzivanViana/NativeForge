@@ -68,10 +68,15 @@ object PkgMain {
             )
             val cli = PackageCli(manager, System.out, System.err) {
                 // Same steps the app runs before a build and when the terminal opens.
-                runCatching { ClangToolchain(layout, abi).prepare() }
-                runCatching { ShellSetup(layout).prepare() }
+                val nativeLibraries = nativeLibraries(File(apk))
+                runCatching { ClangToolchain(layout, abi, nativeLibraries = nativeLibraries).prepare() }
+                runCatching { ShellSetup(layout, nativeLibraries).prepare() }
             }
             runBlocking { cli.run(args) }
         }
     }
+
+    /** Without a Context: Android extracts them to `lib/<instruction set>/` next to the APK, one per app. */
+    private fun nativeLibraries(apk: File): File? =
+        File(apk.parentFile, "lib").listFiles().orEmpty().singleOrNull { it.isDirectory }
 }

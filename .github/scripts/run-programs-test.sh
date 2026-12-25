@@ -9,16 +9,6 @@ if [ "$page_size" != "$1" ]; then
   echo "::error::the emulator has $page_size-byte memory pages, expected $1"
   exit 1
 fi
-if [ "$page_size" = 16384 ]; then
-  # Termux's libandroid-spawn.so, which ccache and CMake need, is linked for 4 KB, on phones too: let
-  # the linker adapt it, or nothing could be built here. This hides that the IDE itself cannot build
-  # on such phones yet. NativeForge's own libraries never need it: check-page-size.py sees to it.
-  adb root
-  adb wait-for-device
-  adb shell setprop bionic.linker.16kb.app_compat.enabled true
-  adb unroot
-  adb wait-for-device
-fi
 
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 29 ]; then
   # The Android 10 emulator sometimes starts apps with a heap of 16 MB in spite of the workflow's
