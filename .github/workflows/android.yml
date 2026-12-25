@@ -186,7 +186,7 @@ jobs:
   # Installs the toolchain, builds and runs programs inside the app's own process, where Android's
   # rule about executing downloaded files applies.
   # On the oldest supported Android, the first that needs its linker (10), the first with "All files
-  # access" (11) and the newest tested one.
+  # access" (11), the newest tested one, and the same with 16 KB memory pages.
   run-programs:
     name: Run programs (${{ matrix.name }}, emulator)
     runs-on: ubuntu-latest
@@ -199,6 +199,7 @@ jobs:
           - { name: Android 10, api: 29, image: default }
           - { name: Android 11, api: 30, image: default }
           - { name: Android 16, api: 36, image: google_apis }
+          - { name: Android 16 with 16 KB pages, api: 36, image: google_apis_ps16k, page-size: 16384 }
     steps:
       - uses: actions/checkout@v4
 
@@ -230,12 +231,12 @@ jobs:
           disk-size: 8G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: .github/scripts/run-programs-test.sh
+          script: .github/scripts/run-programs-test.sh ${{ matrix.page-size || 4096 }}
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: run-programs-api${{ matrix.api }}
+          name: run-programs-api${{ matrix.api }}-${{ matrix.page-size || 4096 }}
           path: |
             app/build/reports/androidTests/
             logcat.txt

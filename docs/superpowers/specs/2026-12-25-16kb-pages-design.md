@@ -24,12 +24,15 @@ in every exported app, graphical ones too. Every other library that reaches an a
   least 16 KB, and no writable data after `GNU_RELRO` inside the same 16 KB page and segment.
 * After an export, the program and the libraries it loads are checked, and the screen names those that are not
   ready. It is a warning: the app still works on the phones with 4 KB pages.
-* CI: `check-page-size.py` checks each IDE APK, the runtime template in it and the bundled packages. The
-  "Run programs" job on an emulator with 16 KB pages is still to come: Termux's x86_64 `libandroid-spawn.so`, which
-  ccache and CMake need, is linked for 4 KB, so nothing could be built there.
+* CI: `check-page-size.py` checks each IDE APK, the runtime template in it and the bundled packages, and the
+  "Run programs" job also runs on an emulator with 16 KB pages. Termux's `libandroid-spawn.so`, which ccache and
+  CMake need, is linked for 4 KB, so the job turns on the linker's compatibility mode for it.
 
 ## Limits
 
+* **The IDE cannot build programs on a phone with 16 KB pages yet**, because of `libandroid-spawn.so`: the only one of
+  the 496 programs and libraries in the toolchain's Termux packages that is not ready (checked on 2026-12-25; the
+  arm64 and x86_64 packages are alike). Exported apps do not contain it.
 * Code that assumes 4096-byte pages (`mmap` offsets, `mprotect`) is not detected.
 * 32-bit libraries are not checked: only 64-bit devices have 16 KB pages.
 * The NDK's `libvulkan.so` stub is for linking only and never packaged, so it is exempt.
