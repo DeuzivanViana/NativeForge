@@ -3,6 +3,7 @@ package io.nativeforge.app.ui.workspace
 import androidx.annotation.StringRes
 import io.nativeforge.app.R
 import io.nativeforge.app.git.GitCredentialStore
+import io.nativeforge.core.common.coroutines.withSlowNotice
 import io.nativeforge.core.vcs.GitAuthException
 import io.nativeforge.core.vcs.GitClient
 import io.nativeforge.core.vcs.GitCredentials
@@ -349,7 +350,12 @@ internal class WorkspaceGit(
     private fun openSheet(onlyIfOpen: Boolean = false, read: (GitClient, File) -> GitSheet) {
         val project = host.project ?: return
         host.scope.launch {
-            val result = withContext(host.io) { runCatching { read(git(), project.root) } }
+            val label = strings.get(R.string.progress_reading_repository)
+            // Shown where the operations are (the Changes tab), and only when none of them runs.
+            val result = withSlowNotice(
+                show = { state.update { if (it.gitBusy == null) it.copy(gitBusy = label) else it } },
+                hide = { state.update { if (it.gitBusy == label) it.copy(gitBusy = null) else it } },
+            ) { withContext(host.io) { runCatching { read(git(), project.root) } } }
             result.onSuccess { sheet ->
                 state.update { if (onlyIfOpen && it.gitSheet == null) it else it.copy(gitSheet = sheet) }
             }.onFailure { host.showMessage(it.message ?: it.javaClass.simpleName) }

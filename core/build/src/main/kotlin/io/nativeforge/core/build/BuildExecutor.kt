@@ -65,7 +65,7 @@ class BuildExecutor(
         /** Runs one step and returns its exit code. Streams its output unless [buffered]. */
         suspend fun run(index: Int, step: BuildStep, buffered: Boolean): Int {
             step.process.workingDirectory.mkdirs()
-            if (!buffered) reporting.withLock { send(BuildEvent.StepStarted(index, total, step)) }
+            send(if (buffered) BuildEvent.StepLaunched(index, total, step) else BuildEvent.StepStarted(index, total, step))
             val held = mutableListOf<ProcessEvent.Output>()
             var exitCode = -1
             var startError: String? = null

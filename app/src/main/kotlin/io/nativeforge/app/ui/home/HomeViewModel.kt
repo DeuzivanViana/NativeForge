@@ -1,12 +1,16 @@
 package io.nativeforge.app.ui.home
 
 import io.nativeforge.app.R
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.i18n.AppStrings
+import io.nativeforge.app.ui.progress.InstallNarrator
+import io.nativeforge.app.ui.progress.TaskStatus
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.coroutines.DispatcherProvider
+import io.nativeforge.core.common.coroutines.withSlowNotice
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.project.ProjectRepository
 import io.nativeforge.core.toolchain.Toolchain
@@ -15,7 +19,6 @@ import io.nativeforge.core.usecases.ProjectPackages
 import io.nativeforge.core.vcs.GitClient
 import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.packages.model.InstallEvent
-import io.nativeforge.core.packages.model.InstallProgress
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.template.ProjectOptions
 import io.nativeforge.core.project.template.ProjectTemplate
@@ -43,7 +46,7 @@ import kotlinx.coroutines.launch
 sealed interface ToolchainStatus {
     data object Ready : ToolchainStatus
     data class Missing(val components: List<String>) : ToolchainStatus
-    data class Installing(val message: String, val progress: Float?) : ToolchainStatus
+    data class Installing(val status: TaskStatus) : ToolchainStatus
     data class Failed(val message: String) : ToolchainStatus
 }
 
@@ -76,6 +79,8 @@ data class HomeUiState(
     val toolchain: ToolchainStatus = ToolchainStatus.Ready,
     val message: String? = null,
     val clone: CloneState? = null,
+    /** An action on a project that is taking a while (creating, copying, packing…), or null. */
+    val busy: TaskStatus? = null,
     /** Goes up when a widget image is picked or cleared, so previews decode the file again. */
     val widgetImageVersion: Int = 0,
 )
@@ -111,6 +116,7 @@ class HomeViewModel(
      */
     private val io = dispatchers.io
     private val summaryDispatcher = dispatchers.background
+    private var installJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -131,7 +137,9 @@ class HomeViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val missing = withContext(io) { toolchain.missingComponents() }
+            val toolchainStatus = checkToolchain()
+            // An install in progress keeps its own status: its packages are missing until it ends.
+            if (installJob?.isCompleted != false) _state.update { it.copy(toolchain = toolchainStatus) }
             val projects = repository.listProjects()
             val openedFolders = repository.openedFolders().size
             // Each summary walks the project's files and reads its Git status: do several at once.
@@ -142,7 +150,6 @@ class HomeViewModel(
                 it.copy(
                     projects = summaries,
                     openedFolders = openedFolders,
-                    toolchain = if (missing.isEmpty()) ToolchainStatus.Ready else ToolchainStatus.Missing(missing),
                 )
             }
         }
@@ -163,6 +170,9 @@ class HomeViewModel(
         val status = if (git().isRepository(project.root)) runCatching { git().status(project.root) }.getOrNull() else null
         return ProjectSummary(project, newest, sources, status?.let { it.branch ?: "main" }, status?.changes?.size ?: 0)
     }
+
+    private suspend fun <T> packing(project: Project, block: () -> T): T =
+        busy(strings.get(R.string.progress_zipping, project.name)) { withContext(io) { block() } }
 
     private var cloneJob: Job? = null
     @Volatile private var cloneCancelled = false
@@ -231,7 +241,7 @@ class HomeViewModel(
      */
     fun createProject(name: String, template: ProjectTemplate, options: ProjectOptions, parent: File?, onCreated: (String) -> Unit) {
         viewModelScope.launch {
-            when (val result = repository.create(name.trim(), template, options, parent)) {
+            when (val result = busy(strings.get(R.string.progress_creating_project, name.trim())) { repository.create(name.trim(), template, options, parent) }) {
                 is Outcome.Success -> {
                     refresh()
                     onCreated(result.value.key)
@@ -244,7 +254,7 @@ class HomeViewModel(
     /** Opens a folder of the device as a project, in place. [onOpened] receives the project's key. */
     fun openFolder(directory: File, onOpened: (String) -> Unit) {
         viewModelScope.launch {
-            when (val result = repository.openFolder(directory)) {
+            when (val result = busy(strings.get(R.string.progress_opening_folder, directory.name)) { repository.openFolder(directory) }) {
                 is Outcome.Success -> {
                     refresh()
                     onOpened(result.value.key)
@@ -258,7 +268,7 @@ class HomeViewModel(
      * Copies a folder that cannot be opened in place (a cloud drive, or no file access) into
      * the workspace as a new project called [name].
      */
-    fun importCopy(copyInto: (File) -> Int, name: String, onOpened: (String) -> Unit) {
+    fun importCopy(copyInto: (File, onFile: (Int, String) -> Unit) -> Int, name: String, onOpened: (String) -> Unit) {
         viewModelScope.launch {
             val target = when (val dir = repository.directoryFor(name)) {
                 is Outcome.Success -> dir.value
@@ -267,9 +277,24 @@ class HomeViewModel(
                     return@launch
                 }
             }
-            _state.update { it.copy(message = strings.get(R.string.home_copying, name)) }
-            val copied = withContext(io) {
-                runCatching { copyInto(target) }.onFailure { SafeFiles.deleteTree(target) }
+            val status = TaskStatus(strings.get(R.string.home_copying, name), startedAt = SystemClock.elapsedRealtime())
+            _state.update { it.copy(busy = status) }
+            val copied = try {
+                withContext(io) {
+                    var shownAt = 0L
+                    runCatching {
+                        copyInto(target) { count, file ->
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - shownAt >= COPY_REPORT_MS) {
+                                shownAt = now
+                                val detail = strings.get(R.string.progress_files_copied, strings.plural(R.plurals.common_file_count, count, count), file)
+                                _state.update { it.copy(busy = status.copy(detail = detail)) }
+                            }
+                        }
+                    }.onFailure { SafeFiles.deleteTree(target) }
+                }
+            } finally {
+                _state.update { it.copy(busy = null) }
             }
             copied.exceptionOrNull()?.let { error ->
                 _state.update { it.copy(message = strings.get(R.string.home_copy_failed, error.message)) }
@@ -368,7 +393,7 @@ class HomeViewModel(
      */
     fun duplicateProject(project: Project, name: String, onCopied: (String) -> Unit) {
         viewModelScope.launch {
-            when (val result = repository.duplicate(project, name.trim())) {
+            when (val result = busy(strings.get(R.string.progress_duplicating, project.name)) { repository.duplicate(project, name.trim()) }) {
                 is Outcome.Success -> {
                     refresh()
                     onCopied(result.value.key)
@@ -381,7 +406,9 @@ class HomeViewModel(
     /** Deletes a workspace project, or forgets an opened folder (its files stay on the device). */
     fun deleteProject(project: Project) {
         viewModelScope.launch {
-            val result = if (project.isExternal) repository.forget(project) else repository.delete(project)
+            val result = busy(strings.get(R.string.progress_deleting, project.name)) {
+                if (project.isExternal) repository.forget(project) else repository.delete(project)
+            }
             (result as? Outcome.Failure)?.let { failure -> _state.update { it.copy(message = failure.error.message) } }
             refresh()
         }
@@ -393,7 +420,7 @@ class HomeViewModel(
      */
     fun saveSourceZip(project: Project, open: () -> java.io.OutputStream?) {
         viewModelScope.launch {
-            val result = withContext(io) {
+            val result = packing(project) {
                 runCatching {
                     val out = open() ?: error(strings.get(R.string.common_write_failed))
                     SourceArchive.write(project, out)
@@ -413,7 +440,7 @@ class HomeViewModel(
      */
     fun shareSourceZip(project: Project, onReady: (File) -> Unit) {
         viewModelScope.launch {
-            val result = withContext(io) {
+            val result = packing(project) {
                 runCatching {
                     // Each share gets its own folder: the app that receives a zip may read it minutes
                     // later (a mail draft), and a second share must not delete it under its feet.
@@ -433,16 +460,15 @@ class HomeViewModel(
         }
     }
 
-    private var installJob: Job? = null
-
     fun installToolchain() {
-        // A second tap while installing would start a parallel install into the same prefix.
-        if (installJob?.isActive == true) return
+        // A second tap while installing (or while a cancelled install ends) would start a parallel one.
+        if (installJob?.isCompleted == false) return
         // Show at once that the tap did something: the plan can take a while (package lists, another install).
-        _state.update { it.copy(toolchain = ToolchainStatus.Installing(strings.get(R.string.toolchain_starting), null)) }
+        val startedAt = SystemClock.elapsedRealtime()
+        _state.update { it.copy(toolchain = ToolchainStatus.Installing(TaskStatus(strings.get(R.string.toolchain_starting), startedAt = startedAt))) }
         installJob = viewModelScope.launch {
             try {
-                collectToolchainInstall()
+                collectToolchainInstall(startedAt)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -452,39 +478,48 @@ class HomeViewModel(
         }
     }
 
-    private suspend fun collectToolchainInstall() {
-        var progress = InstallProgress()
-        // The message of the last step, kept while download progress updates the byte count.
-        var step = ""
+    private suspend fun collectToolchainInstall(startedAt: Long) {
+        val narrator = InstallNarrator(strings, startedAt)
         packageManager.install(ClangToolchain.REQUIRED_PACKAGES + ShellSetup.ESSENTIAL_PACKAGES).collect { event ->
-            progress = progress.after(event)
-            val total = progress.packages
             val status = when (event) {
-                is InstallEvent.Preparing -> ToolchainStatus.Installing(event.message, null)
-                is InstallEvent.Resolved -> {
-                    step = strings.plural(R.plurals.toolchain_installing_packages, total, total)
-                    ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
-                }
-                is InstallEvent.Downloading -> ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
-                is InstallEvent.Extracting -> {
-                    step = strings.get(R.string.toolchain_installing_package, event.pkg.name, progress.installed + 1, total)
-                    ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
-                }
-                is InstallEvent.Installed -> ToolchainStatus.Installing(withBytes(step, progress), progress.fraction)
                 is InstallEvent.Failed -> ToolchainStatus.Failed(event.error.message)
-                InstallEvent.Completed -> null
+                else -> narrator.after(event)?.let(ToolchainStatus::Installing)
             }
             // Progress arrives often while downloading: skip updates that change nothing on screen.
             if (status != null && status != _state.value.toolchain) _state.update { it.copy(toolchain = status) }
-            if (event == InstallEvent.Completed) refresh()
+        }
+        // Not left to refresh(): it also reads every project, and the banner would stay at 100% until then.
+        if (_state.value.toolchain is ToolchainStatus.Installing) _state.update { it.copy(toolchain = checkToolchain()) }
+    }
+
+    private suspend fun checkToolchain(): ToolchainStatus {
+        val missing = withContext(io) { toolchain.missingComponents() }
+        return if (missing.isEmpty()) ToolchainStatus.Ready else ToolchainStatus.Missing(missing)
+    }
+
+    /**
+     * Stops the install. Packages already unpacked stay installed, so the next try only gets the
+     * others; the one being unpacked is finished first, which can take some seconds.
+     */
+    fun cancelToolchainInstall() {
+        val job = installJob?.takeIf { it.isActive } ?: return
+        _state.update { it.copy(toolchain = ToolchainStatus.Installing(TaskStatus(strings.get(R.string.progress_cancelling)))) }
+        job.cancel()
+        viewModelScope.launch {
+            job.join()
+            val status = checkToolchain()
+            _state.update { it.copy(toolchain = status) }
         }
     }
 
-    /** [step] with "12 MB of 140 MB" under it while archives are still downloading. */
-    private fun withBytes(step: String, progress: InstallProgress): String {
-        if (progress.totalBytes <= 0 || progress.downloadedBytes >= progress.totalBytes) return step
-        val bytes = strings.get(R.string.toolchain_downloaded, strings.fileSize(progress.downloadedBytes), strings.fileSize(progress.totalBytes))
-        return "$step\n$bytes"
+    /** Runs [block], showing [title] over the list when it is not done at once. */
+    private suspend fun <T> busy(title: String, block: suspend () -> T): T {
+        val status = TaskStatus(title, startedAt = SystemClock.elapsedRealtime())
+        return withSlowNotice(
+            show = { _state.update { it.copy(busy = status) } },
+            hide = { _state.update { it.copy(busy = null) } },
+            block = block,
+        )
     }
 
     fun showMessage(text: String) = _state.update { it.copy(message = text) }
@@ -492,6 +527,9 @@ class HomeViewModel(
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     private companion object {
+        /** Between two updates of the file count while a folder is copied. */
+        const val COPY_REPORT_MS = 100L
+
         /** Shared source archives older than this are removed at the next share. */
         const val SHARED_ZIP_LIFETIME_MS = 60L * 60 * 1000
     }

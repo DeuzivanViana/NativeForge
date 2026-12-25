@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Long actions answer the tap at once and say what they do.** Export showed nothing until the first source file was
+  compiled: opening (or making) the signing key, saving and checking the libraries were silent, and a parallel build
+  only reported a file when it was done. Exports, builds and installs now show from the first frame the step, the
+  time, the compiler's own counter and file (`[7/23] Building CXX object…`), package versions, bytes, speed and time
+  left, and how far a package is unpacked. An export and the toolchain download can be cancelled, and a failed export
+  lists the compiler's errors. Creating, copying, packing and deleting projects, cleaning, Git lists, references,
+  rename and format say so when they take longer than a moment.
 * **Licenses and privacy in the app.** Settings › About shows, without a network, NativeForge's license (the GPL),
   the licenses of everything it uses with their texts, and what it stores and sends. The license gained an
   additional permission for TM4E, the editor's highlighting engine, whose EPL-2.0 would otherwise conflict with

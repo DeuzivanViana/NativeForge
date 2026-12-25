@@ -85,9 +85,10 @@ object DeviceFolders {
 
     /**
      * Copies the picked folder (any provider) into [target], skipping build outputs and
-     * `.git`. Returns the number of files copied.
+     * `.git`. Returns the number of files copied; [onFile] gets that number and the name of each
+     * file before it is copied.
      */
-    fun copyTree(context: Context, treeUri: Uri, target: File, maxFiles: Int = 20_000): Int {
+    fun copyTree(context: Context, treeUri: Uri, target: File, maxFiles: Int = 20_000, onFile: (Int, String) -> Unit = { _, _ -> }): Int {
         val resolver = context.contentResolver
         var copied = 0
         fun copy(documentId: String, dir: File, depth: Int) {
@@ -110,6 +111,7 @@ object DeviceFolders {
                     copy(id, File(dir, name), depth + 1)
                 } else {
                     if (++copied > maxFiles) throw IOException("The folder has more than $maxFiles files")
+                    onFile(copied, name)
                     val source = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                     resolver.openInputStream(source)?.use { input ->
                         File(dir, name).outputStream().use { input.copyTo(it) }

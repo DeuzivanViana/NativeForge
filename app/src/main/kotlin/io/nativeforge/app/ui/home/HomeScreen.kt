@@ -100,7 +100,9 @@ import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
 import io.nativeforge.core.ui.component.DialogSecondaryButton
 import io.nativeforge.core.ui.component.NfDialog
-import io.nativeforge.core.ui.component.ProgressBar
+import io.nativeforge.core.ui.component.DialogSecondaryButton
+import io.nativeforge.app.ui.progress.TaskStatus
+import io.nativeforge.app.ui.progress.TaskStatusView
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.app.widget.ProjectWidgetPinning
@@ -211,7 +213,8 @@ fun HomeScreen(
                 },
             )
             var consentOpen by remember { mutableStateOf(false) }
-            ToolchainBanner(state.toolchain, onInstall = { consentOpen = true })
+            ToolchainBanner(state.toolchain, onInstall = { consentOpen = true }, onCancel = viewModel::cancelToolchainInstall)
+            state.busy?.let { BusyBanner(it) }
             if (consentOpen) ToolchainConsentDialog(onAccept = { consentOpen = false; viewModel.installToolchain() }, onDecline = { consentOpen = false })
             if (state.openedFolders > 0 && !storageAccess) StorageAccessBanner(state.openedFolders, openAppSettings)
             if (state.projects.isEmpty()) {
@@ -350,7 +353,7 @@ fun HomeScreen(
             onImport = {
                 pendingCopy = null
                 val name = projectNameForCopy(folderName, workspaceNames)
-                viewModel.importCopy({ target -> DeviceFolders.copyTree(context, uri, target) }, name, onOpenProject)
+                viewModel.importCopy({ target, onFile -> DeviceFolders.copyTree(context, uri, target, onFile = onFile) }, name, onOpenProject)
             },
             onOpenSettings = { pendingCopy = null; openAppSettings() },
             onDismiss = { pendingCopy = null },
@@ -462,7 +465,7 @@ private fun ToolchainConsentDialog(onAccept: () -> Unit, onDecline: () -> Unit) 
 }
 
 @Composable
-private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
+internal fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit, onCancel: () -> Unit) {
     if (status == ToolchainStatus.Ready) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -473,7 +476,8 @@ private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
                 when (status) {
                     is ToolchainStatus.Missing -> DialogPrimaryButton(stringResource(R.string.action_install), onInstall)
                     is ToolchainStatus.Failed -> DialogPrimaryButton(stringResource(R.string.action_retry), onInstall)
-                    else -> Unit
+                    is ToolchainStatus.Installing -> DialogSecondaryButton(stringResource(R.string.action_cancel), onCancel)
+                    ToolchainStatus.Ready -> Unit
                 }
             }
             when (status) {
@@ -482,14 +486,20 @@ private fun ToolchainBanner(status: ToolchainStatus, onInstall: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                is ToolchainStatus.Installing -> {
-                    Text(status.message, style = MaterialTheme.typography.bodySmall)
-                    ProgressBar(status.progress, Modifier.fillMaxWidth())
-                }
+                is ToolchainStatus.Installing -> TaskStatusView(status.status)
                 is ToolchainStatus.Failed -> Text(status.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 ToolchainStatus.Ready -> Unit
             }
         }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** An action on a project that takes a while, over the list until it ends. */
+@Composable
+private fun BusyBanner(status: TaskStatus) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        TaskStatusView(status, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

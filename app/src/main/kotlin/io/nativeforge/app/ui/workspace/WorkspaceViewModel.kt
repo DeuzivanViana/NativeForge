@@ -3,6 +3,7 @@ package io.nativeforge.app.ui.workspace
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.R
+import io.nativeforge.app.ui.progress.TaskStatus
 import io.nativeforge.app.di.AppContainer
 import io.nativeforge.app.intel.CodeIntelService
 import io.nativeforge.app.intel.IntelStatus
@@ -131,6 +132,9 @@ class WorkspaceViewModel(
      * not the whole workspace. Lines are batched (see [BuildLog]).
      */
     val log: StateFlow<List<LogLine>> get() = builds.log
+
+    /** The step of the running build, install or clean, apart from [state] like [log]. */
+    val buildProgress: StateFlow<TaskStatus?> get() = builds.progress
     val search: StateFlow<ProjectSearchState> get() = projectSearch.state
     val catalog get() = builds.catalog
 

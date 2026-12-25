@@ -91,6 +91,12 @@ data class BuildResult(
 
 /** Events streamed to the UI while a build runs. */
 sealed interface BuildEvent {
+    /**
+     * A step that runs next to others was launched. Its [StepStarted] comes only with its output,
+     * when it ends, so that the log is not mixed; without this event the first seconds of a
+     * parallel build would show nothing. For progress, not for logs.
+     */
+    data class StepLaunched(val index: Int, val total: Int, val step: BuildStep) : BuildEvent
     data class StepStarted(val index: Int, val total: Int, val step: BuildStep) : BuildEvent
     /**
      * One output line. [line] is plain text, for parsers and for anything shown without colors;

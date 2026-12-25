@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.R
@@ -13,6 +15,9 @@ import io.nativeforge.app.signing.KeystorePasswords
 import io.nativeforge.app.signing.PasswordRequiredException
 import io.nativeforge.app.signing.SavedKeystore
 import io.nativeforge.app.signing.SigningKeyRepository
+import io.nativeforge.app.ui.progress.InstallNarrator
+import io.nativeforge.app.ui.progress.TaskStatus
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.Logger
 import io.nativeforge.core.export.ApkExporter
@@ -22,6 +27,7 @@ import io.nativeforge.core.export.signing.KeystoreAlias
 import io.nativeforge.core.export.signing.KeystoreException
 import io.nativeforge.core.export.signing.Keystores
 import io.nativeforge.core.export.signing.SigningKeyStore
+import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.ProjectRepository
 import io.nativeforge.core.project.ProjectTrust
 import io.nativeforge.core.project.model.ExportSettings
@@ -49,9 +55,15 @@ import java.io.InputStream
 
 sealed interface ExportStatus {
     data object Idle : ExportStatus
-    data class Working(val step: String) : ExportStatus
-    /** [unalignedLibraries], [licenses]: see [AppExportEvent.Done]. */
-    data class Done(val apk: File, val unalignedLibraries: List<String> = emptyList(), val licenses: File? = null) : ExportStatus
+    data class Working(val task: TaskStatus) : ExportStatus
+
+    /** [seconds] the export took. [unalignedLibraries], [licenses]: see [AppExportEvent.Done]. */
+    data class Done(
+        val apk: File,
+        val seconds: Double,
+        val unalignedLibraries: List<String> = emptyList(),
+        val licenses: File? = null,
+    ) : ExportStatus
     data class Failed(val message: String) : ExportStatus
 }
 
@@ -79,6 +91,10 @@ data class ExportUiState(
     val pendingImport: PendingImport? = null,
     /** Short message about key management (created, imported, backed up...). */
     val keyMessage: String? = null,
+    /** An exported file being copied to where the user chose. */
+    val saving: TaskStatus? = null,
+    /** How that copy ended. */
+    val saveMessage: String? = null,
     /** ABI the program is built for (this device's). */
     val abi: String = "",
     /** Web (WebAssembly) export: [ExportStatus.Done] holds the zip. */
@@ -137,18 +153,19 @@ class ExportViewModel(
         viewModelScope.launch { keys.keystores.collect { list -> _state.update { it.copy(keystores = list) } } }
         viewModelScope.launch {
             val project = projects.open(projectName).getOrNull()
-            val assets = project?.let { assetCount(it) } ?: 0
-            val copyleft = project?.let { withContext(dispatchers.io) { copyleftPackages(it) } }.orEmpty()
+            // The form first; what must be read from many files follows.
             _state.update {
                 it.copy(
                     project = project,
                     settings = project?.config?.export,
                     arguments = project?.config?.runArguments?.joinToString(" ").orEmpty(),
-                    assetCount = assets,
-                    copyleftPackages = copyleft,
                 )
             }
             refreshIconPreview()
+            if (project == null) return@launch
+            val assets = withContext(dispatchers.io) { assetCount(project) }
+            val copyleft = withContext(dispatchers.io) { copyleftPackages(project) }
+            _state.update { it.copy(assetCount = assets, copyleftPackages = copyleft) }
         }
     }
 
@@ -231,7 +248,12 @@ class ExportViewModel(
         if (problems.isNotEmpty()) return _state.update { it.copy(problems = problems) }
 
         // One export at a time: a second tap would build into the same folder and write the same file.
-        if (exportJob?.isActive == true) return
+        // A cancelled one still counts until the step it was in has ended.
+        if (exportJob?.isCompleted == false) return
+        // Shown before anything else: opening the key, saving and checking the libraries can take
+        // seconds, and the first export also makes the key.
+        val report = ExportReport()
+        _state.update { it.copy(status = report.working(strings.get(R.string.progress_opening_key)), saveMessage = null) }
         exportJob = viewModelScope.launch {
             reportingErrors({ message -> _state.update { it.copy(status = ExportStatus.Failed(message)) } }) {
                 // Open the key first, so a wrong password does not cost a build.
@@ -272,7 +294,7 @@ class ExportViewModel(
                     outputDirectory = outputDirectory,
                     iconForeground = { iconFile()?.let { iconForeground(it, settings.iconFill) } },
                 )
-                appExport.export(input).collect { event -> _state.update { it.copy(status = statusOf(event, settings)) } }
+                appExport.export(input).collect { event -> _state.update { it.copy(status = report.statusOf(event, settings)) } }
                 // The export may have been what installed the libraries, and so their licenses.
                 val copyleft = withContext(dispatchers.io) { copyleftPackages(current) }
                 _state.update { it.copy(copyleftPackages = copyleft) }
@@ -280,23 +302,80 @@ class ExportViewModel(
         }
     }
 
-    /** What the screen shows for one step of an app export. */
-    private fun statusOf(event: AppExportEvent, settings: ExportSettings): ExportStatus = when (event) {
-        is AppExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
-        AppExportEvent.Building -> ExportStatus.Working(strings.get(if (settings.releaseBuild) R.string.export_building_release else R.string.export_building_debug))
-        is AppExportEvent.Packaging -> ExportStatus.Working(strings.get(if (event.bundle) R.string.export_packaging_bundle else R.string.export_packaging))
-        is AppExportEvent.Done -> ExportStatus.Done(event.file, event.unalignedLibraries, event.licenses)
-        is AppExportEvent.Failed -> ExportStatus.Failed(
-            when (val reason = event.reason) {
-                AppExportFailure.Untrusted -> ProjectTrust.UNTRUSTED_MESSAGE
-                is AppExportFailure.Packages -> reason.error.message
-                AppExportFailure.Build -> strings.get(R.string.export_build_failed)
-                is AppExportFailure.Packaging -> reason.error.message
-            },
-        )
+    private var exportJob: Job? = null
+
+    /** Stops the app export. Packaging and signing cannot stop half-way: that step ends first. */
+    fun cancelExport() = cancel(exportJob) { status -> _state.update { it.copy(status = status) } }
+
+    /** Stops the web export (see [cancelExport]). */
+    fun cancelWebExport() = cancel(webJob) { status -> _state.update { it.copy(webStatus = status) } }
+
+    private fun cancel(running: Job?, show: (ExportStatus) -> Unit) {
+        val job = running?.takeIf { it.isActive } ?: return
+        show(ExportStatus.Working(TaskStatus(strings.get(R.string.progress_cancelling))))
+        job.cancel()
+        viewModelScope.launch {
+            job.join()
+            show(ExportStatus.Idle)
+        }
     }
 
-    private var exportJob: Job? = null
+    /** What the screen shows for the steps of one export, which began when this was made. */
+    private inner class ExportReport {
+        private val startedAt = SystemClock.elapsedRealtime()
+        private val installs = InstallNarrator(strings, startedAt)
+        private val seconds get() = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+
+        fun working(title: String, detail: String? = null, progress: Float? = null) =
+            ExportStatus.Working(TaskStatus(title, detail, progress, startedAt))
+
+        fun statusOf(event: AppExportEvent, settings: ExportSettings): ExportStatus = when (event) {
+            AppExportEvent.CheckingLibraries -> working(strings.get(R.string.progress_checking_libraries))
+            is AppExportEvent.Installing -> installing(event.event)
+            is AppExportEvent.Building ->
+                building(if (settings.releaseBuild) R.string.export_building_release else R.string.export_building_debug, event.progress)
+            is AppExportEvent.Packaging -> working(
+                strings.get(if (event.bundle) R.string.export_packaging_bundle else R.string.export_packaging),
+                strings.get(R.string.progress_file_and_abi, event.fileName, runtime.abi.androidName),
+            )
+            is AppExportEvent.Done -> ExportStatus.Done(event.file, seconds, event.unalignedLibraries, event.licenses)
+            is AppExportEvent.Failed -> ExportStatus.Failed(
+                when (val reason = event.reason) {
+                    AppExportFailure.Untrusted -> ProjectTrust.UNTRUSTED_MESSAGE
+                    is AppExportFailure.Packages -> reason.error.message
+                    is AppExportFailure.Build ->
+                        if (reason.summary.isBlank()) strings.get(R.string.export_build_failed)
+                        else strings.get(R.string.export_build_failed_errors) + "\n" + reason.summary
+                    is AppExportFailure.Packaging -> reason.error.message
+                },
+            )
+        }
+
+        fun statusOf(event: WebExportEvent): ExportStatus = when (event) {
+            is WebExportEvent.Installing -> installing(event.event)
+            is WebExportEvent.Compiling -> building(R.string.export_web_compiling, event.progress)
+            is WebExportEvent.Packaging -> working(strings.get(R.string.export_web_packaging), event.fileName)
+            is WebExportEvent.Done -> ExportStatus.Done(event.export.zip, seconds)
+            is WebExportEvent.Failed -> ExportStatus.Failed(
+                when (val reason = event.reason) {
+                    is WebExportFailure.Packages -> reason.error.message
+                    is WebExportFailure.Prepare -> strings.get(R.string.export_web_prepare_failed, reason.message)
+                    is WebExportFailure.Build -> {
+                        val hint = if (reason.missingLibrary) "\n\n" + strings.get(R.string.web_missing_library) else ""
+                        (strings.get(R.string.export_web_build_failed) + "\n" + reason.summary).trim() + hint
+                    }
+                    is WebExportFailure.Packaging -> reason.error.message
+                },
+            )
+        }
+
+        /** An install that ended is followed by the export's own next event: until then, the libraries are checked. */
+        private fun installing(event: InstallEvent) =
+            installs.after(event)?.let(ExportStatus::Working) ?: working(strings.get(R.string.progress_checking_libraries))
+
+        private fun building(@StringRes title: Int, progress: BuildProgress) =
+            working(strings.get(title), progress.current ?: strings.get(R.string.progress_planning_build), progress.fraction)
+    }
 
     /**
      * Runs [block]; an unexpected error (the runtime template could not be copied, a full disk,
@@ -323,7 +402,7 @@ class ExportViewModel(
     fun exportWeb(downloadAccepted: Boolean = false) {
         val project = _state.value.project ?: return
         val settings = _state.value.settings ?: return
-        if (webJob?.isActive == true) return
+        if (webJob?.isCompleted == false) return
         when (val check = webExport.check(project)) {
             WebExportCheck.NotConsole -> return webFailed(strings.get(R.string.web_console_only))
             WebExportCheck.Untrusted -> return webFailed(ProjectTrust.UNTRUSTED_MESSAGE)
@@ -333,7 +412,15 @@ class ExportViewModel(
             }
             WebExportCheck.Ready -> Unit
         }
-        _state.update { it.copy(webDownloadPrompt = null, webPage = null) }
+        val report = ExportReport()
+        _state.update {
+            it.copy(
+                webDownloadPrompt = null,
+                webPage = null,
+                saveMessage = null,
+                webStatus = report.working(strings.get(R.string.progress_checking_web)),
+            )
+        }
         webJob = viewModelScope.launch {
             reportingErrors(::webFailed) {
                 saveJob?.cancel()
@@ -341,10 +428,7 @@ class ExportViewModel(
                 val outputDirectory = withContext(dispatchers.io) { runtime.outputDirectory() }
                 webExport.export(current, settings, outputDirectory).collect { event ->
                     _state.update {
-                        when (event) {
-                            is WebExportEvent.Done -> it.copy(webStatus = ExportStatus.Done(event.export.zip), webPage = event.export.page)
-                            else -> it.copy(webStatus = webStatusOf(event))
-                        }
+                        it.copy(webStatus = report.statusOf(event), webPage = (event as? WebExportEvent.Done)?.export?.page)
                     }
                 }
             }
@@ -352,26 +436,6 @@ class ExportViewModel(
     }
 
     private fun webFailed(message: String) = _state.update { it.copy(webStatus = ExportStatus.Failed(message)) }
-
-    /** What the screen shows for one step of a web export, apart from [WebExportEvent.Done]. */
-    private fun webStatusOf(event: WebExportEvent): ExportStatus = when (event) {
-        WebExportEvent.Downloading -> ExportStatus.Working(strings.get(R.string.export_web_downloading))
-        is WebExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
-        WebExportEvent.Compiling -> ExportStatus.Working(strings.get(R.string.export_web_compiling))
-        WebExportEvent.Packaging -> ExportStatus.Working(strings.get(R.string.export_web_packaging))
-        is WebExportEvent.Done -> ExportStatus.Done(event.export.zip)
-        is WebExportEvent.Failed -> ExportStatus.Failed(
-            when (val reason = event.reason) {
-                is WebExportFailure.Packages -> reason.error.message
-                is WebExportFailure.Prepare -> strings.get(R.string.export_web_prepare_failed, reason.message)
-                is WebExportFailure.Build -> {
-                    val hint = if (reason.missingLibrary) "\n\n" + strings.get(R.string.web_missing_library) else ""
-                    (strings.get(R.string.export_web_build_failed) + "\n" + reason.summary).trim() + hint
-                }
-                is WebExportFailure.Packaging -> reason.error.message
-            },
-        )
-    }
 
     fun dismissWebDownload() = _state.update { it.copy(webDownloadPrompt = null) }
 
@@ -453,9 +517,21 @@ class ExportViewModel(
 
     /** Copies the exported file to a document the user picked (Downloads, Drive...). */
     fun saveCopy(file: File, open: () -> java.io.OutputStream?) {
+        _state.update {
+            it.copy(
+                saving = TaskStatus(strings.get(R.string.progress_saving_file, file.name), startedAt = SystemClock.elapsedRealtime()),
+                saveMessage = null,
+            )
+        }
         viewModelScope.launch {
             val result = withContext(dispatchers.io) { runCatching { open()?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: error(strings.get(R.string.common_write_failed)) } }
-            _state.update { it.copy(keyMessage = if (result.isSuccess) strings.get(R.string.export_saved_file, file.name) else strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message)) }
+            _state.update {
+                it.copy(
+                    saving = null,
+                    saveMessage = if (result.isSuccess) strings.get(R.string.export_saved_file, file.name)
+                    else strings.get(R.string.export_save_failed, result.exceptionOrNull()?.message),
+                )
+            }
         }
     }
 

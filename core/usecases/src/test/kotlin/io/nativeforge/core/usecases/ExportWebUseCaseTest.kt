@@ -1,8 +1,10 @@
 package io.nativeforge.core.usecases
 
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.export.web.WebExport
 import io.nativeforge.core.export.web.WebExportRequest
+import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.BuildSystemKind
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
@@ -73,7 +75,7 @@ class ExportWebUseCaseTest {
         val builds = FakeBuilds(File(root, "hello.wasm"))
         val events = useCase(builds = builds).export(project, settings, File(root, "exports")).toList()
 
-        assertEquals(listOf(WebExportEvent.Compiling, WebExportEvent.Packaging, WebExportEvent.Done(page)), events)
+        assertEquals(listOf(WebExportEvent.Compiling(BuildProgress()), WebExportEvent.Packaging("hello-web.zip"), WebExportEvent.Done(page)), events)
         val request = builds.requests.single()
         assertSame(wasi, request.toolchain)
         assertEquals(BuildSystemKind.SINGLE, request.project.config.buildSystem)
@@ -93,8 +95,8 @@ class ExportWebUseCaseTest {
         val events = useCase(packages).export(project, settings, File(root, "exports")).toList()
 
         assertEquals(listOf(listOf(WasiToolchain.PACKAGE, "lld")), packages.installCalls)
-        assertEquals(WebExportEvent.Downloading, events.first())
-        assertTrue(WebExportEvent.InstallingPackage(WasiToolchain.PACKAGE) in events)
+        assertIs<WebExportEvent.Installing>(events.first())
+        assertTrue(WebExportEvent.Installing(InstallEvent.Extracting(FakePackages.info(WasiToolchain.PACKAGE))) in events)
     }
 
     @Test

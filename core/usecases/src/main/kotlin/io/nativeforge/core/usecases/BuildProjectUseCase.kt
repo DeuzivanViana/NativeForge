@@ -28,6 +28,9 @@ sealed interface ProjectBuildEvent {
     /** The install failed (its [InstallEvent.Failed] came just before): nothing is built, and nothing follows. */
     data class PackagesFailed(val error: NfError) : ProjectBuildEvent
 
+    /** Every package is there and the build is about to be planned. */
+    data object PackagesReady : ProjectBuildEvent
+
     /** The build itself; the last one is [BuildEvent.Finished]. */
     data class Build(val event: BuildEvent) : ProjectBuildEvent
 }
@@ -104,6 +107,7 @@ class BuildProjectUseCase(
             if (event is ProjectBuildEvent.PackagesFailed) failed = true
         }
         if (failed) return@flow
+        emit(ProjectBuildEvent.PackagesReady)
         // Asked for only now: the packages just installed are build inputs too.
         runBuild(request(project, buildType, allTargets)).collect { emit(ProjectBuildEvent.Build(it)) }
     }
@@ -124,6 +128,7 @@ fun Flow<ProjectBuildEvent>.asBuildEvents(): Flow<BuildEvent> = transform { even
             is InstallEvent.Failed -> emit(BuildEvent.Output(OutputStream.STDERR, install.error.message))
             else -> Unit
         }
+        ProjectBuildEvent.PackagesReady -> Unit
         is ProjectBuildEvent.PackagesFailed -> emit(BuildEvent.Finished(BuildResult(false, null, emptyList(), 0)))
         is ProjectBuildEvent.Build -> emit(event.event)
     }

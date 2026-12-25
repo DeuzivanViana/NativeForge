@@ -1,6 +1,8 @@
 package io.nativeforge.core.usecases
 
+import io.nativeforge.core.build.diagnostics.BuildFailureLog
 import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.coroutines.DefaultDispatcherProvider
@@ -23,14 +25,17 @@ import java.io.IOException
 
 /** Progress of an app export, in order; [Done] or [Failed] ends it. */
 sealed interface AppExportEvent {
-    /** A missing package of the project is being unpacked. */
-    data class InstallingPackage(val name: String) : AppExportEvent
+    /** The project's libraries are being checked, and updated when the IDE ships newer builds of them. */
+    data object CheckingLibraries : AppExportEvent
 
-    /** The project is being built (release or debug, as the export settings say). */
-    data object Building : AppExportEvent
+    /** Progress of the install of the project's missing packages. */
+    data class Installing(val event: InstallEvent) : AppExportEvent
 
-    /** The APK, or the app bundle when [bundle], is being assembled and signed. */
-    data class Packaging(val bundle: Boolean) : AppExportEvent
+    /** The project is being built (release or debug, as the export settings say); sent again as the build advances. */
+    data class Building(val progress: BuildProgress) : AppExportEvent
+
+    /** [fileName], an APK or an app bundle when [bundle], is being assembled and signed. */
+    data class Packaging(val bundle: Boolean, val fileName: String) : AppExportEvent
 
     /**
      * [unalignedLibraries] names the program or libraries in it that are not ready for phones with
@@ -53,8 +58,8 @@ sealed interface AppExportFailure {
 
     data class Packages(val error: NfError) : AppExportFailure
 
-    /** The build failed or produced no program (the build output says why). */
-    data object Build : AppExportFailure
+    /** The build failed or produced no program; [summary] holds its errors (see [BuildFailureLog]). */
+    data class Build(val summary: String) : AppExportFailure
 
     data class Packaging(val error: NfError) : AppExportFailure
 }
@@ -104,35 +109,39 @@ class ExportAppUseCase(
 
         val buildType = if (settings.releaseBuild) BuildType.RELEASE else BuildType.DEBUG
         var packagesFailed = false
-        var building = false
+        var progress = BuildProgress()
+        val log = BuildFailureLog()
         var finished: BuildEvent.Finished? = null
+        emit(AppExportEvent.CheckingLibraries)
         builder.build(project, buildType).collect { event ->
             when (event) {
-                is ProjectBuildEvent.Install -> (event.event as? InstallEvent.Extracting)?.let { emit(AppExportEvent.InstallingPackage(it.pkg.name)) }
+                is ProjectBuildEvent.Install -> emit(AppExportEvent.Installing(event.event))
                 is ProjectBuildEvent.PackagesFailed -> {
                     packagesFailed = true
                     emit(AppExportEvent.Failed(AppExportFailure.Packages(event.error)))
                 }
                 is ProjectBuildEvent.Build -> {
-                    if (!building) {
-                        building = true
-                        emit(AppExportEvent.Building)
-                    }
+                    log.add(event.event)
+                    val next = progress.after(event.event)
+                    if (next != progress) emit(AppExportEvent.Building(next))
+                    progress = next
                     if (event.event is BuildEvent.Finished) finished = event.event
                 }
-                else -> Unit
+                // The packages are ready and the build is being planned, which can take a while.
+                ProjectBuildEvent.PackagesReady -> emit(AppExportEvent.Building(progress))
+                is ProjectBuildEvent.LibrariesUpdated, is ProjectBuildEvent.InstallingPackages -> Unit
             }
         }
         if (packagesFailed) return@flow
         // A failed build can still leave a program from an earlier build: never export that one.
         val artifact = finished?.result?.takeIf { it.success }?.artifact
         if (artifact == null) {
-            emit(AppExportEvent.Failed(AppExportFailure.Build))
+            emit(AppExportEvent.Failed(AppExportFailure.Build(log.summary())))
             return@flow
         }
 
         val bundle = settings.format == ExportSettings.Format.AAB
-        emit(AppExportEvent.Packaging(bundle))
+        emit(AppExportEvent.Packaging(bundle, outputFileName(settings)))
         val notices = withContext(dispatchers.io) { licenseNotices(project, settings.appName) }
         val result = withContext(dispatchers.io) {
             packageApp(

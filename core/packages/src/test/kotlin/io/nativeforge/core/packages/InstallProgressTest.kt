@@ -28,7 +28,7 @@ class InstallProgressTest {
     }
 
     @Test
-    fun `downloads and installs each count for half of the bar`() {
+    fun `downloads and installs each count for half of the bar, by size`() {
         var progress = InstallProgress().after(InstallEvent.Resolved(listOf(clang, make)))
         assertEquals(0f, progress.fraction)
         assertEquals(100L, progress.totalBytes)
@@ -44,7 +44,7 @@ class InstallProgressTest {
 
         progress = progress.after(InstallEvent.Installed(clang))
         assertEquals(1, progress.installed)
-        assertEquals(0.75f, progress.fraction)
+        assertEquals(0.9f, progress.fraction)
         assertEquals(1f, progress.after(InstallEvent.Installed(make)).fraction)
     }
 
@@ -58,6 +58,33 @@ class InstallProgressTest {
             .after(InstallEvent.Installed(a))
         assertEquals(0L, progress.totalBytes)
         assertEquals(0.5f, progress.fraction)
+    }
+
+    @Test
+    fun `unpacking a big package moves the bar`() {
+        val start = InstallProgress()
+            .after(InstallEvent.Resolved(listOf(clang, make)))
+            .after(InstallEvent.Downloading(clang, 80, 80))
+            .after(InstallEvent.Downloading(make, 20, 20))
+            .after(InstallEvent.Extracting(clang))
+        assertEquals(0.5f, start.fraction)
+        val half = start.after(InstallEvent.Unpacking(clang, 40, 80))
+        assertEquals(clang, half.unpacking)
+        assertEquals(0.5f, half.unpackedFraction)
+        assertEquals(0.7f, half.fraction)
+        // Reports are sent without waiting, so one may come after the next package started.
+        val next = half.after(InstallEvent.Installed(clang)).after(InstallEvent.Extracting(make)).after(InstallEvent.Unpacking(clang, 80, 80))
+        assertEquals(0f, next.unpackedFraction)
+        assertEquals(0.9f, next.fraction)
+    }
+
+    @Test
+    fun `the archives being downloaded are known`() {
+        var progress = InstallProgress().after(InstallEvent.Resolved(listOf(clang, make)))
+        progress = progress.after(InstallEvent.Downloading(clang, 0, 80)).after(InstallEvent.Downloading(make, 0, 20))
+        progress = progress.after(InstallEvent.Downloading(clang, 40, 80))
+        assertEquals(listOf(clang, make), progress.downloading)
+        assertEquals(listOf(make), progress.after(InstallEvent.Downloading(clang, 80, 80)).downloading)
     }
 
     @Test

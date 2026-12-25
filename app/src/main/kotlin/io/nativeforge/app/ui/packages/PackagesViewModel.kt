@@ -1,10 +1,13 @@
 package io.nativeforge.app.ui.packages
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.nativeforge.app.R
 import io.nativeforge.app.i18n.AppStrings
+import io.nativeforge.app.ui.progress.InstallNarrator
+import io.nativeforge.app.ui.progress.TaskStatus
 import io.nativeforge.core.packages.PackageManager
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.packages.model.InstallEvent
@@ -35,7 +38,10 @@ data class PackagesUiState(
     val rows: List<PackageRow> = emptyList(),
     val loading: Boolean = false,
     val busyPackage: String? = null,
+    /** How the last action ended. */
     val status: String? = null,
+    /** The install or removal in progress. */
+    val task: TaskStatus? = null,
 )
 
 /** The Packages screen: browse, install and remove packages. */
@@ -81,31 +87,26 @@ class PackagesViewModel(private val manager: PackageManager, private val strings
 
     fun install(name: String) {
         viewModelScope.launch {
-            ui.update { it.copy(busyPackage = name) }
+            val startedAt = SystemClock.elapsedRealtime()
+            val narrator = InstallNarrator(strings, startedAt)
+            ui.update { it.copy(busyPackage = name, status = null, task = TaskStatus(strings.get(R.string.packages_installing, name), startedAt = startedAt)) }
             manager.install(listOf(name)).collect { event ->
-                val status = when (event) {
-                    is InstallEvent.Preparing -> event.message
-                    is InstallEvent.Resolved -> strings.get(R.string.packages_installing, event.packages.joinToString { it.name })
-                    // Only archives that report a size; small ones finish before it matters.
-                    is InstallEvent.Downloading -> event.totalBytes?.takeIf { it > 0 && event.bytesRead in 1 until it }?.let { total ->
-                        strings.get(R.string.packages_downloading, event.pkg.name, strings.fileSize(event.bytesRead), strings.fileSize(total))
-                    }
-                    is InstallEvent.Extracting -> strings.get(R.string.packages_extracting, event.pkg.name)
-                    is InstallEvent.Failed -> event.error.message
-                    InstallEvent.Completed -> strings.get(R.string.packages_installed, name)
-                    else -> null
+                when (event) {
+                    is InstallEvent.Failed -> ui.update { it.copy(status = event.error.message) }
+                    InstallEvent.Completed -> ui.update { it.copy(status = strings.get(R.string.packages_installed, name)) }
+                    else -> narrator.after(event)?.let { task -> ui.update { it.copy(task = task) } }
                 }
-                if (status != null) ui.update { it.copy(status = status) }
             }
-            ui.update { it.copy(busyPackage = null) }
+            ui.update { it.copy(busyPackage = null, task = null) }
         }
     }
 
     fun uninstall(name: String) {
         viewModelScope.launch {
-            ui.update { it.copy(busyPackage = name) }
+            val task = TaskStatus(strings.get(R.string.progress_removing_package, name), startedAt = SystemClock.elapsedRealtime())
+            ui.update { it.copy(busyPackage = name, status = null, task = task) }
             val result = manager.uninstall(name)
-            ui.update { it.copy(busyPackage = null, status = (result as? Outcome.Failure)?.error?.message ?: strings.get(R.string.packages_removed, name)) }
+            ui.update { it.copy(busyPackage = null, task = null, status = (result as? Outcome.Failure)?.error?.message ?: strings.get(R.string.packages_removed, name)) }
         }
     }
 

@@ -1,6 +1,9 @@
 package io.nativeforge.app.ui.workspace
 
 import io.nativeforge.app.R
+import io.nativeforge.app.ui.progress.TaskStatus
+import io.nativeforge.app.ui.progress.TaskStatusView
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -441,6 +444,7 @@ fun WorkspaceScreen(
                         modifier = Modifier.fillMaxWidth().height(panelHeight.coerceAtMost(maxPanelHeight).dp),
                     )
                 }
+                BuildProgressRow(viewModel.buildProgress)
                 StatusBar(
                     state = state,
                     editor = focusedEditor,
@@ -684,6 +688,15 @@ private fun EditorTabs(
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
+/** What the running build, install or clean is doing, over the status bar; also with the output panel closed. */
+@Composable
+private fun BuildProgressRow(progress: StateFlow<TaskStatus?>) {
+    val status = progress.collectAsStateWithLifecycle().value ?: return
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        TaskStatusView(status, Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+    }
+}
+
 /** VS Code-style status bar: build state and problem counts on the left, caret and file info on the right. */
 @Composable
 private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tabWidth: Int, onTogglePanel: () -> Unit) {
@@ -705,7 +718,10 @@ private fun StatusBar(state: WorkspaceUiState, editor: CodeEditorController, tab
                 StatusText("⎇ ${git.branch ?: "main"}" + if (git.hasChanges) "*" else "")
                 Spacer(Modifier.width(10.dp))
             }
-            when (state.buildStatus) {
+            if (state.busy != null) {
+                CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp)
+                StatusText(" " + state.busy)
+            } else when (state.buildStatus) {
                 BuildStatus.RUNNING -> {
                     CircularProgressIndicator(Modifier.size(11.dp), strokeWidth = 1.5.dp)
                     StatusText(" " + stringResource(R.string.workspace_status_building))

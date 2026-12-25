@@ -67,7 +67,7 @@ class PackageCli(
                     total = event.packages.size
                     if (total == 0) out.println("Nothing to do.") else out.println("Installing $total package(s): " + event.packages.joinToString(" ") { it.name })
                 }
-                is InstallEvent.Downloading -> Unit
+                is InstallEvent.Downloading, is InstallEvent.Unpacking -> Unit
                 is InstallEvent.Extracting -> out.println("[${done + 1}/$total] ${event.pkg.name} ${event.pkg.version}")
                 is InstallEvent.Installed -> done++
                 is InstallEvent.Failed -> {

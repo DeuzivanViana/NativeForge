@@ -24,6 +24,9 @@ class AppStrings(context: Context) {
     fun plural(@PluralsRes id: Int, count: Int, vararg args: Any?): String =
         context.resources.getQuantityString(id, count, *args)
 
+    /** A time span such as "0:42" or "1:05:10". */
+    fun duration(seconds: Long): String = android.text.format.DateUtils.formatElapsedTime(seconds)
+
     /** A size such as "12 MB", in the units and number format of the phone's language. */
     fun fileSize(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(context, bytes)
 }

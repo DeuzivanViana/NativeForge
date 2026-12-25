@@ -277,7 +277,7 @@ class PackageManager(
                     val result = when (val archive = archives[index].await()) {
                         is Outcome.Success -> outcomeOf(errorFactory = { NfError.Io("Failed to install ${pkg.name}: ${it.message}", it) }) {
                             send(InstallEvent.Extracting(pkg))
-                            extract(pkg, archive.value)
+                            extract(pkg, archive.value) { event -> trySend(event) }
                         }
                         is Outcome.Failure -> archive
                     }
@@ -393,8 +393,11 @@ class PackageManager(
         return archive
     }
 
-    /** Unpacks a checked archive from [download] and records the package as installed. */
-    private fun extract(pkg: PackageInfo, archive: File) {
+    /**
+     * Unpacks a checked archive from [download] and records the package as installed. Progress goes
+     * to [progress] at most about once per percent: the compiler's packages take many seconds.
+     */
+    private fun extract(pkg: PackageInfo, archive: File, progress: (InstallEvent) -> Unit) {
         val root = installRoot(pkg)
         val isolated = pkg.target == InstallTarget.ISOLATED
         // An isolated package starts from an empty directory (a killed install may have left
@@ -405,8 +408,11 @@ class PackageManager(
             SafeFiles.deleteTree(root)
         }
         val strip = pkg.stripPrefix.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        val size = archive.length()
+        val throttle = DownloadLimits.ProgressThrottle(size)
+        val onRead = { read: Long -> if (throttle.shouldReport(read, size)) progress(InstallEvent.Unpacking(pkg, read, size)) }
         val files = try {
-            extractor.extract(archive, pkg.format, root) { path ->
+            extractor.extract(archive, pkg.format, root, onRead) { path ->
                 when {
                     strip.isEmpty() -> path
                     path.startsWith(strip) -> path.removePrefix(strip)

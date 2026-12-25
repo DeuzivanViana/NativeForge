@@ -72,6 +72,8 @@ data class WorkspaceUiState(
     val git: GitStatus? = null,
     /** A git operation in progress ("Pulling…"), or null. */
     val gitBusy: String? = null,
+    /** An editor command that is taking a while ("Finding references…"), or null. */
+    val busy: String? = null,
     val diff: DiffView? = null,
     val gitSheet: GitSheet? = null,
     val gitSignIn: GitSignInRequest? = null,

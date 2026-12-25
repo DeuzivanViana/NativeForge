@@ -111,6 +111,9 @@ and verification before claiming work is done.
   `container.strings` (`app/.../i18n/AppStrings.kt`). `core/*` messages and tool output stay English.
 * Errors across modules: `Outcome<T>` with typed `NfError`. Long work: cold
   `Flow`s of events. Blocking I/O on injected `DispatcherProvider`.
+* Feedback for user actions: set the state before the first suspension, with a `TaskStatus` (`app/.../ui/progress/`: title,
+  technical detail, fraction, start time) shown by `TaskStatusView`; `InstallNarrator` words package installs and
+  `BuildProgress` (`core/build`) follows builds. Actions that are usually instant use `withSlowNotice` (`core/common`).
 * Module build files only declare namespace and dependencies; shared Gradle
   setup goes in `build-logic`. Versions in `gradle/libs.versions.toml`.
 * Every logic change in `core/*` comes with a JVM test.

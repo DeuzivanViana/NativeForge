@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Progress of long actions, shared by the home, packages, workspace and export screens. -->
+<resources>
+    <!-- Packages being downloaded now, with versions: "↓ clang 19.1.7, cmake 3.31.6" -->
+    <string name="progress_downloading">↓ %1$s</string>
+    <!-- "Unpacking clang 19.1.7: 45%" -->
+    <string name="progress_unpacking">Unpacking %1$s: %2$d%%</string>
+    <!-- "3.1 MB/s" -->
+    <string name="progress_speed">%1$s/s</string>
+    <!-- "0:41 left" -->
+    <string name="progress_time_left">%1$s left</string>
+    <string name="progress_cancelling">Cancelling…</string>
+    <string name="progress_checking_libraries">Checking the project\'s libraries…</string>
+    <string name="progress_planning_build">Planning the build…</string>
+    <string name="progress_saving_and_reading">Saving files and reading %1$s…</string>
+    <string name="progress_opening_key">Opening the signing key…</string>
+    <string name="progress_checking_web">Looking for sources and WebAssembly libraries…</string>
+    <!-- File being written and its architecture: "com.example.game-1.0.apk · arm64-v8a" -->
+    <string name="progress_file_and_abi">%1$s · %2$s</string>
+    <!-- After the size of an exported file: "in 12.3 s" -->
+    <string name="progress_took">in %1$.1f s</string>
+    <string name="progress_saving_file">Saving %1$s…</string>
+    <string name="progress_creating_project">Creating %1$s…</string>
+    <string name="progress_opening_folder">Opening %1$s…</string>
+    <string name="progress_duplicating">Copying %1$s…</string>
+    <string name="progress_deleting">Deleting %1$s…</string>
+    <string name="progress_zipping">Packing the source of %1$s…</string>
+    <!-- Files copied so far and the current one: "120 files · main.cpp" -->
+    <string name="progress_files_copied">%1$s · %2$s</string>
+    <string name="progress_cleaning">Cleaning the build folder…</string>
+    <string name="progress_finding_references">Finding references…</string>
+    <string name="progress_renaming_symbol">Renaming the symbol…</string>
+    <string name="progress_formatting">Running clang-format…</string>
+    <string name="progress_reading_repository">Reading the repository…</string>
+    <string name="progress_removing_package">Removing %1$s…</string>
+</resources>

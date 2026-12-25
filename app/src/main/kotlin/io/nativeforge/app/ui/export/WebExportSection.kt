@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import io.nativeforge.app.R
+import io.nativeforge.app.ui.progress.TaskStatusView
 import io.nativeforge.core.ui.component.CompactButtonPadding
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.DialogPrimaryButton
@@ -74,10 +75,10 @@ internal fun WebTargetInfo(consoleProgram: Boolean) {
 internal fun WebResult(state: ExportUiState, onPreview: () -> Unit, onSave: (File) -> Unit) {
     val context = LocalContext.current
     when (val status = state.webStatus) {
-        is ExportStatus.Working -> ExportProgress(status.step)
+        is ExportStatus.Working -> TaskStatusView(status.task)
         is ExportStatus.Failed -> ExportError(status.message)
         is ExportStatus.Done -> {
-            ResultSummary(stringResource(R.string.export_web_ready), status.apk)
+            ResultSummary(stringResource(R.string.export_web_ready), status.apk, status.seconds)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (state.webPage != null) WebButton(stringResource(R.string.export_web_preview), filled = true, onClick = onPreview)
                 WebButton(stringResource(R.string.export_web_save_zip)) { onSave(status.apk) }

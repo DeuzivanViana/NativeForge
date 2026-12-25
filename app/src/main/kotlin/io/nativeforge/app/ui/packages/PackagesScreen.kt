@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.R
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.di.packagesViewModel
+import io.nativeforge.app.ui.progress.TaskStatusView
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import io.nativeforge.core.ui.component.centringPadding
@@ -95,6 +96,7 @@ fun PackagesScreen(onBack: () -> Unit) {
                     }
                 }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.task?.let { TaskStatusView(it, Modifier.padding(horizontal = side).padding(horizontal = 12.dp, vertical = 6.dp)) }
                 state.status?.let {
                     Text(
                         it,

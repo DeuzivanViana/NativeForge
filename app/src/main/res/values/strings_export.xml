@@ -89,6 +89,7 @@
     <string name="export_building_release">Building release…</string>
     <string name="export_building_debug">Building debug…</string>
     <string name="export_build_failed">The build failed. Build the project in the editor to see the errors.</string>
+    <string name="export_build_failed_errors">The build failed:</string>
     <string name="export_packaging_bundle">Packaging the app bundle and signing…</string>
     <string name="export_packaging">Packaging and signing…</string>
     <string name="export_web_needs_toolchain">Install the compiler toolchain first (Home screen).</string>
@@ -96,7 +97,6 @@
     <string name="export_web_prepare_failed">Could not prepare the web libraries: %1$s</string>
     <string name="export_web_build_failed">The WebAssembly build failed.</string>
     <string name="export_web_packaging">Packaging the web page…</string>
-    <string name="export_web_downloading">Downloading the WebAssembly libraries…</string>
     <string name="export_key_created">Created \'%1$s\'. Back it up now: without this file you cannot publish updates.</string>
     <string name="export_not_a_keystore">That file is not a keystore (.jks, .keystore, .p12, .pfx or .bks).</string>
     <string name="export_keystore_no_keys">This keystore has no private keys</string>

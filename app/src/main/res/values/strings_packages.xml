@@ -6,9 +6,6 @@
     <string name="packages_filter_termux">Termux</string>
     <string name="packages_filter_installed">Installed</string>
     <string name="packages_installing">Installing %1$s</string>
-    <string name="packages_extracting">Extracting %1$s…</string>
-    <!-- e.g. "Downloading clang: 12 MB of 60 MB" -->
-    <string name="packages_downloading">Downloading %1$s: %2$s of %3$s</string>
     <string name="packages_installed">%1$s installed</string>
     <string name="packages_removed">%1$s removed</string>
     <string name="packages_remove_title">Remove %1$s?</string>

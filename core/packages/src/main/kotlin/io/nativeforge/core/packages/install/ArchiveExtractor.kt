@@ -10,6 +10,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -31,6 +32,7 @@ import java.nio.file.StandardOpenOption
 open class ArchiveExtractor {
 
     /**
+     * @param onRead called with the bytes of [archive] read so far, for progress; must not block.
      * @param pathMapper maps an archive path to a path relative to [destination],
      *   or returns null to skip the entry.
      * @return installed paths relative to [destination].
@@ -39,10 +41,11 @@ open class ArchiveExtractor {
         archive: File,
         format: ArchiveFormat,
         destination: File,
+        onRead: (Long) -> Unit = {},
         pathMapper: (String) -> String? = { it },
     ): List<String> {
         destination.mkdirs()
-        return archive.inputStream().buffered().use { input ->
+        return CountingInputStream(archive.inputStream(), onRead).buffered().use { input ->
             when (format) {
                 ArchiveFormat.DEB -> extractDeb(input, destination, pathMapper)
                 ArchiveFormat.TAR_XZ -> extractTar(XZCompressorInputStream(input), destination, pathMapper)
@@ -140,6 +143,21 @@ open class ArchiveExtractor {
         val canonicalParent = (target.parentFile ?: root).canonicalPath
         if (canonicalParent != root.path && !canonicalParent.startsWith(root.path + File.separator)) {
             throw IOException("Archive entry escapes destination: $target")
+        }
+    }
+
+    /** Reports how far [input] was read; sits under the buffer, so [onRead] runs once per block. */
+    private class CountingInputStream(input: InputStream, private val onRead: (Long) -> Unit) : FilterInputStream(input) {
+        private var count = 0L
+
+        override fun read(): Int = super.read().also { if (it >= 0) advance(1) }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            super.read(buffer, offset, length).also { if (it > 0) advance(it.toLong()) }
+
+        private fun advance(bytes: Long) {
+            count += bytes
+            onRead(count)
         }
     }
 

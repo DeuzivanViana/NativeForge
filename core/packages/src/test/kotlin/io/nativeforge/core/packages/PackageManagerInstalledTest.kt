@@ -106,9 +106,9 @@ class PackageManagerInstalledTest {
     private var duringExtraction: (() -> Unit)? = null
 
     private val extractor = object : ArchiveExtractor() {
-        override fun extract(archive: File, format: ArchiveFormat, destination: File, pathMapper: (String) -> String?): List<String> {
+        override fun extract(archive: File, format: ArchiveFormat, destination: File, onRead: (Long) -> Unit, pathMapper: (String) -> String?): List<String> {
             duringExtraction?.invoke()
-            return super.extract(archive, format, destination, pathMapper)
+            return super.extract(archive, format, destination, onRead, pathMapper)
         }
     }
 

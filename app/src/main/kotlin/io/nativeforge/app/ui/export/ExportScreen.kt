@@ -56,7 +56,8 @@ import io.nativeforge.core.ui.component.DenseRow
 import io.nativeforge.core.ui.component.NfConfirmDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import io.nativeforge.app.ui.progress.TaskStatusView
+import io.nativeforge.core.ui.component.ProgressBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -148,7 +149,12 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
             subtitle = java.io.File(projectName).name,
             navigation = { ToolbarIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back), onBack) },
         )
-        val settings = state.settings ?: return@Column
+        val settings = state.settings
+        if (settings == null) {
+            // Reading the project, usually too quick to see.
+            ProgressBar(null, Modifier.fillMaxWidth())
+            return@Column
+        }
         val graphical = state.project?.config?.runtime != RuntimeKind.CONSOLE
         var target by rememberSaveable { mutableStateOf(ExportTarget.ANDROID) }
         // A tablet on its side shows the Android settings in two columns; otherwise one column,
@@ -262,20 +268,27 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onSave = { zip -> saveSource = zip; saveCopy.launch(zip.name) },
                     )
                 }
+                state.saving?.let { TaskStatusView(it) }
+                state.saveMessage?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
             val action: @Composable (Modifier) -> Unit = { modifier ->
-                when (target) {
+                val working = (if (target == ExportTarget.ANDROID) state.status else state.webStatus) is ExportStatus.Working
+                // The button turns into Cancel under the finger, the first sign that the tap counted.
+                if (working) CancelButton(if (target == ExportTarget.ANDROID) viewModel::cancelExport else viewModel::cancelWebExport, modifier)
+                else when (target) {
                     ExportTarget.ANDROID -> PrimaryActionButton(
                         text = if (settings.format == ExportSettings.Format.AAB) stringResource(R.string.export_build_aab) else stringResource(R.string.export_build_apk),
                         icon = Icons.Filled.Android,
-                        enabled = state.status !is ExportStatus.Working,
+                        enabled = true,
                         onClick = viewModel::export,
                         modifier = modifier,
                     )
                     ExportTarget.WEB -> PrimaryActionButton(
                         text = stringResource(R.string.export_build_web),
                         icon = Icons.Filled.Public,
-                        enabled = !graphical && state.webStatus !is ExportStatus.Working,
+                        enabled = !graphical,
                         onClick = { viewModel.exportWeb() },
                         modifier = modifier,
                     )
@@ -359,11 +372,11 @@ private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Uni
 @Composable
 private fun AndroidResult(status: ExportStatus, onInstall: (File) -> Unit, onSave: (File) -> Unit, onShare: (File) -> Unit) {
     when (status) {
-        is ExportStatus.Working -> ExportProgress(status.step)
+        is ExportStatus.Working -> TaskStatusView(status.task)
         is ExportStatus.Failed -> ExportError(status.message)
         is ExportStatus.Done -> {
             val isBundle = status.apk.extension == ExportSettings.Format.AAB.extension
-            ResultSummary(if (isBundle) stringResource(R.string.export_bundle_ready) else stringResource(R.string.export_apk_ready), status.apk)
+            ResultSummary(if (isBundle) stringResource(R.string.export_bundle_ready) else stringResource(R.string.export_apk_ready), status.apk, status.seconds)
             if (status.unalignedLibraries.isNotEmpty()) {
                 AdviceRow(stringResource(R.string.export_unaligned_libraries, status.unalignedLibraries.joinToString()))
             }
@@ -378,11 +391,11 @@ private fun AndroidResult(status: ExportStatus, onInstall: (File) -> Unit, onSav
     }
 }
 
+/** Takes the place of the main action, at the same size, while an export runs. */
 @Composable
-internal fun ExportProgress(step: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(step, style = MaterialTheme.typography.bodyMedium)
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+private fun CancelButton(onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.fillMaxWidth().height(48.dp)) {
+        Text(stringResource(R.string.action_cancel), style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -397,14 +410,14 @@ internal fun ExportError(message: String) {
 }
 
 @Composable
-internal fun ResultSummary(title: String, file: File, hint: String? = null) {
+internal fun ResultSummary(title: String, file: File, seconds: Double) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = LocalAppPalette.current.success, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(
-                stringResource(R.string.export_file_size, file.name, file.length() / 1_048_576.0) + hint?.let { " · $it" }.orEmpty(),
+                stringResource(R.string.export_file_size, file.name, file.length() / 1_048_576.0) + " · " + stringResource(R.string.progress_took, seconds),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

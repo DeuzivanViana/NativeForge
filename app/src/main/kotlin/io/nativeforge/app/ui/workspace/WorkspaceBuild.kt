@@ -1,11 +1,15 @@
 package io.nativeforge.app.ui.workspace
 
+import android.os.SystemClock
 import io.nativeforge.app.R
 import io.nativeforge.app.di.AppContainer
+import io.nativeforge.app.ui.progress.InstallNarrator
+import io.nativeforge.app.ui.progress.TaskStatus
 import io.nativeforge.core.build.BuildCleaner
 import io.nativeforge.core.build.diagnostics.Diagnostic
 import io.nativeforge.core.build.model.BuildArtifact
 import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.build.system.CMakeProgram
 import io.nativeforge.core.build.system.ProgramTargets
 import io.nativeforge.core.common.Outcome
@@ -19,11 +23,14 @@ import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.core.usecases.ProjectBuildEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.coroutineContext
 
 /**
  * Build and run: installs missing libraries, builds, fills the output panel ([log]) and the
@@ -48,6 +55,13 @@ internal class WorkspaceBuild(
 
     /** Build output, apart from the screen state so that a fast build only recomposes the output panel. */
     val log: StateFlow<List<LogLine>> get() = output.lines
+    private val _progress = MutableStateFlow<TaskStatus?>(null)
+
+    /** The step a build, an install or a clean is at, or null when none runs. Apart from the screen state like [log]. */
+    val progress: StateFlow<TaskStatus?> = _progress.asStateFlow()
+    private var steps = BuildProgress()
+    private var installs = InstallNarrator(strings)
+    private var startedAt = 0L
     private var job: Job? = null
     private var lastArtifact: BuildArtifact? = null
 
@@ -92,12 +106,15 @@ internal class WorkspaceBuild(
     private fun launchBuild(allTargets: Boolean, onSucceeded: suspend (Project) -> Unit) {
         if (host.project == null) return
         if (job?.isActive == true) return
+        // Before the first suspension: saving, reading the configuration and checking the libraries
+        // take time, and the tap must show at once.
+        output.clear()
+        lastArtifact = null
+        startProgress(strings.get(R.string.progress_saving_and_reading, ProjectConfig.FILE_NAME))
+        state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
         job = host.scope.launch {
-            host.saveAll()
-            output.clear()
-            lastArtifact = null
-            state.update { it.copy(buildStatus = BuildStatus.RUNNING, diagnostics = emptyList(), panelVisible = true) }
             val project = try {
+                host.saveAll()
                 buildAndReport(allTargets) ?: return@launch
             } catch (e: CancellationException) {
                 throw e
@@ -109,6 +126,7 @@ internal class WorkspaceBuild(
                 state.update { it.copy(buildStatus = BuildStatus.FAILED) }
                 return@launch
             } finally {
+                endProgress(coroutineContext[Job])
                 // Also after a failure or cancel: libraries installed by this build still count.
                 intel.buildFinished()
             }
@@ -117,6 +135,22 @@ internal class WorkspaceBuild(
 
             if (state.value.buildStatus == BuildStatus.SUCCEEDED) onSucceeded(project)
         }
+    }
+
+    private fun startProgress(title: String) {
+        startedAt = SystemClock.elapsedRealtime()
+        steps = BuildProgress()
+        installs = InstallNarrator(strings, startedAt)
+        show(title)
+    }
+
+    private fun show(title: String, detail: String? = null, fraction: Float? = null) {
+        _progress.value = TaskStatus(title, detail, fraction, startedAt)
+    }
+
+    /** Clears [progress] at the end of [ended], unless it was cancelled and the next build already started. */
+    private fun endProgress(ended: Job?) {
+        if (job === ended) _progress.value = null
     }
 
     /** Re-reads the configuration, installs missing packages and builds; the project built, or null when a step failed (already reported). */
@@ -133,6 +167,7 @@ internal class WorkspaceBuild(
         }
 
         var packagesFailed = false
+        show(strings.get(R.string.progress_checking_libraries))
         buildProject.build(project, allTargets = allTargets).collect { event ->
             if (event is ProjectBuildEvent.PackagesFailed) packagesFailed = true
             onPrepareEvent(event)
@@ -151,8 +186,13 @@ internal class WorkspaceBuild(
     fun clean() {
         val project = host.project ?: return
         if (job?.isActive == true) return host.showMessage(strings.get(R.string.build_clean_busy))
+        startProgress(strings.get(R.string.progress_cleaning))
         job = host.scope.launch {
-            val result = withContext(host.io) { BuildCleaner.clean(project) }
+            val result = try {
+                withContext(host.io) { BuildCleaner.clean(project) }
+            } finally {
+                _progress.value = null
+            }
             lastArtifact = null
             output.clear()
             state.update { it.copy(buildStatus = BuildStatus.IDLE, diagnostics = emptyList()) }
@@ -169,6 +209,7 @@ internal class WorkspaceBuild(
     fun cancel() {
         if (job?.isActive != true) return
         job?.cancel()
+        _progress.value = null
         state.update { it.copy(buildStatus = BuildStatus.IDLE) }
         output.append(strings.get(R.string.build_log_cancelled), true)
     }
@@ -178,12 +219,16 @@ internal class WorkspaceBuild(
         when (event) {
             is ProjectBuildEvent.LibrariesUpdated -> output.append(strings.get(R.string.home_updated_libraries, event.names.joinToString()), false)
             is ProjectBuildEvent.InstallingPackages -> output.append(strings.get(R.string.build_log_installing_packages, event.names.joinToString()), isError = false)
-            is ProjectBuildEvent.Install -> when (val install = event.event) {
-                is InstallEvent.Preparing -> output.append("  ${install.message}", false)
-                is InstallEvent.Downloading -> if (install.bytesRead == 0L) output.append(strings.get(R.string.build_log_downloading, install.pkg.name, install.pkg.version), false)
-                is InstallEvent.Failed -> output.append(install.error.message, true)
-                else -> Unit
+            is ProjectBuildEvent.Install -> {
+                installs.after(event.event)?.let { _progress.value = it }
+                when (val install = event.event) {
+                    is InstallEvent.Preparing -> output.append("  ${install.message}", false)
+                    is InstallEvent.Downloading -> if (install.bytesRead == 0L) output.append(strings.get(R.string.build_log_downloading, install.pkg.name, install.pkg.version), false)
+                    is InstallEvent.Failed -> output.append(install.error.message, true)
+                    else -> Unit
+                }
             }
+            ProjectBuildEvent.PackagesReady -> show(strings.get(R.string.progress_planning_build))
             // Already shown by its InstallEvent.Failed; the build decides what it means.
             is ProjectBuildEvent.PackagesFailed -> Unit
             is ProjectBuildEvent.Build -> onBuildEvent(event.event)
@@ -191,7 +236,14 @@ internal class WorkspaceBuild(
     }
 
     private fun onBuildEvent(event: BuildEvent) {
+        val next = steps.after(event)
+        if (next != steps) {
+            steps = next
+            show(strings.get(R.string.workspace_status_building), next.current, next.fraction)
+        }
         when (event) {
+            // The log gets the step with its output (StepStarted), so that lines are not mixed.
+            is BuildEvent.StepLaunched -> Unit
             is BuildEvent.StepStarted -> output.append("[${event.index + 1}/${event.total}] ${event.step.description}", false)
             is BuildEvent.Output -> output.appendStyled(event.styled, event.stream == OutputStream.STDERR)
             is BuildEvent.DiagnosticReported -> state.update {
@@ -272,9 +324,15 @@ internal class WorkspaceBuild(
                 output.append(strings.get(R.string.build_log_installing, missing.joinToString()), false)
                 state.update { it.copy(panelVisible = true) }
                 var failed = false
-                buildProject.preparePackages(saved.config.packages).collect { event ->
-                    if (event is ProjectBuildEvent.PackagesFailed) failed = true
-                    onPrepareEvent(event)
+                // A build that runs meanwhile installs the same libraries and shows its own progress.
+                if (job?.isActive != true) startProgress(strings.get(R.string.progress_checking_libraries))
+                try {
+                    buildProject.preparePackages(saved.config.packages).collect { event ->
+                        if (event is ProjectBuildEvent.PackagesFailed) failed = true
+                        onPrepareEvent(event)
+                    }
+                } finally {
+                    if (job?.isActive != true) _progress.value = null
                 }
                 // The reason of a failure was shown by its event.
                 if (!failed) output.append(strings.get(R.string.build_log_libraries_ready), false)

@@ -78,6 +78,15 @@ class ArchiveExtractorTest {
     }
 
     @Test
+    fun `reports how much of the archive was read`() {
+        val archive = File(temp, "lib.tar.xz").apply { writeBytes(tarXz { file("a.txt", "a"); file("b.txt", "b") }) }
+        val reads = mutableListOf<Long>()
+        ArchiveExtractor().extract(archive, ArchiveFormat.TAR_XZ, File(temp, "out"), onRead = { reads += it })
+        assertEquals(reads.sorted(), reads)
+        assertEquals(archive.length(), reads.last())
+    }
+
+    @Test
     fun `rejects entries escaping the destination`() {
         val archive = File(temp, "evil.tar.xz").apply { writeBytes(tarXz { file("../../evil.txt", "x") }) }
         assertFailsWith<IOException> {

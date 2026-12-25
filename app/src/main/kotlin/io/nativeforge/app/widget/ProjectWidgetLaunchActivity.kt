@@ -130,6 +130,7 @@ class ProjectWidgetLaunchActivity : ComponentActivity() {
                     state.emit(LaunchState.Building(project, getString(R.string.widget_installing, event.names.joinToString())))
                 is ProjectBuildEvent.PackagesFailed -> failed = true
                 is ProjectBuildEvent.Build -> when (val build = event.event) {
+                    is BuildEvent.StepLaunched -> state.emit(LaunchState.Building(project, build.step.description))
                     is BuildEvent.StepStarted -> state.emit(LaunchState.Building(project, build.step.description))
                     is BuildEvent.Finished -> if (build.result.success) artifact = build.result.artifact else failed = true
                     else -> Unit

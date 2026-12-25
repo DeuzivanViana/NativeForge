@@ -3,12 +3,14 @@ package io.nativeforge.app.ui.workspace
 import io.nativeforge.app.R
 import io.nativeforge.app.i18n.AppStrings
 import io.nativeforge.app.intel.CodeIntelService
+import io.nativeforge.core.common.coroutines.withSlowNotice
 import io.nativeforge.core.project.model.Project
 import io.nativeforge.feature.editor.CodeEditorController
 import io.nativeforge.feature.editor.EditorDocument
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
@@ -92,6 +94,13 @@ internal fun WorkspaceHost.refuseIfReadOnly(): Boolean {
     showMessage(strings.get(R.string.read_only_refused))
     return true
 }
+
+/** Runs an editor command, with [label] in the status bar when it is not done at once. */
+internal suspend fun <T> WorkspaceHost.whileBusy(label: String, block: suspend () -> T): T = withSlowNotice(
+    show = { state.update { it.copy(busy = label) } },
+    hide = { state.update { it.copy(busy = null) } },
+    block = block,
+)
 
 /** The editor showing [path], or null when it is only open in the background (or not at all). */
 internal fun WorkspaceHost.editorShowing(path: String): CodeEditorController? = when (path) {

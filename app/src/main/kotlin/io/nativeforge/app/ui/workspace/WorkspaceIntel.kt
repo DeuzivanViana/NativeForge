@@ -233,7 +233,7 @@ internal class WorkspaceIntel(
         val position = controller.caretPosition() ?: return
         val symbol = controller.wordAtCaret()
         host.scope.launch {
-            val locations = intel.references(document.path, document.text(), position)
+            val locations = host.whileBusy(strings.get(R.string.progress_finding_references)) { intel.references(document.path, document.text(), position) }
                 ?: return@launch host.showMessage(strings.get(R.string.editor_references_failed))
             // Open files may have unsaved edits: clangd answered for that text.
             val paths = locations.mapNotNull { it.file?.absolutePath }.toSet()
@@ -326,7 +326,7 @@ internal class WorkspaceIntel(
         if (intel.status.value != IntelStatus.Ready) return host.showMessage(unavailableMessage())
         val root = host.project?.root ?: return
         host.scope.launch {
-            val edit = intel.rename(document.path, document.text(), position, name)
+            val edit = host.whileBusy(strings.get(R.string.progress_renaming_symbol)) { intel.rename(document.path, document.text(), position, name) }
             if (edit == null || edit.changes.isEmpty()) return@launch host.showMessage(strings.get(R.string.editor_cannot_rename_symbol))
             var files = 0
             edit.changes.forEach { (uri, edits) ->
@@ -373,8 +373,10 @@ internal class WorkspaceIntel(
         }
         val root = host.project?.root ?: return false
         val current = settings.value
-        val result = withContext(host.io) {
-            runCatching { formatter.format(document.text(), file, root, current.formatStyle, current.editor.tabWidth) }
+        val result = host.whileBusy(strings.get(R.string.progress_formatting)) {
+            withContext(host.io) {
+                runCatching { formatter.format(document.text(), file, root, current.formatStyle, current.editor.tabWidth) }
+            }
         }
         result.onSuccess { replacements ->
             if (replacements.isNotEmpty()) controller.applyReplacements(replacements.map { Triple(it.offset, it.length, it.text) })

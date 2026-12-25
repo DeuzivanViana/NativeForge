@@ -1,9 +1,11 @@
 package io.nativeforge.core.usecases
 
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.export.ExportRequest
 import io.nativeforge.core.export.signing.SigningKeyStore
+import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.BuildType
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.Project
@@ -17,6 +19,7 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -32,6 +35,8 @@ class ExportAppUseCaseTest {
     private val requests = mutableListOf<ExportRequest>()
     private var templateCopies = 0
     private var skeletonCopies = 0
+
+    private val raylib = FakePackages.info("raylib")
 
     private fun useCase(
         builds: FakeBuilds = FakeBuilds(program),
@@ -62,9 +67,14 @@ class ExportAppUseCaseTest {
 
         assertEquals(
             listOf(
-                AppExportEvent.InstallingPackage("raylib"),
-                AppExportEvent.Building,
-                AppExportEvent.Packaging(bundle = false),
+                AppExportEvent.CheckingLibraries,
+                AppExportEvent.Installing(InstallEvent.Preparing("Resolving")),
+                AppExportEvent.Installing(InstallEvent.Downloading(raylib, 0, null)),
+                AppExportEvent.Installing(InstallEvent.Extracting(raylib)),
+                AppExportEvent.Installing(InstallEvent.Installed(raylib)),
+                AppExportEvent.Installing(InstallEvent.Completed),
+                AppExportEvent.Building(BuildProgress()),
+                AppExportEvent.Packaging(bundle = false, fileName = "com.example.game-2.1.apk"),
                 AppExportEvent.Done(File(root, "out.apk"), licenses = File(root, "out-licenses.txt")),
             ),
             events,
@@ -108,7 +118,7 @@ class ExportAppUseCaseTest {
     fun `a failed build is not packaged`() = runTest {
         val events = useCase(FakeBuilds(program = null)).export(input()).toList()
 
-        assertEquals(AppExportEvent.Failed(AppExportFailure.Build), events.last())
+        assertEquals(AppExportEvent.Failed(AppExportFailure.Build("undefined symbol: SDL_Init")), events.last(), "the errors come with it")
         assertTrue(requests.isEmpty())
         assertEquals(0, templateCopies, "the template is not even copied")
     }
@@ -117,7 +127,7 @@ class ExportAppUseCaseTest {
     fun `a failed build that still names a program is not packaged`() = runTest {
         val events = useCase(FakeBuilds(program, success = false)).export(input()).toList()
 
-        assertEquals(AppExportEvent.Failed(AppExportFailure.Build), events.last())
+        assertIs<AppExportFailure.Build>(assertIs<AppExportEvent.Failed>(events.last()).reason)
         assertTrue(requests.isEmpty())
     }
 

@@ -886,6 +886,7 @@ class RemoteServer(
             try {
                 backend.build(project).collect { event ->
                     when (event) {
+                        is BuildEvent.StepLaunched -> Unit
                         is BuildEvent.StepStarted -> log("[${event.index + 1}/${event.total}] ${event.step.description}", false)
                         is BuildEvent.Output -> {
                             val parsed = AnsiText.parse(event.styled, styles[event.stream] ?: AnsiStyle.DEFAULT)

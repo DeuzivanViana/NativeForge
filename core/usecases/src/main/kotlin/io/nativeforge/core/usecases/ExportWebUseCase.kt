@@ -2,6 +2,7 @@ package io.nativeforge.core.usecases
 
 import io.nativeforge.core.build.diagnostics.BuildFailureLog
 import io.nativeforge.core.build.model.BuildEvent
+import io.nativeforge.core.build.model.BuildProgress
 import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
@@ -43,14 +44,14 @@ sealed interface WebExportCheck {
 
 /** Progress of a web export, in order; [Done] or [Failed] ends it. */
 sealed interface WebExportEvent {
-    /** The WASI sysroot or linker is being downloaded. */
-    data object Downloading : WebExportEvent
+    /** Progress of the download and install of the WASI sysroot, the linker or Python. */
+    data class Installing(val event: InstallEvent) : WebExportEvent
 
-    data class InstallingPackage(val name: String) : WebExportEvent
+    /** The project is being built; sent again as the build advances. */
+    data class Compiling(val progress: BuildProgress) : WebExportEvent
 
-    data object Compiling : WebExportEvent
-
-    data object Packaging : WebExportEvent
+    /** The page and [fileName], its zip, are being written. */
+    data class Packaging(val fileName: String) : WebExportEvent
 
     data class Done(val export: WebExport) : WebExportEvent
 
@@ -117,14 +118,9 @@ class ExportWebUseCase(
         if (usesPython) packages.updateBundled()
         val missing = missingPackages() + if (usesPython) missingPythonPackages(cythonModules.isNotEmpty()) else emptyList()
         if (missing.isNotEmpty()) {
-            emit(WebExportEvent.Downloading)
             var failure: NfError? = null
             packages.install(missing).collect { event ->
-                when (event) {
-                    is InstallEvent.Extracting -> emit(WebExportEvent.InstallingPackage(event.pkg.name))
-                    is InstallEvent.Failed -> failure = event.error
-                    else -> Unit
-                }
+                if (event is InstallEvent.Failed) failure = event.error else emit(WebExportEvent.Installing(event))
             }
             failure?.let {
                 emit(WebExportEvent.Failed(WebExportFailure.Packages(it)))
@@ -133,7 +129,8 @@ class ExportWebUseCase(
         }
 
         val wasi = wasi()
-        emit(WebExportEvent.Compiling)
+        var progress = BuildProgress()
+        emit(WebExportEvent.Compiling(progress))
         val dependencies = withContext(dispatchers.io) {
             runCatching {
                 val libraries = wasi.webDependencies(packages.nativeDependencies(project.config.packages), sources)
@@ -154,6 +151,9 @@ class ExportWebUseCase(
         runBuild(request).collect { event ->
             if (event is BuildEvent.Finished) finished = event
             log.add(event)
+            val next = progress.after(event)
+            if (next != progress) emit(WebExportEvent.Compiling(next))
+            progress = next
         }
         val artifact = finished?.result?.takeIf { it.success }?.artifact
         if (artifact == null) {
@@ -161,8 +161,9 @@ class ExportWebUseCase(
             return@flow
         }
 
-        emit(WebExportEvent.Packaging)
         val name = WebExporter.fileName(project.name)
+        val zip = File(outputDirectory, "$name-web.zip")
+        emit(WebExportEvent.Packaging(zip.name))
         val result = withContext(dispatchers.io) {
             packageWeb(
                 WebExportRequest(
@@ -173,7 +174,7 @@ class ExportWebUseCase(
                     assetsDirectory = File(project.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
                     licenseNotices = licenseNotices(request.dependencies.map { it.name }, settings.appName),
                     outputDirectory = File(outputDirectory, "${WebExporter.OUTPUT_FOLDER}/$name"),
-                    outputZip = File(outputDirectory, "$name-web.zip"),
+                    outputZip = zip,
                 ),
             )
         }

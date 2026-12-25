@@ -75,6 +75,9 @@ class BuildExecutorTest {
         }
         val indices = events.filterIsInstance<BuildEvent.StepStarted>().map { it.index }.sorted()
         assertEquals((0..5).toList(), indices)
+        // The first compiles are announced when they start, before any of them has ended.
+        assertTrue(events.first() is BuildEvent.StepLaunched)
+        assertEquals(5, events.count { it is BuildEvent.StepLaunched }, "the link is a step alone: its StepStarted is enough")
     }
 
     @Test
