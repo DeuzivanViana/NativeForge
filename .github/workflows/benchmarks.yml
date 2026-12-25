@@ -1,9 +1,8 @@
 name: Benchmarks
 
-# Tracks performance over time; never blocks a pull request. Results go to each run's summary.
+# Run by hand (Actions > Benchmarks > Run workflow) before a release or after performance work.
+# Results go to the run's summary; compare them with an earlier run's.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
