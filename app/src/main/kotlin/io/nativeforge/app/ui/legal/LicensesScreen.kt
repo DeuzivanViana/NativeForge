@@ -101,7 +101,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
     }
     LegalPage(stringResource(R.string.legal_privacy), stringResource(R.string.legal_privacy_summary), onBack) {
         // The screen's title is the text's own first heading.
-        LegalText(paragraphs.drop(1), monospace = false) {}
+        LegalText(paragraphs.drop(1), monospace = false) { ProjectLink(LEGAL_PAGE_URL) }
     }
 }
 
@@ -179,3 +179,6 @@ private fun ComponentGroup.title(): Int = when (this) {
 }
 
 const val SOURCE_CODE_URL = "https://github.com/DeuzivanViana/NativeForge"
+
+/** The same licenses and privacy text on the web, also in Portuguese (`site/`). */
+private const val LEGAL_PAGE_URL = "https://deuzivanviana.github.io/NativeForge/"

@@ -234,7 +234,8 @@ the additional permission that lets it include two EPL-2.0 libraries.
 Third-party components keep their own licenses, listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and, with their texts, in the app
 under Settings › About › Licenses. What the app stores and sends is in its
-[privacy text](app/src/main/assets/legal/privacy.md). Programs you write and export
+[privacy text](app/src/main/assets/legal/privacy.md). Both are also on
+[the project's page](https://deuzivanviana.github.io/NativeForge/). Programs you write and export
 with NativeForge are yours; the runtime template and native shim that exported
 APKs include are also offered under the zlib license (see
 [LICENSE.runtime](LICENSE.runtime)), so exported programs can use any license.
