@@ -29,7 +29,7 @@ Read only what the task needs. Deeper docs:
 | `core/remote` | JVM | remote web IDE: HTTPS/WebSocket server, pairing, file API, terminals, clangd bridge; web UI in `src/main/resources/.../web/` (vendored JS via `web/vendor.sh`) |
 | `core/ui` | Android | Compose theme, shared components |
 | `feature/editor` | Android | Sora editor + TextMate (`src/main/assets/textmate/`) |
-| `feature/terminal` | Android | `ConsoleActivity` (Termux terminal-view, PTY) |
+| `feature/terminal` | Android | `ConsoleActivity` (Termux terminal-view, PTY); builds `libtermux.so` from Termux's `termux.c` |
 | `feature/runner` | Android | program hosts (NativeActivity, SDL3, SDL2) in `:runner` process; native shim in `src/main/cpp`; SDL Java glue in `java/org/libsdl/{app,sdl2}` (vendored, don't edit) |
 | `feature/exec` | Android | picks how downloaded and built programs start (`NativeExec`); `libnativeforge_exec.so`, preloaded into them at a high target SDK (`nf_exec.c`, test: `src/test/native/test_nf_exec.py`) |
 | `feature/assets` | Android | asset viewer (images, audio, fonts); GLES 3 model viewer with materials and analysis menus in `model/` |
@@ -131,6 +131,8 @@ and verification before claiming work is done.
 * Never commit keystores, `*.jks` or secrets. Release signing happens in CI
   from `RELEASE_*` secrets.
 * SDL Java glue must match the bundled SDL version (see `packages/README.md`).
+* 64-bit native libraries must be linked for 16 KB pages (`-Wl,-z,max-page-size=16384`); `.github/scripts/check-page-size.py <apk>`
+  checks. `feature/terminal/src/main/cpp/termux.c` is Termux's own file: update it with the `termux` version.
 
 ## Common tasks
 

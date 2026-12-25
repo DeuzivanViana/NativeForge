@@ -87,5 +87,17 @@ class RuntimeLibrariesTest {
         assertEquals(emptyList(), RuntimeLibraries.missing(lib("script", "not an elf".toByteArray()), emptyList()))
     }
 
+    @Test
+    fun `names what is bundled but not ready for 16 KB pages`() {
+        val old = lib("libold.so", TestElf.build(soname = "libold.so", alignment = 0x1000))
+        val unused = lib("libunused.so", TestElf.build(soname = "libunused.so", alignment = 0x1000))
+        val sdl = lib("libSDL3.so", TestElf.build(soname = "libSDL3.so"))
+        val libraries = listOf(old, unused, sdl)
+        val program = lib("libmain.so", TestElf.build(needed = listOf("libold.so", "libSDL3.so")))
+        assertEquals(listOf("libold.so"), RuntimeLibraries.notReadyFor16Kb(program, libraries))
+        val oldProgram = lib("libmain.so", TestElf.build(needed = listOf("libSDL3.so"), alignment = 0x1000))
+        assertEquals(listOf("libmain.so"), RuntimeLibraries.notReadyFor16Kb(oldProgram, libraries))
+    }
+
     private fun lib(name: String, bytes: ByteArray) = File(temp, name).apply { writeBytes(bytes) }
 }

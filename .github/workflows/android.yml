@@ -53,6 +53,10 @@ jobs:
       - name: Check the bundled packages in the arm64-v8a APK
         run: python3 .github/scripts/check-apk-packages.py "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)" arm64-v8a
 
+      # Google Play refuses native libraries that need 4 KB memory pages, also in exported apps.
+      - name: Check the arm64-v8a APK for 16 KB pages
+        run: python3 .github/scripts/check-page-size.py "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)"
+
       # core/* is compiled and tested with the JDK, which has methods that older phones lack.
       - name: Check that the core modules run on the oldest supported Android
         run: python3 .github/scripts/check-android-api.py "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)"
@@ -90,6 +94,9 @@ jobs:
 
       - name: Check the bundled packages in the armeabi-v7a APK
         run: python3 .github/scripts/check-apk-packages.py "$(ls app/build/outputs/apk/arm/release/*.apk | head -1)" armeabi-v7a
+
+      - name: Check the armeabi-v7a APK for 16 KB pages
+        run: python3 .github/scripts/check-page-size.py "$(ls app/build/outputs/apk/arm/release/*.apk | head -1)"
 
       - name: Sign the armeabi-v7a APK
         env:
@@ -149,6 +156,9 @@ jobs:
 
       - name: Check the bundled packages in the x86_64 APK
         run: python3 .github/scripts/check-apk-packages.py "$(ls app/build/outputs/apk/x86_64/release/*.apk | head -1)" x86_64
+
+      - name: Check the x86_64 APK for 16 KB pages
+        run: python3 .github/scripts/check-page-size.py "$(ls app/build/outputs/apk/x86_64/release/*.apk | head -1)"
 
       - name: Sign the x86_64 APK
         env:

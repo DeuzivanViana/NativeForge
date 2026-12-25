@@ -50,7 +50,8 @@ import java.io.InputStream
 sealed interface ExportStatus {
     data object Idle : ExportStatus
     data class Working(val step: String) : ExportStatus
-    data class Done(val apk: File) : ExportStatus
+    /** [unalignedLibraries]: see [AppExportEvent.Done]. */
+    data class Done(val apk: File, val unalignedLibraries: List<String> = emptyList()) : ExportStatus
     data class Failed(val message: String) : ExportStatus
 }
 
@@ -275,7 +276,7 @@ class ExportViewModel(
         is AppExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
         AppExportEvent.Building -> ExportStatus.Working(strings.get(if (settings.releaseBuild) R.string.export_building_release else R.string.export_building_debug))
         is AppExportEvent.Packaging -> ExportStatus.Working(strings.get(if (event.bundle) R.string.export_packaging_bundle else R.string.export_packaging))
-        is AppExportEvent.Done -> ExportStatus.Done(event.file)
+        is AppExportEvent.Done -> ExportStatus.Done(event.file, event.unalignedLibraries)
         is AppExportEvent.Failed -> ExportStatus.Failed(
             when (val reason = event.reason) {
                 AppExportFailure.Untrusted -> ProjectTrust.UNTRUSTED_MESSAGE

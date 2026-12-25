@@ -3,7 +3,7 @@
 | Component | Use | License |
 | --- | --- | --- |
 | [Sora Editor](https://github.com/Rosemoe/sora-editor) | Code editor widget | LGPL-2.1 |
-| [Termux terminal-view / terminal-emulator](https://github.com/termux/termux-app) | Terminal emulator and view | Apache-2.0 |
+| [Termux terminal-view / terminal-emulator](https://github.com/termux/termux-app) | Terminal emulator and view; its `termux.c` (v0.118.1, unchanged) is compiled here | Apache-2.0 |
 | TextMate grammars for C, C++ and C++ macros ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py` | Syntax highlighting | MIT |
 | TextMate grammar for CMake ([twxs/vs.language.cmake](https://github.com/twxs/vs.language.cmake)) | Syntax highlighting | MIT |
 | TextMate grammars for JSON, JSON with comments, Makefile, Markdown (code blocks limited to the bundled languages), shell, INI, XML, diff and Python ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py`, and the XML grammar's malformed `<%--` comment rule repaired (tm4e rejects it) | Syntax highlighting | MIT |

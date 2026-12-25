@@ -12,6 +12,8 @@ import io.nativeforge.core.toolchain.Abi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -114,6 +116,19 @@ class ExportAppUseCaseTest {
 
         assertEquals(AppExportEvent.Failed(AppExportFailure.Build), events.last())
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `an app with a program linked for 4 KB pages is exported and says so`() = runTest {
+        // A 64-bit ELF file with one PT_LOAD segment aligned to 4096 bytes.
+        val elf = ByteBuffer.allocate(64 + 56).order(ByteOrder.LITTLE_ENDIAN)
+        elf.put(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2, 1, 1))
+        elf.putLong(0x20, 64).putShort(0x36, 56).putShort(0x38, 1)
+        elf.putInt(64, 1).putLong(64 + 40, 0x100).putLong(64 + 48, 0x1000)
+        program.writeBytes(elf.array())
+
+        val events = useCase().export(input()).toList()
+        assertEquals(AppExportEvent.Done(File(root, "out.apk"), listOf("libmain.so")), events.last())
     }
 
     @Test

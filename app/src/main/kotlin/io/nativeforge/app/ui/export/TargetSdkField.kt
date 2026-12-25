@@ -57,7 +57,7 @@ internal fun TargetSdkField(selected: Int, advice: List<TargetSdkAdvice>, onSele
 }
 
 @Composable
-private fun AdviceRow(text: String) {
+internal fun AdviceRow(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(
             Icons.Filled.Warning,

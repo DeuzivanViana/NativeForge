@@ -2,6 +2,7 @@ package io.nativeforge.core.export
 
 import io.nativeforge.core.toolchain.AndroidSystemLibraries
 import io.nativeforge.core.toolchain.ElfDynamicInfo
+import io.nativeforge.core.toolchain.ElfPageAlignment
 import java.io.File
 
 /**
@@ -52,4 +53,12 @@ object RuntimeLibraries {
             .distinct()
             .filterNot { it in available }
     }
+
+    /**
+     * File names of [program] and of the [candidates] an export bundles with it that do not work
+     * with 16 KB memory pages (see [ElfPageAlignment]). NativeForge's own libraries and what its
+     * compiler links do; a prebuilt library of the project, or a linker flag, may not.
+     */
+    fun notReadyFor16Kb(program: File, candidates: List<File>): List<String> =
+        (listOf(program) + required(program, candidates)).filter { ElfPageAlignment.isReady(it) == false }.map { it.name }.distinct()
 }

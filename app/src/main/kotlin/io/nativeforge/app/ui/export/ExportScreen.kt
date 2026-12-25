@@ -362,6 +362,9 @@ private fun AndroidResult(status: ExportStatus, onInstall: (File) -> Unit, onSav
         is ExportStatus.Done -> {
             val isBundle = status.apk.extension == ExportSettings.Format.AAB.extension
             ResultSummary(if (isBundle) stringResource(R.string.export_bundle_ready) else stringResource(R.string.export_apk_ready), status.apk)
+            if (status.unalignedLibraries.isNotEmpty()) {
+                AdviceRow(stringResource(R.string.export_unaligned_libraries, status.unalignedLibraries.joinToString()))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (!isBundle) CompactButton(stringResource(R.string.action_install)) { onInstall(status.apk) }
                 CompactButton(stringResource(R.string.export_save_to), outlined = !isBundle) { onSave(status.apk) }

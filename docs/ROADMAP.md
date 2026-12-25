@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* **Exported apps are ready for phones with 16 KB memory pages**, which Google Play requires in updates from
+  February 2027 on. The terminal's native library, part of every exported app, was the only one that was not.
+  Export an app again to get it. The Export screen now names a library of the project that is not ready, and CI
+  checks every APK.
 * **NativeForge targets a current Android API.** It targets API 36 instead of 28 and, on Android 10 and newer, starts
   the compiler and the programs you build through the system's linker, as Termux from Google Play does. Android no
   longer warns that the app was built for an older version. On Android 11 and newer, projects in folders of the phone

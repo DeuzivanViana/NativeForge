@@ -9,8 +9,9 @@ object TestElf {
     /**
      * A minimal little-endian ELF file: one PT_LOAD segment mapping the whole file at address 0,
      * a PT_DYNAMIC segment, the dynamic string table and optional trailing data ([extra]).
+     * [alignment] is the page size the segments are linked for (64-bit only).
      */
-    fun build(is64: Boolean = true, soname: String? = null, needed: List<String> = emptyList(), extra: String = ""): ByteArray {
+    fun build(is64: Boolean = true, soname: String? = null, needed: List<String> = emptyList(), extra: String = "", alignment: Long = 0x4000): ByteArray {
         val headerSize = if (is64) 64 else 52
         val phentsize = if (is64) 56 else 32
         val strtabOffset = headerSize + 2 * phentsize
@@ -37,6 +38,7 @@ object TestElf {
             b.putInt(base, type)
             if (is64) {
                 b.putLong(base + 8, offset); b.putLong(base + 16, offset); b.putLong(base + 32, size)
+                b.putLong(base + 40, size); b.putLong(base + 48, alignment)
             } else {
                 b.putInt(base + 4, offset.toInt()); b.putInt(base + 8, offset.toInt()); b.putInt(base + 16, size.toInt())
             }

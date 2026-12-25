@@ -16,6 +16,9 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 // Native libraries must be extracted to disk so they can be
                 // executed or dlopen()ed by absolute path.
                 jniLibs.useLegacyPackaging = true
+                // feature:terminal builds this library for 16 KB pages; Termux's AAR has it too, for
+                // 4 KB. The project's modules come first (CI: check-page-size.py).
+                jniLibs.pickFirsts += "**/libtermux.so"
             }
         }
     }

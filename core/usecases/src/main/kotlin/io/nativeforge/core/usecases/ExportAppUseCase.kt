@@ -8,6 +8,7 @@ import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.export.AbiBinaries
 import io.nativeforge.core.export.ApkExporter
 import io.nativeforge.core.export.ExportRequest
+import io.nativeforge.core.export.RuntimeLibraries
 import io.nativeforge.core.export.signing.SigningKey
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.project.model.BuildType
@@ -30,7 +31,11 @@ sealed interface AppExportEvent {
     /** The APK, or the app bundle when [bundle], is being assembled and signed. */
     data class Packaging(val bundle: Boolean) : AppExportEvent
 
-    data class Done(val file: File) : AppExportEvent
+    /**
+     * [unalignedLibraries] names the program or libraries in it that are not ready for phones with
+     * 16 KB memory pages, which Google Play refuses in updates. Worth a warning, not a failure.
+     */
+    data class Done(val file: File, val unalignedLibraries: List<String> = emptyList()) : AppExportEvent
 
     data class Failed(val reason: AppExportFailure) : AppExportEvent
 }
@@ -138,7 +143,10 @@ class ExportAppUseCase(
         }
         emit(
             when (result) {
-                is Outcome.Success -> AppExportEvent.Done(result.value)
+                is Outcome.Success -> AppExportEvent.Done(
+                    result.value,
+                    withContext(dispatchers.io) { RuntimeLibraries.notReadyFor16Kb(artifact.file, artifact.runtimeLibraries) },
+                )
                 is Outcome.Failure -> AppExportEvent.Failed(AppExportFailure.Packaging(result.error))
             },
         )
