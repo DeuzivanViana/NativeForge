@@ -27,6 +27,59 @@ object ProjectTemplates {
         "common", "inflate", "archive", "zip", "tar", "fileops", "jobs", "platform", "ui", "app", "dialogs", "viewers", "main",
     )
 
+    /** Files of the Nightfile example. Its folders are its architecture, so the project keeps them. */
+    private val CHESS_FILES: List<String> = listOf("README.md", "docs/ARCHITECTURE.md", "src/main.cpp") +
+        filesIn(
+            "src/chess",
+            headers = listOf("board", "castling_rights", "move", "piece", "square"),
+            modules = listOf(
+                "attacks", "fen", "game_record", "move_generator", "notation", "outcome", "piece_letters", "position",
+                "reach", "zobrist",
+            ),
+        ) +
+        filesIn(
+            "src/game",
+            headers = listOf(
+                "auto_save", "chess_clock", "game_observer", "game_settings", "hint_finder", "level", "move_advisor",
+                "paced_advisor",
+            ),
+            modules = listOf("game_session", "material", "saved_game"),
+        ) +
+        filesIn(
+            "src/engine",
+            headers = listOf("evaluation_term", "score", "transposition_table"),
+            modules = listOf(
+                "difficulty", "engine_advisor", "evaluation_terms", "evaluator", "move_chooser", "move_ordering",
+                "piece_placement", "position_summary", "search",
+            ),
+        ) +
+        filesIn(
+            "src/ui",
+            headers = listOf(
+                "board_geometry", "canvas", "geometry", "menu_choices", "navigator", "piece_slide", "pointer_event",
+                "screen", "scroll_area", "services", "sound", "sound_effects", "theme",
+            ),
+            modules = listOf(
+                "app", "board_input", "board_painter", "board_panel", "button", "choice_row", "dialog", "game_layout",
+                "game_screen", "level_card", "menu_screen", "move_strip", "outcome_text", "player_panel",
+                "promotion_picker",
+            ),
+        ) +
+        filesIn(
+            "src/platform",
+            headers = listOf("sdl_handles"),
+            modules = listOf(
+                "file_game_store", "picture_cache", "sdl_canvas", "sdl_window", "shape_cache", "synth_sound_player",
+                "text_renderer", "vector_art",
+            ),
+        ) +
+        listOf("check.h", "fake_advisor.h", "recording_canvas.h", "main.cpp").map { "tests/$it" } +
+        listOf("engine", "game", "layering", "move_generator", "rules", "ui").map { "tests/${it}_test.cpp" }
+
+    /** [headers] are .h files alone; [modules] are pairs of a .h and a .cpp file. */
+    private fun filesIn(folder: String, headers: List<String>, modules: List<String>): List<String> =
+        (headers + modules).map { "$folder/$it.h" } + modules.map { "$folder/$it.cpp" }
+
     val all: List<ProjectTemplate> = listOf(
         SimpleTemplate(
             id = "console",
@@ -333,6 +386,29 @@ object ProjectTemplates {
                     "src/ui.cpp" to TemplateResources.read("voxel-sandbox/ui.cpp"),
                 )
             },
+        ),
+        SimpleTemplate(
+            id = "sdl3-chess",
+            displayName = "Chess against the CPU (Nightfile)",
+            description = "SDL3: a full chess game with eight levels, in a project organised by SOLID and Clean Code.",
+            details = "Chess with a slim dark look. Tap or drag the pieces, with dots on the legal squares, slides and " +
+                "sounds; premove while the CPU thinks, take moves back, ask for a hint, flip the board and look back at " +
+                "any move. Eight levels, from one that leaves pieces hanging to a full alpha-beta search on its own " +
+                "thread, and clocks from 1 to 15 minutes with increments. Every rule is there: castling, en passant, " +
+                "the choice of promotion, repetition, fifty moves and too little material. An unfinished game is " +
+                "saved. Pieces and icons are SVG text and the sounds are synthesized, so there are no files to load. " +
+                "The project is also a study of clean architecture: the rules, the game, the CPU, the screens and SDL are " +
+                "separate layers behind small interfaces, unit tests play whole games without a window (Run tests with " +
+                "CMake), and docs/ARCHITECTURE.md shows where to change what and whether the effort pays off.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            // CMake first: it also builds the tests. Make and Meson have no use for the layers.
+            buildSystems = listOf(BuildSystemKind.CMAKE, BuildSystemKind.SINGLE),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf"),
+            minimumStandard = "c++20",
+            cmakeLists = { TemplateResources.read("sdl3-chess/CMakeLists.txt") },
+            sources = { CHESS_FILES.associateWith { TemplateResources.read("sdl3-chess/$it") } },
         ),
         SimpleTemplate(
             id = "raylib-netscan",

@@ -28,7 +28,7 @@ class NewProjectChoicesTest {
         assertEquals(
             listOf(
                 // Complete tools and games, split into several files.
-                "sdl3-inode", "voxel-sandbox", "raylib-netscan", "sdl3-tagshell", "raylib-bluetooth", "cython-quanta",
+                "sdl3-inode", "voxel-sandbox", "sdl3-chess", "raylib-netscan", "sdl3-tagshell", "raylib-bluetooth", "cython-quanta",
                 "ncurses-bitsmith", "sdl3-spacemap", "imgui-strata", "lvgl-tracer", "raylib-seismo",
                 "sdl3-pixelcam", "sdl3-fieldbook",
                 // Whole apps around one subject.

@@ -9,6 +9,10 @@
   left, and how far a package is unpacked. An export and the toolchain download can be cancelled, and a failed export
   lists the compiler's errors. Creating, copying, packing and deleting projects, cleaning, Git lists, references,
   rename and format say so when they take longer than a moment.
+* **New example: Nightfile, chess against the CPU.** `sdl3-chess` (C++20, SDL3 + SDL3_image + SDL3_ttf): eight
+  levels, clocks, premoves, hints, take back and a slim dark look, with its own pieces and sounds. The project is
+  also a study of SOLID and Clean Code: layers behind interfaces, 57 unit tests that play games without a window,
+  and a page on where that organisation pays off and what it costs.
 * **Licenses and privacy in the app.** Settings › About shows, without a network, NativeForge's license (the GPL),
   the licenses of everything it uses with their texts, and what it stores and sends. The license gained an
   additional permission for TM4E, the editor's highlighting engine, whose EPL-2.0 would otherwise conflict with
