@@ -40,6 +40,7 @@ class ExportWebUseCaseTest {
             packages = packages,
             isTrusted = { trusted },
             runBuild = builds::run,
+            licenseNotices = { names, title -> "$title: $names" },
             packageWeb = { requests += it; Outcome.Success(page) },
         )
 
@@ -82,6 +83,7 @@ class ExportWebUseCaseTest {
         assertEquals(File(root, "exports/web/hello"), packaged.outputDirectory)
         assertEquals(File(root, "exports/hello-web.zip"), packaged.outputZip)
         assertEquals("Hello", packaged.title)
+        assertEquals("Hello: []", packaged.licenseNotices)
     }
 
     @Test

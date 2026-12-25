@@ -228,10 +228,13 @@ before sending a change.
 NativeForge is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
-version. See [LICENSE](LICENSE).
+version. See [LICENSE](LICENSE), and [LICENSE.exception](LICENSE.exception) for
+the additional permission that lets it include two EPL-2.0 libraries.
 
 Third-party components keep their own licenses, listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Programs you write and export
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and, with their texts, in the app
+under Settings › About › Licenses. What the app stores and sends is in its
+[privacy text](app/src/main/assets/legal/privacy.md). Programs you write and export
 with NativeForge are yours; the runtime template and native shim that exported
 APKs include are also offered under the zlib license (see
 [LICENSE.runtime](LICENSE.runtime)), so exported programs can use any license.

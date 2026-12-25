@@ -14,6 +14,7 @@ import io.nativeforge.core.common.Logger
 import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.export.ApkExporter
+import io.nativeforge.core.export.license.LicenseCatalog
 import io.nativeforge.core.export.web.WebExporter
 import io.nativeforge.core.export.signing.ApksigSigningEngine
 import io.nativeforge.core.export.signing.SigningKeyStore
@@ -33,6 +34,7 @@ import io.nativeforge.core.toolchain.ToolchainLayout
 import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.core.usecases.ExportAppUseCase
+import io.nativeforge.core.usecases.ExportLicenses
 import io.nativeforge.core.usecases.ExportWebUseCase
 import io.nativeforge.core.usecases.ManagedProjectPackages
 import io.nativeforge.core.usecases.ProjectPackages
@@ -140,12 +142,21 @@ class AppContainer(context: Context) {
     /** Updates libraries, installs missing packages and builds: the Build button, the remote IDE and exports. */
     val buildProject = BuildProjectUseCase(projectPackages, toolchain, isTrusted, buildService::build)
 
+    /** A file of `assets/legal/`: license texts and the privacy text. */
+    fun legalText(name: String): String = appContext.assets.open("legal/$name").use { it.readBytes().decodeToString() }
+
+    /** The licenses of everything the app uses (Settings › About › Licenses). */
+    val licenseCatalog by lazy { LicenseCatalog.parse(legalText("components.json")) { legalText("texts/$it") } }
+
+    /** The license notices exported programs carry, and which libraries set terms for them. */
+    val exportLicenses by lazy { ExportLicenses({ licenseCatalog }, projectPackages) }
+
     /** Export as an APK or app bundle (Export screen). */
-    val exportApp by lazy { ExportAppUseCase(buildProject, isTrusted, { apkExporter.export(it) }, dispatchers) }
+    val exportApp by lazy { ExportAppUseCase(buildProject, isTrusted, exportLicenses::forApp, { apkExporter.export(it) }, dispatchers) }
 
     /** Export a console program as a web page (Export screen). */
     val exportWeb by lazy {
-        ExportWebUseCase(toolchain, { wasiToolchain }, projectPackages, isTrusted, buildService::build, { webExporter.export(it) }, dispatchers)
+        ExportWebUseCase(toolchain, { wasiToolchain }, projectPackages, isTrusted, buildService::build, exportLicenses::forWeb, { webExporter.export(it) }, dispatchers)
     }
 
     /** The remote web IDE (Remote access screen): trusted browsers, TLS key and server. */

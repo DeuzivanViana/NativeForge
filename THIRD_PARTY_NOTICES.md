@@ -1,72 +1,102 @@
 # Third-party notices
 
-| Component | Use | License |
+NativeForge itself is under the GNU General Public License, version 3 or later ([LICENSE](LICENSE)),
+with an additional permission for the EPL-2.0 libraries below ([LICENSE.exception](LICENSE.exception))
+and an exception for the files it copies into exported programs ([LICENSE.runtime](LICENSE.runtime)).
+
+This file is written by `tools/licenses.py update` from
+[components.json](app/src/main/assets/legal/components.json); edit that one. The license texts are in
+[app/src/main/assets/legal/texts](app/src/main/assets/legal/texts), and the app shows them in
+Settings > About > Licenses.
+
+## The app
+
+| Component | License | Notes |
 | --- | --- | --- |
-| [Sora Editor](https://github.com/Rosemoe/sora-editor) | Code editor widget | LGPL-2.1 |
-| [Termux terminal-view / terminal-emulator](https://github.com/termux/termux-app) | Terminal emulator and view; its `termux.c` (v0.118.1, unchanged) is compiled here | Apache-2.0 |
-| TextMate grammars for C, C++ and C++ macros ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py` | Syntax highlighting | MIT |
-| TextMate grammar for CMake ([twxs/vs.language.cmake](https://github.com/twxs/vs.language.cmake)) | Syntax highlighting | MIT |
-| TextMate grammars for JSON, JSON with comments, Makefile, Markdown (code blocks limited to the bundled languages), shell, INI, XML, diff and Python ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py`, and the XML grammar's malformed `<%--` comment rule repaired (tm4e rejects it) | Syntax highlighting | MIT |
-| TextMate grammars for Lua, Java, JavaScript, HTML, CSS, Dockerfile, Rust, HLSL, SQL and batch files ([microsoft/vscode](https://github.com/microsoft/vscode)), some patterns rewritten for Joni by `tools/textmate-joni-compat.py`; Markdown code blocks for these and the other bundled languages added | Syntax highlighting | MIT |
-| TextMate grammar for x86-64 assembly ([13xforever/x86_64-assembly-vscode](https://github.com/13xforever/x86_64-assembly-vscode)), with `//` line comments added for ARM | Syntax highlighting | MIT |
-| TextMate grammars for Kotlin ([fwcd/vscode-kotlin](https://github.com/fwcd/vscode-kotlin)), Zig ([ziglang/vscode-zig](https://github.com/ziglang/vscode-zig)), WGSL ([PolyMeilex/vscode-wgsl](https://github.com/PolyMeilex/vscode-wgsl)) and Protocol Buffers ([zxh0/vscode-proto3](https://github.com/zxh0/vscode-proto3)) | Syntax highlighting | MIT |
-| TextMate grammar for LLVM IR ([llvm/llvm-project](https://github.com/llvm/llvm-project), `llvm/utils/vscode`) | Syntax highlighting | Apache-2.0 WITH LLVM-exception |
-| TextMate grammar for Meson ([mesonbuild/vscode-meson](https://github.com/mesonbuild/vscode-meson), commit `55958a5`) | Syntax highlighting | Apache-2.0 |
-| TextMate grammars for YAML and TOML ([textmate/yaml.tmbundle](https://github.com/textmate/yaml.tmbundle), [textmate/toml.tmbundle](https://github.com/textmate/toml.tmbundle)) | Syntax highlighting | TextMate bundle license ("Permission to copy, use, modify, sell and distribute this software is granted") |
-| Editor themes via [tm-themes](https://github.com/shikijs/textmate-grammars-themes): One Dark Pro, One Light, Dracula/Dracula Soft, Monokai, Nord, Tokyo Night, Catppuccin Mocha/Macchiato/Frappé/Latte, Gruvbox Dark Medium/Hard/Soft, Gruvbox Light Medium, GitHub Dark/Dark Dimmed/Dark High Contrast/Light, Solarized Dark/Light, Ayu Dark/Mirage, Night Owl/Night Owl Light, Dark+ and Light+ (VS Code), Rosé Pine/Rosé Pine Moon/Rosé Pine Dawn, Kanagawa Wave/Dragon, Everforest Dark/Light, Horizon, Houston, Andromeda (`andromeeda`), LaserWave, Poimandres, Synthwave '84, Vitesse Dark/Black/Light, Vesper | Editor themes and the colors of the matching app themes (`nativeforge-black.json` is One Dark Pro with black backgrounds; short `#RGB` colors are written out as `#RRGGBB`) | MIT (each theme's own copyright holders) |
-| Material Theme, Material Theme Ocean/Darker/Lighter/Palenight via tm-themes ([material-theme/vsc-material-theme](https://github.com/material-theme/vsc-material-theme)) | Editor theme and app theme colors | Apache-2.0 |
-| [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme) 1.5.0, all 32 variants (`nanquim*.json`; indent guide colors repeated under the key names sora-editor reads) | Editor themes and the colors of the matching app themes | GPL-3.0 |
-| [apksig](https://android.googlesource.com/platform/tools/apksig/) | APK signing | Apache-2.0 |
-| [Bouncy Castle](https://www.bouncycastle.org/) | Signing certificate generation | MIT |
-| [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) and [XZ for Java](https://tukaani.org/xz/java.html) | Package extraction | Apache-2.0 / 0BSD |
-| [SDL 3](https://github.com/libsdl-org/SDL) 3.4.22, native library and `org.libsdl.app` Java glue (`feature/runner/src/main/java`) | Bundled Android library, SDL3 program host | Zlib |
-| [SDL 2](https://github.com/libsdl-org/SDL/tree/SDL2) 2.32.10, native library and Java glue relocated to `org.libsdl.sdl2` (`feature/runner/src/main/java/org/libsdl/sdl2`) | Bundled Android library, SDL2 program host | Zlib |
-| [SDL2_image](https://github.com/libsdl-org/SDL_image/tree/SDL2) 2.8.12, [SDL2_ttf](https://github.com/libsdl-org/SDL_ttf/tree/SDL2) 2.24.0, [SDL2_mixer](https://github.com/libsdl-org/SDL_mixer/tree/SDL2) 2.8.2 (with stb_image, stb_vorbis, dr_libs, [minimp3](https://github.com/lieff/minimp3) inside) | Bundled Android libraries | Zlib (bundled decoders: public domain / MIT / CC0) |
-| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.1 | Bundled Android library | MIT |
-| Vulkan headers (from Android NDK r27c, [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers)) | Bundled Android headers | Apache-2.0 / MIT |
-| [raylib](https://github.com/raysan5/raylib) 6.2 | Bundled Android library | Zlib |
-| [SFML](https://github.com/SFML/SFML) 3.1.0 | Bundled Android library | Zlib |
-| [Mbed TLS](https://www.trustedfirmware.org/projects/mbed-tls/) 3.6.8 and [libssh2](https://libssh2.org/) 1.11.1 (inside SFML network) | TLS and SFTP | Apache-2.0 (Mbed TLS); BSD-3-Clause (libssh2) |
-| [HarfBuzz](https://harfbuzz.github.io/) 15.2.0 and [SheenBidi](https://github.com/Tehreer/SheenBidi) 3.1.0 (inside SFML graphics) | Text shaping, bidirectional text | MIT (HarfBuzz); Apache-2.0 (SheenBidi) |
-| [FreeType](https://freetype.org/) 2.15.0 (inside SFML graphics) | Font rendering | FreeType License (FTL) |
-| [libogg](https://xiph.org/ogg/) 1.3.6, [libvorbis](https://xiph.org/vorbis/) 1.3.7, [FLAC](https://xiph.org/flac/) 1.5.0 (inside SFML audio) | Audio decoding | BSD-3-Clause |
-| [miniaudio](https://github.com/mackron/miniaudio) and [stb_image](https://github.com/nothings/stb) (inside SFML) | Audio output, image loading | Public domain / MIT-0 |
-| `android_native_app_glue` from the Android NDK r27c | Bundled Android library | Apache-2.0 |
-| [SDL_image](https://github.com/libsdl-org/SDL_image) 3.4.10, [SDL_ttf](https://github.com/libsdl-org/SDL_ttf) 3.2.2, [SDL_mixer](https://github.com/libsdl-org/SDL_mixer) 3.2.6 (with stb_image, stb_vorbis, dr_libs inside) | Bundled Android libraries | Zlib (bundled decoders: public domain / MIT) |
-| [Box2D](https://box2d.org/) 3.2.0 | Bundled Android library | MIT |
-| [LVGL](https://lvgl.io/) 9.6.0 with its widgets demo, and the libraries inside it that the build enables: LodePNG (Zlib), TJpgDec (TJpgDec license, permissive), AnimatedGIF (Apache-2.0), QR Code generator (MIT), code128 (BSD-2-Clause), Tiny TTF from stb_truetype (MIT or Unlicense); fonts Montserrat and Font Awesome symbols | Bundled Android library | MIT; fonts SIL OFL 1.1 |
-| `lv_nativeforge` (`packages/lvgl/`), LVGL setup for Android shipped in the `lvgl` package | Bundled Android library | Zlib |
-| [Box3D](https://github.com/erincatto/box3d) 0.1.0 | Bundled Android library | MIT |
-| [Slint](https://slint.dev/) 1.19.1: C++ runtime (`libslint_cpp.so`, with the Inter font as fallback) and `slint-compiler`, with the Rust crates listed in the package's `share/licenses/slint/CRATES.txt` (MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 and similar permissive licenses) | Bundled Android library | GPL-3.0-only as redistributed by NativeForge (Slint is GPL-3.0-only OR Slint Royalty-free 2.0 OR Slint commercial, at the user's choice); Inter: SIL OFL 1.1 |
-| `slint_nativeforge.h` (`packages/slint/`), Slint platform on SDL3 shipped in the `slint` package | Bundled Android library | Zlib |
-| [Allegro](https://liballeg.org/) 5.2.11.3 on its SDL2 backend: core and the primitives, image, font, ttf, audio, acodec, color, memfile and main add-ons, with [libpng](http://www.libpng.org/pub/png/libpng.html) 1.6.59, [libjpeg-turbo](https://libjpeg-turbo.org/) 3.2.1, FreeType 2.15.0, libogg 1.3.6, libvorbis 1.3.7, FLAC 1.5.0 and [minimp3](https://github.com/lieff/minimp3) inside | Bundled Android library | Zlib (Allegro); libpng License; IJG and BSD-3-Clause (libjpeg-turbo); FTL; BSD-3-Clause (Xiph); CC0 (minimp3) |
-| [JGit](https://www.eclipse.org/jgit/) 5.13.5 | Git client | EDL-1.0 (BSD-3-Clause) |
-| [JavaEWAH](https://github.com/lemire/javaewah) (JGit dependency) | Git bitmaps | Apache-2.0 |
-| [SLF4J](https://www.slf4j.org/) 1.7.36 API and no-op binding | Logging facade used by JGit | MIT |
-| [Lua](https://www.lua.org/) 5.5.1 | Bundled Android library | MIT |
-| [SQLite](https://sqlite.org/) 3.55.0 | Bundled Android library | Public domain |
-| [ncurses](https://invisible-island.net/ncurses/) 6.6 (ncursesw, panelw, menuw, formw) | Bundled Android library | MIT (X11 style) |
-| [raygui](https://github.com/raysan5/raygui) 5.0 | Bundled header-only library | Zlib |
-| [GLM](https://github.com/g-truc/glm) 1.0.3 | Bundled header-only library | MIT (or the Happy Bunny License) |
-| [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 | Bundled header-only library | MIT |
-| [EnTT](https://github.com/skypjack/entt) 4.0.0 | Bundled header-only library | MIT |
-| [flecs](https://github.com/SanderMertens/flecs) 4.2.0 | Bundled Android library | MIT |
-| [stb](https://github.com/nothings/stb) and [miniaudio](https://miniaud.io/) 0.11.26 | Bundled header-only libraries | Public domain / MIT(-0) |
-| [Meson](https://mesonbuild.com/) 1.12.1 and [Cython](https://cython.org/) 3.3.2 (source trees from PyPI, run with Termux's Python) | Bundled build tools: Meson projects, Cython sources | Apache-2.0 |
-| [CPython](https://www.python.org/) 3.14.9 built for WebAssembly, with its bundled expat, libmpdec and HACL* | Bundled `python-wasi` package, linked into web exports of Cython programs | PSF-2.0, MIT, BSD-2-Clause |
-| EGL, OpenGL ES and KHR headers from the Android NDK r27c (Khronos Group) | Bundled `opengles` package | Khronos (MIT-style) / Apache-2.0 |
-| clangd, clang-format and clang-tidy ([LLVM](https://llvm.org/), from the Termux `clang` package, downloaded at run time) | Code intelligence and formatting | Apache-2.0 WITH LLVM-exception |
-| [Flight Helmet](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet) from Khronos' glTF Sample Assets, with smaller textures (`tools/make-flight-helmet.py`) | Model of the "Textured 3D model" example | CC0-1.0 |
-| Packages downloaded at run time from the [Termux repository](https://github.com/termux/termux-packages) | Toolchain and libraries | Per package |
+| [NativeForge runtime](https://github.com/DeuzivanViana/NativeForge) | Zlib | The files NativeForge copies into exported apps and web pages, under the runtime exception (LICENSE.runtime) |
+| [Kotlin, coroutines and serialization](https://github.com/JetBrains/kotlin) | Apache-2.0 | Language runtime and libraries, with the JetBrains annotations |
+| [AndroidX and Jetpack Compose](https://github.com/androidx/androidx) | Apache-2.0 | User interface and platform libraries, with the Material icons |
+| [JSpecify](https://github.com/jspecify/jspecify) | Apache-2.0 | Annotations used by AndroidX and coroutines |
+| [Termux terminal-view and terminal-emulator](https://github.com/termux/termux-app) | Apache-2.0 | Terminal; its termux.c (v0.118.1, unchanged) is compiled here |
+| [SDL 3 and SDL 2 Java glue](https://github.com/libsdl-org/SDL) | Zlib | org.libsdl.app, and the SDL 2 one relocated to org.libsdl.sdl2 |
+| [Sora Editor](https://github.com/Rosemoe/sora-editor) | LGPL-2.1-or-later | Code editor widget and its TextMate support |
+| [TM4E](https://github.com/eclipse-tm4e/tm4e) | EPL-2.0 | TextMate engine inside Sora Editor's language-textmate; combined with NativeForge under the additional permission in LICENSE.exception |
+| [Eclipse JDT annotations](https://github.com/eclipse-jdt/eclipse.jdt.core) | EPL-2.0 | Null annotations used by TM4E, under the same additional permission |
+| [Joni](https://github.com/jruby/joni) | MIT | Regular expressions of the syntax highlighter |
+| [JCodings](https://github.com/jruby/jcodings) | MIT | Text encodings for Joni |
+| [SnakeYAML Engine](https://bitbucket.org/snakeyaml/snakeyaml-engine) | Apache-2.0 | YAML parser used by TM4E |
+| [Gson and Error Prone annotations](https://github.com/google/gson) | Apache-2.0 | JSON parser used by TM4E |
+| [apksig](https://android.googlesource.com/platform/tools/apksig/) | Apache-2.0 | APK signing |
+| [Bouncy Castle](https://www.bouncycastle.org/) | MIT | Signing certificates and keystores |
+| [Apache Commons Compress, IO, Lang and Codec](https://commons.apache.org/) | Apache-2.0 | Package extraction |
+| [XZ for Java](https://tukaani.org/xz/java.html) | 0BSD | Package extraction |
+| [JGit](https://www.eclipse.org/jgit/) | BSD-3-Clause | Git client (Eclipse Distribution License 1.0) |
+| [JavaEWAH](https://github.com/lemire/javaewah) | Apache-2.0 | Git bitmaps, used by JGit |
+| [SLF4J](https://www.slf4j.org/) | MIT | Logging facade used by JGit, with its no-op binding |
+| [ZXing core](https://github.com/zxing/zxing) | Apache-2.0 | QR code of the remote access address |
+| [Material icon paths](https://github.com/google/material-design-icons) | Apache-2.0 | Icons of the web IDE, the remote access notification and the home screen widget |
+| [Flight Helmet model](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet) | CC0-1.0 | From Khronos' glTF Sample Assets, with smaller textures (tools/make-flight-helmet.py); used by the "Textured 3D model" example |
 
-Grammar and theme JSON files were taken from the `tm-grammars` 1.32.22 and
-`tm-themes` 1.12.12 npm packages, except Meson (from its repository) and Ninja
-(`ninja.tmLanguage.json`, written for NativeForge).
+## Syntax highlighting and themes
 
-The Android libraries in `app/bundled-packages/` are built from the
-Ubuntu source packages of each project (Box3D, LVGL, Slint and libpng from their git tags, commits checked; Slint's Rust crates from crates.io, checked against its `Cargo.lock`) by `packages/build-android-libs.sh`.
-Each archive ships the project's license file under `share/licenses/`.
-| [CodeMirror 6](https://codemirror.net/) (state, view, language, commands, autocomplete, lint, search, lang-cpp, streamparser, legacy-modes for CMake, shell, YAML, TOML, properties, XML, JSON, diff and Python) and [Lezer](https://lezer.codemirror.net/) (common, highlight, lr, cpp), with style-mod, w3c-keyname, crelt and find-cluster-break; files copied unchanged from npm by `core/remote/web/vendor.sh` | Editor of the remote web IDE (browser) | MIT |
-| [xterm.js](https://xtermjs.org/) 6.0.0 and its fit add-on | Terminal of the remote web IDE (browser) | MIT |
-| [ZXing core](https://github.com/zxing/zxing) 3.5.3 | QR code of the remote access address | Apache-2.0 |
-| Material icon paths ([material-design-icons](https://github.com/google/material-design-icons)) in the web IDE, the remote access notification and the home screen widget | Icons | Apache-2.0 |
+| Component | License | Notes |
+| --- | --- | --- |
+| [TextMate grammars](https://github.com/shikijs/textmate-grammars-themes) | MIT, Apache-2.0 and TextMate bundle licenses | From the tm-grammars 1.32.22 npm package (VS Code and others, listed in the text); some patterns rewritten for Joni by tools/textmate-joni-compat.py, // comments added to assembly for ARM, embedded languages limited to the bundled ones, a malformed XML comment rule repaired. Meson comes from mesonbuild/vscode-meson; the Ninja and GLSL grammars were written for NativeForge |
+| [Editor themes](https://github.com/shikijs/textmate-grammars-themes) | MIT and Apache-2.0 | From the tm-themes 1.12.12 npm package; also the colors of the matching app themes. nativeforge-black.json is One Dark Pro with black backgrounds; short #RGB colors are written out as #RRGGBB |
+| [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme) 1.5.0 | GPL-3.0 | All 32 variants, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads |
+
+## Remote web IDE
+
+| Component | License | Notes |
+| --- | --- | --- |
+| [CodeMirror 6 and Lezer](https://codemirror.net/) | MIT | Editor of the remote web IDE, with style-mod, w3c-keyname, crelt and find-cluster-break; files copied unchanged from npm by core/remote/web/vendor.sh |
+| [xterm.js](https://xtermjs.org/) 6.0.0 | MIT | Terminal of the remote web IDE, with its fit add-on |
+
+## Libraries for your programs
+
+| Component | License | Notes |
+| --- | --- | --- |
+| [SDL 3](https://github.com/libsdl-org/SDL) 3.4.22 | Zlib |  |
+| [SDL3_image](https://github.com/libsdl-org/SDL_image) 3.4.10 | Zlib | With stb_image inside (public domain or MIT) |
+| [SDL3_ttf](https://github.com/libsdl-org/SDL_ttf) 3.2.2 | Zlib, FTL | With FreeType inside (FreeType License) |
+| [SDL3_mixer](https://github.com/libsdl-org/SDL_mixer) 3.2.6 | Zlib | With stb_vorbis and dr_libs inside (public domain or MIT) |
+| [SDL 2](https://github.com/libsdl-org/SDL/tree/SDL2) 2.32.10 | Zlib |  |
+| [SDL2_image](https://github.com/libsdl-org/SDL_image/tree/SDL2) 2.8.12 | Zlib | With stb_image inside (public domain or MIT) |
+| [SDL2_ttf](https://github.com/libsdl-org/SDL_ttf/tree/SDL2) 2.24.0 | Zlib, FTL | With FreeType inside (FreeType License) |
+| [SDL2_mixer](https://github.com/libsdl-org/SDL_mixer/tree/SDL2) 2.8.2 | Zlib | With stb_vorbis, dr_libs and minimp3 inside (public domain, MIT or CC0) |
+| [raylib](https://github.com/raysan5/raylib) 6.2 | Zlib |  |
+| [raygui](https://github.com/raysan5/raygui) 5.0 | Zlib |  |
+| [SFML](https://www.sfml-dev.org/) 3.1.0 | Zlib, FTL, MIT, BSD-3-Clause, Apache-2.0 | With FreeType, HarfBuzz, SheenBidi, libogg, libvorbis, FLAC, Mbed TLS, libssh2, miniaudio and stb_image inside |
+| [Allegro 5](https://liballeg.org/) 5.2.11.3 | Zlib, FTL, BSD-3-Clause, IJG, libpng, CC0-1.0 | On its SDL2 backend; with libpng, libjpeg-turbo, FreeType, libogg, libvorbis, FLAC and minimp3 inside |
+| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.1 | MIT |  |
+| [LVGL](https://lvgl.io/) 9.6.0 | MIT, OFL-1.1, Zlib, Apache-2.0, BSD-2-Clause | With LodePNG, TJpgDec, AnimatedGIF, the QR Code generator, code128 and stb_truetype inside, the Montserrat font, Font Awesome symbols and lv_nativeforge (Zlib) |
+| [Slint](https://slint.dev/) 1.19.1 | GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0 | NativeForge redistributes it under GPL-3.0-only. C++ runtime with the Inter font (OFL-1.1), slint-compiler, the Rust crates in CRATES.txt and slint_nativeforge.h (Zlib) |
+| [Box2D](https://box2d.org/) 3.2.0 | MIT |  |
+| [Box3D](https://github.com/erincatto/box3d) 0.1.0 | MIT |  |
+| [flecs](https://github.com/SanderMertens/flecs) 4.2.0 | MIT |  |
+| [EnTT](https://github.com/skypjack/entt) 4.0.0 | MIT |  |
+| [GLM](https://github.com/g-truc/glm) 1.0.3 | MIT | MIT or the Happy Bunny License |
+| [JSON for Modern C++](https://github.com/nlohmann/json) 3.12.0 | MIT |  |
+| [Lua](https://www.lua.org/) 5.5.1 | MIT |  |
+| [SQLite](https://sqlite.org/) 3.55.0 | Public domain |  |
+| [ncurses](https://invisible-island.net/ncurses/) 6.6 | MIT (X11 style) |  |
+| [miniaudio](https://miniaud.io/) 0.11.26 | Public domain or MIT-0 |  |
+| [stb](https://github.com/nothings/stb) 2025 | Public domain or MIT |  |
+| [android_native_app_glue](https://developer.android.com/ndk) ndk-r27c | Apache-2.0 | From the Android NDK r27c |
+| [EGL and OpenGL ES headers](https://github.com/KhronosGroup/OpenGL-Registry) ndk-r27c | MIT, Apache-2.0 | From the Android NDK r27c |
+| [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers) ndk-r27c | Apache-2.0 OR MIT | From the Android NDK r27c |
+| [android-bridge](https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge) 1.0.0 | Zlib | Android's Java APIs for C and C++, written for NativeForge |
+| [Meson](https://mesonbuild.com/) 1.12.1 | Apache-2.0 | Build tool; not part of the programs it builds |
+| [Cython](https://cython.org/) 3.3.2 | Apache-2.0 | Compiler for Python code; the C it writes may be used under any license |
+| [CPython for WebAssembly](https://www.python.org/) 3.14.9 | PSF-2.0, MIT, BSD-2-Clause | Linked into web exports of Cython programs, with expat, libmpdec and HACL* inside |
+
+## Downloaded when you ask for it
+
+| Component | License | Notes |
+| --- | --- | --- |
+| [LLVM: clang, lld, libc++, clangd, clang-format and clang-tidy](https://llvm.org/) | Apache-2.0 WITH LLVM-exception | Compiler and editor tools; libc++ is copied into exported C++ programs |
+| [wasi-libc](https://github.com/WebAssembly/wasi-libc) | MIT, BSD-2-Clause, Apache-2.0 WITH LLVM-exception | C library linked into web exports |
+| [Other Termux packages](https://github.com/termux/termux-packages) | Per package | CMake, Ninja, Make, bash, coreutils, nano, curl, Python and the libraries you add. Each package installs its license under share/doc in the terminal |
+
+The libraries for your programs are in `app/bundled-packages/`, built from each project's sources by
+`packages/build-android-libs.sh`; each archive also has its license files under `share/licenses/`.

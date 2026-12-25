@@ -1,6 +1,7 @@
 package io.nativeforge.core.usecases
 
 import io.nativeforge.core.packages.PackageManager
+import io.nativeforge.core.packages.install.PackageLicense
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.toolchain.NativeDependency
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,9 @@ interface ProjectPackages {
     /** Build inputs of the installed packages among [names] (see [PackageManager.nativeDependencies]). */
     fun nativeDependencies(names: List<String>): List<NativeDependency>
 
+    /** License files of the installed packages among [names] (see [PackageManager.licenses]). */
+    fun licenses(names: List<String>): List<PackageLicense>
+
     /** Download size of [name] when the package lists know it. */
     fun downloadSize(name: String): Long?
 }
@@ -38,6 +42,8 @@ class ManagedProjectPackages(
     override fun install(names: List<String>): Flow<InstallEvent> = manager.install(names)
 
     override fun nativeDependencies(names: List<String>): List<NativeDependency> = manager.nativeDependencies(names)
+
+    override fun licenses(names: List<String>): List<PackageLicense> = manager.licenses(names)
 
     override fun downloadSize(name: String): Long? = manager.catalog.value.firstOrNull { it.name == name }?.sizeBytes
 }

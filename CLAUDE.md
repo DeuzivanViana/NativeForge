@@ -60,6 +60,10 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
   (provider, launch and configure activities, pinning) in `app/.../widget/`. Widget icons are
   `res/drawable/ic_project_<id>.xml`, one per `ProjectIcon`: add one when adding an icon.
 * Runtime host per `RuntimeKind`: `feature/runner/.../ProgramLauncher.hostFor()`.
+* Licenses: `app/src/main/assets/legal/components.json` (every library, tool and theme) and `legal/texts/` feed the
+  Licenses screen (`ui/legal`), the notices in exports (`core/export/.../license`, `core/usecases/.../ExportLicenses.kt`),
+  `THIRD_PARTY_NOTICES.md` and the web page (`site/`, published by `pages.yml`). `tools/licenses.py update` regenerates,
+  `check` runs in CI. The privacy text exists twice: `legal/privacy.md` and `site/privacy.pt-BR.md`.
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
 * Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and
   delegates to one part per feature in `app/.../ui/workspace/`: `WorkspaceFiles`
@@ -139,7 +143,8 @@ and verification before claiming work is done.
 | Task | Touch |
 | --- | --- |
 | New template/example | `ProjectTemplates.all` + sources (inline or `resources/.../templates/<id>/`); C and C++ variants when the libs allow; packages by name from `index.json` |
-| New/updated bundled library | `packages/build-android-libs.sh`, `packages/sources.sha256`, regenerated `app/bundled-packages/`, `THIRD_PARTY_NOTICES.md`; CI `libs-from-source.yml` checks it |
+| New/updated bundled library | `packages/build-android-libs.sh`, `packages/sources.sha256`, regenerated `app/bundled-packages/`, `tools/licenses.py update`; CI `libs-from-source.yml` checks it |
+| New dependency, vendored file or theme | entry in `legal/components.json` + license text, GPL-3.0 compatible; `tools/licenses.py update` |
 | New build system / runtime / package source | extension-point table in `docs/ARCHITECTURE.md` |
 | New Android API for programs | Kotlin object in `feature/runner/.../bridge/` + `packages/android-bridge/` (C function, header, `android.hpp`), then `ONLY=android-bridge packages/build-android-libs.sh`; existing names and signatures are public API |
 | New screen | Composable + ViewModel taking only what it uses (factory in `di/ViewModelFactories.kt`), `Routes` |

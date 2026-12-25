@@ -37,6 +37,7 @@ class WebExporterTest {
         assetsDirectory = assets,
         outputDirectory = File(dir, "out/web/my_game"),
         outputZip = File(dir, "out/my_game-web.zip"),
+        licenseNotices = "notices",
     )
 
     @Test
@@ -53,7 +54,8 @@ class WebExporterTest {
 
         ZipFile(export.zip).use { zip ->
             val names = zip.entries().toList().map { it.name }
-            assertEquals(listOf("my_game/index.html", "my_game/my_game.wasm", "my_game/README.txt"), names)
+            assertEquals(listOf("my_game/index.html", "my_game/my_game.wasm", "my_game/README.txt", "my_game/THIRD_PARTY_LICENSES.txt"), names)
+            assertEquals("notices", zip.getInputStream(zip.getEntry("my_game/THIRD_PARTY_LICENSES.txt")).readBytes().decodeToString())
             assertEquals(page, zip.getInputStream(zip.getEntry("my_game/index.html")).readBytes().decodeToString())
         }
     }

@@ -4,6 +4,7 @@ import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.SafeFiles
 import io.nativeforge.core.common.outcomeOf
+import io.nativeforge.core.export.license.LicenseNotices
 import io.nativeforge.core.project.runtime.LaunchSpec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,10 +27,12 @@ data class WebExportRequest(
     val arguments: List<String> = emptyList(),
     /** Project `assets/` folder, readable by the program as `assets/<file>`, or null. */
     val assetsDirectory: File? = null,
-    /** Folder that receives `index.html`, the module and a README (replaced on each export). */
+    /** Folder that receives `index.html`, the module, a README and the license notices (replaced on each export). */
     val outputDirectory: File,
     /** Zip of [outputDirectory]'s files, to save or share. */
     val outputZip: File,
+    /** Written as [LicenseNotices.FILE_NAME] (see [LicenseNotices.write]). */
+    val licenseNotices: String = "",
 )
 
 data class WebExport(val page: File, val zip: File)
@@ -87,10 +90,12 @@ class WebExporter(private val limits: Limits = Limits()) {
             val pageFile = File(dir, "index.html").apply { writeText(page) }
             File(dir, "$name.wasm").writeBytes(module)
             File(dir, "README.txt").writeText(readme)
+            File(dir, LicenseNotices.FILE_NAME).writeText(request.licenseNotices)
 
             request.outputZip.parentFile?.mkdirs()
             ZipOutputStream(request.outputZip.outputStream().buffered()).use { zip ->
-                listOf("index.html" to page.toByteArray(), "$name.wasm" to module, "README.txt" to readme.toByteArray())
+                listOf("index.html" to page.toByteArray(), "$name.wasm" to module, "README.txt" to readme.toByteArray(),
+                    LicenseNotices.FILE_NAME to request.licenseNotices.toByteArray())
                     .forEach { (entry, bytes) ->
                         // Fixed times make the zip depend only on its contents.
                         zip.putNextEntry(ZipEntry("$name/$entry").apply { time = ZIP_TIME })
@@ -161,6 +166,7 @@ class WebExporter(private val limits: Limits = Limits()) {
         |module statically links wasi-libc (MIT, BSD-2-Clause, Apache-2.0), for C++
         |libc++ (Apache-2.0 WITH LLVM-exception), for curses programs NativeForge's web
         |curses (zlib) and, for programs with Cython modules, CPython (PSF-2.0).
+        |Their license texts are in ${LicenseNotices.FILE_NAME}: keep that file with the page.
         |""".trimMargin()
 
     companion object {

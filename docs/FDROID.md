@@ -9,7 +9,7 @@ repository, and how to submit. Policy references are from the
 
 | Item | Where |
 | --- | --- |
-| Free license, GPL-3.0-or-later | `LICENSE` |
+| Free license, GPL-3.0-or-later | `LICENSE`, additional permission for EPL-2.0 libraries in `LICENSE.exception` |
 | Store listing in English and Brazilian Portuguese (title, short and full description, changelog, icon) | `fastlane/metadata/android/` |
 | Draft build recipe for fdroiddata | [`docs/fdroid/io.github.deuzivanviana.nativeforge.yml`](fdroid/io.github.deuzivanviana.nativeforge.yml) |
 | Only free dependencies: AndroidX, Compose, Kotlin, Sora Editor, JGit, apksig, Bouncy Castle, Commons Compress (Maven Central / Google) and the Termux terminal from JitPack, which F-Droid allows | `gradle/libs.versions.toml` |

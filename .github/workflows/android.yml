@@ -43,6 +43,13 @@ jobs:
       - name: Check vendored web libraries
         run: core/remote/web/vendor.sh --check
 
+      # Every library in the app and in exported programs needs its license in the app.
+      - name: Check the license list
+        run: |
+          ./gradlew -q --no-configuration-cache :app:dependencies --configuration arm64ReleaseRuntimeClasspath > "$RUNNER_TEMP/app.txt"
+          ./gradlew -q --no-configuration-cache :runtime-template:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/runtime.txt"
+          python3 tools/licenses.py check "$RUNNER_TEMP/app.txt" "$RUNNER_TEMP/runtime.txt"
+
       # One APK per architecture (IdeAbi in build-logic), built one after the other: arm64-v8a
       # first (nearly every current phone), uploaded as soon as it is signed, then armeabi-v7a.
       # Each artifact can be downloaded while the rest of the job still runs.

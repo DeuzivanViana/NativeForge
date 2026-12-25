@@ -50,8 +50,8 @@ import java.io.InputStream
 sealed interface ExportStatus {
     data object Idle : ExportStatus
     data class Working(val step: String) : ExportStatus
-    /** [unalignedLibraries]: see [AppExportEvent.Done]. */
-    data class Done(val apk: File, val unalignedLibraries: List<String> = emptyList()) : ExportStatus
+    /** [unalignedLibraries], [licenses]: see [AppExportEvent.Done]. */
+    data class Done(val apk: File, val unalignedLibraries: List<String> = emptyList(), val licenses: File? = null) : ExportStatus
     data class Failed(val message: String) : ExportStatus
 }
 
@@ -68,6 +68,8 @@ data class ExportUiState(
      */
     val iconLayer: ByteArray? = null,
     val problems: List<String> = emptyList(),
+    /** Libraries whose license can set terms for the whole app (GPL, LGPL, Slint). */
+    val copyleftPackages: List<String> = emptyList(),
     val status: ExportStatus = ExportStatus.Idle,
     /** Keystores saved in the IDE. */
     val keystores: List<SavedKeystore> = emptyList(),
@@ -110,6 +112,7 @@ class PendingImport(val bytes: ByteArray, val fileName: String, val aliases: Lis
  * Gets only what it uses (see `exportViewModel` in `di/ViewModelFactories.kt`).
  *
  * @param keys keystores saved in the IDE; [defaultKey] signs when the project names none.
+ * @param copyleftPackages the project's libraries whose license can set terms for the whole app.
  * @param runtime where the exported app's template and the exports go.
  */
 class ExportViewModel(
@@ -119,6 +122,7 @@ class ExportViewModel(
     private val defaultKey: SigningKeyStore,
     private val appExport: ExportAppUseCase,
     private val webExport: ExportWebUseCase,
+    private val copyleftPackages: (Project) -> List<String>,
     private val runtime: ExportRuntime,
     private val strings: AppStrings,
     private val logger: Logger,
@@ -134,12 +138,14 @@ class ExportViewModel(
         viewModelScope.launch {
             val project = projects.open(projectName).getOrNull()
             val assets = project?.let { assetCount(it) } ?: 0
+            val copyleft = project?.let { withContext(dispatchers.io) { copyleftPackages(it) } }.orEmpty()
             _state.update {
                 it.copy(
                     project = project,
                     settings = project?.config?.export,
                     arguments = project?.config?.runArguments?.joinToString(" ").orEmpty(),
                     assetCount = assets,
+                    copyleftPackages = copyleft,
                 )
             }
             refreshIconPreview()
@@ -267,6 +273,9 @@ class ExportViewModel(
                     iconForeground = { iconFile()?.let { iconForeground(it, settings.iconFill) } },
                 )
                 appExport.export(input).collect { event -> _state.update { it.copy(status = statusOf(event, settings)) } }
+                // The export may have been what installed the libraries, and so their licenses.
+                val copyleft = withContext(dispatchers.io) { copyleftPackages(current) }
+                _state.update { it.copy(copyleftPackages = copyleft) }
             }
         }
     }
@@ -276,7 +285,7 @@ class ExportViewModel(
         is AppExportEvent.InstallingPackage -> ExportStatus.Working(strings.get(R.string.build_log_installing, event.name))
         AppExportEvent.Building -> ExportStatus.Working(strings.get(if (settings.releaseBuild) R.string.export_building_release else R.string.export_building_debug))
         is AppExportEvent.Packaging -> ExportStatus.Working(strings.get(if (event.bundle) R.string.export_packaging_bundle else R.string.export_packaging))
-        is AppExportEvent.Done -> ExportStatus.Done(event.file, event.unalignedLibraries)
+        is AppExportEvent.Done -> ExportStatus.Done(event.file, event.unalignedLibraries, event.licenses)
         is AppExportEvent.Failed -> ExportStatus.Failed(
             when (val reason = event.reason) {
                 AppExportFailure.Untrusted -> ProjectTrust.UNTRUSTED_MESSAGE

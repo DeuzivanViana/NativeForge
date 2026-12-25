@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 /** Progress of an app export, in order; [Done] or [Failed] ends it. */
 sealed interface AppExportEvent {
@@ -35,7 +36,12 @@ sealed interface AppExportEvent {
      * [unalignedLibraries] names the program or libraries in it that are not ready for phones with
      * 16 KB memory pages, which Google Play refuses in updates. Worth a warning, not a failure.
      */
-    data class Done(val file: File, val unalignedLibraries: List<String> = emptyList()) : AppExportEvent
+    data class Done(
+        val file: File,
+        val unalignedLibraries: List<String> = emptyList(),
+        /** The notices inside the app as a file of their own, for a store page or website. */
+        val licenses: File? = null,
+    ) : AppExportEvent
 
     data class Failed(val reason: AppExportFailure) : AppExportEvent
 }
@@ -62,11 +68,13 @@ sealed interface AppExportFailure {
  * Unexpected errors (the template cannot be copied, a full disk) are thrown, not turned into
  * [AppExportEvent.Failed], so the caller reports them like any other crash it guards against.
  *
+ * @param licenseNotices the notices of the libraries in the exported app (see [ExportLicenses.forApp]).
  * @param packageApp assembles and signs, normally [ApkExporter.export].
  */
 class ExportAppUseCase(
     private val builder: BuildProjectUseCase,
     private val isTrusted: (Project) -> Boolean,
+    private val licenseNotices: (Project, String) -> String,
     private val packageApp: (ExportRequest) -> Outcome<File>,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
 ) {
@@ -125,6 +133,7 @@ class ExportAppUseCase(
 
         val bundle = settings.format == ExportSettings.Format.AAB
         emit(AppExportEvent.Packaging(bundle))
+        val notices = withContext(dispatchers.io) { licenseNotices(project, settings.appName) }
         val result = withContext(dispatchers.io) {
             packageApp(
                 ExportRequest(
@@ -138,6 +147,7 @@ class ExportAppUseCase(
                     signingKey = input.signingKey,
                     iconForegroundPng = input.iconForeground(),
                     assetsDirectory = File(project.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
+                    licenseNotices = notices,
                 ),
             )
         }
@@ -146,10 +156,18 @@ class ExportAppUseCase(
                 is Outcome.Success -> AppExportEvent.Done(
                     result.value,
                     withContext(dispatchers.io) { RuntimeLibraries.notReadyFor16Kb(artifact.file, artifact.runtimeLibraries) },
+                    withContext(dispatchers.io) { saveLicenses(result.value, notices) },
                 )
                 is Outcome.Failure -> AppExportEvent.Failed(AppExportFailure.Packaging(result.error))
             },
         )
+    }
+
+    /** Next to the exported file. The app has the notices either way, so a failure here is no failed export. */
+    private fun saveLicenses(exported: File, notices: String): File? = try {
+        File(exported.path.removeSuffix(".${exported.extension}") + "-licenses.txt").apply { writeText(notices) }
+    } catch (_: IOException) {
+        null
     }
 
     companion object {

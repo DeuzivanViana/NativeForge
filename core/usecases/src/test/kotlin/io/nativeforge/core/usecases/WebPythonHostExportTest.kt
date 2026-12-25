@@ -63,6 +63,7 @@ class WebPythonHostExportTest {
         override suspend fun updateBundled() = emptyList<String>()
         override fun isInstalled(name: String) = true
         override fun install(names: List<String>): Flow<InstallEvent> = emptyFlow()
+        override fun licenses(names: List<String>) = emptyList<io.nativeforge.core.packages.install.PackageLicense>()
         override fun downloadSize(name: String): Long? = null
         override fun nativeDependencies(names: List<String>) = names.mapNotNull {
             when (it) {
@@ -96,6 +97,7 @@ class WebPythonHostExportTest {
             packages = HostPackages(),
             isTrusted = { true },
             runBuild = BuildService(BuildSystemRegistry.default(), BuildExecutor(JvmProcessRunner()))::build,
+            licenseNotices = { _, _ -> "" },
             packageWeb = WebExporter()::export,
         )
         val last = useCase.export(project, project.config.export.copy(releaseBuild = release), output).toList().last()

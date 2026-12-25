@@ -9,6 +9,7 @@ import io.nativeforge.core.build.model.BuildRequest
 import io.nativeforge.core.build.model.BuildResult
 import io.nativeforge.core.common.NfError
 import io.nativeforge.core.common.process.OutputStream
+import io.nativeforge.core.packages.install.PackageLicense
 import io.nativeforge.core.packages.model.ArchiveFormat
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.packages.model.InstallTarget
@@ -28,6 +29,7 @@ class FakePackages(
     private val failing: Set<String> = emptySet(),
     private val sizes: Map<String, Long> = emptyMap(),
     private val tools: Map<String, Map<String, File>> = emptyMap(),
+    private val licenses: List<PackageLicense> = emptyList(),
 ) : ProjectPackages {
     val installed = installed.toMutableSet()
     val installCalls = mutableListOf<List<String>>()
@@ -62,6 +64,8 @@ class FakePackages(
         names.filter { it in installed }.map {
             NativeDependency(name = it, includeDirectories = listOf(File("/libs/$it/include")), tools = tools[it].orEmpty())
         }
+
+    override fun licenses(names: List<String>) = licenses.filter { it.name in names }
 
     override fun downloadSize(name: String): Long? = sizes[name]
 

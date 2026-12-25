@@ -1,0 +1,819 @@
+{
+  "components": [
+    {
+      "group": "app",
+      "name": "NativeForge runtime",
+      "license": "Zlib",
+      "url": "https://github.com/DeuzivanViana/NativeForge",
+      "description": "The files NativeForge copies into exported apps and web pages, under the runtime exception (LICENSE.runtime)",
+      "exports": [
+        "app",
+        "web"
+      ],
+      "texts": [
+        "nativeforge-runtime.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Kotlin, coroutines and serialization",
+      "license": "Apache-2.0",
+      "url": "https://github.com/JetBrains/kotlin",
+      "description": "Language runtime and libraries, with the JetBrains annotations",
+      "maven": [
+        "org.jetbrains.kotlin:*",
+        "org.jetbrains.kotlinx:*",
+        "org.jetbrains:annotations"
+      ],
+      "exports": [
+        "app"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "AndroidX and Jetpack Compose",
+      "license": "Apache-2.0",
+      "url": "https://github.com/androidx/androidx",
+      "description": "User interface and platform libraries, with the Material icons",
+      "maven": [
+        "androidx.*:*",
+        "com.google.guava:listenablefuture"
+      ],
+      "exports": [
+        "app"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "JSpecify",
+      "license": "Apache-2.0",
+      "url": "https://github.com/jspecify/jspecify",
+      "description": "Annotations used by AndroidX and coroutines",
+      "maven": [
+        "org.jspecify:jspecify"
+      ],
+      "exports": [
+        "app"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Termux terminal-view and terminal-emulator",
+      "license": "Apache-2.0",
+      "url": "https://github.com/termux/termux-app",
+      "description": "Terminal; its termux.c (v0.118.1, unchanged) is compiled here",
+      "maven": [
+        "com.github.termux.termux-app:*"
+      ],
+      "exports": [
+        "app"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "SDL 3 and SDL 2 Java glue",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL",
+      "description": "org.libsdl.app, and the SDL 2 one relocated to org.libsdl.sdl2",
+      "exports": [
+        "app"
+      ],
+      "texts": [
+        "packages/sdl3-LICENSE.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Sora Editor",
+      "license": "LGPL-2.1-or-later",
+      "url": "https://github.com/Rosemoe/sora-editor",
+      "description": "Code editor widget and its TextMate support",
+      "maven": [
+        "io.github.rosemoe:*"
+      ],
+      "texts": [
+        "lgpl-2.1.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "TM4E",
+      "license": "EPL-2.0",
+      "url": "https://github.com/eclipse-tm4e/tm4e",
+      "description": "TextMate engine inside Sora Editor's language-textmate; combined with NativeForge under the additional permission in LICENSE.exception",
+      "texts": [
+        "epl-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Eclipse JDT annotations",
+      "license": "EPL-2.0",
+      "url": "https://github.com/eclipse-jdt/eclipse.jdt.core",
+      "description": "Null annotations used by TM4E, under the same additional permission",
+      "maven": [
+        "org.eclipse.jdt:org.eclipse.jdt.annotation"
+      ],
+      "texts": [
+        "epl-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Joni",
+      "license": "MIT",
+      "url": "https://github.com/jruby/joni",
+      "description": "Regular expressions of the syntax highlighter",
+      "maven": [
+        "org.jruby.joni:joni"
+      ],
+      "texts": [
+        "joni.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "JCodings",
+      "license": "MIT",
+      "url": "https://github.com/jruby/jcodings",
+      "description": "Text encodings for Joni",
+      "maven": [
+        "org.jruby.jcodings:jcodings"
+      ],
+      "texts": [
+        "jcodings.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "SnakeYAML Engine",
+      "license": "Apache-2.0",
+      "url": "https://bitbucket.org/snakeyaml/snakeyaml-engine",
+      "description": "YAML parser used by TM4E",
+      "maven": [
+        "org.snakeyaml:snakeyaml-engine"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Gson and Error Prone annotations",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google/gson",
+      "description": "JSON parser used by TM4E",
+      "maven": [
+        "com.google.code.gson:gson",
+        "com.google.errorprone:error_prone_annotations"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "apksig",
+      "license": "Apache-2.0",
+      "url": "https://android.googlesource.com/platform/tools/apksig/",
+      "description": "APK signing",
+      "maven": [
+        "com.android.tools.build:apksig"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Bouncy Castle",
+      "license": "MIT",
+      "url": "https://www.bouncycastle.org/",
+      "description": "Signing certificates and keystores",
+      "maven": [
+        "org.bouncycastle:*"
+      ],
+      "texts": [
+        "bouncycastle.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Apache Commons Compress, IO, Lang and Codec",
+      "license": "Apache-2.0",
+      "url": "https://commons.apache.org/",
+      "description": "Package extraction",
+      "maven": [
+        "org.apache.commons:*",
+        "commons-io:commons-io",
+        "commons-codec:commons-codec"
+      ],
+      "texts": [
+        "apache-commons-notice.txt",
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "XZ for Java",
+      "license": "0BSD",
+      "url": "https://tukaani.org/xz/java.html",
+      "description": "Package extraction",
+      "maven": [
+        "org.tukaani:xz"
+      ],
+      "texts": [
+        "xz.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "JGit",
+      "license": "BSD-3-Clause",
+      "url": "https://www.eclipse.org/jgit/",
+      "description": "Git client (Eclipse Distribution License 1.0)",
+      "maven": [
+        "org.eclipse.jgit:org.eclipse.jgit"
+      ],
+      "texts": [
+        "jgit.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "JavaEWAH",
+      "license": "Apache-2.0",
+      "url": "https://github.com/lemire/javaewah",
+      "description": "Git bitmaps, used by JGit",
+      "maven": [
+        "com.googlecode.javaewah:JavaEWAH"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "SLF4J",
+      "license": "MIT",
+      "url": "https://www.slf4j.org/",
+      "description": "Logging facade used by JGit, with its no-op binding",
+      "maven": [
+        "org.slf4j:*"
+      ],
+      "texts": [
+        "slf4j.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "ZXing core",
+      "license": "Apache-2.0",
+      "url": "https://github.com/zxing/zxing",
+      "description": "QR code of the remote access address",
+      "maven": [
+        "com.google.zxing:core"
+      ],
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Material icon paths",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google/material-design-icons",
+      "description": "Icons of the web IDE, the remote access notification and the home screen widget",
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "app",
+      "name": "Flight Helmet model",
+      "license": "CC0-1.0",
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet",
+      "description": "From Khronos' glTF Sample Assets, with smaller textures (tools/make-flight-helmet.py); used by the \"Textured 3D model\" example",
+      "texts": [
+        "cc0-1.0.txt"
+      ]
+    },
+    {
+      "group": "editor",
+      "name": "TextMate grammars",
+      "license": "MIT, Apache-2.0 and TextMate bundle licenses",
+      "url": "https://github.com/shikijs/textmate-grammars-themes",
+      "description": "From the tm-grammars 1.32.22 npm package (VS Code and others, listed in the text); some patterns rewritten for Joni by tools/textmate-joni-compat.py, // comments added to assembly for ARM, embedded languages limited to the bundled ones, a malformed XML comment rule repaired. Meson comes from mesonbuild/vscode-meson; the Ninja and GLSL grammars were written for NativeForge",
+      "texts": [
+        "grammars.txt",
+        "apache-2.0.txt"
+      ]
+    },
+    {
+      "group": "editor",
+      "name": "Editor themes",
+      "license": "MIT and Apache-2.0",
+      "url": "https://github.com/shikijs/textmate-grammars-themes",
+      "description": "From the tm-themes 1.12.12 npm package; also the colors of the matching app themes. nativeforge-black.json is One Dark Pro with black backgrounds; short #RGB colors are written out as #RRGGBB",
+      "texts": [
+        "themes.txt"
+      ]
+    },
+    {
+      "group": "editor",
+      "name": "Nanquim Theme",
+      "version": "1.5.0",
+      "license": "GPL-3.0",
+      "url": "https://github.com/DeuzivanViana/Nanquim-Theme",
+      "description": "All 32 variants, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads",
+      "texts": [
+        "gpl-3.0.txt"
+      ]
+    },
+    {
+      "group": "web",
+      "name": "CodeMirror 6 and Lezer",
+      "license": "MIT",
+      "url": "https://codemirror.net/",
+      "description": "Editor of the remote web IDE, with style-mod, w3c-keyname, crelt and find-cluster-break; files copied unchanged from npm by core/remote/web/vendor.sh",
+      "texts": [
+        "codemirror.txt"
+      ]
+    },
+    {
+      "group": "web",
+      "name": "xterm.js",
+      "version": "6.0.0",
+      "license": "MIT",
+      "url": "https://xtermjs.org/",
+      "description": "Terminal of the remote web IDE, with its fit add-on",
+      "texts": [
+        "xterm.txt"
+      ]
+    },
+    {
+      "group": "library",
+      "name": "SDL 3",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL",
+      "package": "sdl3",
+      "texts": [
+        "packages/sdl3-LICENSE.txt"
+      ],
+      "version": "3.4.22"
+    },
+    {
+      "group": "library",
+      "name": "SDL3_image",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL_image",
+      "description": "With stb_image inside (public domain or MIT)",
+      "package": "sdl3-image",
+      "texts": [
+        "packages/sdl3-image-LICENSE.txt"
+      ],
+      "version": "3.4.10"
+    },
+    {
+      "group": "library",
+      "name": "SDL3_ttf",
+      "license": "Zlib, FTL",
+      "url": "https://github.com/libsdl-org/SDL_ttf",
+      "description": "With FreeType inside (FreeType License)",
+      "package": "sdl3-ttf",
+      "texts": [
+        "packages/sdl3-ttf-LICENSE.txt",
+        "packages/sdl3-ttf-freetype-FTL.TXT"
+      ],
+      "version": "3.2.2"
+    },
+    {
+      "group": "library",
+      "name": "SDL3_mixer",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL_mixer",
+      "description": "With stb_vorbis and dr_libs inside (public domain or MIT)",
+      "package": "sdl3-mixer",
+      "texts": [
+        "packages/sdl3-mixer-LICENSE.txt"
+      ],
+      "version": "3.2.6"
+    },
+    {
+      "group": "library",
+      "name": "SDL 2",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL/tree/SDL2",
+      "package": "sdl2",
+      "texts": [
+        "packages/sdl2-LICENSE.txt"
+      ],
+      "version": "2.32.10"
+    },
+    {
+      "group": "library",
+      "name": "SDL2_image",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL_image/tree/SDL2",
+      "description": "With stb_image inside (public domain or MIT)",
+      "package": "sdl2-image",
+      "texts": [
+        "packages/sdl2-image-LICENSE.txt"
+      ],
+      "version": "2.8.12"
+    },
+    {
+      "group": "library",
+      "name": "SDL2_ttf",
+      "license": "Zlib, FTL",
+      "url": "https://github.com/libsdl-org/SDL_ttf/tree/SDL2",
+      "description": "With FreeType inside (FreeType License)",
+      "package": "sdl2-ttf",
+      "texts": [
+        "packages/sdl2-ttf-LICENSE.txt",
+        "packages/sdl2-ttf-freetype-FTL.TXT"
+      ],
+      "version": "2.24.0"
+    },
+    {
+      "group": "library",
+      "name": "SDL2_mixer",
+      "license": "Zlib",
+      "url": "https://github.com/libsdl-org/SDL_mixer/tree/SDL2",
+      "description": "With stb_vorbis, dr_libs and minimp3 inside (public domain, MIT or CC0)",
+      "package": "sdl2-mixer",
+      "texts": [
+        "packages/sdl2-mixer-LICENSE.txt"
+      ],
+      "version": "2.8.2"
+    },
+    {
+      "group": "library",
+      "name": "raylib",
+      "license": "Zlib",
+      "url": "https://github.com/raysan5/raylib",
+      "package": "raylib",
+      "texts": [
+        "packages/raylib-LICENSE"
+      ],
+      "version": "6.2"
+    },
+    {
+      "group": "library",
+      "name": "raygui",
+      "license": "Zlib",
+      "url": "https://github.com/raysan5/raygui",
+      "package": "raygui",
+      "texts": [
+        "packages/raygui-LICENSE"
+      ],
+      "version": "5.0"
+    },
+    {
+      "group": "library",
+      "name": "SFML",
+      "license": "Zlib, FTL, MIT, BSD-3-Clause, Apache-2.0",
+      "url": "https://www.sfml-dev.org/",
+      "description": "With FreeType, HarfBuzz, SheenBidi, libogg, libvorbis, FLAC, Mbed TLS, libssh2, miniaudio and stb_image inside",
+      "package": "sfml",
+      "texts": [
+        "packages/sfml-SheenBidi-LICENSE",
+        "packages/sfml-flac-COPYING.Xiph",
+        "packages/sfml-freetype-FTL.TXT",
+        "packages/sfml-harfbuzz-COPYING",
+        "packages/sfml-libogg-COPYING",
+        "packages/sfml-libssh2-COPYING",
+        "packages/sfml-libvorbis-COPYING",
+        "packages/sfml-license.md",
+        "packages/sfml-mbedtls-LICENSE"
+      ],
+      "version": "3.1.0"
+    },
+    {
+      "group": "library",
+      "name": "Allegro 5",
+      "license": "Zlib, FTL, BSD-3-Clause, IJG, libpng, CC0-1.0",
+      "url": "https://liballeg.org/",
+      "description": "On its SDL2 backend; with libpng, libjpeg-turbo, FreeType, libogg, libvorbis, FLAC and minimp3 inside",
+      "package": "allegro",
+      "texts": [
+        "packages/allegro-LICENSE.txt",
+        "packages/allegro-flac-COPYING.Xiph",
+        "packages/allegro-freetype-FTL.TXT",
+        "packages/allegro-libjpeg-turbo-LICENSE.md",
+        "packages/allegro-libjpeg-turbo-README.ijg",
+        "packages/allegro-libogg-COPYING",
+        "packages/allegro-libpng-LICENSE",
+        "packages/allegro-libvorbis-COPYING",
+        "packages/allegro-minimp3-LICENSE"
+      ],
+      "version": "5.2.11.3"
+    },
+    {
+      "group": "library",
+      "name": "Dear ImGui",
+      "license": "MIT",
+      "url": "https://github.com/ocornut/imgui",
+      "package": "imgui",
+      "texts": [
+        "packages/imgui-LICENSE.txt"
+      ],
+      "version": "1.93.1"
+    },
+    {
+      "group": "library",
+      "name": "LVGL",
+      "license": "MIT, OFL-1.1, Zlib, Apache-2.0, BSD-2-Clause",
+      "url": "https://lvgl.io/",
+      "description": "With LodePNG, TJpgDec, AnimatedGIF, the QR Code generator, code128 and stb_truetype inside, the Montserrat font, Font Awesome symbols and lv_nativeforge (Zlib)",
+      "package": "lvgl",
+      "texts": [
+        "packages/lvgl-COPYRIGHTS.md",
+        "packages/lvgl-LICENCE.txt",
+        "packages/lvgl-Montserrat-OFL.txt",
+        "packages/lvgl-lv_nativeforge-LICENSE"
+      ],
+      "version": "9.6.0"
+    },
+    {
+      "group": "library",
+      "name": "Slint",
+      "license": "GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0",
+      "url": "https://slint.dev/",
+      "description": "NativeForge redistributes it under GPL-3.0-only. C++ runtime with the Inter font (OFL-1.1), slint-compiler, the Rust crates in CRATES.txt and slint_nativeforge.h (Zlib)",
+      "package": "slint",
+      "copyleft": true,
+      "texts": [
+        "packages/slint-Apache-2.0.txt",
+        "packages/slint-BSD-3-Clause.txt",
+        "packages/slint-CRATES.txt",
+        "packages/slint-GPL-3.0-only.txt",
+        "packages/slint-ISC.txt",
+        "packages/slint-LICENSE.md",
+        "packages/slint-LicenseRef-Slint-Royalty-free-2.0.md",
+        "packages/slint-LicenseRef-Slint-Software-3.0.md",
+        "packages/slint-MIT.txt",
+        "packages/slint-OFL-1.1.txt",
+        "packages/slint-Unlicense.txt",
+        "packages/slint-slint_nativeforge-LICENSE"
+      ],
+      "version": "1.19.1"
+    },
+    {
+      "group": "library",
+      "name": "Box2D",
+      "license": "MIT",
+      "url": "https://box2d.org/",
+      "package": "box2d",
+      "texts": [
+        "packages/box2d-LICENSE"
+      ],
+      "version": "3.2.0"
+    },
+    {
+      "group": "library",
+      "name": "Box3D",
+      "license": "MIT",
+      "url": "https://github.com/erincatto/box3d",
+      "package": "box3d",
+      "texts": [
+        "packages/box3d-LICENSE"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "group": "library",
+      "name": "flecs",
+      "license": "MIT",
+      "url": "https://github.com/SanderMertens/flecs",
+      "package": "flecs",
+      "texts": [
+        "packages/flecs-LICENSE"
+      ],
+      "version": "4.2.0"
+    },
+    {
+      "group": "library",
+      "name": "EnTT",
+      "license": "MIT",
+      "url": "https://github.com/skypjack/entt",
+      "package": "entt",
+      "texts": [
+        "packages/entt-LICENSE"
+      ],
+      "version": "4.0.0"
+    },
+    {
+      "group": "library",
+      "name": "GLM",
+      "license": "MIT",
+      "url": "https://github.com/g-truc/glm",
+      "description": "MIT or the Happy Bunny License",
+      "package": "glm",
+      "texts": [
+        "packages/glm-copying.txt"
+      ],
+      "version": "1.0.3"
+    },
+    {
+      "group": "library",
+      "name": "JSON for Modern C++",
+      "license": "MIT",
+      "url": "https://github.com/nlohmann/json",
+      "package": "nlohmann-json",
+      "texts": [
+        "packages/nlohmann-json-LICENSE.MIT"
+      ],
+      "version": "3.12.0"
+    },
+    {
+      "group": "library",
+      "name": "Lua",
+      "license": "MIT",
+      "url": "https://www.lua.org/",
+      "package": "lua",
+      "texts": [
+        "packages/lua-LICENSE"
+      ],
+      "version": "5.5.1"
+    },
+    {
+      "group": "library",
+      "name": "SQLite",
+      "license": "Public domain",
+      "url": "https://sqlite.org/",
+      "package": "sqlite3",
+      "texts": [
+        "packages/sqlite3-LICENSE.md"
+      ],
+      "version": "3.55.0"
+    },
+    {
+      "group": "library",
+      "name": "ncurses",
+      "license": "MIT (X11 style)",
+      "url": "https://invisible-island.net/ncurses/",
+      "package": "ncursesw",
+      "texts": [
+        "packages/ncursesw-COPYING"
+      ],
+      "version": "6.6"
+    },
+    {
+      "group": "library",
+      "name": "miniaudio",
+      "license": "Public domain or MIT-0",
+      "url": "https://miniaud.io/",
+      "package": "miniaudio",
+      "texts": [
+        "packages/miniaudio-LICENSE"
+      ],
+      "version": "0.11.26"
+    },
+    {
+      "group": "library",
+      "name": "stb",
+      "license": "Public domain or MIT",
+      "url": "https://github.com/nothings/stb",
+      "package": "stb",
+      "texts": [
+        "packages/stb-LICENSE"
+      ],
+      "version": "2025"
+    },
+    {
+      "group": "library",
+      "name": "android_native_app_glue",
+      "license": "Apache-2.0",
+      "url": "https://developer.android.com/ndk",
+      "description": "From the Android NDK r27c",
+      "package": "native-app-glue",
+      "texts": [
+        "packages/native-app-glue-NOTICE"
+      ],
+      "version": "ndk-r27c"
+    },
+    {
+      "group": "library",
+      "name": "EGL and OpenGL ES headers",
+      "license": "MIT, Apache-2.0",
+      "url": "https://github.com/KhronosGroup/OpenGL-Registry",
+      "description": "From the Android NDK r27c",
+      "package": "opengles",
+      "texts": [
+        "khronos.txt",
+        "apache-2.0.txt"
+      ],
+      "version": "ndk-r27c"
+    },
+    {
+      "group": "library",
+      "name": "Vulkan headers",
+      "license": "Apache-2.0 OR MIT",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers",
+      "description": "From the Android NDK r27c",
+      "package": "vulkan",
+      "texts": [
+        "apache-2.0.txt"
+      ],
+      "version": "ndk-r27c"
+    },
+    {
+      "group": "library",
+      "name": "android-bridge",
+      "license": "Zlib",
+      "url": "https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge",
+      "description": "Android's Java APIs for C and C++, written for NativeForge",
+      "package": "android-bridge",
+      "texts": [
+        "packages/android-bridge-LICENSE"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "group": "library",
+      "name": "Meson",
+      "license": "Apache-2.0",
+      "url": "https://mesonbuild.com/",
+      "description": "Build tool; not part of the programs it builds",
+      "package": "meson",
+      "texts": [
+        "packages/meson-COPYING"
+      ],
+      "version": "1.12.1"
+    },
+    {
+      "group": "library",
+      "name": "Cython",
+      "license": "Apache-2.0",
+      "url": "https://cython.org/",
+      "description": "Compiler for Python code; the C it writes may be used under any license",
+      "package": "cython",
+      "texts": [
+        "packages/cython-COPYING.txt",
+        "packages/cython-LICENSE.txt"
+      ],
+      "version": "3.3.2"
+    },
+    {
+      "group": "library",
+      "name": "CPython for WebAssembly",
+      "license": "PSF-2.0, MIT, BSD-2-Clause",
+      "url": "https://www.python.org/",
+      "description": "Linked into web exports of Cython programs, with expat, libmpdec and HACL* inside",
+      "package": "python-wasi",
+      "texts": [
+        "packages/python-wasi-LICENSE",
+        "packages/python-wasi-expat-COPYING"
+      ],
+      "version": "3.14.9"
+    },
+    {
+      "group": "toolchain",
+      "name": "LLVM: clang, lld, libc++, clangd, clang-format and clang-tidy",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "url": "https://llvm.org/",
+      "description": "Compiler and editor tools; libc++ is copied into exported C++ programs",
+      "exports": [
+        "app",
+        "web"
+      ],
+      "texts": [
+        "llvm.txt"
+      ]
+    },
+    {
+      "group": "toolchain",
+      "name": "wasi-libc",
+      "license": "MIT, BSD-2-Clause, Apache-2.0 WITH LLVM-exception",
+      "url": "https://github.com/WebAssembly/wasi-libc",
+      "description": "C library linked into web exports",
+      "exports": [
+        "web"
+      ],
+      "texts": [
+        "wasi-libc.txt"
+      ]
+    },
+    {
+      "group": "toolchain",
+      "name": "Other Termux packages",
+      "license": "Per package",
+      "url": "https://github.com/termux/termux-packages",
+      "description": "CMake, Ninja, Make, bash, coreutils, nano, curl, Python and the libraries you add. Each package installs its license under share/doc in the terminal",
+      "texts": []
+    }
+  ]
+}

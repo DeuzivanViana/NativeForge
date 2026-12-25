@@ -13,6 +13,7 @@ import io.nativeforge.core.export.signing.SignatureScheme
 import io.nativeforge.core.export.bundle.ProtoField
 import io.nativeforge.core.export.bundle.ProtoManifestPatcher
 import io.nativeforge.core.export.bundle.ProtoMessage
+import io.nativeforge.core.export.license.LicenseNotices
 import io.nativeforge.core.project.ProjectJson
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.RuntimeKind
@@ -55,6 +56,8 @@ data class ExportRequest(
      * `base/lib/` (those are taken from [templateApk], where they are identical).
      */
     val bundleSkeleton: File? = null,
+    /** Written as the asset [LicenseNotices.FILE_NAME] (see [LicenseNotices.write]). */
+    val licenseNotices: String? = null,
 )
 
 /**
@@ -234,6 +237,7 @@ class ApkExporter(
                 out.putFile("$assetsPrefix$BUNDLED_ASSETS_DIR/$relative", file, false, written)
             }
         }
+        request.licenseNotices?.let { out.putBytes("$assetsPrefix${LicenseNotices.FILE_NAME}", it.toByteArray(), false, written) }
         out.putBytes(
             "$assetsPrefix${LaunchSpec.ASSET_PATH}",
             ProjectJson.encodeToString(LaunchSpec.serializer(), launchSpec(request)).toByteArray(),

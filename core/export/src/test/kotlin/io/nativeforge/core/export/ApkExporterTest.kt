@@ -100,6 +100,7 @@ class ApkExporterTest {
                 binaries = listOf(AbiBinaries(Abi.ARM64_V8A, program, listOf(sdl))),
                 runtime = RuntimeKind.SDL2,
                 signingKey = key,
+                licenseNotices = "notices",
             ),
         )
         assertIs<Outcome.Success<File>>(result, result.errorOrNull()?.message)
@@ -112,6 +113,8 @@ class ApkExporterTest {
             assertTrue("lib/x86_64/libnativeforge_shim.so" !in names, "other ABIs are stripped")
             assertTrue("META-INF/CERT.RSA" !in names, "old signatures are removed")
             assertEquals(ZipEntry.STORED, apk.getEntry("lib/arm64-v8a/libnf_program.so").method)
+
+            assertEquals("notices", apk.getInputStream(apk.getEntry("assets/THIRD_PARTY_LICENSES.txt")).reader().readText())
 
             val spec = apk.getInputStream(apk.getEntry("assets/nativeforge/launch.json")).reader().readText()
             assertTrue("libSDL2.so" in spec && "\"relativeToNativeLibraryDir\": true" in spec, spec)
@@ -215,6 +218,7 @@ class ApkExporterTest {
                 binaries = listOf(AbiBinaries(Abi.ARM64_V8A, program, emptyList())),
                 runtime = RuntimeKind.NATIVE_ACTIVITY, signingKey = key, iconForegroundPng = byteArrayOf(42),
                 bundleSkeleton = skeleton,
+                licenseNotices = "notices",
             ),
         )
         assertIs<Outcome.Success<File>>(result, result.errorOrNull()?.message)
@@ -227,6 +231,7 @@ class ApkExporterTest {
             ).forEach { assertTrue(it in names, "$it missing from $names") }
             assertTrue(names.none { it.startsWith("lib/") || it == "AndroidManifest.xml" || it.startsWith("base/lib/x86_64/") }, names.toString())
             assertEquals(listOf<Byte>(42), aab.getInputStream(aab.getEntry("base/res/drawable-nodpi-v4/${ApkExporter.ICON_FOREGROUND}")).readBytes().toList())
+            assertEquals("notices", aab.getInputStream(aab.getEntry("base/assets/THIRD_PARTY_LICENSES.txt")).reader().readText())
             val patched = ProtoManifestPatcherTest.attributes(aab.getInputStream(aab.getEntry(ApkExporter.BUNDLE_MANIFEST)).readBytes())
             assertEquals("com.example.game", patched.getValue("manifest/package"))
             assertEquals("7", patched.getValue("manifest/versionCode"))

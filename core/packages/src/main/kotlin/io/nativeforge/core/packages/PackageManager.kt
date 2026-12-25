@@ -11,6 +11,7 @@ import io.nativeforge.core.common.outcomeOf
 import io.nativeforge.core.packages.install.ArchiveExtractor
 import io.nativeforge.core.packages.install.Checksums
 import io.nativeforge.core.packages.install.InstalledPackageDatabase
+import io.nativeforge.core.packages.install.PackageLicense
 import io.nativeforge.core.packages.install.PrefixRelocator
 import io.nativeforge.core.packages.model.InstallEvent
 import io.nativeforge.core.packages.model.InstallTarget
@@ -350,6 +351,12 @@ class PackageManager(
         names.forEach(::visit)
         // Termux base packages (libc++, zlib...) are part of the toolchain prefix, not build inputs.
         return ordered.values.filter { it.info.target == InstallTarget.ISOLATED || it.info.name in names }.map { it.toNativeDependency() }
+    }
+
+    /** License files of the installed packages among [names]. Reads them from the disk. */
+    fun licenses(names: List<String>): List<PackageLicense> {
+        val installed = _installed.value.associateBy { it.info.name }
+        return names.mapNotNull { installed[it] }.map(PackageLicense::of)
     }
 
     /**

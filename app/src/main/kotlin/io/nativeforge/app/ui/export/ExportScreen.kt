@@ -80,6 +80,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.di.exportViewModel
 import io.nativeforge.core.export.ExportValidator
+import io.nativeforge.core.export.license.LicenseNotices
 import io.nativeforge.core.export.TargetSdkAdvice
 import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.ExportSettings
@@ -178,6 +179,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                                 onChange = { value -> viewModel.update { it.copy(permissions = value) } },
                             )
                             PackageSection(settings, state, viewModel)
+                            LicensesSection(state.copyleftPackages)
                             FormSection(stringResource(R.string.export_section_signing)) {
                                 Column {
                                     DenseRow(
@@ -369,6 +371,7 @@ private fun AndroidResult(status: ExportStatus, onInstall: (File) -> Unit, onSav
                 if (!isBundle) CompactButton(stringResource(R.string.action_install)) { onInstall(status.apk) }
                 CompactButton(stringResource(R.string.export_save_to), outlined = !isBundle) { onSave(status.apk) }
                 CompactButton(stringResource(R.string.export_share), outlined = true) { onShare(status.apk) }
+                status.licenses?.let { CompactButton(stringResource(R.string.export_save_licenses), outlined = true) { onSave(it) } }
             }
         }
         ExportStatus.Idle -> Unit
@@ -574,6 +577,24 @@ private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewM
         )
     }
 }
+
+/** Where the license notices go, and the libraries whose terms reach the whole app. */
+@Composable
+private fun LicensesSection(copyleftPackages: List<String>) {
+    FormSection(stringResource(R.string.export_section_licenses)) {
+        Text(
+            stringResource(R.string.export_licenses_hint, LicenseNotices.FILE_NAME),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (SLINT in copyleftPackages) AdviceRow(stringResource(R.string.export_license_slint))
+        val others = copyleftPackages - SLINT
+        if (others.isNotEmpty()) AdviceRow(stringResource(R.string.export_license_copyleft, others.joinToString()))
+    }
+}
+
+/** Slint's package name: it offers a choice of licenses, which the advice explains. */
+private const val SLINT = "slint"
 
 @Composable
 private fun KeyRow(

@@ -79,6 +79,7 @@ sealed interface WebExportFailure {
  * then contains Python (see [WasiToolchain.webPython]).
  *
  * @param wasi the WASI toolchain, created when first needed.
+ * @param licenseNotices the notices for a page with these packages (see [ExportLicenses.forWeb]).
  * @param packageWeb packages the module, normally [WebExporter.export].
  */
 class ExportWebUseCase(
@@ -87,6 +88,7 @@ class ExportWebUseCase(
     private val packages: ProjectPackages,
     private val isTrusted: (Project) -> Boolean,
     private val runBuild: (BuildRequest) -> Flow<BuildEvent>,
+    private val licenseNotices: (List<String>, String) -> String,
     private val packageWeb: (WebExportRequest) -> Outcome<WebExport>,
     private val dispatchers: DispatcherProvider = DefaultDispatcherProvider,
 ) {
@@ -169,6 +171,7 @@ class ExportWebUseCase(
                     programName = name,
                     arguments = project.config.runArguments,
                     assetsDirectory = File(project.root, ApkExporter.BUNDLED_ASSETS_DIR).takeIf { settings.bundleAssets && it.isDirectory },
+                    licenseNotices = licenseNotices(request.dependencies.map { it.name }, settings.appName),
                     outputDirectory = File(outputDirectory, "${WebExporter.OUTPUT_FOLDER}/$name"),
                     outputZip = File(outputDirectory, "$name-web.zip"),
                 ),

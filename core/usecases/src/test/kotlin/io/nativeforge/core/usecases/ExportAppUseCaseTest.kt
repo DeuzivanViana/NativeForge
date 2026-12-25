@@ -40,6 +40,7 @@ class ExportAppUseCaseTest {
     ) = ExportAppUseCase(
         builder = BuildProjectUseCase(FakePackages(), TestToolchain(root), { true }, builds::run),
         isTrusted = { trusted },
+        licenseNotices = { _, name -> "$name notices" },
         packageApp = { request -> requests += request; result },
     )
 
@@ -64,7 +65,7 @@ class ExportAppUseCaseTest {
                 AppExportEvent.InstallingPackage("raylib"),
                 AppExportEvent.Building,
                 AppExportEvent.Packaging(bundle = false),
-                AppExportEvent.Done(File(root, "out.apk")),
+                AppExportEvent.Done(File(root, "out.apk"), licenses = File(root, "out-licenses.txt")),
             ),
             events,
         )
@@ -77,6 +78,8 @@ class ExportAppUseCaseTest {
         assertEquals(listOf<Byte>(1, 2, 3), request.iconForegroundPng?.toList())
         assertNull(request.bundleSkeleton)
         assertNull(request.assetsDirectory, "the project has no assets folder")
+        assertEquals("Game notices", request.licenseNotices)
+        assertEquals("Game notices", File(root, "out-licenses.txt").readText())
         assertEquals(0, skeletonCopies, "an APK needs no bundle skeleton")
     }
 
@@ -128,7 +131,7 @@ class ExportAppUseCaseTest {
         program.writeBytes(elf.array())
 
         val events = useCase().export(input()).toList()
-        assertEquals(AppExportEvent.Done(File(root, "out.apk"), listOf("libmain.so")), events.last())
+        assertEquals(AppExportEvent.Done(File(root, "out.apk"), listOf("libmain.so"), File(root, "out-licenses.txt")), events.last())
     }
 
     @Test

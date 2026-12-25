@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ import io.nativeforge.app.BuildConfig
 import io.nativeforge.app.crash.CrashReportList
 import io.nativeforge.app.di.appContainer
 import io.nativeforge.app.settings.AppSettings
+import io.nativeforge.app.ui.legal.SOURCE_CODE_URL
 import io.nativeforge.core.ui.component.CompactTopBar
 import io.nativeforge.core.ui.component.ToolbarIconButton
 import io.nativeforge.core.ui.theme.AppTheme
@@ -78,7 +80,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenPrivacy: () -> Unit) {
     val container = appContainer()
     val repository = container.settings
     val settings by repository.settings.collectAsStateWithLifecycle()
@@ -210,6 +212,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                 InfoRow(stringResource(R.string.settings_about_abi), container.abi.androidName)
                 InfoRow("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
                 InfoRow(stringResource(R.string.settings_about_toolchain), if (container.toolchain.missingComponents().isEmpty()) stringResource(R.string.settings_toolchain_installed) else stringResource(R.string.settings_toolchain_not_installed))
+                val links = LocalUriHandler.current
+                Column {
+                    AboutLink(stringResource(R.string.legal_licenses), stringResource(R.string.legal_licenses_summary), onOpenLicenses)
+                    AboutLink(stringResource(R.string.legal_privacy), stringResource(R.string.legal_privacy_summary), onOpenPrivacy)
+                    // Without a browser on the phone this throws; the address is on the row.
+                    AboutLink(stringResource(R.string.legal_source_code), SOURCE_CODE_URL) { runCatching { links.openUri(SOURCE_CODE_URL) } }
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -367,6 +376,15 @@ private fun InfoRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** An entry of About that opens another screen or page. */
+@Composable
+private fun AboutLink(title: String, summary: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyMedium)
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

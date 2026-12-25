@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* **Licenses and privacy in the app.** Settings › About shows, without a network, NativeForge's license (the GPL),
+  the licenses of everything it uses with their texts, and what it stores and sends. The license gained an
+  additional permission for TM4E, the editor's highlighting engine, whose EPL-2.0 would otherwise conflict with
+  the GPL ([LICENSE.exception](../LICENSE.exception)). The same list makes a small web page (`site/`).
+* **Exported apps carry the notices of their libraries**, as `assets/THIRD_PARTY_LICENSES.txt` in APKs and app
+  bundles and `THIRD_PARTY_LICENSES.txt` in web exports; the Export screen can also save them. It warns when a
+  library sets terms for the whole app: Slint, GPL and LGPL ones.
 * **Exported apps are ready for phones with 16 KB memory pages**, which Google Play requires in updates from
   February 2027 on. The terminal's native library, part of every exported app, was the only one that was not.
   Export an app again to get it. The Export screen now names a library of the project that is not ready, and CI

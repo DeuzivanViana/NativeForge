@@ -11,6 +11,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.nativeforge.app.ui.export.ExportScreen
 import io.nativeforge.app.ui.home.HomeScreen
+import io.nativeforge.app.ui.legal.AppLicenseScreen
+import io.nativeforge.app.ui.legal.ComponentLicenseScreen
+import io.nativeforge.app.ui.legal.LicensesScreen
+import io.nativeforge.app.ui.legal.PrivacyScreen
 import io.nativeforge.app.ui.packages.PackagesScreen
 import io.nativeforge.app.ui.settings.SettingsScreen
 import io.nativeforge.app.ui.workspace.WorkspaceScreen
@@ -23,9 +27,14 @@ object Routes {
     const val WORKSPACE = "workspace/{project}"
     const val EXPORT = "export/{project}"
     const val REMOTE = "remote"
+    const val LICENSES = "licenses"
+    const val APP_LICENSE = "licenses/nativeforge"
+    const val COMPONENT_LICENSE = "licenses/component/{name}"
+    const val PRIVACY = "privacy"
 
     fun workspace(project: String) = "workspace/${Uri.encode(project)}"
     fun export(project: String) = "export/${Uri.encode(project)}"
+    fun componentLicense(name: String) = "licenses/component/${Uri.encode(name)}"
 }
 
 @Composable
@@ -67,7 +76,30 @@ fun NativeForgeNavHost(
             PackagesScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
         composable(Routes.SETTINGS) { entry ->
-            SettingsScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
+            SettingsScreen(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onOpenLicenses = { entry.ifResumed { navController.navigate(Routes.LICENSES) } },
+                onOpenPrivacy = { entry.ifResumed { navController.navigate(Routes.PRIVACY) } },
+            )
+        }
+        composable(Routes.LICENSES) { entry ->
+            LicensesScreen(
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+                onOpenAppLicense = { entry.ifResumed { navController.navigate(Routes.APP_LICENSE) } },
+                onOpenComponent = { entry.ifResumed { navController.navigate(Routes.componentLicense(it)) } },
+            )
+        }
+        composable(Routes.APP_LICENSE) { entry ->
+            AppLicenseScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
+        }
+        composable(Routes.COMPONENT_LICENSE, arguments = listOf(navArgument("name") { type = NavType.StringType })) { entry ->
+            ComponentLicenseScreen(
+                name = entry.arguments?.getString("name").orEmpty(),
+                onBack = { entry.ifResumed { navController.popBackStack() } },
+            )
+        }
+        composable(Routes.PRIVACY) { entry ->
+            PrivacyScreen(onBack = { entry.ifResumed { navController.popBackStack() } })
         }
         composable(Routes.WORKSPACE, arguments = projectArgument) { entry ->
             val project = entry.arguments?.getString("project").orEmpty()
