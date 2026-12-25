@@ -20,6 +20,25 @@ if [ "$page_size" = 16384 ]; then
   adb wait-for-device
 fi
 
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 29 ]; then
+  # The Android 10 emulator sometimes starts apps with a heap of 16 MB in spite of the workflow's
+  # heap-size, and then no package can be unpacked. Set the size and start the app process again.
+  adb root
+  adb wait-for-device
+  adb shell stop
+  adb shell setprop sys.boot_completed 0
+  adb shell setprop dalvik.vm.heapsize 256m
+  adb shell setprop dalvik.vm.heapgrowthlimit 256m
+  adb shell start
+  if ! timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'; then
+    echo "::error::Android did not start again"
+    exit 1
+  fi
+  adb unroot
+  adb wait-for-device
+  adb shell input keyevent 82 || true
+fi
+
 adb logcat -c || true
 ./gradlew :app:connectedX86_64DebugAndroidTest --console=plain
 status=$?
