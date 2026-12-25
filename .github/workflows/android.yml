@@ -19,14 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit tests
         run: ./gradlew test --stacktrace
@@ -90,7 +90,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: .github/scripts/sign-apk.sh "$(ls app/build/outputs/apk/arm64/release/*.apk | head -1)" arm64-v8a
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nativeforge-arm64-v8a
           path: dist/arm64-v8a/
@@ -113,7 +113,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: .github/scripts/sign-apk.sh "$(ls app/build/outputs/apk/arm/release/*.apk | head -1)" armeabi-v7a
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nativeforge-armeabi-v7a
           path: dist/armeabi-v7a/
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install the NDK used by the app
         run: |
@@ -149,14 +149,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Assemble the x86_64 APK
         run: ./gradlew :app:assembleX86_64Release --stacktrace
@@ -208,14 +208,14 @@ jobs:
           - { name: Android 16, api: 36, image: google_apis }
           - { name: Android 16 with 16 KB pages, api: 36, image: google_apis_ps16k, page-size: 16384 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Assemble the app and its test
         run: ./gradlew :app:assembleX86_64Debug :app:assembleX86_64DebugAndroidTest --stacktrace
@@ -240,7 +240,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: .github/scripts/run-programs-test.sh ${{ matrix.page-size || 4096 }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: run-programs-api${{ matrix.api }}-${{ matrix.page-size || 4096 }}

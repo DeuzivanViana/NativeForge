@@ -42,16 +42,16 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       # Older tags (0.15.0 and before) keep the libraries in app/src/main/assets/packages and build one
       # APK for every ABI; the library script says where its output goes.
@@ -66,7 +66,7 @@ jobs:
           fi
           rm -rf "$dir"
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: android-libs
           path: ${{ env.PACKAGES_DIR }}
@@ -149,7 +149,7 @@ jobs:
           (cd dist && sha256sum *.apk > SHA256SUMS)
           publish dist/SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-apks
           path: dist/

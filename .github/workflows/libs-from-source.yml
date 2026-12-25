@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
 
@@ -38,13 +38,13 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends curl gcc git libc6-dev make python3 xz-utils
 
       - name: Cache downloaded sources
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/android-libs/src/*.tar.*
           key: android-lib-sources-${{ hashFiles('packages/sources.sha256') }}
 
       - name: Cache Rust crates (Slint)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/cache
@@ -80,7 +80,7 @@ jobs:
           sys.exit(1 if missing or extra or versions else 0)
           PY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-libs
           path: ${{ env.PACKAGES_DIR }}/
