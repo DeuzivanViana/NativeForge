@@ -21,13 +21,13 @@
 #define PACKAGE "io/nativeforge/feature/runner/bridge/"
 #define LOG(...) __android_log_print(ANDROID_LOG_WARN, "NativeForgeBridge", __VA_ARGS__)
 
-enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, STORAGE, PACKAGES, CLASS_COUNT };
+enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, STORAGE, PACKAGES, SECRET, CLASS_COUNT };
 
 static const char *const class_names[CLASS_COUNT] = {
     PACKAGE "HostBridge", PACKAGE "AppBridge", PACKAGE "DeviceBridge", PACKAGE "HapticsBridge",
     PACKAGE "ClipboardBridge", PACKAGE "DialogBridge", PACKAGE "FilesBridge", PACKAGE "SpeechBridge",
     PACKAGE "NotifyBridge", PACKAGE "LocationBridge", PACKAGE "BiometricBridge",
-    PACKAGE "StorageBridge", PACKAGE "PackageBridge",
+    PACKAGE "StorageBridge", PACKAGE "PackageBridge", PACKAGE "SecretBridge",
 };
 
 static JavaVM *vm;
@@ -837,4 +837,49 @@ nf_result nf_package_install(const char *path)
     call c;
     if (!begin(&c, PACKAGES, "install", "([B)I")) return NF_UNAVAILABLE;
     return finish_result(&c, bytes(&c, path));
+}
+
+/* ------------------------------------------------------------------ nf/secret.h */
+
+/* Both directions: bytes in, and bytes out or NULL when the keystore refuses. */
+static nf_result finish_secret(call *c, const char *name, const void *data, size_t size, void *out, size_t capacity, size_t *written)
+{
+    nf_result result = NF_FAILED;
+    jbyteArray output = NULL;
+    jbyteArray input = (*c->env)->NewByteArray(c->env, (jsize)size);
+    if (input != NULL) {
+        (*c->env)->SetByteArrayRegion(c->env, input, 0, (jsize)size, (const jbyte *)data);
+        output = (*c->env)->CallStaticObjectMethod(c->env, c->type, c->method, bytes(c, name), input);
+    }
+    if (!failed(c->env) && output != NULL) {
+        size_t length = (size_t)(*c->env)->GetArrayLength(c->env, output);
+        if (length <= capacity) {
+            (*c->env)->GetByteArrayRegion(c->env, output, 0, (jsize)length, (jbyte *)out);
+            *written = length;
+            result = NF_OK;
+        }
+    }
+    end(c);
+    return result;
+}
+
+static bool secret_arguments_ok(const char *name, const void *data, size_t size, const void *out, const size_t *written)
+{
+    return name != NULL && data != NULL && out != NULL && written != NULL && size <= NF_SECRET_MAX_SIZE + NF_SECRET_OVERHEAD;
+}
+
+nf_result nf_secret_seal(const char *name, const void *data, size_t size, void *out, size_t capacity, size_t *written)
+{
+    call c;
+    if (!secret_arguments_ok(name, data, size, out, written) || size > NF_SECRET_MAX_SIZE) return NF_FAILED;
+    if (!begin(&c, SECRET, "seal", "([B[B)[B")) return NF_UNAVAILABLE;
+    return finish_secret(&c, name, data, size, out, capacity, written);
+}
+
+nf_result nf_secret_open(const char *name, const void *sealed, size_t size, void *out, size_t capacity, size_t *written)
+{
+    call c;
+    if (!secret_arguments_ok(name, sealed, size, out, written)) return NF_FAILED;
+    if (!begin(&c, SECRET, "open", "([B[B)[B")) return NF_UNAVAILABLE;
+    return finish_secret(&c, name, sealed, size, out, capacity, written);
 }

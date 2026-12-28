@@ -15,6 +15,7 @@
 #include "location.h"
 #include "notify.h"
 #include "package.h"
+#include "secret.h"
 #include "speech.h"
 #include "storage.h"
 

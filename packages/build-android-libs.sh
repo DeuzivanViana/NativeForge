@@ -69,7 +69,7 @@ IMGUI_VERSION=1.93.1
 IMGUI_COMMIT=1ddd7ee13d12cf2663ca175141e38398fab39711
 LVGL_VERSION=9.6.0
 # NativeForge's own C and C++ access to Android's Java APIs (packages/android-bridge).
-ANDROID_BRIDGE_VERSION=1.2.0
+ANDROID_BRIDGE_VERSION=1.3.0
 LVGL_COMMIT=80ca777e37a2b176770726a02e07a6fb79ef0b39
 SQLITE_VERSION=3.55.0
 SQLITE_COMMIT=65ceee7c97b1ec3db2c2e76a78f3c254abc1d473
@@ -283,11 +283,29 @@ f.write_text(lookup.sub(lambda m: m.group(1) + m.group(2) + "if (!joy)\n" + m.gr
 PY2
 }
 
+# Mbed TLS as a package of its own, in another folder than SFML's copy, which SFML's patch changes. What differs
+# from Mbed TLS's defaults: threads may share a TLS configuration, and the self tests stay out.
+MBEDTLS_URL=https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2
+fetch_mbedtls() {
+  local dir=$SRC/mbedtls-package
+  download "$MBEDTLS_URL" "mbedtls-$MBEDTLS_VERSION.tar.bz2"
+  [ -f "$dir/.configured" ] && return
+  rm -rf "$dir"; mkdir -p "$dir"
+  tar -xf "$SRC/mbedtls-$MBEDTLS_VERSION.tar.bz2" -C "$dir" --strip-components=1
+  config() { python3 "$dir/scripts/config.py" -f "$dir/include/mbedtls/mbedtls_config.h" "$@"; }
+  config set MBEDTLS_THREADING_C
+  config set MBEDTLS_THREADING_PTHREAD
+  config unset MBEDTLS_SELF_TEST
+  touch "$dir/.configured"
+}
+
 fetch_sources() {
   mkdir -p "$SRC"
   fetch_python_tools
   only_python_tools && return
   [ "$ONLY" = android-bridge ] && return  # its sources are in this repository
+  if wanted mbedtls; then fetch_mbedtls; fi
+  [ "$ONLY" = mbedtls ] && return
   fetch_new_sources
   [ -n "$ONLY" ] && return
   # Debian repacked 3.4.22 a second time (+ds2).
@@ -337,7 +355,7 @@ fetch_sources() {
   done
   # SFML 3.1's own dependencies, from their release tarballs (SheenBidi from its tag). SFML's
   # patch scripts (tools/<name>/Patch*.cmake) are applied as its FetchContent build would.
-  fetch "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$MBEDTLS_VERSION/mbedtls-$MBEDTLS_VERSION.tar.bz2" "mbedtls-$MBEDTLS_VERSION"
+  fetch "$MBEDTLS_URL" "mbedtls-$MBEDTLS_VERSION"
   fetch "https://github.com/libssh2/libssh2/releases/download/libssh2-$LIBSSH2_VERSION/libssh2-$LIBSSH2_VERSION.tar.xz" "libssh2-$LIBSSH2_VERSION"
   fetch "https://github.com/harfbuzz/harfbuzz/releases/download/$HARFBUZZ_VERSION/harfbuzz-$HARFBUZZ_VERSION.tar.xz" "harfbuzz-$HARFBUZZ_VERSION"
   clone_tag https://github.com/Tehreer/SheenBidi "v$SHEENBIDI_VERSION" "SheenBidi-$SHEENBIDI_VERSION" "$SHEENBIDI_COMMIT"
@@ -858,6 +876,20 @@ build_flecs() { # abi
   cp "$H/flecs-LICENSE" "$S/share/licenses/flecs/LICENSE"
 }
 
+# Mbed TLS: TLS 1.2 and 1.3, certificates and cryptography, static.
+build_mbedtls() { # abi
+  local abi=$1 B=$WORK/build/$1/mbedtls-package S=$WORK/stage/$1/mbedtls
+  [ -f "$S/lib/libmbedtls.a" ] && return
+  rm -rf "$B" "$S"; mkdir -p "${B%/*}" "$S/share/licenses/mbedtls"
+  # Its messages name source files: without the build's own paths, every machine makes the same archive.
+  cmk "$SRC/mbedtls-package" "$B" $(common $abi) -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DGEN_FILES=OFF \
+    -DMBEDTLS_FATAL_WARNINGS=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON \
+    -DCMAKE_C_FLAGS="-ffile-prefix-map=$SRC/mbedtls-package=mbedtls" -DCMAKE_INSTALL_PREFIX="$S"
+  cmake --install "$B" >/dev/null
+  "$LLVM/llvm-strip" --strip-debug "$S"/lib/*.a
+  cp "$SRC/mbedtls-package/LICENSE" "$S/share/licenses/mbedtls/LICENSE"
+}
+
 # libnfandroid.so, from this repository: no download. Its Java side is in feature/runner.
 build_android_bridge() { # abi
   local abi=$1 S=$WORK/stage/$1/android-bridge P=$REPO/packages/android-bridge
@@ -1061,7 +1093,7 @@ package() {
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
   ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION PYTHON_WASI_VERSION=$PYTHON_WASI_VERSION \
-  ANDROID_BRIDGE_VERSION=$ANDROID_BRIDGE_VERSION \
+  ANDROID_BRIDGE_VERSION=$ANDROID_BRIDGE_VERSION MBEDTLS_VERSION=$MBEDTLS_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -1139,8 +1171,11 @@ specs = {
                   description="flecs 4: fast entity-component-system with queries, systems, prefabs and relationships (C, C++17)",
                   build=dict(linkLibraries=["flecs", "dl", "m"])),
     "android-bridge": dict(version=v["ANDROID_BRIDGE_VERSION"],
-                           description="Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration...",
+                           description="Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
                            build=dict(linkLibraries=["nfandroid"], runtimeLibraries=["lib/libnfandroid.so"])),
+    "mbedtls": dict(version=v["MBEDTLS_VERSION"],
+                    description="Mbed TLS 3: TLS 1.2 and 1.3 for clients and servers, certificates, AES-GCM, SHA-2, elliptic curves (C)",
+                    build=dict(linkLibraries=["mbedtls", "mbedx509", "mbedcrypto"])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -1225,6 +1260,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
     fi
     if wanted sqlite3; then build_sqlite "$abi"; fi
     if wanted flecs; then build_flecs "$abi"; fi
+    if wanted mbedtls; then build_mbedtls "$abi"; fi
     if wanted android-bridge; then build_android_bridge "$abi"; fi
     if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi

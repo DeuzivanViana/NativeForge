@@ -173,6 +173,12 @@ internal object DesktopLibraries {
             makeLibs = listOf("-limgui"),
             note = "Dear ImGui with its SDL3 and OpenGL ES 3 backends, e.g. vcpkg's imgui[sdl3-binding,opengl3-binding].",
         ),
+        "mbedtls" to DesktopLibrary(
+            cmakeFind = listOf("find_package(MbedTLS 3 REQUIRED CONFIG)"),
+            cmakeLink = listOf("MbedTLS::mbedtls", "MbedTLS::mbedx509", "MbedTLS::mbedcrypto"),
+            pkgConfig = listOf("mbedtls", "mbedx509", "mbedcrypto"),
+            note = "Mbed TLS 3.6 (https://github.com/Mbed-TLS/mbedtls), a long-term support version.",
+        ),
         "miniaudio" to header("MINIAUDIO_INCLUDE_DIR", "miniaudio.h", "miniaudio is one header: install it or put miniaudio.h in include/.")
             .copy(cmakeFind = listOf(
                 "find_path(MINIAUDIO_INCLUDE_DIR miniaudio.h HINTS ${'$'}{CMAKE_CURRENT_SOURCE_DIR}/include REQUIRED)",

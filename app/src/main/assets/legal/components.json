@@ -322,6 +322,16 @@
       ]
     },
     {
+      "group": "app",
+      "name": "OpenCV people detector weights",
+      "license": "Apache-2.0",
+      "url": "https://github.com/opencv/opencv",
+      "description": "Trained on the Daimler data set; in the Vigil example",
+      "texts": [
+        "apache-2.0.txt"
+      ]
+    },
+    {
       "group": "editor",
       "name": "TextMate grammars",
       "license": "MIT, Apache-2.0 and TextMate bundle licenses",
@@ -743,6 +753,18 @@
     },
     {
       "group": "library",
+      "name": "Mbed TLS",
+      "license": "Apache-2.0 OR GPL-2.0-or-later",
+      "url": "https://github.com/Mbed-TLS/mbedtls",
+      "description": "TLS 1.3 and cryptography",
+      "package": "mbedtls",
+      "texts": [
+        "packages/mbedtls-LICENSE"
+      ],
+      "version": "3.6.8"
+    },
+    {
+      "group": "library",
       "name": "android-bridge",
       "license": "Zlib",
       "url": "https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge",
@@ -751,7 +773,7 @@
       "texts": [
         "packages/android-bridge-LICENSE"
       ],
-      "version": "1.2.0"
+      "version": "1.3.0"
     },
     {
       "group": "library",

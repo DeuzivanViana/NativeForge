@@ -236,6 +236,23 @@ inline nf_result details(const std::string& id) { return nf_package_details(id.c
 inline nf_result uninstall(const std::string& id) { return nf_package_uninstall(id.c_str()); }
 }  // namespace package
 
+namespace secret {  // small secrets encrypted by the Android Keystore; empty when it refuses
+inline std::optional<std::vector<std::uint8_t>> seal(const std::string& name, const std::vector<std::uint8_t>& data) {
+    std::vector<std::uint8_t> sealed(data.size() + NF_SECRET_OVERHEAD);
+    std::size_t size = 0;
+    if (nf_secret_seal(name.c_str(), data.data(), data.size(), sealed.data(), sealed.size(), &size) != NF_OK) return std::nullopt;
+    sealed.resize(size);
+    return sealed;
+}
+inline std::optional<std::vector<std::uint8_t>> open(const std::string& name, const std::vector<std::uint8_t>& sealed) {
+    std::vector<std::uint8_t> data(sealed.size());
+    std::size_t size = 0;
+    if (nf_secret_open(name.c_str(), sealed.data(), sealed.size(), data.data(), data.size(), &size) != NF_OK) return std::nullopt;
+    data.resize(size);
+    return data;
+}
+}  // namespace secret
+
 }  // namespace nf
 
 #endif

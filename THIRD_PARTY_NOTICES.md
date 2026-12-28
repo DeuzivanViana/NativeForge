@@ -37,6 +37,7 @@ Settings > About > Licenses.
 | [ZXing core](https://github.com/zxing/zxing) | Apache-2.0 | QR code of the remote access address |
 | [Material icon paths](https://github.com/google/material-design-icons) | Apache-2.0 | Icons of the web IDE, the remote access notification and the home screen widget |
 | [Flight Helmet model](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/FlightHelmet) | CC0-1.0 | From Khronos' glTF Sample Assets, with smaller textures (tools/make-flight-helmet.py); used by the "Textured 3D model" example |
+| [OpenCV people detector weights](https://github.com/opencv/opencv) | Apache-2.0 | Trained on the Daimler data set; in the Vigil example |
 
 ## Syntax highlighting and themes
 
@@ -86,7 +87,8 @@ Settings > About > Licenses.
 | [android_native_app_glue](https://developer.android.com/ndk) ndk-r27c | Apache-2.0 | From the Android NDK r27c |
 | [EGL and OpenGL ES headers](https://github.com/KhronosGroup/OpenGL-Registry) ndk-r27c | MIT, Apache-2.0 | From the Android NDK r27c |
 | [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers) ndk-r27c | Apache-2.0 OR MIT | From the Android NDK r27c |
-| [android-bridge](https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge) 1.2.0 | Zlib | Android's Java APIs for C and C++, written for NativeForge |
+| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6.8 | Apache-2.0 OR GPL-2.0-or-later | TLS 1.3 and cryptography |
+| [android-bridge](https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge) 1.3.0 | Zlib | Android's Java APIs for C and C++, written for NativeForge |
 | [Meson](https://mesonbuild.com/) 1.12.1 | Apache-2.0 | Build tool; not part of the programs it builds |
 | [Cython](https://cython.org/) 3.3.2 | Apache-2.0 | Compiler for Python code; the C it writes may be used under any license |
 | [CPython for WebAssembly](https://www.python.org/) 3.14.9 | PSF-2.0, MIT, BSD-2-Clause | Linked into web exports of Cython programs, with expat, libmpdec and HACL* inside |
