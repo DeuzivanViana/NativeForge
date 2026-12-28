@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Vigil</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/js/app.js"></script>
+</head>
+<body>
+  <noscript>This page needs JavaScript. All of it comes from your phone.</noscript>
+
+  <main id="login" class="login" hidden>
+    <img src="/icon.svg" alt="" width="56" height="56">
+    <h1>Vigil</h1>
+    <p>Open <b>Access</b> in the app on the phone and type the code it shows. A code works once.</p>
+    <form id="login-form">
+      <input id="login-code" name="code" aria-label="Access code" placeholder="ABCD-EFGH" autocomplete="one-time-code"
+             autocapitalize="characters" spellcheck="false" maxlength="12" required>
+      <label class="check"><input type="checkbox" name="trust"> Remember this browser for 30 days</label>
+      <button class="primary" type="submit">Open the panel</button>
+      <p id="login-problem" class="problem" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="panel" hidden>
+    <header>
+      <span class="brand"><img src="/icon.svg" alt="" width="28" height="28"> Vigil</span>
+      <nav id="tabs" aria-label="Sections"></nav>
+      <button id="arm" class="arm" type="button"></button>
+    </header>
+    <p id="offline" class="banner" role="status" hidden>The phone does not answer. Trying again…</p>
+    <main id="view"></main>
+  </div>
+
+  <dialog id="player"></dialog>
+</body>
+</html>

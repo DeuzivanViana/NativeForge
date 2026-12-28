@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+* **New example: Vigil, a security camera.** `sdl3-vigil` (C++20, SDL3 + Mbed TLS): the phone watches with its camera, tells
+  people, movement, new lights and a covered lens apart, records only then (H.264, from four seconds before), and serves a
+  web panel over HTTPS with the live picture, recordings, charts and settings. An ESP32 can connect and take over the
+  analysis with the same detector (`firmware/vigil_esp32`, for the Arduino IDE), and an Arduino can add a heat sensor and a
+  buzzer; without them the phone does everything itself. One-time login codes, pinned certificates, encrypted recordings
+  with the key in the Android Keystore. Its `docs/` describe architecture, detection, protocol and security, and tests cover
+  both ends of the protocol. Not tried yet with a real ESP32.
+* **New library: Mbed TLS 3.6.** `mbedtls`, static, about 0.7 MB per architecture: TLS 1.3 and cryptography for any program.
+* **android-bridge 1.3: secrets.** `nf/secret.h` seals keys and passwords with the Android Keystore.
 * **Thin scroll bars that follow the theme.** The editor drew a 10 dp wide light grey block on every theme. Its bars, and
   the one of the build output, are now a 3 dp line, dark on dark themes and light on light ones. The editor's still
   drag from the same area as before, and get stronger while dragged.

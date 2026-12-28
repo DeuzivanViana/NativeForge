@@ -387,6 +387,32 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "sdl3-vigil",
+            displayName = "Security camera (Vigil)",
+            description = "SDL3 + Mbed TLS: records people, movement and new lights, with a web panel and an optional ESP32.",
+            details = "Turns a phone into a security camera. It learns how the scene looks when it is empty, tells people, " +
+                "moving things, new lights and a covered lens apart, and records only then: H.264 video from four seconds " +
+                "before the event, with a journal of what happened. The phone serves a web panel to the browsers on your " +
+                "Wi-Fi with the live picture, what the detector sees, recordings, charts and settings. It works alone; an " +
+                "ESP32 can connect and take over the analysis with the same detector (its firmware for the Arduino IDE is in " +
+                "firmware/), and an Arduino can add a heat sensor and a buzzer. Security comes first: TLS 1.3 with pinned " +
+                "certificates, one-time login codes, a strict web page, recordings encrypted under a key in the Android " +
+                "Keystore, and the phone's screen lock in front of codes and settings. Clean layers behind small interfaces, " +
+                "with tests that run both ends of the protocol (Run tests); docs/ explains architecture, detection, " +
+                "protocol and security, and how to give the ESP32 its own camera.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            // The page of the web panel becomes part of the program in a CMake step.
+            buildSystems = listOf(BuildSystemKind.CMAKE),
+            packages = listOf("sdl3", "sdl3-ttf", "stb", "mbedtls", "android-bridge"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.CAMERA.androidNames + AppPermission.INTERNET.androidNames +
+                AppPermission.BIOMETRIC.androidNames,
+            cmakeLists = { TemplateResources.read("sdl3-vigil/CMakeLists.txt") },
+            sources = { VigilFiles.all.associateWith { TemplateResources.read("sdl3-vigil/$it") } },
+        ),
+        SimpleTemplate(
             id = "sdl3-chess",
             displayName = "Chess against the CPU (Nightfile)",
             description = "SDL3: a full chess game with eight levels, in a project organised by SOLID and Clean Code.",
