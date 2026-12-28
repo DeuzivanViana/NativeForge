@@ -31,7 +31,7 @@ struct Listing {
 // Places never change once made, so worker threads can use them while the pane goes elsewhere.
 class Place : public std::enable_shared_from_this<Place> {
 public:
-    enum class Kind { Folder, Archive, Search, RecycleBin };
+    enum class Kind { Folder, Archive, Search, RecycleBin, Apps };
 
     struct Exit {
         PlacePtr place;
@@ -44,6 +44,9 @@ public:
     virtual std::string path() const = 0;   // "/sdcard/app.apk!/res/drawable", as JAR URLs write it
     virtual std::string title() const = 0;  // a short name for a tab
     virtual Listing list(const ListOptions& options) const = 0;
+
+    // True when the system changes it without telling and listing it again costs little: panes keep looking.
+    virtual bool changesByItself() const { return false; }
 
     // The place a folder row opens; null when it cannot be looked into.
     virtual PlacePtr enter(const Row& row) const = 0;

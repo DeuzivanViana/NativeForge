@@ -56,6 +56,13 @@ constexpr std::string_view linesOf(Icon icon) {
         case Icon::Storage: return R"(<rect x="6" y="2.8" width="12" height="18.4" rx="3"/><path d="M10.5 18H13.5"/>)";
         case Icon::SdCard: return R"(<path d="M10 3.5H16A2.5 2.5 0 0 1 18.5 6V18A2.5 2.5 0 0 1 16 20.5H8A2.5 2.5 0 0 1 5.5 18V8ZM10.5 7V10M13 7V10M15.5 7V10"/>)";
         case Icon::RecycleBin: return R"(<path d="M4.5 7H19.5M9 7V5.5A1.5 1.5 0 0 1 10.5 4H13.5A1.5 1.5 0 0 1 15 5.5V7M6.5 7L7.3 18A2.2 2.2 0 0 0 9.5 20H14.5A2.2 2.2 0 0 0 16.7 18L17.5 7M9.8 13.2L12 11L14.2 13.2M12 11.3V16"/>)";
+        case Icon::Undo: return R"(<path d="M8.5 5L4.5 9L8.5 13M4.5 9H14A5 5 0 0 1 14 19H9"/>)";
+        case Icon::Redo: return R"(<path d="M15.5 5L19.5 9L15.5 13M19.5 9H10A5 5 0 0 0 10 19H15"/>)";
+        case Icon::Paste: return R"(<path d="M9 5H7.5A2.5 2.5 0 0 0 5 7.5V18A2.5 2.5 0 0 0 7.5 20.5H16.5A2.5 2.5 0 0 0 19 18V7.5A2.5 2.5 0 0 0 16.5 5H15M9 12H15M9 16H13"/><rect x="9" y="3.2" width="6" height="3.8" rx="1.4"/>)";
+        case Icon::Save: return R"(<path d="M4.5 7A2.5 2.5 0 0 1 7 4.5H15.5L19.5 8.5V17A2.5 2.5 0 0 1 17 19.5H7A2.5 2.5 0 0 1 4.5 17ZM8.5 4.5V8.5H14V4.5M8 19.5V13.5H16V19.5"/>)";
+        case Icon::Apps: return R"(<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><circle cx="16.8" cy="16.8" r="3.3"/>)";
+        case Icon::Launch: return R"(<path d="M8 5.5L18.5 12L8 18.5Z"/>)";
+        case Icon::Settings: return R"(<path d="M4 7H10M15 7H20M4 17H9M14 17H20"/><circle cx="12.5" cy="7" r="2.4"/><circle cx="11.5" cy="17" r="2.4"/>)";
         case Icon::Top: return R"(<path d="M5 4.5H19M12 20V9M7 13.5L12 8.5L17 13.5"/>)";
         case Icon::Bottom: return R"(<path d="M5 19.5H19M12 4V15M7 10.5L12 15.5L17 10.5"/>)";
     }

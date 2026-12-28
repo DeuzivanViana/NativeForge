@@ -34,6 +34,12 @@ void Browser::reload() {
     for (Pane& pane : panes_) pane.reload(settings_.view);
 }
 
+void Browser::lookAgain() {
+    for (Pane& pane : panes_) {
+        if (pane.place().changesByItself()) pane.reload(settings_.view);
+    }
+}
+
 void Browser::reveal(const std::string& folder, const std::string& name) {
     for (Pane& pane : panes_) {
         if (pane.place().writableFolder() == folder) pane.reveal(name);

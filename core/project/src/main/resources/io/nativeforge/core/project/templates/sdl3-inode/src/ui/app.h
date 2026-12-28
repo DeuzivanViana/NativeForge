@@ -8,6 +8,7 @@
 #include "ui/canvas.h"
 #include "ui/features.h"
 #include "ui/pointer.h"
+#include "ui/thumbnails.h"
 #include "ui/toast.h"
 #include "ui/workbench.h"
 
@@ -35,6 +36,7 @@ public:
     void onKey(Key key, uint64_t now);
     void onText(std::string_view text);
     void onReturn();  // the program is in front again: files and permissions may have changed
+    void onTexturesLost() { thumbnails_.forgetAll(); }
     void update(uint64_t now);
     void draw(Canvas& canvas, uint64_t now);
 
@@ -47,6 +49,7 @@ public:
     const browser::Services& services() const override { return parts_.services; }
     const Features& features() const override { return parts_.features; }
     PictureLoader& pictures() override { return parts_.pictures; }
+    Thumbnails& thumbnails() override { return thumbnails_; }
     void show(std::unique_ptr<Layer> layer) override;
     void close(const Layer& layer) override;
     void notify(std::string message, Tone tone) override;
@@ -65,6 +68,7 @@ private:
     Parts parts_;
     browser::Settings saved_;
     browser::Browser browser_;
+    Thumbnails thumbnails_;
     Viewport viewport_;
     TouchMap touch_;
     Pointer pointer_;
@@ -78,7 +82,7 @@ private:
 
     TouchMap::Scroll scroll_;     // the area being dragged or flung
     float flingVelocity_ = 0;     // pixels per second
-    uint64_t lastUpdate_ = 0;
+    uint64_t lastUpdate_ = 0, lastLook_ = 0;
     uint64_t lastTap_ = 0, lastBack_ = 0;
     browser::Storage::Access access_;
     bool running_ = true;

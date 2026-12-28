@@ -43,6 +43,7 @@ public:
     }
     Status share(const std::string&) override { return Status::failure("nobody to share with"); }
     void copyText(const std::string& text) override { copied = text; }
+    std::string copiedText() const override { return copied; }
     std::string opened, copied;
 };
 
@@ -53,10 +54,27 @@ public:
     }
     Status saveIcon(const std::string&, const std::string&, int) const override { return Status::failure("none"); }
     Status install(const std::string& path) override {
-        installed = path;
+        installedPath = path;
         return Status::success();
     }
-    std::string installed;
+    std::vector<browser::InstalledApp> installed() const override { return apps; }
+    bool seesAll() const override { return seesEverything; }
+    std::vector<std::string> parts(const std::string&) const override { return partPaths; }
+    Status saveInstalledIcon(const std::string&, const std::string&, int) const override { return Status::failure("none"); }
+    Status launch(const std::string& id) override { return note("open " + id); }
+    Status showSettings(const std::string& id) override { return note("settings " + id); }
+    Status uninstall(const std::string& id) override { return note("uninstall " + id); }
+
+    std::string installedPath, asked;
+    std::vector<browser::InstalledApp> apps;
+    std::vector<std::string> partPaths;
+    bool seesEverything = true;
+
+private:
+    Status note(std::string request) {
+        asked = std::move(request);
+        return Status::success();
+    }
 };
 
 class FakeSettings final : public browser::SettingsStore {
@@ -66,12 +84,25 @@ public:
     browser::Settings saved;
 };
 
-class NoPictures final : public ui::PictureLoader {
+class FakePicture final : public ui::Picture {
+public:
+    explicit FakePicture(int& drawn) : drawn_(drawn) {}
+    void draw(const ui::Rect&, bool) const override { drawn_++; }
+
+private:
+    int& drawn_;
+};
+
+// Opens no picture, but has a thumbnail for every one.
+class FakePictures final : public ui::PictureLoader {
 public:
     std::unique_ptr<ui::Picture> load(const std::string&, Status& status) override {
         status = Status::failure("no pictures here");
         return nullptr;
     }
+    ui::Pixels decodeSquare(const std::string&, int side, float) const override { return {side, side, {255}}; }
+    std::unique_ptr<ui::Picture> upload(const ui::Pixels&) override { return std::make_unique<FakePicture>(drawn); }
+    int drawn = 0;
 };
 
 // The whole program without a window, driven by what is written on its screen.
@@ -125,7 +156,7 @@ public:
     FakeApps apps;
     FakePackages packages;
     FakeSettings settings;
-    NoPictures pictures;
+    FakePictures pictures;
     std::unique_ptr<ui::App> app;
 
 private:
@@ -206,6 +237,64 @@ TEST(renamingChecksTheName) {
     CHECK(!folder.has("a.txt"));
 }
 
+TEST(severalFilesAreRenamedWithAPreview) {
+    const TempFolder folder;
+    folder.write("a.txt", "1");
+    folder.write("b.txt", "2");
+    Screen screen(folder);
+    screen.app->browser().active().selectAll();
+    screen.draw();
+    screen.tap("More");
+    screen.tap("Rename");
+    screen.type("-##");
+    CHECK(screen.shows("  a-01.txt"));
+    screen.app->onKey(ui::Key::Enter, 0);
+    screen.waitForJob();
+    CHECK_EQ("1", folder.read("a-01.txt"));
+    CHECK_EQ("2", folder.read("b-02.txt"));
+}
+
+TEST(aTextFileIsEditedAndSaved) {
+    const TempFolder folder;
+    folder.write("note.txt", "hello");
+    Screen screen(folder);
+    screen.tap("note.txt");
+    screen.tap("Edit");
+    CHECK(screen.app->wantsKeyboard());
+    screen.type("Oh, ");
+    CHECK(screen.shows("Changed"));
+    screen.back();
+    CHECK(screen.shows("Save the changes?"));
+    screen.tap("Save");
+    CHECK_EQ("Oh, hello", folder.read("note.txt"));
+    CHECK(screen.shows("inode"));
+}
+
+TEST(aTapMovesTheCursor) {
+    const TempFolder folder;
+    folder.write("note.txt", "hello");
+    Screen screen(folder);
+    screen.tap("note.txt");
+    screen.tap("Edit");
+    screen.tap("hello");  // on its first letter
+    screen.type("X");
+    CHECK(screen.shows("Xhello"));
+    screen.tap("Undo");
+    CHECK(screen.shows("hello"));
+    CHECK(!screen.shows("Changed"));
+}
+
+TEST(aCopiedChecksumIsCompared) {
+    const TempFolder folder;
+    folder.write("a.bin", "abc");
+    Screen screen(folder);
+    screen.apps.copied = " BA7816BF 8F01CFEA 414140DE 5DAE2223 B00361A3 96177A9C B410FF61 F20015AD\n";
+    screen.hold("a.bin");
+    screen.tap("Checksums");
+    screen.waitForJob();
+    CHECK(screen.shows("Matches the SHA-256"));
+}
+
 TEST(deletedFilesGoToTheBinAndComeBack) {
     const TempFolder folder;
     folder.write("old.txt", "keep me");
@@ -263,7 +352,7 @@ TEST(packagesShowWhatTheyAre) {
     screen.waitForJob();
     CHECK(screen.shows("org.example.notes"));
     screen.tap("Install");
-    CHECK_EQ(folder.at("notes.apk"), screen.packages.installed);
+    CHECK_EQ(folder.at("notes.apk"), screen.packages.installedPath);
 }
 
 TEST(theStorageIsAskedForAndThenShown) {
@@ -295,7 +384,7 @@ TEST(aNewActionShowsUpWithoutTouchingTheScreens) {
     FakeApps apps;
     FakePackages packages;
     FakeSettings settings;
-    NoPictures pictures;
+    FakePictures pictures;
     ui::Features features;
     std::string ran;
     features.forRows = {{"Sing", ui::Icon::Add, [&ran](ui::Workbench&, const ui::Target& target) { ran = target.rows.front().name; }}};
@@ -315,4 +404,65 @@ TEST(choicesAreRemembered) {
     screen.app->browser().toggleBookmark(folder.at("sub"));
     screen.draw();
     CHECK_EQ(size_t{1}, screen.settings.saved.bookmarks.size());
+}
+
+TEST(installedAppsAreListedSavedAndUninstalled) {
+    const TempFolder folder;
+    const std::string apk = folder.write("data/base.apk", "main part"), split = folder.write("data/split.apk", "language part");
+    folder.write("Download/old.txt", "");
+    Screen screen(folder);
+    screen.packages.apps = {{{"Notes", "org.example.notes", "1.2", 12, 26, 36}, apk, 1, false, 0},
+                            {{"Maps", "org.example.maps", "3/4", 7, 26, 36}, apk, 2, false, 0},
+                            {{"Dialer", "org.example.dialer", "1", 1, 26, 36}, apk, 1, true, 0},
+                            {{"Gone", "org.example.gone", "1", 1, 26, 36}, folder.path() + "/gone.apk", 1, false, 0}};
+    screen.packages.partPaths = {apk, split};
+    screen.swipe(60, 300);
+    screen.tap("Installed apps");
+    screen.waitForJob();
+    CHECK(screen.shows("2 apps"));
+    CHECK(screen.shows("Notes"));
+    CHECK(!screen.shows("Dialer"));
+    CHECK(!screen.shows("Gone"));
+
+    screen.hold("Notes");
+    CHECK(!screen.shows("Rename"));
+    CHECK(!screen.shows("Move"));
+    screen.tap("Save APK");
+    screen.waitForJob();
+    CHECK_EQ("main part", folder.read("Download/Notes 1.2.apk"));
+    screen.hold("Maps");
+    screen.tap("Save APK");
+    screen.waitForJob();
+    CHECK(folder.read("Download/Maps 3_4.apks").starts_with("PK"));
+
+    screen.hold("Notes");
+    screen.tap("Uninstall");
+    CHECK_EQ("uninstall org.example.notes", screen.packages.asked);
+    // The system takes its time after the answer.
+    CHECK(screen.shows("Notes"));
+    std::filesystem::remove(apk);
+    screen.draw();
+    CHECK(!screen.shows("Notes"));
+}
+
+TEST(aPhoneThatHidesAppsSaysHowToSeeThem) {
+    const TempFolder folder;
+    Screen screen(folder);
+    screen.packages.apps = {{{"Notes", "org.example.notes", "1.2", 12, 26, 36}, folder.write("base.apk", "x"), 1, false, 0}};
+    screen.packages.seesEverything = false;
+    screen.swipe(60, 300);
+    screen.tap("Installed apps");
+    screen.waitForJob();
+    CHECK(screen.shows("1 app  Android hides the others"));
+}
+
+TEST(imagesShowThumbnailsOnceTheyAreMade) {
+    const TempFolder folder;
+    folder.write("photo.png", "pixels");
+    folder.write("notes.txt", "text");
+    Screen screen(folder);
+    CHECK(screen.shows("TXT"));
+    screen.waitForJob();
+    CHECK(screen.pictures.drawn > 0);
+    CHECK(!screen.shows("PNG"));
 }

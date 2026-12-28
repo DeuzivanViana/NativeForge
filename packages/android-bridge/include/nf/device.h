@@ -37,6 +37,12 @@ NF_API nf_result nf_brightness(float level);
 
 NF_API nf_result nf_keep_screen_on(bool on);
 
+/*
+ * How many pixels at the bottom of the window the on-screen keyboard covers now, 0 while it is hidden (since 1.2).
+ * It may be asked for with every frame.
+ */
+NF_API int nf_keyboard_height(void);
+
 /* True when the phone uses its dark theme. */
 NF_API bool nf_dark_theme(void);
 

@@ -13,6 +13,7 @@
 namespace inode::ui {
 
 struct Features;
+class Thumbnails;
 
 enum class Tone { Info, Problem };
 
@@ -25,6 +26,7 @@ public:
     virtual const browser::Services& services() const = 0;
     virtual const Features& features() const = 0;
     virtual PictureLoader& pictures() = 0;
+    virtual Thumbnails& thumbnails() = 0;
 
     virtual void show(std::unique_ptr<Layer> layer) = 0;
     // Safe to call from the layer itself: it is destroyed later.

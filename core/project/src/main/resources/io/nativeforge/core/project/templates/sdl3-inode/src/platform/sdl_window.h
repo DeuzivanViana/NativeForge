@@ -38,6 +38,8 @@ private:
     void handleKey(const SDL_KeyboardEvent& event, ui::App& app) const;
     void handlePointer(const SDL_Event& event, ui::App& app);
     void fitToWindow(ui::App& app);
+    // What is on the screen moves above the keyboard as it comes and goes.
+    void followKeyboard(ui::App& app, const Phone& phone);
     void updateKeyboard(const ui::App& app);
     void draw(ui::App& app);
 
@@ -45,6 +47,8 @@ private:
     RendererHandle renderer_;
     std::unique_ptr<SdlCanvas> canvas_;
     float unit_ = 0;
+    int keyboardHeight_ = 0;
+    uint64_t keyboardLookedAt_ = 0;
     Pinch pinch_;
     bool open_ = true;
 };

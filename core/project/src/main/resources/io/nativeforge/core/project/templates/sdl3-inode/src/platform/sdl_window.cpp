@@ -11,6 +11,7 @@ using ui::Key;
 using ui::PointerAction;
 
 constexpr Sint32 kFrameMs = 8, kIdleMs = 1000;
+constexpr Sint32 kKeyboardMs = 80;  // how often to look at the keyboard while text can be typed
 constexpr float kUnitsAcross = 360, kWidestInDp = 480;
 
 // On a computer the program is a window shaped like a phone; Android always gives it the whole screen.
@@ -79,6 +80,7 @@ void SdlWindow::run(ui::App& app, Phone& phone) {
     while (open_ && app.isRunning()) {
         waitForEvents(app, phone);
         phone.update();
+        followKeyboard(app, phone);
         app.update(SDL_GetTicks());
         updateKeyboard(app);
         draw(app);
@@ -87,7 +89,9 @@ void SdlWindow::run(ui::App& app, Phone& phone) {
 
 void SdlWindow::waitForEvents(ui::App& app, Phone& phone) {
     SDL_Event event;
-    if (!SDL_WaitEventTimeout(&event, app.isAnimating() ? kFrameMs : kIdleMs)) return;
+    // The keyboard slides in and out without telling.
+    const bool followsKeyboard = keyboardHeight_ > 0 || SDL_TextInputActive(window_.get());
+    if (!SDL_WaitEventTimeout(&event, app.isAnimating() ? kFrameMs : followsKeyboard ? kKeyboardMs : kIdleMs)) return;
     do {
         handle(event, app, phone);
     } while (open_ && app.isRunning() && SDL_PollEvent(&event));
@@ -102,12 +106,14 @@ void SdlWindow::handle(SDL_Event event, ui::App& app, Phone& phone) {
         case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: fitToWindow(app); break;
         case SDL_EVENT_RENDER_DEVICE_RESET:
             canvas_.reset();  // its textures are gone
+            app.onTexturesLost();
             fitToWindow(app);
             break;
         case SDL_EVENT_DID_ENTER_FOREGROUND:
             phone.onReturn();
             app.onReturn();
             break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED: app.onReturn(); break;  // a question of the system was over the program
         case SDL_EVENT_KEY_DOWN: handleKey(event.key, app); break;
         case SDL_EVENT_TEXT_INPUT: app.onText(event.text.text); break;
         case SDL_EVENT_MOUSE_WHEEL: app.onWheel({event.wheel.mouse_x, event.wheel.mouse_y}, event.wheel.y); break;
@@ -159,12 +165,24 @@ void SdlWindow::fitToWindow(ui::App& app) {
         safe = {static_cast<float>(area.x) * density, static_cast<float>(area.y) * density, static_cast<float>(area.w) * density,
                 static_cast<float>(area.h) * density};
     }
+    safe.h = std::max(height / 4, std::min(safe.h, height - static_cast<float>(keyboardHeight_) - safe.y));
     if (canvas_ == nullptr || unit != unit_) {
         canvas_.reset();  // first, so there are never two sets of fonts in memory
         canvas_ = std::make_unique<SdlCanvas>(renderer_.get(), unit);
         unit_ = unit;
     }
     app.resize({{0, 0, width, height}, safe, unit});
+}
+
+void SdlWindow::followKeyboard(ui::App& app, const Phone& phone) {
+    const bool open = SDL_TextInputActive(window_.get());
+    const uint64_t now = SDL_GetTicks();
+    if ((!open && keyboardHeight_ == 0) || now - keyboardLookedAt_ < kKeyboardMs) return;
+    keyboardLookedAt_ = now;
+    const int covered = phone.keyboardHeight();
+    if (covered == keyboardHeight_) return;
+    keyboardHeight_ = covered;
+    fitToWindow(app);
 }
 
 void SdlWindow::updateKeyboard(const ui::App& app) {

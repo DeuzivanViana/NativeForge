@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include "files/path.h"
+#include "platform/clipboard.h"
 #include "platform/phone.h"
 #include "platform/shortcuts.h"
 
@@ -45,7 +46,8 @@ public:
         return SDL_OpenURL(("file://" + path).c_str()) ? Status::success() : Status::failure(std::string("Cannot open the file: ") + SDL_GetError());
     }
     Status share(const std::string&) override { return Status::failure("Sharing needs a phone"); }
-    void copyText(const std::string& text) override { SDL_SetClipboardText(text.c_str()); }
+    void copyText(const std::string& text) override { writeClipboard(text); }
+    std::string copiedText() const override { return readClipboard(); }
 };
 
 class NoPackages final : public browser::Packages {
@@ -53,6 +55,13 @@ public:
     std::optional<browser::PackageInfo> read(const std::string&) const override { return std::nullopt; }
     Status saveIcon(const std::string&, const std::string&, int) const override { return Status::failure("Needs a phone"); }
     Status install(const std::string&) override { return Status::failure("Installing needs a phone"); }
+    std::vector<browser::InstalledApp> installed() const override { return {}; }
+    bool seesAll() const override { return true; }
+    std::vector<std::string> parts(const std::string&) const override { return {}; }
+    Status saveInstalledIcon(const std::string&, const std::string&, int) const override { return Status::failure("Needs a phone"); }
+    Status launch(const std::string&) override { return Status::failure("Needs a phone"); }
+    Status showSettings(const std::string&) override { return Status::failure("Needs a phone"); }
+    Status uninstall(const std::string&) override { return Status::failure("Needs a phone"); }
 };
 
 class DesktopPhone final : public Phone {

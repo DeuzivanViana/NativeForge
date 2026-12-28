@@ -41,11 +41,20 @@ void FormDialog::press(const Button& button) {
     else submit();
 }
 
-void FormDialog::submit() {
+FormDialog::Answer FormDialog::answer() const {
     Answer answer;
     for (const Field& field : fields_) answer.texts.push_back(field.text);
     for (const Switch& item : switches_) answer.switches.push_back(item.on);
-    const Status status = submit_(answer);
+    return answer;
+}
+
+std::string FormDialog::note() const {
+    if (!error_.empty()) return error_;
+    return preview_ ? preview_(answer()) : std::string();
+}
+
+void FormDialog::submit() {
+    const Status status = submit_(answer());
     if (status.ok()) bench().close(*this);
     else error_ = status.message();
 }
@@ -56,15 +65,18 @@ float FormDialog::fieldHeight(const Painter& p) const {
 }
 
 float FormDialog::bodyHeight(Painter& p, float width) {
+    const std::string note = this->note();
     return fieldHeight(p) * static_cast<float>(fields_.size()) + p.u(kSwitchHeight) * static_cast<float>(switches_.size()) +
-           (error_.empty() ? 0 : p.paragraphHeight(Font::Small, error_, width));
+           (note.empty() ? 0 : p.paragraphHeight(Font::Small, note, width));
 }
 
 void FormDialog::drawBody(Painter& p, const Rect& body) {
     Rect content = body;
     for (size_t i = 0; i < fields_.size(); i++) drawField(p, i, content.cutTop(fieldHeight(p)));
     for (Switch& item : switches_) drawSwitch(p, item, content.cutTop(p.u(kSwitchHeight)));
-    if (!error_.empty()) p.paragraph(Font::Small, error_, {content.x, content.y}, content.w, color::accent);
+    if (const std::string note = this->note(); !note.empty()) {
+        p.paragraph(Font::Small, note, {content.x, content.y}, content.w, error_.empty() ? color::muted : color::accent);
+    }
 }
 
 void FormDialog::drawField(Painter& p, size_t index, Rect rect) {

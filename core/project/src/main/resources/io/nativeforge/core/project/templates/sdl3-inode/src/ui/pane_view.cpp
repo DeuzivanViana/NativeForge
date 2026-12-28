@@ -6,6 +6,7 @@
 #include "ui/features.h"
 #include "ui/menu_sheet.h"
 #include "ui/opening.h"
+#include "ui/thumbnails.h"
 
 namespace inode::ui {
 namespace {
@@ -29,7 +30,8 @@ std::string totalsOf(const browser::Pane& pane) {
     const size_t files = pane.rows().size() - folders;
     std::string text;
     if (folders > 0) text = counted(folders, "folder", "folders") + "  ";
-    if (files > 0 || folders == 0) text += counted(files, "file", "files");
+    const bool areApps = pane.place().kind() == browser::Place::Kind::Apps;
+    if (files > 0 || folders == 0) text += areApps ? counted(files, "app", "apps") : counted(files, "file", "files");
     if (!pane.summary().empty()) text += "  " + pane.summary();
     return text;
 }
@@ -154,8 +156,10 @@ void PaneView::drawTile(Painter& p, const browser::Row& row, const Rect& tile, b
         return;
     }
     p.fill(tile, color::raised, radius::medium);
+    const Picture* thumbnail = bench_.thumbnails().of(pane().place(), row, static_cast<int>(tile.w), p.u(radius::medium));
     const bool opensLikeFolder = row.kind == files::Kind::Archive || row.kind == files::Kind::Package;
-    if (row.directory) p.icon(Icon::Folder, tile, color::text, 22);
+    if (thumbnail != nullptr) thumbnail->draw(tile, true);
+    else if (row.directory) p.icon(Icon::Folder, tile, color::text, 22);
     else p.labelCentered(tile, Font::Small, files::badgeOf(row.name), opensLikeFolder ? color::accent : color::muted);
     if (row.symlink) p.fill({tile.right() - p.u(9), tile.bottom() - p.u(9), p.u(8), p.u(8)}, row.broken ? color::faint : color::accent, 4);
 }

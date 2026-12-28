@@ -11,6 +11,7 @@ namespace inode::viewers {
 ui::FileHandler imageViewer();
 ui::FileHandler textViewer();
 ui::FileHandler hexViewer();
+ui::FileHandler textEditor();
 
 std::vector<ui::FileHandler> builtInViewers();
 

@@ -1,6 +1,10 @@
+#include <algorithm>
+#include <cctype>
+
 #include "actions/actions.h"
 #include "actions/support.h"
 #include "base/format.h"
+#include "base/utf8.h"
 #include "files/checksum.h"
 #include "ui/dialog.h"
 #include "ui/opening.h"
@@ -39,6 +43,22 @@ void showProperties(Workbench& bench, const Target& target) {
         }));
 }
 
+// A checksum copied from a web page, to compare with; empty when the clipboard holds something else.
+std::string copiedChecksum(Workbench& bench) {
+    constexpr size_t kShortest = 8;  // CRC-32
+    std::string text = toLower(bench.services().apps.copiedText());
+    std::erase_if(text, [](unsigned char c) { return std::isspace(c) != 0; });
+    const bool isHex = std::all_of(text.begin(), text.end(), [](unsigned char c) { return std::isxdigit(c) != 0; });
+    return isHex && text.size() >= kShortest ? text : std::string();
+}
+
+std::string verdictOn(const std::string& copied, const std::vector<files::Checksum>& found) {
+    for (const files::Checksum& checksum : found) {
+        if (toLower(checksum.value) == copied) return "Matches the " + checksum.algorithm;
+    }
+    return "Matches none of them: " + copied;
+}
+
 void showChecksums(Workbench& bench, const std::string& name, const std::string& path) {
     const auto found = std::make_shared<std::vector<files::Checksum>>();
     bench.run(
@@ -46,6 +66,7 @@ void showChecksums(Workbench& bench, const std::string& name, const std::string&
         ui::onSuccess(bench, [&bench, name, found] {
             browser::Facts facts;
             for (const files::Checksum& checksum : *found) facts.push_back({checksum.algorithm, checksum.value});
+            if (const std::string copied = copiedChecksum(bench); !copied.empty()) facts.push_back({"Clipboard", verdictOn(copied, *found)});
             ui::showFacts(bench, name, std::move(facts));
         }));
 }

@@ -61,6 +61,7 @@ inline nf_result request(int id, const std::string& names) { return nf_permissio
 }  // namespace permission
 
 namespace device {
+inline int keyboardHeight() { return nf_keyboard_height(); }
 inline std::optional<nf_battery> battery() {
     nf_battery battery;
     if (nf_battery_read(&battery) != NF_OK) return std::nullopt;
@@ -195,6 +196,44 @@ inline std::optional<Info> read(const std::string& path) {
 }
 inline nf_result saveIcon(const std::string& path, const std::string& png, int size) { return nf_package_icon(path.c_str(), png.c_str(), size); }
 inline nf_result install(const std::string& path) { return nf_package_install(path.c_str()); }
+
+struct Installed {
+    Info info;
+    std::string path;
+    int parts = 1;
+    bool system = false;
+    std::int64_t updated = 0;
+};
+inline std::vector<Installed> installed() {
+    std::vector<nf_installed> raw(1024);
+    int count = nf_package_installed(raw.data(), static_cast<int>(raw.size()));
+    if (count > static_cast<int>(raw.size())) {
+        raw.resize(static_cast<std::size_t>(count));
+        const int again = nf_package_installed(raw.data(), count);
+        if (again < count) count = again;
+    }
+    std::vector<Installed> apps;
+    for (int i = 0; i < count; i++) {
+        const nf_installed& app = raw[static_cast<std::size_t>(i)];
+        const nf_package& package = app.package;
+        apps.push_back({Info{package.label, package.id, package.version, package.version_code, package.min_sdk, package.target_sdk}, app.path,
+                        app.parts, app.system, app.updated});
+    }
+    return apps;
+}
+// Every APK file of an installed app, the main one first.
+inline std::vector<std::string> parts(const std::string& id) {
+    std::vector<std::string> paths;
+    char path[512];
+    while (nf_package_part(id.c_str(), static_cast<int>(paths.size()), path, sizeof path) == NF_OK) paths.emplace_back(path);
+    return paths;
+}
+inline nf_result saveInstalledIcon(const std::string& id, const std::string& png, int size) {
+    return nf_package_installed_icon(id.c_str(), png.c_str(), size);
+}
+inline nf_result open(const std::string& id) { return nf_package_open(id.c_str()); }
+inline nf_result details(const std::string& id) { return nf_package_details(id.c_str()); }
+inline nf_result uninstall(const std::string& id) { return nf_package_uninstall(id.c_str()); }
 }  // namespace package
 
 }  // namespace nf

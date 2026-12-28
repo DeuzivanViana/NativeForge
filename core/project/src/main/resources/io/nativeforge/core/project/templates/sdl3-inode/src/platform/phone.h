@@ -13,6 +13,8 @@ public:
     virtual browser::Services services() = 0;
     // Takes the answers of the system; called with every frame.
     virtual void update() {}
+    // Pixels at the bottom of the window that the on-screen keyboard covers.
+    virtual int keyboardHeight() const { return 0; }
     // The program is in front again: the user may come from the settings.
     virtual void onReturn() {}
 };

@@ -352,6 +352,16 @@ bool nf_dark_theme(void)
     return begin(&c, DEVICE, "darkTheme", "()Z") && finish_bool(&c);
 }
 
+int nf_keyboard_height(void)
+{
+    call c;
+    if (!begin(&c, DEVICE, "keyboardHeight", "()I")) return 0;
+    jint height = (*c.env)->CallStaticIntMethod(c.env, c.type, c.method);
+    if (failed(c.env)) height = 0;
+    end(&c);
+    return height;
+}
+
 nf_result nf_device_info(nf_info what, char *out, size_t size)
 {
     call c;
@@ -712,9 +722,29 @@ nf_result nf_storage_scan(const char *path)
 
 /* ------------------------------------------------------------------ nf/package.h */
 
+enum { LABEL, ID, VERSION, VERSION_CODE, MIN_SDK, TARGET_SDK, PACKAGE_FIELDS };
+
+/* Reads `count` fields; false when the text ends before. */
+static bool take_fields(const char **at, const char *end, const char **field, int count)
+{
+    for (int i = 0; i < count; i++) {
+        if ((field[i] = next_field(at, end)) == NULL) return false;
+    }
+    return true;
+}
+
+static void copy_package(const char *const *field, nf_package *package)
+{
+    copy_field(field[LABEL], package->label, sizeof package->label);
+    copy_field(field[ID], package->id, sizeof package->id);
+    copy_field(field[VERSION], package->version, sizeof package->version);
+    package->version_code = strtoll(field[VERSION_CODE], NULL, 10);
+    package->min_sdk = atoi(field[MIN_SDK]);
+    package->target_sdk = atoi(field[TARGET_SDK]);
+}
+
 nf_result nf_package_read(const char *path, nf_package *package)
 {
-    enum { LABEL, ID, VERSION, VERSION_CODE, MIN_SDK, TARGET_SDK, FIELDS };
     call c;
     if (package == NULL) return NF_FAILED;
     memset(package, 0, sizeof *package);
@@ -723,20 +753,77 @@ nf_result nf_package_read(const char *path, nf_package *package)
     char *text = read_fields(&c, (*c.env)->CallStaticObjectMethod(c.env, c.type, c.method, bytes(&c, path)), &size);
     end(&c);
     if (text == NULL) return NF_FAILED;
-    const char *at = text, *field[FIELDS];
-    bool whole = true;
-    for (int i = 0; i < FIELDS; i++) whole = (field[i] = next_field(&at, text + size)) != NULL && whole;
-    if (whole) {
-        copy_field(field[LABEL], package->label, sizeof package->label);
-        copy_field(field[ID], package->id, sizeof package->id);
-        copy_field(field[VERSION], package->version, sizeof package->version);
-        package->version_code = strtoll(field[VERSION_CODE], NULL, 10);
-        package->min_sdk = atoi(field[MIN_SDK]);
-        package->target_sdk = atoi(field[TARGET_SDK]);
-    }
+    const char *at = text, *field[PACKAGE_FIELDS];
+    const bool whole = take_fields(&at, text + size, field, PACKAGE_FIELDS);
+    if (whole) copy_package(field, package);
     free(text);
     return whole ? NF_OK : NF_FAILED;
 }
+
+int nf_package_installed(nf_installed *out, int capacity)
+{
+    enum { PATH = PACKAGE_FIELDS, PARTS, SYSTEM, UPDATED, FIELDS };
+    call c;
+    if (!begin(&c, PACKAGES, "installed", "()[B")) return 0;
+    size_t size = 0;
+    char *text = read_fields(&c, (*c.env)->CallStaticObjectMethod(c.env, c.type, c.method), &size);
+    end(&c);
+    if (text == NULL) return 0;
+    const char *at = text, *field[FIELDS];
+    int count = 0;
+    while (take_fields(&at, text + size, field, FIELDS)) {
+        if (out != NULL && count < capacity) {
+            nf_installed *app = &out[count];
+            copy_package(field, &app->package);
+            copy_field(field[PATH], app->path, sizeof app->path);
+            app->parts = atoi(field[PARTS]);
+            app->system = field[SYSTEM][0] == '1';
+            app->updated = strtoll(field[UPDATED], NULL, 10);
+        }
+        count++;
+    }
+    free(text);
+    return count;
+}
+
+nf_result nf_package_part(const char *id, int index, char *path, size_t size)
+{
+    call c;
+    if (path == NULL || size == 0 || index < 0) return NF_FAILED;
+    path[0] = '\0';
+    if (!begin(&c, PACKAGES, "parts", "([B)[B")) return NF_UNAVAILABLE;
+    size_t length = 0;
+    char *text = read_fields(&c, (*c.env)->CallStaticObjectMethod(c.env, c.type, c.method, bytes(&c, id)), &length);
+    end(&c);
+    if (text == NULL) return NF_FAILED;
+    const char *at = text, *part = next_field(&at, text + length);
+    while (part != NULL && index-- > 0) part = next_field(&at, text + length);
+    const bool fits = part != NULL && strlen(part) < size;
+    if (fits) copy_field(part, path, size);
+    free(text);
+    return fits ? NF_OK : NF_FAILED;
+}
+
+nf_result nf_package_installed_icon(const char *id, const char *png, int size)
+{
+    call c;
+    if (!begin(&c, PACKAGES, "saveInstalledIcon", "([B[BI)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, bytes(&c, id), bytes(&c, png), (jint)size);
+}
+
+/* The calls that only take a package name. */
+static nf_result package_call(const char *method, const char *id)
+{
+    call c;
+    if (!begin(&c, PACKAGES, method, "([B)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, bytes(&c, id));
+}
+
+nf_result nf_package_open(const char *id) { return package_call("open", id); }
+
+nf_result nf_package_details(const char *id) { return package_call("details", id); }
+
+nf_result nf_package_uninstall(const char *id) { return package_call("uninstall", id); }
 
 nf_result nf_package_icon(const char *path, const char *png, int size)
 {

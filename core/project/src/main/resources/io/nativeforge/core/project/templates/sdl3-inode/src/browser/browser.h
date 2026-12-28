@@ -33,6 +33,8 @@ public:
 
     // Changed files on disk: both panes read their places again.
     void reload();
+    // Reads again the panes whose place changes by itself.
+    void lookAgain();
     // Scrolls to `name` in every pane that shows `folder`.
     void reveal(const std::string& folder, const std::string& name);
 

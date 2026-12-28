@@ -16,7 +16,7 @@ using ui::Workbench;
 
 // "photo.jpg", or "3 items".
 std::string nameOf(const Target& target);
-// Rows that are files or folders on disk and not in the recycle bin.
+// Rows that are files or folders of the user's: not in the recycle bin, nor the APK of an installed app.
 bool areOnDisk(const Target& target);
 bool isOneOnDisk(const Target& target);
 bool isOneFileOnDisk(const Target& target);

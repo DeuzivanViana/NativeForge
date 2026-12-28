@@ -30,8 +30,10 @@ void install(Workbench& bench, const std::string& path) {
 void showSheet(Workbench& bench, const ui::OpenRequest& request, const PackageSheet& sheet) {
     Status ignored;  // the sheet is as useful without the icon
     std::unique_ptr<ui::Picture> icon = sheet.icon.empty() ? nullptr : bench.pictures().load(sheet.icon, ignored);
-    std::vector<ui::Dialog::Button> buttons{{"Browse", ui::ButtonStyle::Plain, [&bench, request] { archiveBrowser().open(bench, request); }},
-                                            {"Install", ui::ButtonStyle::Primary, [&bench, request] { install(bench, request.path); }}};
+    std::vector<ui::Dialog::Button> buttons{{"Browse", ui::ButtonStyle::Plain, [&bench, request] { archiveBrowser().open(bench, request); }}};
+    const bool isInstalled = bench.browser().active().place().kind() == browser::Place::Kind::Apps;
+    if (isInstalled) buttons.push_back({"Open app", ui::ButtonStyle::Primary, [&bench, id = sheet.info.id] { ui::notifyFailure(bench, bench.services().packages.launch(id)); }});
+    else buttons.push_back({"Install", ui::ButtonStyle::Primary, [&bench, request] { install(bench, request.path); }});
     bench.show(std::make_unique<ui::FactsDialog>(bench, sheet.info.label, factsOf(sheet.info, request.path), std::move(buttons), std::move(icon)));
 }
 

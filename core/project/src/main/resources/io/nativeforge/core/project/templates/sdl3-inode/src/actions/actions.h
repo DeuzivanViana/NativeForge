@@ -19,6 +19,7 @@ ui::Action emptyBin();
 
 // naming.cpp
 ui::Action renameRow();
+ui::Action renameRows();
 ui::Action newFolder();
 ui::Action newFile();
 
@@ -41,6 +42,13 @@ ui::Action checksums();
 // packages.cpp
 ui::Action installPackage();
 ui::FileHandler packageSheet();
+
+// apps.cpp
+ui::Action installedApps();
+ui::Action saveAppFiles();
+ui::Action launchApp();
+ui::Action appSettings();
+ui::Action uninstallApp();
 
 // searching.cpp
 ui::Action search();

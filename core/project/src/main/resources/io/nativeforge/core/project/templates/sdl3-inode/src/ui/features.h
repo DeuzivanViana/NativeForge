@@ -52,6 +52,7 @@ struct Features {
     std::vector<Action> forRows;  // the first ones offered also get a button while selecting
     std::vector<Action> forPane;
     std::vector<Action> forNew;
+    std::vector<Action> forDrawer;  // places to go to, in the side panel
     std::vector<FileHandler> handlers;  // the first that is the default for a file wins
 };
 

@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/status.h"
 #include "ui/geometry.h"
@@ -40,11 +42,22 @@ public:
     int width = 0, height = 0;  // of the file; what is kept in memory may be smaller
 };
 
+// A small decoded picture in memory: four bytes for each pixel, red, green, blue and alpha. Without bytes, there is none.
+struct Pixels {
+    int width = 0, height = 0;
+    std::vector<uint8_t> rgba;
+};
+
 class PictureLoader {
 public:
     virtual ~PictureLoader() = default;
     // Null, and why in `status`, when the file cannot be decoded.
     virtual std::unique_ptr<Picture> load(const std::string& path, Status& status) = 0;
+
+    // The middle of a picture as a square of `side` pixels with round corners. May be called from any thread.
+    virtual Pixels decodeSquare(const std::string& path, int side, float radius) const = 0;
+    // Null when it cannot be shown.
+    virtual std::unique_ptr<Picture> upload(const Pixels& pixels) = 0;
 };
 
 }  // namespace inode::ui

@@ -10,6 +10,8 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -238,6 +240,44 @@ class BridgeBehaviorTest {
         assertNull(PackageBridge.read(file.path.toByteArray()))
         assertEquals(HostBridge.RESULT_FAILED, PackageBridge.saveIcon(file.path.toByteArray(), "x.png".toByteArray(), 64))
         assertEquals(HostBridge.RESULT_FAILED, PackageBridge.install((file.path + ".gone").toByteArray()))
+    }
+
+    @Test
+    fun `installed apps come as ten fields each, with every part of their APK`() {
+        val app = PackageInfo().apply {
+            packageName = "org.example.notes"
+            versionName = "1.2"
+            lastUpdateTime = 5_000
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "org.example.notes"
+                name = "Notes"
+                sourceDir = "/data/app/notes/base.apk"
+                splitSourceDirs = arrayOf("/data/app/notes/split_pt.apk")
+            }
+        }
+        shadowOf(activity.packageManager).installPackage(app)
+        val fields = String(assertNotNull(PackageBridge.installed())).split('\u0000')
+        assertEquals(1, fields.size % 10, "a zero byte ends every field")
+        val notes = fields.chunked(10).single { it.getOrNull(1) == "org.example.notes" }
+        assertEquals(listOf("/data/app/notes/base.apk", "2", "0", "5"), notes.drop(6))
+        assertEquals("/data/app/notes/base.apk\u0000/data/app/notes/split_pt.apk\u0000", String(assertNotNull(PackageBridge.parts("org.example.notes".toByteArray()))))
+        assertNull(PackageBridge.parts("org.example.gone".toByteArray()))
+        assertEquals(HostBridge.RESULT_UNAVAILABLE, PackageBridge.open("org.example.notes".toByteArray()), "it has no screen")
+    }
+
+    @Test
+    fun `uninstalling needs the permission and asks the user`() {
+        val id = "org.example.notes".toByteArray()
+        assertEquals(HostBridge.RESULT_NO_PERMISSION, PackageBridge.uninstall(id))
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.REQUEST_DELETE_PACKAGES)
+        assertEquals(HostBridge.RESULT_OK, PackageBridge.uninstall(id))
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_DELETE to "package:org.example.notes", intent.action to intent.dataString)
+    }
+
+    @Test
+    fun `no keyboard covers nothing`() {
+        assertEquals(0, DeviceBridge.keyboardHeight())
     }
 
     @Test

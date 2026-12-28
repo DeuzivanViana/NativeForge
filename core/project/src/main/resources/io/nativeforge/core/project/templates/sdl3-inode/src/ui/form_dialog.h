@@ -24,8 +24,12 @@ public:
         std::vector<bool> switches;
     };
     using Submit = std::function<Status(const Answer&)>;
+    using Preview = std::function<std::string(const Answer&)>;
 
     FormDialog(Workbench& bench, std::string title, std::string submitLabel, std::vector<Field> fields, std::vector<Switch> switches, Submit submit);
+
+    // Text below the fields that follows what is typed: what the answer would do.
+    void setPreview(Preview preview) { preview_ = std::move(preview); }
 
     void onKey(Key key) override;
     void onText(std::string_view text) override;
@@ -41,11 +45,14 @@ private:
     float fieldHeight(const Painter& painter) const;
     void drawField(Painter& painter, size_t index, Rect rect);
     void drawSwitch(Painter& painter, Switch& item, const Rect& rect);
+    Answer answer() const;
+    std::string note() const;  // the error, or else the preview
     void submit();
 
     std::vector<Field> fields_;
     std::vector<Switch> switches_;
     Submit submit_;
+    Preview preview_;
     size_t focus_ = 0;
     std::string error_;
 };

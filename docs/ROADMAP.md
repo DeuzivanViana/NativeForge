@@ -9,6 +9,13 @@
   small interfaces, with tests that drive the screens without a window, and `docs/ARCHITECTURE.md` in the project says
   how to add an action, a viewer, an archive format or a new kind of place, and what comes next. It now also builds
   for 32-bit phones.
+* **Inode has more of what experts expect.** Renaming many files at once with a preview, a text editor with undo and
+  redo, the installed apps (open, save the APK, look inside, uninstall), thumbnails of pictures and app icons in the
+  list, and checksums compared with the one in the clipboard.
+* **android-bridge 1.2: installed apps and the keyboard.** `nf/package.h` lists the apps on the phone with their APK
+  files and icons, opens them, shows their system page and asks to uninstall them; `nf_keyboard_height()` in
+  `nf/device.h` says how much of the window the on-screen keyboard covers. The export screen has the permission to see
+  every app, "Installed apps".
 * **android-bridge 1.1: storage and packages.** `nf/storage.h` asks for access to the whole shared storage the way each
   Android version wants, lists the volumes (SD cards, USB drives) and tells the gallery about changed files.
   `nf/package.h` reads the name, icon, version and SDK levels of an APK and opens the installer. The export screen has

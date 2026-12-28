@@ -42,12 +42,21 @@ public:
     virtual Status open(const std::string& path) = 0;
     virtual Status share(const std::string& path) = 0;
     virtual void copyText(const std::string& text) = 0;
+    virtual std::string copiedText() const = 0;
 };
 
 struct PackageInfo {
     std::string label, id, version;
     int64_t versionCode = 0;
     int minSdk = 0, targetSdk = 0;
+};
+
+struct InstalledApp {
+    PackageInfo info;
+    std::string path;  // its main APK
+    int parts = 1;     // how many APK files it is made of
+    bool system = false;
+    int64_t updated = 0;
 };
 
 class Packages {
@@ -58,6 +67,17 @@ public:
     // Writes the app's icon to a PNG file.
     virtual Status saveIcon(const std::string& path, const std::string& png, int size) const = 0;
     virtual Status install(const std::string& path) = 0;
+
+    // Slow enough to need a worker. Android may only show some of the apps: see seesAll().
+    virtual std::vector<InstalledApp> installed() const = 0;
+    virtual bool seesAll() const = 0;
+    // Every APK file of an installed app, the main one first.
+    virtual std::vector<std::string> parts(const std::string& id) const = 0;
+    virtual Status saveInstalledIcon(const std::string& id, const std::string& png, int size) const = 0;
+    virtual Status launch(const std::string& id) = 0;
+    virtual Status showSettings(const std::string& id) = 0;
+    // Has the system ask the user; the program is in front again after the answer.
+    virtual Status uninstall(const std::string& id) = 0;
 };
 
 // The services handed to the parts of the program that need the phone.

@@ -42,7 +42,8 @@ class InodeTemplateTest {
     @Test
     fun `exported apps declare what a file manager needs`() {
         val permissions = generate().config.export.permissions
-        listOf(AppPermission.STORAGE, AppPermission.ALL_FILES, AppPermission.INSTALL_PACKAGES).forEach { assertTrue(it.isIn(permissions), it.name) }
+        listOf(AppPermission.STORAGE, AppPermission.ALL_FILES, AppPermission.INSTALL_PACKAGES, AppPermission.INSTALLED_APPS)
+            .forEach { assertTrue(it.isIn(permissions), it.name) }
     }
 
     @Test

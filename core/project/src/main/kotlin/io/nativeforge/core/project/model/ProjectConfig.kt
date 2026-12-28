@@ -177,6 +177,11 @@ enum class AppPermission(
         "Open the system's installer with an APK (the user allows it once in the system settings)",
         listOf("android.permission.REQUEST_INSTALL_PACKAGES"),
     ),
+    INSTALLED_APPS(
+        "Installed apps",
+        "List every app on the phone and ask the user to uninstall one (Google Play only accepts this from some kinds of app)",
+        listOf("android.permission.QUERY_ALL_PACKAGES", "android.permission.REQUEST_DELETE_PACKAGES"),
+    ),
     ;
 
     fun isIn(permissions: Collection<String>): Boolean = permissions.containsAll(androidNames)

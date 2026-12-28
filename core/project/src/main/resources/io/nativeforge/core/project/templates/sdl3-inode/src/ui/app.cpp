@@ -13,7 +13,7 @@ namespace inode::ui {
 namespace {
 
 constexpr float kSlop = 9;                    // units a finger may move and still tap
-constexpr uint64_t kDoubleTapMs = 320, kLeaveMs = 2000;
+constexpr uint64_t kDoubleTapMs = 320, kLeaveMs = 2000, kLookAgainMs = 1000;
 constexpr float kFlingKeeps = 0.04f;          // of its speed after a second
 constexpr float kSlowestFling = 30;           // units per second
 constexpr float kWheelStep = 160;             // units
@@ -45,6 +45,7 @@ App::App(Parts parts)
     : parts_(std::move(parts)),
       saved_(parts_.settings.load()),
       browser_(saved_, startFolders(parts_.services.storage)),
+      thumbnails_(parts_.pictures, parts_.services, parts_.wake),
       access_(parts_.services.storage.access()) {
     emptyScratch(parts_.services.storage.scratchFolder());
     layers_.push_back(std::make_unique<BrowserScreen>(*this));
@@ -95,6 +96,7 @@ void App::released(Pointer::Release release, Point at, uint64_t now) {
 
 void App::tapped(Point at, uint64_t now) {
     if (touch_.tap(at)) return;
+    top().onTap(at);
     if (now - lastTap_ < kDoubleTapMs) {
         top().onDoubleTap(at);
         lastTap_ = 0;
@@ -143,11 +145,16 @@ void App::onReturn() {
 
 void App::update(uint64_t now) {
     closed_.clear();
+    thumbnails_.update();
     if (pointer_.takeLongPress(now)) touch_.longPress(pointer_.start());
     fling(now);
     lastUpdate_ = now;
     const browser::Storage::Access access = parts_.services.storage.access();
     if (std::exchange(access_, access) != access && access == browser::Storage::Access::Granted) browser_.reload();
+    if (!job_ && !pointer_.pressed() && now - lastLook_ >= kLookAgainMs) {
+        browser_.lookAgain();
+        lastLook_ = now;
+    }
     if (job_ && job_->finished()) finishJob();
     if (!pointer_.pressed()) saveSettings();
 }

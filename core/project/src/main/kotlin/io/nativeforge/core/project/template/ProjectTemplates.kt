@@ -337,15 +337,17 @@ object ProjectTemplates {
         SimpleTemplate(
             id = "sdl3-inode",
             displayName = "Expert file manager (Inode)",
-            description = "SDL3: two panes, archives, search, recycle bin, APK info and viewers, in clean layers.",
+            description = "SDL3: two panes, archives, search, recycle bin, installed apps, a text editor and viewers, in clean layers.",
             details = "A file manager for people who know their way around a file system, in black with an amber accent and " +
                 "rounded shapes. Two panes, as tabs or side by side, with multi-select, copy and move between them, back and " +
                 "forward, bookmarks and a side panel with every storage volume. Search by name, pattern or text, a recycle " +
                 "bin, checksums, properties and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
                 "extracts them safely and makes ZIP files, with its own DEFLATE code (no zlib). Shows what an APK is and " +
-                "installs it. Viewers for pictures (pinch to zoom, swipe), text and hex; Open with and Share. Long jobs run " +
-                "on a worker thread with progress and Cancel. Built to grow: files, archives, screens, actions and Android are " +
-                "separate layers behind small interfaces, unit tests drive the screens without a window (Run tests with " +
+                "installs it, lists the installed apps, saves their APKs and uninstalls them. Renames many files at once with " +
+                "a preview. Thumbnails, viewers for pictures (pinch to zoom, swipe), text and hex, and a text editor with " +
+                "undo; Open with and Share. Long jobs run on a worker thread with progress and Cancel. Built to grow: files, " +
+                "archives, screens, actions and Android are separate layers behind small interfaces, unit tests drive the " +
+                "screens without a window (Run tests with " +
                 "CMake), and docs/ARCHITECTURE.md shows how to add an action, a viewer or an archive format. Exported apps " +
                 "ask for All files access on Android 11 and newer.",
             category = TemplateCategory.EXAMPLE,
@@ -356,7 +358,7 @@ object ProjectTemplates {
             packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "android-bridge"),
             minimumStandard = "c++20",
             exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames +
-                AppPermission.INSTALL_PACKAGES.androidNames,
+                AppPermission.INSTALL_PACKAGES.androidNames + AppPermission.INSTALLED_APPS.androidNames,
             cmakeLists = { TemplateResources.read("sdl3-inode/CMakeLists.txt") },
             sources = { InodeFiles.all.associateWith { TemplateResources.read("sdl3-inode/$it") } },
         ),

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -11,11 +12,15 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
+import android.view.WindowInsets
 import android.view.WindowManager
 import java.util.Locale
 
 /** `nf/device.h`: battery, network, torch, screen, theme and names. */
 object DeviceBridge {
+
+    /** The least part of the window's height that a keyboard takes. */
+    private const val SMALLEST_KEYBOARD = 0.15f
 
     // Values of nf_network in nf/device.h.
     private const val NETWORK_NONE = 0
@@ -30,6 +35,19 @@ object DeviceBridge {
     private const val INFO_ANDROID_VERSION = 2
     private const val INFO_LANGUAGE = 3
     private const val INFO_APP_NAME = 4
+
+    /** Pixels at the bottom of the window that the on-screen keyboard covers; 0 while it is hidden. */
+    @JvmStatic
+    fun keyboardHeight(): Int {
+        val window = HostBridge.activity()?.window?.decorView ?: return 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return window.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
+        }
+        // Older versions only tell what is left to see. A small part is the navigation bar, not a keyboard.
+        val visible = Rect().also(window::getWindowVisibleDisplayFrame)
+        val covered = window.height - visible.bottom
+        return if (visible.bottom > 0 && covered > window.height * SMALLEST_KEYBOARD) covered else 0
+    }
 
     /** Writes the charge in percent, 1 while charging, and the temperature in tenths of a degree Celsius. */
     @JvmStatic

@@ -21,8 +21,8 @@ internal object InodeFiles {
         Layer(
             "files",
             modules = listOf(
-                "checksum", "file", "kind", "listing", "natural_order", "operations", "path", "recycle_bin",
-                "search",
+                "batch_rename", "checksum", "file", "kind", "listing", "natural_order", "operations", "path",
+                "recycle_bin", "search",
             ),
         ),
         Layer(
@@ -34,8 +34,8 @@ internal object InodeFiles {
         Layer(
             "browser",
             modules = listOf(
-                "archive_place", "bin_place", "browser", "file_rows", "folder_place", "pane", "place",
-                "row_order", "search_place", "settings",
+                "apps_place", "archive_place", "bin_place", "browser", "file_rows", "folder_place", "pane",
+                "place", "row_order", "search_place", "settings",
             ),
             headers = listOf("phone", "row"),
         ),
@@ -43,29 +43,29 @@ internal object InodeFiles {
             "ui",
             modules = listOf(
                 "app", "brand", "browser_screen", "dialog", "drawer", "features", "form_dialog", "job_sheet",
-                "menu_sheet", "opening", "painter", "pane_view", "pointer", "recycling", "toast", "touch_map",
-                "workbench",
+                "menu_sheet", "opening", "painter", "pane_view", "pointer", "recycling", "thumbnails", "toast",
+                "touch_map", "workbench",
             ),
             headers = listOf("canvas", "geometry", "icon", "input", "layer", "theme"),
         ),
         Layer(
             "viewers",
-            modules = listOf("image_view", "text_document", "viewer", "viewers"),
-            sources = listOf("hex_viewer", "image_viewer", "text_viewer"),
+            modules = listOf("image_view", "text_buffer", "text_document", "text_layout", "viewer", "viewers"),
+            sources = listOf("hex_viewer", "image_viewer", "text_editor", "text_viewer"),
         ),
         Layer(
             "actions",
             modules = listOf("catalog", "support"),
             headers = listOf("actions"),
             sources = listOf(
-                "archiving", "handing_over", "inspection", "naming", "packages", "places", "removal",
+                "apps", "archiving", "handing_over", "inspection", "naming", "packages", "places", "removal",
                 "searching", "transfer", "view_options",
             ),
         ),
         Layer(
             "platform",
             modules = listOf(
-                "icon_art", "icon_cache", "pinch", "sdl_canvas", "sdl_pictures", "sdl_window", "settings_file",
+                "clipboard", "icon_art", "icon_cache", "pinch", "sdl_canvas", "sdl_pictures", "sdl_window", "settings_file",
                 "shape_cache", "shortcuts", "text_renderer",
             ),
             headers = listOf("phone", "sdl_handles"),

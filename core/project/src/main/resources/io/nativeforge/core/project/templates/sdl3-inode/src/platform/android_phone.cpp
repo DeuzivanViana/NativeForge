@@ -5,6 +5,7 @@
 #include <nf/android.hpp>
 
 #include "files/path.h"
+#include "platform/clipboard.h"
 #include "platform/phone.h"
 #include "platform/shortcuts.h"
 
@@ -13,6 +14,7 @@ namespace {
 
 constexpr int kStorageRequest = 1;
 constexpr int kFirstWithSettingsPage = 30;  // Android 11
+constexpr int kFirstThatHidesApps = 30;
 
 Status statusOf(nf_result result, const char* unavailable) {
     switch (result) {
@@ -87,15 +89,20 @@ class AndroidApps final : public browser::OtherApps {
 public:
     Status open(const std::string& path) override { return statusOf(nf::openFile(path), "No installed app opens this kind of file"); }
     Status share(const std::string& path) override { return statusOf(nf::shareFile(path), "No installed app takes this kind of file"); }
-    void copyText(const std::string& text) override { SDL_SetClipboardText(text.c_str()); }
+    void copyText(const std::string& text) override { writeClipboard(text); }
+    std::string copiedText() const override { return readClipboard(); }
 };
+
+browser::PackageInfo infoOf(const nf::package::Info& info) {
+    return {info.label, info.id, info.version, info.versionCode, info.minSdk, info.targetSdk};
+}
 
 class AndroidPackages final : public browser::Packages {
 public:
     std::optional<browser::PackageInfo> read(const std::string& path) const override {
         const std::optional<nf::package::Info> info = nf::package::read(path);
         if (!info) return std::nullopt;
-        return browser::PackageInfo{info->label, info->id, info->version, info->versionCode, info->minSdk, info->targetSdk};
+        return infoOf(*info);
     }
 
     Status saveIcon(const std::string& path, const std::string& png, int size) const override {
@@ -103,11 +110,33 @@ public:
     }
 
     Status install(const std::string& path) override { return statusOf(nf::package::install(path), "This phone has no package installer"); }
+
+    std::vector<browser::InstalledApp> installed() const override {
+        std::vector<browser::InstalledApp> apps;
+        for (const nf::package::Installed& app : nf::package::installed()) apps.push_back({infoOf(app.info), app.path, app.parts, app.system, app.updated});
+        return apps;
+    }
+
+    bool seesAll() const override {
+        return SDL_GetAndroidSDKVersion() < kFirstThatHidesApps || nf_permission_status("android.permission.QUERY_ALL_PACKAGES") == NF_OK;
+    }
+
+    std::vector<std::string> parts(const std::string& id) const override { return nf::package::parts(id); }
+
+    Status saveInstalledIcon(const std::string& id, const std::string& png, int size) const override {
+        return statusOf(nf::package::saveInstalledIcon(id, png, size), "The app has no icon");
+    }
+
+    Status launch(const std::string& id) override { return statusOf(nf::package::open(id), "This app has no screen to open"); }
+    Status showSettings(const std::string& id) override { return statusOf(nf::package::details(id), "This phone has no settings page for apps"); }
+    Status uninstall(const std::string& id) override { return statusOf(nf::package::uninstall(id), "This phone cannot uninstall apps"); }
 };
 
 class AndroidPhone final : public Phone {
 public:
     browser::Services services() override { return {storage_, apps_, packages_}; }
+
+    int keyboardHeight() const override { return nf::device::keyboardHeight(); }
 
     void update() override {
         while (const std::optional<nf::Event> event = nf::poll()) {

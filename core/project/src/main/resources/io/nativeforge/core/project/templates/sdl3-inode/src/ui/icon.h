@@ -9,6 +9,7 @@ enum class Icon {
     Copy, Move, Rename, Delete, DeleteForever, Restore, Share, OpenWith, Info, Checksum, Bookmark, Bookmarked,
     Compress, Extract, Install, SelectAll, Invert, Sort, Eye, Refresh, GoTo, Mirror,
     Storage, SdCard, RecycleBin, Top, Bottom,
+    Undo, Redo, Paste, Save, Apps, Launch, Settings,
 };
 
 }  // namespace inode::ui

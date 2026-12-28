@@ -7,7 +7,10 @@ namespace inode::actions {
 
 std::string nameOf(const Target& target) { return target.isOne() ? target.rows.front().name : format("%zu items", target.rows.size()); }
 
-bool areOnDisk(const Target& target) { return !target.rows.empty() && !target.in(browser::Place::Kind::RecycleBin) && target.isReal(); }
+bool areOnDisk(const Target& target) {
+    using Kind = browser::Place::Kind;
+    return !target.rows.empty() && (target.in(Kind::Folder) || target.in(Kind::Search)) && target.isReal();
+}
 
 bool isOneOnDisk(const Target& target) { return target.isOne() && areOnDisk(target); }
 

@@ -23,6 +23,7 @@ public:
     virtual void onText(std::string_view) {}
     virtual bool wantsKeyboard() const { return false; }
     // Gestures nothing in the TouchMap asked for.
+    virtual void onTap(Point) {}
     virtual void onPan(Point) {}
     virtual void onZoom(const Zoom&) {}
     virtual void onDoubleTap(Point) {}

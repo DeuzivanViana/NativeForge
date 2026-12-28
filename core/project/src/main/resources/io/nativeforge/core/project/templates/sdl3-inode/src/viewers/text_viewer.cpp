@@ -4,6 +4,7 @@
 
 #include "base/format.h"
 #include "files/kind.h"
+#include "viewers/text_buffer.h"
 #include "viewers/text_document.h"
 #include "viewers/viewer.h"
 #include "viewers/viewers.h"
@@ -60,14 +61,16 @@ protected:
     }
 
     std::vector<Tool> tools() override {
-        return {{Icon::Top, "Top", [this] { onKey(ui::Key::Home); }},
+        return {{Icon::Rename, "Edit", canEdit() ? [this] { switchTo(textEditor()); } : std::function<void()>()},
+                {Icon::Top, "Top", [this] { onKey(ui::Key::Home); }},
                 {Icon::Bottom, "End", [this] { onKey(ui::Key::End); }},
                 {Icon::Hex, "Hex", [this] { switchTo(hexViewer()); }},
-                shareTool(),
-                openWithTool()};
+                shareTool()};
     }
 
 private:
+    bool canEdit() const { return !document_.isBinary() && !document_.isLatin1() && document_.fileSize() <= TextBuffer::kMostBytes; }
+
     TextDocument document_;
     size_t columns_ = 0;
     float scroll_ = 0, lineHeight_ = 1, pageHeight_ = 1;

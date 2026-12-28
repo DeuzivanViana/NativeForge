@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -9,7 +10,7 @@
 
 namespace inode::ui {
 
-// The side panel: storage with its free space, bookmarks and shortcuts.
+// The side panel: storage with its free space, bookmarks, shortcuts and the places that features add.
 class Drawer final : public Layer {
 public:
     explicit Drawer(Workbench& bench);
@@ -20,10 +21,11 @@ public:
 
 private:
     struct Entry {
-        std::string label, path;
+        std::string label;
         Icon icon;
-        float used = -1;       // part of a volume in use, or negative for a plain entry
-        std::string space;
+        std::function<void()> open;
+        float used = -1;  // part of a volume in use, or negative for a plain entry
+        std::string space = {};
     };
     struct Section {
         std::string title;
@@ -32,7 +34,7 @@ private:
 
     float drawSection(Painter& painter, const Section& section, float x, float y, float width, const Rect& visible);
     float drawEntry(Painter& painter, const Entry& entry, float x, float y, float width, const Rect& visible);
-    void open(const Entry& entry);
+    Entry entryFor(std::string label, Icon icon, const std::string& folder) const;
 
     Workbench& bench_;
     std::vector<Section> sections_;

@@ -8,6 +8,7 @@
 #include "files/listing.h"
 #include "files/path.h"
 #include "ui/brand.h"
+#include "ui/features.h"
 #include "ui/recycling.h"
 
 namespace inode::ui {
@@ -22,7 +23,8 @@ Drawer::Drawer(Workbench& bench) : bench_(bench) {
     const browser::Storage& storage = bench.services().storage;
     Section volumes{"Storage", {}}, bookmarks{"Bookmarks", {}}, places{"Places", {}};
     for (const browser::Volume& volume : storage.volumes()) {
-        Entry entry{volume.name, volume.path, volume.removable ? Icon::SdCard : Icon::Storage, 0, {}};
+        Entry entry = entryFor(volume.name, volume.removable ? Icon::SdCard : Icon::Storage, volume.path);
+        entry.used = 0;
         if (files::Space space; files::spaceOf(volume.path, space) && space.total > 0) {
             entry.used = 1 - static_cast<float>(space.free) / static_cast<float>(space.total);
             entry.space = formatSize(space.free) + " free of " + formatSize(space.total);
@@ -30,11 +32,21 @@ Drawer::Drawer(Workbench& bench) : bench_(bench) {
         volumes.entries.push_back(std::move(entry));
     }
     for (const std::string& folder : bench.browser().bookmarks()) {
-        bookmarks.entries.push_back({folder == "/" ? folder : std::string(files::nameOf(folder)), folder, Icon::Bookmarked, -1, {}});
+        bookmarks.entries.push_back(entryFor(folder == "/" ? folder : std::string(files::nameOf(folder)), Icon::Bookmarked, folder));
     }
-    places.entries.push_back({"Recycle bin", {}, Icon::RecycleBin, -1, {}});
-    for (const browser::Volume& shortcut : storage.shortcuts()) places.entries.push_back({shortcut.name, shortcut.path, Icon::Folder, -1, {}});
+    places.entries.push_back({"Recycle bin", Icon::RecycleBin, [&bench] {
+                                  browser::Browser& browser = bench.browser();
+                                  browser.open(std::make_shared<browser::BinPlace>(recycleBinOf(bench), browser.active().placePtr()));
+                              }});
+    for (const Action& place : bench.features().forDrawer) {
+        places.entries.push_back({place.label, place.icon, [&bench, run = place.run] { run(bench, {bench.browser().active().placePtr(), {}}); }});
+    }
+    for (const browser::Volume& shortcut : storage.shortcuts()) places.entries.push_back(entryFor(shortcut.name, Icon::Folder, shortcut.path));
     sections_ = {std::move(volumes), std::move(bookmarks), std::move(places)};
+}
+
+Drawer::Entry Drawer::entryFor(std::string label, Icon icon, const std::string& folder) const {
+    return {std::move(label), icon, [&bench = bench_, folder] { bench.browser().open(browser::folderAt(folder)); }};
 }
 
 void Drawer::draw(Painter& p) {
@@ -94,15 +106,9 @@ float Drawer::drawEntry(Painter& p, const Entry& entry, float x, float y, float 
     }
     p.touch().onTap(touchable, [this, entry] {
         bench_.close(*this);
-        open(entry);
+        entry.open();
     });
     return card.h;
-}
-
-void Drawer::open(const Entry& entry) {
-    browser::Browser& browser = bench_.browser();
-    if (entry.icon == Icon::RecycleBin) browser.open(std::make_shared<browser::BinPlace>(recycleBinOf(bench_), browser.active().placePtr()));
-    else browser.open(browser::folderAt(entry.path));
 }
 
 }  // namespace inode::ui

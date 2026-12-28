@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "files/file.h"
+#include "files/operations.h"
 
 namespace inode::platform {
 namespace {
@@ -22,15 +23,7 @@ browser::Settings SettingsFile::load() {
 }
 
 void SettingsFile::save(const browser::Settings& settings) {
-    // Written beside the old file and then renamed, so there is always a whole one.
-    const std::string text = browser::serialize(settings), fresh = path_ + ".new";
-    Status status;
-    bool written = false;
-    {
-        files::File file = files::File::create(fresh, status);
-        written = file.isOpen() && file.writeAll(text.data(), text.size());
-    }
-    if (!written || !SDL_RenamePath(fresh.c_str(), path_.c_str())) SDL_Log("Could not save the settings in %s", path_.c_str());
+    if (const Status status = files::saveFile(path_, browser::serialize(settings)); !status.ok()) SDL_Log("Settings: %s", status.message().c_str());
 }
 
 }  // namespace inode::platform

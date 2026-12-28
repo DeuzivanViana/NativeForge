@@ -6,10 +6,12 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdlib>
 #include <memory>
 
 #include "base/utf8.h"
 #include "files/file.h"
+#include "files/listing.h"
 #include "files/path.h"
 
 namespace inode::files {
@@ -46,6 +48,25 @@ Status rename(const std::string& from, const std::string& to) {
     if (exists(to) && toLower(from) != toLower(to)) return Status::failure(std::string(nameOf(to)) + " already exists");
     if (::rename(from.c_str(), to.c_str()) != 0) return Status::fromErrno("Cannot rename " + std::string(nameOf(from)), errno);
     return Status::success();
+}
+
+Status saveFile(const std::string& path, std::string_view contents) {
+    const std::unique_ptr<char, decltype(&std::free)> resolved(::realpath(path.c_str(), nullptr), std::free);
+    const std::string target = resolved ? resolved.get() : path, folder = parentOf(target);
+    Item old;
+    const bool existed = stat(target, old).ok();
+    const std::string draft = join(folder, uniqueName(folder, "." + std::string(nameOf(target)) + ".saving"));
+    Status status;
+    {
+        File file = File::create(draft, status);
+        if (!file.isOpen()) return status;
+        if (!file.writeAll(contents.data(), contents.size())) status = Status::fromErrno("Cannot save " + std::string(nameOf(path)), errno);
+        // Best effort: shared storage has no permissions of its own.
+        if (existed && ::fchmod(file.fd(), static_cast<mode_t>(old.mode & 07777)) != 0) errno = 0;
+    }
+    if (status.ok() && ::rename(draft.c_str(), target.c_str()) != 0) status = Status::fromErrno("Cannot save " + std::string(nameOf(path)), errno);
+    if (!status.ok()) ::unlink(draft.c_str());
+    return status;
 }
 
 // ---------------------------------------------------------------- walking trees
@@ -289,6 +310,10 @@ Status copy(const std::vector<std::string>& sources, const std::string& destinat
         if (!status.ok()) return status;
     }
     return Status::success();
+}
+
+Status copyAs(const std::string& source, const std::string& target, Progress& progress, Report& report) {
+    return Copier(progress, report).copy(source, target);
 }
 
 Status move(const std::vector<std::string>& sources, const std::string& destination, Conflict conflict,

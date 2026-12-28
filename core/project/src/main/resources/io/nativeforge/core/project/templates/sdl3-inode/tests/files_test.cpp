@@ -1,4 +1,5 @@
 #include "check.h"
+#include "files/batch_rename.h"
 #include "files/kind.h"
 #include "files/listing.h"
 #include "files/natural_order.h"
@@ -136,4 +137,56 @@ TEST(kindsComeFromNamesAndThenFromBytes) {
     const TempFolder folder;
     CHECK(files::sniff(folder.write("noname", "\x89PNG\r\n\x1a\n0000")) == files::Kind::Image);
     CHECK(files::sniff(folder.write("words", "just some text\n")) == files::Kind::Text);
+}
+
+TEST(manyFilesAreRenamedByAPattern) {
+    const TempFolder folder;
+    const std::vector<std::string> paths{folder.write("b.JPG", "b"), folder.write("a b.png", "a"), folder.write("dir.d/x", "")};
+    files::RenameRule rule;
+    rule.find = " ";
+    rule.replace = "_";
+    rule.pattern = "trip-##-*";
+    rule.first = 9;
+    const std::vector<files::Renaming> plan = files::planRenames({paths[0], paths[1], folder.at("dir.d")}, rule);
+    CHECK_EQ(folder.at("trip-09-b.JPG"), plan[0].to);
+    CHECK_EQ(folder.at("trip-10-a_b.png"), plan[1].to);
+    CHECK_EQ(folder.at("trip-11-dir.d"), plan[2].to);  // folders have no extension
+    CHECK(files::checkRenames(plan).ok());
+    Progress progress;
+    Report report;
+    files::renameAll(plan, progress, report);
+    CHECK_EQ(uint64_t{3}, report.done);
+    CHECK_EQ("a", folder.read("trip-10-a_b.png"));
+}
+
+TEST(renamedFilesMayTradeNames) {
+    const TempFolder folder;
+    folder.write("1.txt", "one");
+    folder.write("2.txt", "two");
+    folder.write("3.txt", "three");
+    const std::vector<files::Renaming> plan{{folder.at("1.txt"), folder.at("2.txt")}, {folder.at("2.txt"), folder.at("3.txt")}, {folder.at("3.txt"), folder.at("1.txt")}};
+    CHECK(files::checkRenames(plan).ok());
+    Progress progress;
+    Report report;
+    files::renameAll(plan, progress, report);
+    CHECK_EQ(uint64_t{0}, report.failed);
+    CHECK_EQ("one", folder.read("2.txt"));
+    CHECK_EQ("two", folder.read("3.txt"));
+    CHECK_EQ("three", folder.read("1.txt"));
+}
+
+TEST(renamesThatWouldLoseAFileAreRefused) {
+    const TempFolder folder;
+    const std::vector<std::string> paths{folder.write("a.txt", ""), folder.write("b.txt", "")};
+    folder.write("same.txt", "");
+    files::RenameRule rule;
+    CHECK(!files::checkRenames(files::planRenames(paths, rule)).ok());  // nothing changes
+    rule.pattern = "new";
+    CHECK(!files::checkRenames(files::planRenames(paths, rule)).ok());  // twice the same
+    rule.pattern = "same";
+    CHECK(!files::checkRenames(files::planRenames({paths[0]}, rule)).ok());  // taken
+    rule.pattern = "x/y#";
+    CHECK(!files::checkRenames(files::planRenames(paths, rule)).ok());
+    rule = {.find = "a", .replace = ""};
+    CHECK(!files::checkRenames(files::planRenames(paths, rule)).ok());  // no name left
 }
