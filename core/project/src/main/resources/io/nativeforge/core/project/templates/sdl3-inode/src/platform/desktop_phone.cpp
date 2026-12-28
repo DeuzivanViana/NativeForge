@@ -31,8 +31,8 @@ public:
     std::string scratchFolder() const override { return scratch_; }
     Access access() const override { return Access::Granted; }
     std::string accessHint() const override { return {}; }
-    void requestAccess() override {}
-    void openAppSettings() override {}
+    Status requestAccess() override { return Status::success(); }
+    Status openAppSettings() override { return Status::success(); }
     void announceChanges(const std::vector<std::string>&) override {}
 
 private:

@@ -21,11 +21,14 @@ public:
     std::string scratchFolder() const override { return root_ + "/.scratch"; }
     Access access() const override { return granted ? Access::Granted : Access::Denied; }
     std::string accessHint() const override { return "Please allow"; }
-    void requestAccess() override { granted = true; }
-    void openAppSettings() override {}
+    Status requestAccess() override {
+        granted = canAsk;
+        return canAsk ? Status::success() : Status::failure("Cannot ask");
+    }
+    Status openAppSettings() override { return Status::success(); }
     void announceChanges(const std::vector<std::string>& paths) override { announced.insert(announced.end(), paths.begin(), paths.end()); }
 
-    bool granted = true;
+    bool granted = true, canAsk = true;
     std::vector<std::string> announced;
 
 private:
@@ -273,6 +276,16 @@ TEST(theStorageIsAskedForAndThenShown) {
     CHECK(screen.shows("Please allow"));
     screen.tap("Allow");
     CHECK(!screen.shows("Allow"));
+}
+
+TEST(saysWhyTheStorageCannotBeAskedFor) {
+    const TempFolder folder;
+    Screen screen(folder);
+    screen.storage.granted = screen.storage.canAsk = false;
+    screen.draw();
+    screen.tap("Allow");
+    CHECK(screen.shows("Cannot ask"));
+    CHECK(screen.shows("Allow"));
 }
 
 TEST(aNewActionShowsUpWithoutTouchingTheScreens) {

@@ -108,9 +108,9 @@ void BrowserScreen::drawAccessCard(Painter& p, Rect& area) {
     p.paragraph(Font::Small, hint, {content.x, content.y}, inner, color::text);
     if (asking) return;
     Rect buttons = content.cutBottom(button);
-    p.button(buttons.cutLeft(p.buttonWidth("Allow")), "Allow", ButtonStyle::Primary, [&storage] { storage.requestAccess(); });
+    p.button(buttons.cutLeft(p.buttonWidth("Allow")), "Allow", ButtonStyle::Primary, [this, &storage] { notifyFailure(bench_, storage.requestAccess()); });
     buttons.cutLeft(p.u(kGap));
-    p.button(buttons.cutLeft(p.buttonWidth("App settings")), "App settings", ButtonStyle::Plain, [&storage] { storage.openAppSettings(); });
+    p.button(buttons.cutLeft(p.buttonWidth("App settings")), "App settings", ButtonStyle::Plain, [this, &storage] { notifyFailure(bench_, storage.openAppSettings()); });
 }
 
 void BrowserScreen::drawPanes(Painter& p, const Rect& area) {

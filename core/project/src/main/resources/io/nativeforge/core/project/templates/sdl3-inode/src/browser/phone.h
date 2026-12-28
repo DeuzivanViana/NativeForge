@@ -30,8 +30,8 @@ public:
     enum class Access { Granted, Asking, Denied };
     virtual Access access() const = 0;
     virtual std::string accessHint() const = 0;  // one sentence for the screen while access is missing
-    virtual void requestAccess() = 0;
-    virtual void openAppSettings() = 0;
+    virtual Status requestAccess() = 0;  // a failure when the question cannot even be asked
+    virtual Status openAppSettings() = 0;
     // Tells the gallery and other apps about files that appeared, changed or went away.
     virtual void announceChanges(const std::vector<std::string>& paths) = 0;
 };

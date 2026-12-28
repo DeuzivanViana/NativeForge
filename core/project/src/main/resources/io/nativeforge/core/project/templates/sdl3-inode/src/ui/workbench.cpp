@@ -18,6 +18,10 @@ std::string sentenceFor(const std::string& verb, const Status& status, const Rep
 
 }  // namespace
 
+void notifyFailure(Workbench& bench, const Status& status) {
+    if (!status.ok()) bench.notify(status.message(), Tone::Problem);
+}
+
 Job::Done onSuccess(Workbench& bench, std::function<void()> next) {
     return [&bench, next = std::move(next)](const Status& status) {
         if (status.ok()) next();

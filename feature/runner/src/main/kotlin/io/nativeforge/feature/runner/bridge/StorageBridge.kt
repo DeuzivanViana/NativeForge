@@ -11,6 +11,7 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
+import android.util.Log
 import java.io.File
 
 /**
@@ -20,6 +21,7 @@ import java.io.File
  */
 object StorageBridge {
 
+    private const val TAG = "NativeForgeBridge"
     private const val READ = Manifest.permission.READ_EXTERNAL_STORAGE
     private const val WRITE = Manifest.permission.WRITE_EXTERNAL_STORAGE
 
@@ -63,8 +65,10 @@ object StorageBridge {
         for (intent in intents) {
             try {
                 return HostFragment.of(activity).start(intent) { _, _ -> done() }
-            } catch (_: ActivityNotFoundException) {
-                continue
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "No screen for ${intent.action}", e)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Not allowed to open ${intent.action}", e) // some manufacturers protect theirs
             }
         }
         done()

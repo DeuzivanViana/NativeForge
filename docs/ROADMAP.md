@@ -13,6 +13,9 @@
   Android version wants, lists the volumes (SD cards, USB drives) and tells the gallery about changed files.
   `nf/package.h` reads the name, icon, version and SDK levels of an APK and opens the installer. The export screen has
   the permission for that, "Install apps".
+* **Fixed:** exports kept using the runtime template of an earlier build of the same version, so exported programs could
+  miss what they were built for (Inode's Allow button did nothing). The template is now taken again after every update
+  of the app.
 * **Each project can have its own tab width.** New projects follow the one from Settings. "Tab width" in the
   workspace menu, or a tap on "Spaces: 4" in the status bar, gives the open project another (`tabWidth` in
   `nativeforge.json`) and, if wanted, converts the code that is already there. Typing, formatting and the browser

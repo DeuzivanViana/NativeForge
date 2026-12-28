@@ -12,6 +12,7 @@ import io.nativeforge.core.build.BuildService
 import io.nativeforge.core.build.system.BuildSystemRegistry
 import io.nativeforge.core.common.Logger
 import io.nativeforge.core.common.coroutines.DispatcherProvider
+import io.nativeforge.core.common.io.StampedCopy
 import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.export.ApkExporter
 import io.nativeforge.core.export.license.LicenseCatalog
@@ -193,31 +194,23 @@ class AppContainer(context: Context) {
 
     val exportsDirectory: File get() = File(appContext.filesDir, "exports").also { it.mkdirs() }
 
-    /** Copies the bundled runtime template APK out of the assets (ZipFile needs a real file). */
-    fun runtimeTemplateApk(): File =
-        cachedAsset("runtime/template.apk", File(appContext.cacheDir, "runtime-template-${BuildConfig.VERSION_CODE}.apk"))
-
-    /** The runtime template's app bundle without dex and native libraries (see app/build.gradle.kts). */
-    fun runtimeBundleSkeleton(): File =
-        cachedAsset("runtime/bundle-skeleton.zip", File(appContext.cacheDir, "runtime-bundle-${BuildConfig.VERSION_CODE}.zip"))
+    private val runtimeTemplate = StampedCopy(appContext.cacheDir, "runtime-template", "apk")
+    private val runtimeBundle = StampedCopy(appContext.cacheDir, "runtime-bundle", "zip")
 
     /**
-     * Copies [asset] to [target] once. The copy goes to a temporary file that is renamed when
-     * complete: a copy cut short (full storage, the app killed) would otherwise stay as the
-     * cached file and fail every later export until the app's cache is cleared.
+     * Changes with every installation. The version alone does not: two builds of the same version may carry different
+     * templates, and exported programs would then run in a host without the functions they were built for.
      */
-    @Synchronized
-    private fun cachedAsset(asset: String, target: File): File {
-        if (target.isFile) return target
-        val partial = File(target.path + ".part")
-        try {
-            appContext.assets.open(asset).use { input -> partial.outputStream().use { input.copyTo(it) } }
-            if (!partial.renameTo(target)) throw java.io.IOException("Could not write ${target.name}")
-        } finally {
-            partial.delete()
-        }
-        return target
+    private val installStamp: String by lazy {
+        val installed = appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime
+        "${BuildConfig.VERSION_CODE}-$installed"
     }
+
+    /** Copies the bundled runtime template APK out of the assets (ZipFile needs a real file). */
+    fun runtimeTemplateApk(): File = runtimeTemplate.get(installStamp) { appContext.assets.open("runtime/template.apk") }
+
+    /** The runtime template's app bundle without dex and native libraries (see app/build.gradle.kts). */
+    fun runtimeBundleSkeleton(): File = runtimeBundle.get(installStamp) { appContext.assets.open("runtime/bundle-skeleton.zip") }
 }
 
 private object AndroidLogger : Logger {

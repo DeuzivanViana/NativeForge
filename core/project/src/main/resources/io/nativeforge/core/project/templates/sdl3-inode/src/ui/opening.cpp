@@ -80,11 +80,11 @@ void showHandlers(Workbench& bench, const browser::PlacePtr& place, const browse
 }
 
 void openInOtherApp(Workbench& bench, const std::string& path) {
-    if (const Status status = bench.services().apps.open(path); !status.ok()) bench.notify(status.message(), Tone::Problem);
+    notifyFailure(bench, bench.services().apps.open(path));
 }
 
 void share(Workbench& bench, const std::string& path) {
-    if (const Status status = bench.services().apps.share(path); !status.ok()) bench.notify(status.message(), Tone::Problem);
+    notifyFailure(bench, bench.services().apps.share(path));
 }
 
 }  // namespace inode::ui

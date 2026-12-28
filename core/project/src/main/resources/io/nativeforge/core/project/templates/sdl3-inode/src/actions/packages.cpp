@@ -24,7 +24,7 @@ browser::Facts factsOf(const browser::PackageInfo& info, const std::string& path
 }
 
 void install(Workbench& bench, const std::string& path) {
-    if (const Status status = bench.services().packages.install(path); !status.ok()) bench.notify(status.message(), Tone::Problem);
+    ui::notifyFailure(bench, bench.services().packages.install(path));
 }
 
 void showSheet(Workbench& bench, const ui::OpenRequest& request, const PackageSheet& sheet) {

@@ -79,7 +79,7 @@ ui::FileHandler textViewer() {
     return {"Text", Icon::Text, [](files::Kind kind) { return kind == files::Kind::Text || kind == files::Kind::Code; },
             [](ui::Workbench& bench, const ui::OpenRequest& request) {
                 TextDocument document;
-                if (const Status status = document.load(request.path); !status.ok()) bench.notify(status.message(), ui::Tone::Problem);
+                if (const Status status = document.load(request.path); !status.ok()) ui::notifyFailure(bench, status);
                 else bench.show(std::make_unique<TextViewer>(bench, request.path, std::move(document)));
             }};
 }

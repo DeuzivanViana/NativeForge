@@ -30,7 +30,7 @@ public:
         refresh();
         // Older phones ask with a dialog. Newer ones open a settings page, which should not come before the user
         // has seen the program and pressed Allow.
-        if (access_ == Access::Denied && SDL_GetAndroidSDKVersion() < kFirstWithSettingsPage) requestAccess();
+        if (access_ == Access::Denied && SDL_GetAndroidSDKVersion() < kFirstWithSettingsPage) ask();
     }
 
     std::vector<browser::Volume> volumes() const override {
@@ -61,13 +61,11 @@ public:
         return "Android shows this app only its own files until you allow access to the storage.";
     }
 
-    void requestAccess() override {
-        const nf_result result = nf::storage::requestAccess(kStorageRequest);
-        access_ = result == NF_OK ? Access::Asking : Access::Denied;
-        if (result != NF_OK) SDL_Log("Asking for the storage permission: %s", nf_result_name(result));
+    Status requestAccess() override {
+        return statusOf(ask(), "This app cannot ask for access: export it again with the \"All files access\" permission");
     }
 
-    void openAppSettings() override { nf_open_app_settings(); }
+    Status openAppSettings() override { return statusOf(nf_open_app_settings(), "This phone has no settings page for apps"); }
 
     void announceChanges(const std::vector<std::string>& paths) override {
         for (const std::string& path : paths) nf::storage::scan(path);
@@ -76,6 +74,12 @@ public:
     void refresh() { access_ = nf::storage::access() == NF_OK ? Access::Granted : Access::Denied; }
 
 private:
+    nf_result ask() {
+        const nf_result result = nf::storage::requestAccess(kStorageRequest);
+        access_ = result == NF_OK ? Access::Asking : Access::Denied;
+        return result;
+    }
+
     Access access_ = Access::Denied;
 };
 

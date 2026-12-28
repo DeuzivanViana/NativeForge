@@ -35,6 +35,9 @@ public:
     virtual void run(std::string title, Job::Work work, Job::Done done) = 0;
 };
 
+// Shows what went wrong, if anything did.
+void notifyFailure(Workbench& bench, const Status& status);
+
 // The usual ending of a job that only matters when it works: shows the error, or goes on with `next`.
 Job::Done onSuccess(Workbench& bench, std::function<void()> next);
 
