@@ -57,10 +57,10 @@ class ThemeCatalogTest {
 
     /** sora-editor reads the unnumbered keys; VS Code's newer `...background1` alone leaves its default guides. */
     @Test
-    fun nanquimThemesColorTheIndentGuides() {
-        val nanquim = EditorTheme.entries.filter { it.id.startsWith("nanquim") }
-        assertEquals(32, nanquim.size)
-        nanquim.forEach { theme ->
+    fun coreThemesColorTheIndentGuides() {
+        val core = EditorTheme.entries.filter { it.id.startsWith("core-theme") }
+        assertEquals(44, core.size)
+        core.forEach { theme ->
             val colors = json(theme).getAsJsonObject("colors")
             listOf("editorIndentGuide.background", "editorIndentGuide.activeBackground").forEach { key ->
                 assertEquals(colors.get("${key}1")?.asString, colors.get(key)?.asString, "${theme.id}: $key")
@@ -76,6 +76,21 @@ class ThemeCatalogTest {
             assertEquals(app.palette.isDark, editor.isDark, "${app.name}: light/dark differs from ${editor.id}")
         }
         assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.displayName }.toSet().size)
+    }
+
+    /** Core Theme was called Nanquim; settings saved then must keep the theme the user picked. */
+    @Test
+    fun themesSavedAsNanquimOpenAsCore() {
+        assertEquals(EditorTheme.CORE, EditorTheme.fromId("nanquim"))
+        assertEquals(EditorTheme.CORE_IR_DUNE, EditorTheme.fromId("nanquim-ir-dune"))
+        assertEquals(AppTheme.CORE, AppTheme.fromName("NANQUIM"))
+        assertEquals(AppTheme.CORE_IR_DUNE, AppTheme.fromName("NANQUIM_IR_DUNE"))
+    }
+
+    @Test
+    fun unknownThemesFallBackToTheDefault() {
+        listOf(null, "", "gone", "nanquim-gone", "nanquimblack").forEach { assertEquals(EditorTheme.DEFAULT, EditorTheme.fromId(it), "$it") }
+        listOf(null, "", "GONE", "NANQUIM_GONE", "NANQUIMBLACK").forEach { assertEquals(AppTheme.DEFAULT, AppTheme.fromName(it), "$it") }
     }
 
     @Test

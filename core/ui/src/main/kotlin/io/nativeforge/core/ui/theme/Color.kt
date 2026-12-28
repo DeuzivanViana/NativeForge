@@ -465,8 +465,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF3E7B), warning = Color(0xFFFFE261), success = Color(0xFF74DFC4),
         ),
     ),
-    NANQUIM(
-        "Nanquim", "nanquim",
+    CORE(
+        "Core", "core-theme",
         AppPalette(
             isDark = true,
             background = Color(0xFF0A0A0A), panel = Color(0xFF111213), raised = Color(0xFF17181A), overlay = Color(0xFF1E2023),
@@ -476,8 +476,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_BLACK(
-        "Nanquim Black", "nanquim-black",
+    CORE_BLACK(
+        "Core Black", "core-theme-black",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0C0D0E), raised = Color(0xFF131416), overlay = Color(0xFF1A1C1F),
@@ -487,8 +487,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_MIDNIGHT(
-        "Nanquim Midnight", "nanquim-midnight",
+    CORE_MIDNIGHT(
+        "Core Midnight", "core-theme-midnight",
         AppPalette(
             isDark = true,
             background = Color(0xFF090C11), panel = Color(0xFF0E131C), raised = Color(0xFF131824), overlay = Color(0xFF18202F),
@@ -498,8 +498,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_OCEAN(
-        "Nanquim Ocean", "nanquim-ocean",
+    CORE_OCEAN(
+        "Core Ocean", "core-theme-ocean",
         AppPalette(
             isDark = true,
             background = Color(0xFF070E11), panel = Color(0xFF0C181C), raised = Color(0xFF102025), overlay = Color(0xFF152930),
@@ -509,8 +509,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_FOREST(
-        "Nanquim Forest", "nanquim-forest",
+    CORE_FOREST(
+        "Core Forest", "core-theme-forest",
         AppPalette(
             isDark = true,
             background = Color(0xFF090F0C), panel = Color(0xFF101914), raised = Color(0xFF14201A), overlay = Color(0xFF1B2A22),
@@ -520,8 +520,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_MOSS(
-        "Nanquim Moss", "nanquim-moss",
+    CORE_MOSS(
+        "Core Moss", "core-theme-moss",
         AppPalette(
             isDark = true,
             background = Color(0xFF0E0F0A), panel = Color(0xFF171811), raised = Color(0xFF1D2016), overlay = Color(0xFF26291D),
@@ -531,8 +531,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_MOCHA(
-        "Nanquim Mocha", "nanquim-mocha",
+    CORE_MOCHA(
+        "Core Mocha", "core-theme-mocha",
         AppPalette(
             isDark = true,
             background = Color(0xFF100D0A), panel = Color(0xFF191511), raised = Color(0xFF211B16), overlay = Color(0xFF2B231C),
@@ -542,8 +542,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_ROSE(
-        "Nanquim Rose", "nanquim-rose",
+    CORE_ROSE(
+        "Core Rose", "core-theme-rose",
         AppPalette(
             isDark = true,
             background = Color(0xFF0F0A0B), panel = Color(0xFF191113), raised = Color(0xFF201518), overlay = Color(0xFF2A1C1F),
@@ -553,8 +553,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_PLUM(
-        "Nanquim Plum", "nanquim-plum",
+    CORE_PLUM(
+        "Core Plum", "core-theme-plum",
         AppPalette(
             isDark = true,
             background = Color(0xFF0D0A0F), panel = Color(0xFF161019), raised = Color(0xFF1D1521), overlay = Color(0xFF251B2B),
@@ -564,8 +564,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_DUSK(
-        "Nanquim Dusk", "nanquim-dusk",
+    CORE_DUSK(
+        "Core Dusk", "core-theme-dusk",
         AppPalette(
             isDark = true,
             background = Color(0xFF0A0A12), panel = Color(0xFF10101C), raised = Color(0xFF141424), overlay = Color(0xFF1A1A2F),
@@ -575,8 +575,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_SLATE(
-        "Nanquim Slate", "nanquim-slate",
+    CORE_SLATE(
+        "Core Slate", "core-theme-slate",
         AppPalette(
             isDark = true,
             background = Color(0xFF14161A), panel = Color(0xFF1B1E23), raised = Color(0xFF20242A), overlay = Color(0xFF272C33),
@@ -586,8 +586,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_GRAPHITE(
-        "Nanquim Graphite", "nanquim-graphite",
+    CORE_GRAPHITE(
+        "Core Graphite", "core-theme-graphite",
         AppPalette(
             isDark = true,
             background = Color(0xFF191919), panel = Color(0xFF212121), raised = Color(0xFF282828), overlay = Color(0xFF303030),
@@ -597,8 +597,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC85E60), warning = Color(0xFFD5B05F), success = Color(0xFFA3C679),
         ),
     ),
-    NANQUIM_ONYX(
-        "Nanquim Onyx", "nanquim-onyx",
+    CORE_ONYX(
+        "Core Onyx", "core-theme-onyx",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0C0C0C), raised = Color(0xFF131313), overlay = Color(0xFF1B1B1B),
@@ -608,8 +608,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFC9A3A3), warning = Color(0xFFCDBD8C), success = Color(0xFF9DB898),
         ),
     ),
-    NANQUIM_AURORA(
-        "Nanquim Aurora", "nanquim-aurora",
+    CORE_AURORA(
+        "Core Aurora", "core-theme-aurora",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF070E11), raised = Color(0xFF0B161B), overlay = Color(0xFF101E25),
@@ -619,8 +619,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFF0A3C0), warning = Color(0xFFE9D48C), success = Color(0xFF97E0A8),
         ),
     ),
-    NANQUIM_GLACIER(
-        "Nanquim Glacier", "nanquim-glacier",
+    CORE_GLACIER(
+        "Core Glacier", "core-theme-glacier",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF070B11), raised = Color(0xFF0B121C), overlay = Color(0xFF0F1927),
@@ -630,8 +630,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFB5C6E0), warning = Color(0xFF9FE3DC), success = Color(0xFFC2E2B2),
         ),
     ),
-    NANQUIM_JADE(
-        "Nanquim Jade", "nanquim-jade",
+    CORE_JADE(
+        "Core Jade", "core-theme-jade",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF08100D), raised = Color(0xFF0C1A14), overlay = Color(0xFF11241C),
@@ -641,8 +641,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFD9BA78), warning = Color(0xFFE6D08E), success = Color(0xFFADD67C),
         ),
     ),
-    NANQUIM_AMETHYST(
-        "Nanquim Amethyst", "nanquim-amethyst",
+    CORE_AMETHYST(
+        "Core Amethyst", "core-theme-amethyst",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0D0810), raised = Color(0xFF140C1A), overlay = Color(0xFF1C1124),
@@ -652,8 +652,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFF0A9C8), warning = Color(0xFFF0D192), success = Color(0xFFA9E0B4),
         ),
     ),
-    NANQUIM_SUMI(
-        "Nanquim Sumi", "nanquim-sumi",
+    CORE_SUMI(
+        "Core Sumi", "core-theme-sumi",
         AppPalette(
             isDark = true,
             background = Color(0xFF090908), panel = Color(0xFF121110), raised = Color(0xFF181716), overlay = Color(0xFF211F1D),
@@ -663,8 +663,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFD98463), warning = Color(0xFFD7B46B), success = Color(0xFF9DB78A),
         ),
     ),
-    NANQUIM_SAKURA(
-        "Nanquim Sakura", "nanquim-sakura",
+    CORE_SAKURA(
+        "Core Sakura", "core-theme-sakura",
         AppPalette(
             isDark = true,
             background = Color(0xFF0A0809), panel = Color(0xFF130F10), raised = Color(0xFF1A1416), overlay = Color(0xFF231B1E),
@@ -674,8 +674,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFF0B4A2), warning = Color(0xFFE9D0A2), success = Color(0xFFA9D2A2),
         ),
     ),
-    NANQUIM_EMBER(
-        "Nanquim Ember", "nanquim-ember",
+    CORE_EMBER(
+        "Core Ember", "core-theme-ember",
         AppPalette(
             isDark = true,
             background = Color(0xFF0A0908), panel = Color(0xFF13100E), raised = Color(0xFF1A1614), overlay = Color(0xFF231E1B),
@@ -685,8 +685,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFE4AB8C), warning = Color(0xFFF2D58C), success = Color(0xFFBCC67C),
         ),
     ),
-    NANQUIM_VELVET(
-        "Nanquim Velvet", "nanquim-velvet",
+    CORE_VELVET(
+        "Core Velvet", "core-theme-velvet",
         AppPalette(
             isDark = true,
             background = Color(0xFF0B0708), panel = Color(0xFF140E0F), raised = Color(0xFF1B1314), overlay = Color(0xFF251A1B),
@@ -696,8 +696,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFE2A292), warning = Color(0xFFEFD7A2), success = Color(0xFFB9CA92),
         ),
     ),
-    NANQUIM_CORAL(
-        "Nanquim Coral", "nanquim-coral",
+    CORE_CORAL(
+        "Core Coral", "core-theme-coral",
         AppPalette(
             isDark = true,
             background = Color(0xFF080A0A), panel = Color(0xFF0E1213), raised = Color(0xFF14191A), overlay = Color(0xFF1B2223),
@@ -707,8 +707,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFF2AA92), warning = Color(0xFFF0D07C), success = Color(0xFFA2D892),
         ),
     ),
-    NANQUIM_IR_SEAFOAM(
-        "Nanquim IR Seafoam", "nanquim-ir-seafoam",
+    CORE_IR_SEAFOAM(
+        "Core IR Seafoam", "core-theme-ir-seafoam",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -718,8 +718,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_DUNE(
-        "Nanquim IR Dune", "nanquim-ir-dune",
+    CORE_IR_DUNE(
+        "Core IR Dune", "core-theme-ir-dune",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -729,8 +729,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_LAGOON(
-        "Nanquim IR Lagoon", "nanquim-ir-lagoon",
+    CORE_IR_LAGOON(
+        "Core IR Lagoon", "core-theme-ir-lagoon",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -740,8 +740,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_PEACH(
-        "Nanquim IR Peach", "nanquim-ir-peach",
+    CORE_IR_PEACH(
+        "Core IR Peach", "core-theme-ir-peach",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -751,8 +751,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_BLOSSOM(
-        "Nanquim IR Blossom", "nanquim-ir-blossom",
+    CORE_IR_BLOSSOM(
+        "Core IR Blossom", "core-theme-ir-blossom",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -762,8 +762,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_OLIVE(
-        "Nanquim IR Olive", "nanquim-ir-olive",
+    CORE_IR_OLIVE(
+        "Core IR Olive", "core-theme-ir-olive",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -773,8 +773,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_SALMON(
-        "Nanquim IR Salmon", "nanquim-ir-salmon",
+    CORE_IR_SALMON(
+        "Core IR Salmon", "core-theme-ir-salmon",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -784,8 +784,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_SAND(
-        "Nanquim IR Sand", "nanquim-ir-sand",
+    CORE_IR_SAND(
+        "Core IR Sand", "core-theme-ir-sand",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -795,8 +795,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_AMBER(
-        "Nanquim IR Amber", "nanquim-ir-amber",
+    CORE_IR_AMBER(
+        "Core IR Amber", "core-theme-ir-amber",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -806,8 +806,8 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
         ),
     ),
-    NANQUIM_IR_FROST(
-        "Nanquim IR Frost", "nanquim-ir-frost",
+    CORE_IR_FROST(
+        "Core IR Frost", "core-theme-ir-frost",
         AppPalette(
             isDark = true,
             background = Color(0xFF000000), panel = Color(0xFF0E0E0E), raised = Color(0xFF141414), overlay = Color(0xFF1C1C1C),
@@ -815,6 +815,138 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
             accent = Color(0xFF97CFE8), onAccent = Color(0xFF000000), accentContainer = Color(0xFF26343A),
             secondary = Color(0xFFB9CCF4), tertiary = Color(0xFFE3ED68),
             error = Color(0xFFFF6C60), warning = Color(0xFFFFFFB6), success = Color(0xFFA8FF60),
+        ),
+    ),
+    CORE_BLOOD(
+        "Core Blood", "core-theme-blood",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF0A0A0A), panel = Color(0xFF131211), raised = Color(0xFF1A1716), overlay = Color(0xFF241D1D),
+            border = Color(0xFF1F1C1B), text = Color(0xFFE3E1DD), textMuted = Color(0xFF9A9791),
+            accent = Color(0xFFDC1F3A), onAccent = Color(0xFF0A0A0A), accentContainer = Color(0xFF3E0F16),
+            secondary = Color(0xFFFF8FB1), tertiary = Color(0xFFD1BC8C),
+            error = Color(0xFFFF4258), warning = Color(0xFFD1BC8C), success = Color(0xFF9CCB7E),
+        ),
+    ),
+    CORE_BLOOD_BLACK(
+        "Core Blood Black", "core-theme-blood-black",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF0D0C0C), raised = Color(0xFF151212), overlay = Color(0xFF1E1818),
+            border = Color(0xFF191616), text = Color(0xFFE3E1DD), textMuted = Color(0xFF9A9791),
+            accent = Color(0xFFDC1F3A), onAccent = Color(0xFF000000), accentContainer = Color(0xFF37080E),
+            secondary = Color(0xFFFF8FB1), tertiary = Color(0xFFD1BC8C),
+            error = Color(0xFFFF4258), warning = Color(0xFFD1BC8C), success = Color(0xFF9CCB7E),
+        ),
+    ),
+    CORE_BLOOD_ARTERIAL(
+        "Core Blood Arterial", "core-theme-blood-arterial",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF0D0C0C), raised = Color(0xFF151212), overlay = Color(0xFF1E1818),
+            border = Color(0xFF191616), text = Color(0xFFF1E6E3), textMuted = Color(0xFF9C8D8D),
+            accent = Color(0xFFFF4258), onAccent = Color(0xFF000000), accentContainer = Color(0xFF401016),
+            secondary = Color(0xFFC5B0CE), tertiary = Color(0xFFFFE6A3),
+            error = Color(0xFFFF5E90), warning = Color(0xFFFFE6A3), success = Color(0xFFA6DB8A),
+        ),
+    ),
+    CORE_BLOOD_CLOT(
+        "Core Blood Clot", "core-theme-blood-clot",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF0D0809), panel = Color(0xFF170E10), raised = Color(0xFF1E1215), overlay = Color(0xFF291A1D),
+            border = Color(0xFF25161A), text = Color(0xFFDCCBC8), textMuted = Color(0xFF8F7A79),
+            accent = Color(0xFFD04A5C), onAccent = Color(0xFF0D0809), accentContainer = Color(0xFF3E181E),
+            secondary = Color(0xFFB58BA0), tertiary = Color(0xFFC9A878),
+            error = Color(0xFFE8586A), warning = Color(0xFFC9A878), success = Color(0xFF9DB586),
+        ),
+    ),
+    CORE_BLOOD_BONE(
+        "Core Blood Bone", "core-theme-blood-bone",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF0D0C0C), raised = Color(0xFF151212), overlay = Color(0xFF1E1818),
+            border = Color(0xFF191616), text = Color(0xFFE3E1DD), textMuted = Color(0xFF9A9791),
+            accent = Color(0xFFDC1F3A), onAccent = Color(0xFF000000), accentContainer = Color(0xFF37080E),
+            secondary = Color(0xFF8F8B84), tertiary = Color(0xFFC9C2B2),
+            error = Color(0xFFFF4258), warning = Color(0xFFC9C2B2), success = Color(0xFFA9B89A),
+        ),
+    ),
+    CORE_BLOOD_MOON(
+        "Core Blood Moon", "core-theme-blood-moon",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF0B0D10), raised = Color(0xFF111419), overlay = Color(0xFF191D23),
+            border = Color(0xFF15181D), text = Color(0xFFDFE2E6), textMuted = Color(0xFF87909A),
+            accent = Color(0xFFF0384F), onAccent = Color(0xFF000000), accentContainer = Color(0xFF3C0E14),
+            secondary = Color(0xFFA9A4DC), tertiary = Color(0xFFE0C48A),
+            error = Color(0xFFFF5A6E), warning = Color(0xFFE0C48A), success = Color(0xFF9CCB9A),
+        ),
+    ),
+    CORE_ABYSS(
+        "Core Abyss", "core-theme-abyss",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF0A0A0A), panel = Color(0xFF101315), raised = Color(0xFF161B1E), overlay = Color(0xFF1D2428),
+            border = Color(0xFF1A1F22), text = Color(0xFFDCE6E8), textMuted = Color(0xFF879599),
+            accent = Color(0xFF5FB8CF), onAccent = Color(0xFF0A0A0A), accentContainer = Color(0xFF1F363B),
+            secondary = Color(0xFFC3A5DC), tertiary = Color(0xFF93CDB0),
+            error = Color(0xFFF07C7C), warning = Color(0xFFE6B673), success = Color(0xFF93CDB0),
+        ),
+    ),
+    CORE_ABYSS_BLACK(
+        "Core Abyss Black", "core-theme-abyss-black",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF090D0F), raised = Color(0xFF0F1518), overlay = Color(0xFF161E22),
+            border = Color(0xFF12181B), text = Color(0xFFDCE6E8), textMuted = Color(0xFF849499),
+            accent = Color(0xFF5FB8CF), onAccent = Color(0xFF000000), accentContainer = Color(0xFF182E34),
+            secondary = Color(0xFFC3A5DC), tertiary = Color(0xFF93CDB0),
+            error = Color(0xFFF07C7C), warning = Color(0xFFE6B673), success = Color(0xFF93CDB0),
+        ),
+    ),
+    CORE_ABYSS_REEF(
+        "Core Abyss Reef", "core-theme-abyss-reef",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF090D0F), raised = Color(0xFF0F1518), overlay = Color(0xFF161E22),
+            border = Color(0xFF12181B), text = Color(0xFFE4F1F3), textMuted = Color(0xFF849499),
+            accent = Color(0xFF35CBEA), onAccent = Color(0xFF000000), accentContainer = Color(0xFF0D333A),
+            secondary = Color(0xFFD3A0FF), tertiary = Color(0xFF7FE3B4),
+            error = Color(0xFFFF7A85), warning = Color(0xFFFFCB6B), success = Color(0xFF7FE3B4),
+        ),
+    ),
+    CORE_ABYSS_DRIFT(
+        "Core Abyss Drift", "core-theme-abyss-drift",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF080D10), panel = Color(0xFF0E161A), raised = Color(0xFF141E23), overlay = Color(0xFF1C2930),
+            border = Color(0xFF172228), text = Color(0xFFCBD6D9), textMuted = Color(0xFF82939A),
+            accent = Color(0xFF74A9BA), onAccent = Color(0xFF080D10), accentContainer = Color(0xFF23343A),
+            secondary = Color(0xFFB3A0C6), tertiary = Color(0xFF97BBA6),
+            error = Color(0xFFD98585), warning = Color(0xFFCDAE82), success = Color(0xFF97BBA6),
+        ),
+    ),
+    CORE_ABYSS_PEARL(
+        "Core Abyss Pearl", "core-theme-abyss-pearl",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF090D0F), raised = Color(0xFF0F1518), overlay = Color(0xFF161E22),
+            border = Color(0xFF12181B), text = Color(0xFFDCE6E8), textMuted = Color(0xFF849499),
+            accent = Color(0xFF5FB8CF), onAccent = Color(0xFF000000), accentContainer = Color(0xFF182E34),
+            secondary = Color(0xFF8D9DA4), tertiary = Color(0xFFC9D3D0),
+            error = Color(0xFFE58A8A), warning = Color(0xFFCFC4AE), success = Color(0xFFA9BFB4),
+        ),
+    ),
+    CORE_ABYSS_LANTERN(
+        "Core Abyss Lantern", "core-theme-abyss-lantern",
+        AppPalette(
+            isDark = true,
+            background = Color(0xFF000000), panel = Color(0xFF090D0F), raised = Color(0xFF0F1518), overlay = Color(0xFF161E22),
+            border = Color(0xFF12181B), text = Color(0xFFEAE6DC), textMuted = Color(0xFF849499),
+            accent = Color(0xFF4FB3C8), onAccent = Color(0xFF000000), accentContainer = Color(0xFF142D32),
+            secondary = Color(0xFFA8C98F), tertiary = Color(0xFFF2C063),
+            error = Color(0xFFF2806E), warning = Color(0xFFF2C063), success = Color(0xFFA8C98F),
         ),
     ),
     LIGHT(
@@ -942,6 +1074,10 @@ enum class AppTheme(val displayName: String, val editorThemeId: String, val pale
     companion object {
         val DEFAULT = BLACK
 
-        fun fromName(name: String?): AppTheme = entries.firstOrNull { it.name == name } ?: DEFAULT
+        /** The theme saved as [name]. Settings from before Core Theme got its name say `NANQUIM`. */
+        fun fromName(name: String?): AppTheme {
+            val current = name?.replace(Regex("^NANQUIM(?=_|$)"), "CORE")
+            return entries.firstOrNull { it.name == current } ?: DEFAULT
+        }
     }
 }

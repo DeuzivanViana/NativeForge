@@ -344,11 +344,11 @@
     },
     {
       "group": "editor",
-      "name": "Nanquim Theme",
-      "version": "1.5.0",
+      "name": "Core Theme",
+      "version": "1.0.0",
       "license": "GPL-3.0",
-      "url": "https://github.com/DeuzivanViana/Nanquim-Theme",
-      "description": "All 32 variants, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads",
+      "url": "https://github.com/DeuzivanViana/core-theme",
+      "description": "All 44 themes, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads",
       "texts": [
         "gpl-3.0.txt"
       ]

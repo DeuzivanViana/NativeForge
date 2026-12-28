@@ -44,7 +44,7 @@ Settings > About > Licenses.
 | --- | --- | --- |
 | [TextMate grammars](https://github.com/shikijs/textmate-grammars-themes) | MIT, Apache-2.0 and TextMate bundle licenses | From the tm-grammars 1.32.22 npm package (VS Code and others, listed in the text); some patterns rewritten for Joni by tools/textmate-joni-compat.py, // comments added to assembly for ARM, embedded languages limited to the bundled ones, a malformed XML comment rule repaired. Meson comes from mesonbuild/vscode-meson; the Ninja and GLSL grammars were written for NativeForge |
 | [Editor themes](https://github.com/shikijs/textmate-grammars-themes) | MIT and Apache-2.0 | From the tm-themes 1.12.12 npm package; also the colors of the matching app themes. nativeforge-black.json is One Dark Pro with black backgrounds; short #RGB colors are written out as #RRGGBB |
-| [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme) 1.5.0 | GPL-3.0 | All 32 variants, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads |
+| [Core Theme](https://github.com/DeuzivanViana/core-theme) 1.0.0 | GPL-3.0 | All 44 themes, also the colors of the matching app themes; indent guide colors repeated under the key names Sora Editor reads |
 
 ## Remote web IDE
 

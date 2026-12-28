@@ -56,9 +56,10 @@
   the program and tablets still follow the chosen orientation. Existing projects move to 36 at their next export.
 * **Fixed:** turning remote access off, or listing terminals, could fail when the last connection or terminal
   closed at the same moment.
-* **Nanquim themes.** The 32 variants of [Nanquim Theme](https://github.com/DeuzivanViana/Nanquim-Theme), each
-  as an editor theme and a matching app theme: Nanquim, Black and ten tinted backgrounds, ten black palettes
-  (Onyx, Aurora, Sakura, Ember...) and the IR family without italics. 82 themes in total.
+* **Core themes.** The 44 themes of [Core Theme](https://github.com/DeuzivanViana/core-theme), formerly Nanquim
+  Theme, each as an editor theme and a matching app theme: Core, Black and ten tinted backgrounds, ten black palettes
+  (Onyx, Aurora, Sakura, Ember...) and the IR, Blood (red) and Abyss (ocean blue) families without italics. A Nanquim
+  theme chosen in an earlier build stays chosen under its new name. 94 themes in total.
 * **Cloned projects cannot write outside themselves when opened.** Flags in `nativeforge.json`, a `.clangd`
   file or a planted `compile_commands.json` could make clangd write to any of the IDE's files before the user
   trusted the project; clangd now gets only harmless flags until then. The confirmation shows hidden characters,
