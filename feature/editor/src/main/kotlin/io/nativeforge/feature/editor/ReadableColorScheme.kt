@@ -4,6 +4,7 @@ import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.nativeforge.core.common.color.PopupColors
 import io.nativeforge.core.common.color.PopupPalette
+import io.nativeforge.core.common.color.ScrollBarPalette
 
 /**
  * The TextMate theme's colours, with readable floating windows (completion list, diagnostic
@@ -14,6 +15,9 @@ import io.nativeforge.core.common.color.PopupPalette
  * white text on white. Every time the theme's colours are applied (also when the theme changes
  * under a live scheme) the popup colours are checked with [PopupPalette] and replaced by ones
  * derived from the editor's background and foreground when they fail.
+ *
+ * Sora also ignores the theme's scroll bar colours and draws a light grey bar everywhere, so
+ * they always come from [ScrollBarPalette].
  */
 internal class ReadableColorScheme(registry: ThemeRegistry) :
     TextMateColorScheme(registry, registry.currentThemeModel) {
@@ -21,6 +25,13 @@ internal class ReadableColorScheme(registry: ThemeRegistry) :
     override fun applyDefault() {
         super.applyDefault()
         repairPopups()
+        colorScrollBars()
+    }
+
+    private fun colorScrollBars() {
+        val bar = ScrollBarPalette.resolve(getColor(WHOLE_BACKGROUND), getColor(TEXT_NORMAL))
+        setColor(SCROLL_BAR_THUMB, bar.thumb)
+        setColor(SCROLL_BAR_THUMB_PRESSED, bar.pressed)
     }
 
     /** Also runs from sora's constructor, before this class's fields exist: it only uses colours. */

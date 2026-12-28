@@ -1,6 +1,7 @@
 package io.nativeforge.app.ui.workspace
 
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -18,9 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import io.nativeforge.core.common.color.Contrast
+import io.nativeforge.core.common.color.ScrollBarPalette
 import io.nativeforge.core.common.text.AnsiPalette
 import io.nativeforge.core.common.text.AnsiStyle
+import io.nativeforge.core.ui.component.ThinScrollBarDrawable
 import io.nativeforge.core.ui.theme.CodeTextStyle
+import kotlin.math.roundToInt
 
 /**
  * Selectable build output. Uses a platform [TextView] in a [ScrollView] instead of a Compose
@@ -57,6 +62,7 @@ fun BuildOutputView(
                 addView(text, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 val state = OutputState(text)
                 tag = state
+                useThinScrollBar(state)
                 // The new height is only known after layout, so scroll to the end from there.
                 text.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> state.scrollIfPending(this) }
             }
@@ -75,9 +81,21 @@ fun BuildOutputView(
 /** The colors the output is drawn with; ANSI colors are resolved against them (see [AnsiPalette]). */
 private data class OutputColors(val text: Int, val error: Int, val background: Int)
 
+/** The platform's bar has one colour for every theme; before Android 10 only its width can be set here. */
+private fun ScrollView.useThinScrollBar(state: OutputState) {
+    val density = resources.displayMetrics.density
+    scrollBarSize = (ThinScrollBarDrawable.SIZE_DP * density).roundToInt()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    verticalScrollbarThumbDrawable = ThinScrollBarDrawable(vertical = true, density) { pressed ->
+        state.scrollBar.let { if (pressed) it.pressed else it.thumb }
+    }
+}
+
 private class OutputState(val text: TextView) {
     private var shown: List<LogLine> = emptyList()
     private var colors: OutputColors? = null
+    var scrollBar = ScrollBarPalette.resolve(Contrast.BLACK, Contrast.WHITE)
+        private set
     private var scrollPending = false
 
     fun scrollIfPending(scroll: ScrollView) {
@@ -91,6 +109,7 @@ private class OutputState(val text: TextView) {
         if (text.highlightColor != selectionColor) text.highlightColor = selectionColor
         val colorsChanged = colors != this.colors
         this.colors = colors
+        if (colorsChanged) scrollBar = ScrollBarPalette.resolve(colors.background, colors.text)
 
         val atBottom = !scroll.canScrollVertically(1)
         val update = if (colorsChanged) LogUpdate.Replace else planLogUpdate(shown, log)

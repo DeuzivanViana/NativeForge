@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* **Thin scroll bars that follow the theme.** The editor drew a 10 dp wide light grey block on every theme. Its bars, and
+  the one of the build output, are now a 3 dp line, dark on dark themes and light on light ones. The editor's still
+  drag from the same area as before, and get stronger while dragged.
 * **The Inode example was rebuilt to keep growing.** `sdl3-inode` keeps its black and amber look, now with rounded
   shapes, its own icons, tabs, a side panel and action sheets. New: a recycle bin, search by name, pattern and
   contents, making ZIP files (with its own DEFLATE encoder, ZIP64 included), checksums, bookmarks, back and forward,

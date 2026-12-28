@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import io.nativeforge.core.common.color.Contrast
 import io.nativeforge.core.common.color.PopupColors
 import io.nativeforge.core.common.color.PopupPalette
+import io.nativeforge.core.common.color.ScrollBarPalette
 import io.nativeforge.core.ui.theme.AppTheme
 import java.io.File
 import kotlin.math.pow
@@ -142,6 +143,18 @@ class ThemeCatalogTest {
             assertTrue(Contrast.ratio(text, row) >= PopupPalette.TEXT_CONTRAST, "${theme.id}: text on the highlighted suggestion")
             assertTrue(Contrast.ratio(row, bg) >= PopupPalette.ROW_CONTRAST, "${theme.id}: highlighted suggestion visible")
             assertEquals(dark, Contrast.luminance(row) < 0.5, "${theme.id}: highlighted row matches the theme's kind")
+        }
+    }
+
+    @Test
+    fun everyThemeHasAQuietButVisibleScrollBar() {
+        EditorTheme.entries.forEach { theme ->
+            val colors = json(theme).getAsJsonObject("colors")
+            val background = argb(colors.get("editor.background").asString)
+            val bar = ScrollBarPalette.resolve(background, argb(colors.get("editor.foreground").asString))
+            assertTrue(Contrast.ratio(bar.thumb, background) in ScrollBarPalette.THUMB_CONTRAST..2.2, "${theme.id}: scroll bar")
+            assertTrue(Contrast.ratio(bar.pressed, background) >= ScrollBarPalette.PRESSED_CONTRAST, "${theme.id}: dragged scroll bar")
+            assertEquals(theme.isDark, Contrast.luminance(bar.thumb) < 0.3, "${theme.id}: scroll bar matches the theme's kind")
         }
     }
 
