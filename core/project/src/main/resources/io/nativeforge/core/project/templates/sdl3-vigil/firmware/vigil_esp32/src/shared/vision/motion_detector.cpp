@@ -12,10 +12,12 @@ namespace {
 constexpr uint32_t kLearningTime = 1500;
 constexpr uint32_t kShortestSettling = 1000, kLongestSettling = 5000;
 constexpr uint32_t kLightProof = 250, kMotionProof = 350;       // how long something must last to count
+constexpr uint32_t kFaintProof = 90;                            // two frames: a faint shadow is soon gone
 constexpr uint32_t kShapeProof = 1000, kShapeProofWithHeat = 400;
 constexpr float kFastLearning = 250, kSceneLearning = 6000;     // time to learn two thirds of a change
 constexpr float kThingLearning = 45000, kLightLearning = 8000;  // a parked car becomes part of the scene in minutes
 
+constexpr uint8_t kFaintCertainty = 50;  // percent, for what only Sensitivity::Max reports
 constexpr int kJump = 16;               // gray levels between two frames
 constexpr float kWholeFrame = 0.5f;     // part of the frame that must jump
 constexpr float kSameScene = 0.4f;      // less of the texture left: the camera looks elsewhere, or at nothing
@@ -33,6 +35,7 @@ Thresholds thresholdsFor(Sensitivity sensitivity) {
     switch (sensitivity) {
         case Sensitivity::Low: return {24, 0.008f};
         case Sensitivity::High: return {10, 0.0018f};
+        case Sensitivity::Max: return {4, 0.0008f};
         case Sensitivity::Normal: break;
     }
     return {15, 0.0035f};
@@ -103,13 +106,15 @@ Analysis MotionDetector::analyze(const GrayImage& frame, uint32_t now, Heat heat
     const std::vector<Blob>& blobs = blobFinder_.find(marks_, least);
     tracker_.update(blobs, {size_, cells_.data(), before_.data(), marks_.data(), empty_}, now);
     lookForPeople(frame);
-    bool lightOnly = !blobs.empty();
+    const bool everyChange = settings_.sensitivity == Sensitivity::Max;
+    bool forgetSoon = !blobs.empty();
     for (const Track& track : tracker_.tracks()) {
         if (!track.active || track.missed > 0) continue;
         judge(track, heat, analysis);
-        lightOnly = lightOnly && track.isLight();
+        // With Max, what stays where it is must not go on raising the alarm.
+        forgetSoon = forgetSoon && (track.isLight() || (everyChange && !track.isMoving()));
     }
-    empty_.learn(cells_.data(), marks_.data(), rateFor(elapsed, kSceneLearning), rateFor(elapsed, lightOnly ? kLightLearning : kThingLearning));
+    empty_.learn(cells_.data(), marks_.data(), rateFor(elapsed, kSceneLearning), rateFor(elapsed, forgetSoon ? kLightLearning : kThingLearning));
     return analysis;
 }
 
@@ -179,16 +184,18 @@ void MotionDetector::judge(const Track& track, Heat heat, Analysis& analysis) co
         if (track.age() >= kLightProof) analysis.add({Kind::Light, 80, area});
         return;
     }
-    if (track.asThing * 2 < track.sightings || !track.isMoving() || !track.hasTravelled()) return;
+    const bool goesSomewhere = track.asThing * 2 >= track.sightings && track.isMoving() && track.hasTravelled();
 
     // Not recognised, but with the shape of a person: seen from the back of a chair, from above, or too close.
     const bool upright = track.upright * 3 > track.sightings * 2;
     const uint32_t proof = heat == Heat::Body ? kShapeProofWithHeat : kShapeProof;
-    if (upright && heat != Heat::Nothing && track.age() >= proof) {
+    if (goesSomewhere && upright && heat != Heat::Nothing && track.age() >= proof) {
         analysis.add({Kind::Person, static_cast<uint8_t>(heat == Heat::Body ? 80 : 60), area});
-        return;
+    } else if (goesSomewhere && track.age() >= kMotionProof) {
+        analysis.add({Kind::Motion, 75, area});
+    } else if (settings_.sensitivity == Sensitivity::Max && track.age() >= kFaintProof) {
+        analysis.add({Kind::Motion, kFaintCertainty, area});
     }
-    if (track.age() >= kMotionProof) analysis.add({Kind::Motion, 75, area});
 }
 
 Area MotionDetector::areaOf(const CellBox& box) const {

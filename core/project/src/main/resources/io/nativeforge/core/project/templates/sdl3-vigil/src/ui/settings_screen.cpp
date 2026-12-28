@@ -13,7 +13,7 @@ using vision::Kind;
 constexpr std::array<std::string_view, 2> kAnalysts = {"Automatic", "Phone only"};
 constexpr std::array<std::string_view, 3> kStreams = {"Light", "Standard", "Sharp"};
 constexpr std::array<std::string_view, 3> kVideos = {"480p", "720p", "1080p"};
-constexpr std::array<std::string_view, 3> kSensitivities = {"Low", "Normal", "High"};
+constexpr std::array<std::string_view, 4> kSensitivities = {"Low", "Normal", "High", "Max"};
 constexpr std::array<std::string_view, 2> kCameras = {"Back", "Front"};
 constexpr std::array<std::string_view, 4> kQuiet = {"3 s", "6 s", "15 s", "30 s"};
 constexpr std::array<uint8_t, 4> kQuietSeconds = {3, 6, 15, 30};
@@ -64,6 +64,9 @@ void SettingsScreen::draw(Gui& gui, const Rect& area) {
     gui.heading("Sensitivity");
     if (const auto index = gui.choice(kSensitivities, static_cast<int>(before.detection.sensitivity))) {
         detection.sensitivity = static_cast<vision::Sensitivity>(*index);
+    }
+    if (before.detection.sensitivity == vision::Sensitivity::Max) {
+        gui.paragraph("Max also records faint shadows and other small changes, as Movement. Expect many more recordings.", color::muted, Font::Small);
     }
     gui.heading("Stop after so long without anything");
     if (const auto index = gui.choice(kQuiet, indexOf(kQuietSeconds, before.detection.quietSeconds))) {

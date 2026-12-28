@@ -79,7 +79,7 @@ std::optional<vision::DetectionSettings> decodeSettings(const std::vector<uint8_
     message.sensitivity = static_cast<vision::Sensitivity>(sensitivity);
     message.kinds = reader.number<uint8_t>();
     message.quietSeconds = reader.number<uint8_t>();
-    return ifFinished(reader, message, sensitivity <= static_cast<uint8_t>(vision::Sensitivity::High) && message.quietSeconds > 0);
+    return ifFinished(reader, message, sensitivity <= static_cast<uint8_t>(vision::Sensitivity::Max) && message.quietSeconds > 0);
 }
 
 std::vector<uint8_t> encode(const FrameHeader& message) {

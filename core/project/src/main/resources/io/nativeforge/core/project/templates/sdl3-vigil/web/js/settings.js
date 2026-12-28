@@ -7,7 +7,7 @@ import { KINDS } from "./format.js";
 const ANALYSTS = [[0, "Automatic"], [1, "Phone only"]];
 const STREAMS = [[0, "Light, 160 × 120"], [1, "Standard, 320 × 240"], [2, "Sharp, 640 × 480"]];
 const VIDEOS = [[0, "480p"], [1, "720p"], [2, "1080p"]];
-const SENSITIVITIES = [[0, "Low"], [1, "Normal"], [2, "High"]];
+const SENSITIVITIES = [[0, "Low"], [1, "Normal"], [2, "High"], [3, "Max"]];
 const LIMITS = [256, 512, 1024, 2048, 4096, 8192];
 
 export function createSettings(refresh) {
@@ -33,7 +33,7 @@ export function createSettings(refresh) {
     const quiet = el("output", {}, `${settings.quiet} s`);
     root.replaceChildren(
       card("", setting("Record", "What starts a recording.", el("div", { className: "setting" }, kinds)),
-        setting("Sensitivity", "High sees smaller and weaker movement, and is wrong more often.",
+        setting("Sensitivity", "High sees smaller and weaker movement. Max also records faint shadows, so expect many more recordings.",
           choice(SENSITIVITIES, settings.sensitivity, (sensitivity) => change({ sensitivity }))),
         setting("Stop after", "How long it has to be quiet before a recording ends.", el("div", { className: "row" },
           el("input", { type: "range", min: 2, max: 60, value: settings.quiet, "aria-label": "Seconds of quiet",

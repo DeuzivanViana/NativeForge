@@ -1,5 +1,7 @@
 // The detector on a drawn room: who walks by, a lamp, a covered lens, and nothing at all.
+#include <algorithm>
 #include <set>
+#include <vector>
 
 #include "check.h"
 #include "media/picture.h"
@@ -54,5 +56,60 @@ TEST(onlyTheChosenKindsRaiseTheAlarm) {
     settings.kinds = bitOf(Kind::Person);
     bool alarm = false;
     CHECK(seenBetween(33'000, 40'000, settings, &alarm).contains(Kind::Light));
+    CHECK(!alarm);
+}
+
+namespace {
+
+// Somebody's shadow, soft and faint, passes behind a hole that is all the camera sees. Returns for how long the alarm was on
+// before it came and since.
+struct AlarmTime {
+    int64_t before = 0, since = 0;
+};
+AlarmTime shadowBehindHole(vision::Sensitivity sensitivity, bool stays) {
+    constexpr int kWidth = 320, kHeight = 240, kHole = 25;
+    constexpr int64_t kComes = 10'000, kEnd = 60'000;
+    vision::Watcher watcher;
+    watcher.configure({.sensitivity = sensitivity});
+    std::vector<uint8_t> pixels(kWidth * kHeight);
+    uint32_t noise = 1;
+    AlarmTime alarm;
+    for (int64_t time = 0; time < kEnd; time += kStep) {
+        const float edge = static_cast<float>(time - kComes) * 0.05f + kWidth / 2 - kHole;
+        for (int y = 0; y < kHeight; y++) {
+            for (int x = 0; x < kWidth; x++) {
+                const int fromX = x - kWidth / 2, fromY = y - kHeight / 2;
+                float light = fromX * fromX + fromY * fromY < kHole * kHole ? 130 : 10;
+                const float inside = std::clamp((edge - static_cast<float>(x)) / 20, 0.0f, 1.0f);
+                const float gone = stays ? 0 : std::clamp((edge - 80 - static_cast<float>(x)) / 20, 0.0f, 1.0f);
+                if (time >= kComes) light *= 1 - 0.1f * (inside - gone);
+                noise = noise * 1664525 + 1013904223;
+                pixels[static_cast<size_t>(y * kWidth + x)] = static_cast<uint8_t>(light + static_cast<float>(noise >> 24) / 32 - 4);
+            }
+        }
+        const bool active = watcher.look({pixels.data(), kWidth, kHeight}, static_cast<uint32_t>(time)).alarm.active;
+        (time < kComes ? alarm.before : alarm.since) += active ? kStep : 0;
+    }
+    return alarm;
+}
+
+}  // namespace
+
+TEST(onlyMaxSeesFaintShadowsThroughAHole) {
+    CHECK(shadowBehindHole(vision::Sensitivity::High, false).since == 0);
+    const AlarmTime alarm = shadowBehindHole(vision::Sensitivity::Max, false);
+    CHECK(alarm.before == 0);
+    CHECK(alarm.since > 0);
+}
+
+TEST(aShadowThatStaysIsForgotten) {
+    const AlarmTime alarm = shadowBehindHole(vision::Sensitivity::Max, true);
+    CHECK(alarm.since > 0);
+    CHECK(alarm.since < 30'000);
+}
+
+TEST(anEmptyRoomIsQuietWithMax) {
+    bool alarm = false;
+    seenBetween(0, 11'000, {.sensitivity = vision::Sensitivity::Max}, &alarm);
     CHECK(!alarm);
 }

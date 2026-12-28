@@ -16,6 +16,8 @@ The same code runs on the phone and on the ESP32, in fixed memory, a few millise
      Daimler data set) looks at a few windows around the moving thing in each picture. It must agree more than once. The heat
      sensor of the Arduino lowers what it asks for.
    - **Motion**: what moves and is none of these.
+   - **Shadow**: darker, with the same texture. It is left out, unless the sensitivity is **Max**: then everything that changes for
+     two pictures is **Motion**, with 50% certainty when nothing else speaks for it.
 6. **Alarm.** `vision/watcher.cpp` turns this into an event that begins with the first proof and ends after some quiet seconds.
    It has the name of the most important thing that was in it.
 
@@ -33,3 +35,11 @@ Where it is wrong:
 - A phone that shakes sees movement everywhere.
 
 It tells that somebody is there, not who it is. It is no replacement for an alarm system with certified sensors.
+
+## Faint shadows, or a view through a hole
+
+Choose **Max**. In drawn scenes, a soft shadow that took 6% to 10% of the light was seen, on a wall and through a small hole, and
+nothing was reported while the scene was still. High missed nearly all of them. What stays where it is stops counting after some
+seconds. Real light is less calm than a drawing: clouds, trees, insects and screens will record too. Fix the phone well, put the
+lens close to the hole, so it fills the picture, and use **Sharp** for a small one. What passes within one picture (a
+tenth of a second) is missed.

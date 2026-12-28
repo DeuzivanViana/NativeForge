@@ -180,7 +180,7 @@ bool applyForm(const net::Fields& form, storage::Settings& settings) {
         else if (name == "front" && number <= 1) changed.frontCamera = number == 1;
         else if (name == "stream" && number < storage::kStreamQualities) changed.stream = static_cast<storage::StreamQuality>(number);
         else if (name == "video" && number < storage::kVideoQualities) changed.video = static_cast<storage::VideoQuality>(number);
-        else if (name == "sensitivity" && number <= static_cast<int>(vision::Sensitivity::High)) changed.detection.sensitivity = static_cast<vision::Sensitivity>(number);
+        else if (name == "sensitivity" && number <= static_cast<int>(vision::Sensitivity::Max)) changed.detection.sensitivity = static_cast<vision::Sensitivity>(number);
         else if (name == "kinds" && (number & ~vision::kEveryKind) == 0) changed.detection.kinds = static_cast<uint8_t>(number);
         else if (name == "quiet" && number >= 2 && number <= 60) changed.detection.quietSeconds = static_cast<uint8_t>(number);
         else if (name == "storage" && number >= 128) changed.storageLimitMb = static_cast<uint16_t>(number);

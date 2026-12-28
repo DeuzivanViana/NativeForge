@@ -12,7 +12,7 @@
 
 namespace vigil::link {
 
-constexpr uint8_t kProtocolVersion = 1;
+constexpr uint8_t kProtocolVersion = 2;
 
 enum class MessageType : uint8_t {
     Challenge = 1,  // phone: prove that you have the pairing key

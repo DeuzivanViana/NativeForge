@@ -7,7 +7,8 @@
   web panel over HTTPS with the live picture, recordings, charts and settings. An ESP32 can connect and take over the
   analysis with the same detector (`firmware/vigil_esp32`, for the Arduino IDE), and an Arduino can add a heat sensor and a
   buzzer; without them the phone does everything itself. One-time login codes, pinned certificates, encrypted recordings
-  with the key in the Android Keystore. Its `docs/` describe architecture, detection, protocol and security, and tests cover
+  with the key in the Android Keystore. Sensitivity "Max" also records faint shadows, such as through a hole. Its
+  `docs/` describe architecture, detection, protocol and security, and tests cover
   both ends of the protocol. Not tried yet with a real ESP32.
 * **New library: Mbed TLS 3.6.** `mbedtls`, static, about 0.7 MB per architecture: TLS 1.3 and cryptography for any program.
 * **android-bridge 1.3: secrets.** `nf/secret.h` seals keys and passwords with the Android Keystore.
