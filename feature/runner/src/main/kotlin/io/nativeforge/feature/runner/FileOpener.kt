@@ -71,7 +71,7 @@ object FileOpener {
         return start(activity, Intent.createChooser(intent, chooserTitle))
     }
 
-    private fun uriFor(activity: Activity, path: String): Uri? {
+    internal fun uriFor(activity: Activity, path: String): Uri? {
         val file = File(path)
         if (!file.isFile) {
             Log.w(TAG, "Not a readable file: $path")

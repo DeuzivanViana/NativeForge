@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+* **The Inode example was rebuilt to keep growing.** `sdl3-inode` keeps its black and amber look, now with rounded
+  shapes, its own icons, tabs, a side panel and action sheets. New: a recycle bin, search by name, pattern and
+  contents, making ZIP files (with its own DEFLATE encoder, ZIP64 included), checksums, bookmarks, back and forward,
+  storage volumes with their free space, and what an APK is before installing it. The code is in nine layers behind
+  small interfaces, with tests that drive the screens without a window, and `docs/ARCHITECTURE.md` in the project says
+  how to add an action, a viewer, an archive format or a new kind of place, and what comes next. It now also builds
+  for 32-bit phones.
+* **android-bridge 1.1: storage and packages.** `nf/storage.h` asks for access to the whole shared storage the way each
+  Android version wants, lists the volumes (SD cards, USB drives) and tells the gallery about changed files.
+  `nf/package.h` reads the name, icon, version and SDK levels of an APK and opens the installer. The export screen has
+  the permission for that, "Install apps".
 * **Each project can have its own tab width.** New projects follow the one from Settings. "Tab width" in the
   workspace menu, or a tap on "Spaces: 4" in the status bar, gives the open project another (`tabWidth` in
   `nativeforge.json`) and, if wanted, converts the code that is already there. Typing, formatting and the browser

@@ -3,6 +3,7 @@ package io.nativeforge.feature.runner.bridge
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.ClipboardManager
 import android.content.ContentProvider
@@ -14,6 +15,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
 import org.junit.Before
@@ -25,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowEnvironment
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -184,6 +187,57 @@ class BridgeBehaviorTest {
         assertEquals(HostBridge.RESULT_OK, AppBridge.permissionStatus(camera.toByteArray()))
         AppBridge.requestPermissions(6, camera.toByteArray())
         assertEquals(HostBridge.RESULT_OK, assertNotNull(next()).result)
+    }
+
+    private fun declare(vararg permissions: String) {
+        val info = shadowOf(activity.packageManager).getInternalMutablePackageInfo(activity.packageName)
+        info.requestedPermissions = arrayOf(*permissions)
+        info.requestedPermissionsFlags = IntArray(permissions.size)
+    }
+
+    @Test
+    fun `all files access is a switch in the settings, looked at when the user is back`() {
+        activity.applicationInfo.targetSdkVersion = 34
+        ShadowEnvironment.addExternalDir("shared")
+        fun turnSwitch(mode: Int) = shadowOf(activity.getSystemService(AppOpsManager::class.java))
+            .setMode("android:manage_external_storage", Process.myUid(), activity.packageName, mode)
+        turnSwitch(AppOpsManager.MODE_ERRORED)
+        assertEquals(HostBridge.RESULT_UNAVAILABLE, StorageBridge.access())
+        declare(Manifest.permission.MANAGE_EXTERNAL_STORAGE)
+        assertEquals(HostBridge.RESULT_NO_PERMISSION, StorageBridge.access())
+        assertEquals(HostBridge.RESULT_OK, StorageBridge.requestAccess(11))
+        turnSwitch(AppOpsManager.MODE_ALLOWED)
+        val intent = answerScreen(Activity.RESULT_CANCELED, null)
+        assertEquals("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", intent.action)
+        assertEquals("package:" + activity.packageName, intent.dataString)
+        val event = assertNotNull(next())
+        assertEquals(HostBridge.EVENT_PERMISSION, event.type)
+        assertEquals(11, event.id)
+        assertEquals(HostBridge.RESULT_OK, event.result)
+        assertEquals(HostBridge.RESULT_OK, StorageBridge.access())
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun `older phones ask for the storage permissions`() {
+        declare(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        assertEquals(HostBridge.RESULT_NO_PERMISSION, StorageBridge.access())
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        assertEquals(HostBridge.RESULT_OK, StorageBridge.access())
+    }
+
+    @Test
+    fun `volumes come as three fields each`() {
+        val fields = String(assertNotNull(StorageBridge.volumes())).split('\u0000')
+        assertEquals(1, fields.size % 3, "a zero byte ends every field")
+    }
+
+    @Test
+    fun `a file that is no package is refused, not a crash`() {
+        val file = File(activity.cacheDir, "broken.apk").apply { writeText("not a zip") }
+        assertNull(PackageBridge.read(file.path.toByteArray()))
+        assertEquals(HostBridge.RESULT_FAILED, PackageBridge.saveIcon(file.path.toByteArray(), "x.png".toByteArray(), 64))
+        assertEquals(HostBridge.RESULT_FAILED, PackageBridge.install((file.path + ".gone").toByteArray()))
     }
 
     @Test

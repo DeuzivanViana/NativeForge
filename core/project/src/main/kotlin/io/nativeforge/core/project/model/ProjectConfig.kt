@@ -172,6 +172,11 @@ enum class AppPermission(
         "See and change every file in shared storage, as file managers do (the user turns it on in the system settings)",
         listOf("android.permission.MANAGE_EXTERNAL_STORAGE"),
     ),
+    INSTALL_PACKAGES(
+        "Install apps",
+        "Open the system's installer with an APK (the user allows it once in the system settings)",
+        listOf("android.permission.REQUEST_INSTALL_PACKAGES"),
+    ),
     ;
 
     fun isIn(permissions: Collection<String>): Boolean = permissions.containsAll(androidNames)

@@ -86,7 +86,7 @@ Settings > About > Licenses.
 | [android_native_app_glue](https://developer.android.com/ndk) ndk-r27c | Apache-2.0 | From the Android NDK r27c |
 | [EGL and OpenGL ES headers](https://github.com/KhronosGroup/OpenGL-Registry) ndk-r27c | MIT, Apache-2.0 | From the Android NDK r27c |
 | [Vulkan headers](https://github.com/KhronosGroup/Vulkan-Headers) ndk-r27c | Apache-2.0 OR MIT | From the Android NDK r27c |
-| [android-bridge](https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge) 1.0.0 | Zlib | Android's Java APIs for C and C++, written for NativeForge |
+| [android-bridge](https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge) 1.1.0 | Zlib | Android's Java APIs for C and C++, written for NativeForge |
 | [Meson](https://mesonbuild.com/) 1.12.1 | Apache-2.0 | Build tool; not part of the programs it builds |
 | [Cython](https://cython.org/) 3.3.2 | Apache-2.0 | Compiler for Python code; the C it writes may be used under any license |
 | [CPython for WebAssembly](https://www.python.org/) 3.14.9 | PSF-2.0, MIT, BSD-2-Clause | Linked into web exports of Cython programs, with expat, libmpdec and HACL* inside |

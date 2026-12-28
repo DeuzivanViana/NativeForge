@@ -73,13 +73,13 @@ builds, with sample data (Seismo simulates its sensors on a computer).
 <table>
   <tr>
     <td align="center" width="25%"><img src="docs/screenshots/example-slint-dashboard.jpg" width="180" alt="Phone dashboard example: battery ring, CPU usage per core, memory, storage and thermal status"></td>
-    <td align="center" width="25%"><img src="docs/screenshots/example-sdl3-inode.jpg" width="180" alt="Inode example: the file manager listing the folders of the phone's shared storage"></td>
+    <td align="center" width="25%"><img src="docs/screenshots/example-sdl3-inode.jpg" width="180" alt="Inode example: the file manager listing a project folder, with tabs for its two panes and a floating bar"></td>
     <td align="center" width="25%"><img src="docs/screenshots/example-raylib-netscan.jpg" width="180" alt="NetSpecter example: radar and the list of devices found on the Wi-Fi network"></td>
     <td align="center" width="25%"><img src="docs/screenshots/example-sdl3-tagshell.jpg" width="180" alt="TagShell example: details of a MIFARE Classic NFC tag that was just read"></td>
   </tr>
   <tr>
     <td align="center" valign="top"><b>Phone dashboard</b><br>Slint + SDL3: battery, CPU, memory, storage and temperatures</td>
-    <td align="center" valign="top"><b>Inode</b><br>SDL3: two-pane file manager with archives and viewers</td>
+    <td align="center" valign="top"><b>Inode</b><br>SDL3: two-pane file manager with archives, search and a recycle bin</td>
     <td align="center" valign="top"><b>NetSpecter</b><br>raylib: finds and identifies devices on your Wi-Fi</td>
     <td align="center" valign="top"><b>TagShell</b><br>SDL3 + JNI: reads, writes and edits NFC tags</td>
   </tr>

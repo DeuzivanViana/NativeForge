@@ -1,0 +1,70 @@
+// What only the phone can answer or do. Each interface is one service, so a part of the program depends only on
+// the ones it uses, and tests can stand in for them.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "base/status.h"
+
+namespace inode::browser {
+
+// Storage the user knows by name: the internal storage, an SD card, a USB drive.
+struct Volume {
+    std::string name, path;
+    bool removable = false;
+};
+
+class Storage {
+public:
+    virtual ~Storage() = default;
+    virtual std::vector<Volume> volumes() const = 0;  // the first is the main one; never empty
+    // Folders outside the volumes worth a shortcut, such as this program's own.
+    virtual std::vector<Volume> shortcuts() const = 0;
+    virtual std::string scratchFolder() const = 0;  // for files unpacked to be looked at
+
+    // Whether this program may read the volumes. Android asks the user first.
+    enum class Access { Granted, Asking, Denied };
+    virtual Access access() const = 0;
+    virtual std::string accessHint() const = 0;  // one sentence for the screen while access is missing
+    virtual void requestAccess() = 0;
+    virtual void openAppSettings() = 0;
+    // Tells the gallery and other apps about files that appeared, changed or went away.
+    virtual void announceChanges(const std::vector<std::string>& paths) = 0;
+};
+
+class OtherApps {
+public:
+    virtual ~OtherApps() = default;
+    virtual Status open(const std::string& path) = 0;
+    virtual Status share(const std::string& path) = 0;
+    virtual void copyText(const std::string& text) = 0;
+};
+
+struct PackageInfo {
+    std::string label, id, version;
+    int64_t versionCode = 0;
+    int minSdk = 0, targetSdk = 0;
+};
+
+class Packages {
+public:
+    virtual ~Packages() = default;
+    // Nothing when the file is not a package Android can read, or there is no Android.
+    virtual std::optional<PackageInfo> read(const std::string& path) const = 0;
+    // Writes the app's icon to a PNG file.
+    virtual Status saveIcon(const std::string& path, const std::string& png, int size) const = 0;
+    virtual Status install(const std::string& path) = 0;
+};
+
+// The services handed to the parts of the program that need the phone.
+struct Services {
+    Storage& storage;
+    OtherApps& apps;
+    Packages& packages;
+};
+
+}  // namespace inode::browser

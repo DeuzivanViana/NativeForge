@@ -14,6 +14,8 @@
 #include "haptics.h"
 #include "location.h"
 #include "notify.h"
+#include "package.h"
 #include "speech.h"
+#include "storage.h"
 
 #endif

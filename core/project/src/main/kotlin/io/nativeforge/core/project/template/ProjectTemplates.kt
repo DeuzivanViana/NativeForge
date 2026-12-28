@@ -21,12 +21,6 @@ object ProjectTemplates {
     /** Slint projects build with NativeForge itself (it runs slint-compiler) or with Slint's CMake functions. */
     private val SLINT_BUILD_SYSTEMS = listOf(BuildSystemKind.SINGLE, BuildSystemKind.CMAKE)
 
-    /** Files of the Inode example: headers go to include/, sources to src/. */
-    private val INODE_HEADERS = listOf("common", "inflate", "archive", "fileops", "jobs", "platform", "ui", "app")
-    private val INODE_SOURCES = listOf(
-        "common", "inflate", "archive", "zip", "tar", "fileops", "jobs", "platform", "ui", "app", "dialogs", "viewers", "main",
-    )
-
     /** Files of the Nightfile example. Its folders are its architecture, so the project keeps them. */
     private val CHESS_FILES: List<String> = listOf("README.md", "docs/ARCHITECTURE.md", "src/main.cpp") +
         filesIn(
@@ -343,25 +337,28 @@ object ProjectTemplates {
         SimpleTemplate(
             id = "sdl3-inode",
             displayName = "Expert file manager (Inode)",
-            description = "SDL3: two panes, copy/move/rename/delete, archives (zip, APK, tar, gz), viewers.",
-            details = "A file manager for people who know their way around a file system, in black with an amber " +
-                "accent. Two side-by-side panes (one on narrow screens) with multi-select, copy and move between " +
-                "them with conflict handling, rename, delete, new file or folder, properties with permissions and " +
-                "owners, sorting and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
-                "with its own DEFLATE decoder (no zlib), and extracts them safely (no '..' paths, no symlinks). " +
-                "Viewers for images (pinch to zoom, swipe between pictures), text and hex; Open with and Share " +
-                "hand files to other apps. Long jobs run on a worker thread with progress and Cancel. Split into " +
-                "thirteen C++ files. Exported apps ask for All files access on Android 11 and newer.",
+            description = "SDL3: two panes, archives, search, recycle bin, APK info and viewers, in clean layers.",
+            details = "A file manager for people who know their way around a file system, in black with an amber accent and " +
+                "rounded shapes. Two panes, as tabs or side by side, with multi-select, copy and move between them, back and " +
+                "forward, bookmarks and a side panel with every storage volume. Search by name, pattern or text, a recycle " +
+                "bin, checksums, properties and hidden files. Opens zip, APK, JAR, tar, tar.gz and gz archives like folders, " +
+                "extracts them safely and makes ZIP files, with its own DEFLATE code (no zlib). Shows what an APK is and " +
+                "installs it. Viewers for pictures (pinch to zoom, swipe), text and hex; Open with and Share. Long jobs run " +
+                "on a worker thread with progress and Cancel. Built to grow: files, archives, screens, actions and Android are " +
+                "separate layers behind small interfaces, unit tests drive the screens without a window (Run tests with " +
+                "CMake), and docs/ARCHITECTURE.md shows how to add an action, a viewer or an archive format. Exported apps " +
+                "ask for All files access on Android 11 and newer.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.SDL3,
             languages = listOf(Language.CPP),
-            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf"),
+            // CMake first: it also builds the tests. Make and Meson have no use for the layers.
+            buildSystems = listOf(BuildSystemKind.CMAKE, BuildSystemKind.SINGLE),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "android-bridge"),
             minimumStandard = "c++20",
-            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames,
-            sources = {
-                INODE_HEADERS.associate { "include/$it.h" to TemplateResources.read("sdl3-inode/$it.h") } +
-                    INODE_SOURCES.associate { "src/$it.cpp" to TemplateResources.read("sdl3-inode/$it.cpp") }
-            },
+            exportPermissions = AppPermission.STORAGE.androidNames + AppPermission.ALL_FILES.androidNames +
+                AppPermission.INSTALL_PACKAGES.androidNames,
+            cmakeLists = { TemplateResources.read("sdl3-inode/CMakeLists.txt") },
+            sources = { InodeFiles.all.associateWith { TemplateResources.read("sdl3-inode/$it") } },
         ),
         SimpleTemplate(
             id = "voxel-sandbox",

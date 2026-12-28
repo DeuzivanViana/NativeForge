@@ -21,12 +21,13 @@
 #define PACKAGE "io/nativeforge/feature/runner/bridge/"
 #define LOG(...) __android_log_print(ANDROID_LOG_WARN, "NativeForgeBridge", __VA_ARGS__)
 
-enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, CLASS_COUNT };
+enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, STORAGE, PACKAGES, CLASS_COUNT };
 
 static const char *const class_names[CLASS_COUNT] = {
     PACKAGE "HostBridge", PACKAGE "AppBridge", PACKAGE "DeviceBridge", PACKAGE "HapticsBridge",
     PACKAGE "ClipboardBridge", PACKAGE "DialogBridge", PACKAGE "FilesBridge", PACKAGE "SpeechBridge",
     PACKAGE "NotifyBridge", PACKAGE "LocationBridge", PACKAGE "BiometricBridge",
+    PACKAGE "StorageBridge", PACKAGE "PackageBridge",
 };
 
 static JavaVM *vm;
@@ -623,4 +624,130 @@ nf_result nf_biometric_ask(int id, const char *title, const char *text, bool all
     call c;
     if (!begin(&c, BIOMETRIC, "ask", "(I[B[BZ)I")) return NF_UNAVAILABLE;
     return finish_result(&c, (jint)id, bytes(&c, title), bytes(&c, text), (jboolean)allow_screen_lock);
+}
+
+/* ------------------------------------------------------------------ records of zero-terminated fields */
+
+/* The whole answer of a method that returns fields, each with a final zero; NULL when there is none. free() it. */
+static char *read_fields(call *c, jbyteArray fields, size_t *size)
+{
+    if (failed(c->env) || fields == NULL) return NULL;
+    *size = (size_t)(*c->env)->GetArrayLength(c->env, fields);
+    char *copy = malloc(*size + 1);
+    if (copy == NULL) return NULL;
+    (*c->env)->GetByteArrayRegion(c->env, fields, 0, (jsize)*size, (jbyte *)copy);
+    copy[*size] = '\0';
+    return copy;
+}
+
+/* The field at `*at`, moving `*at` to the next one; NULL after the last. */
+static const char *next_field(const char **at, const char *end)
+{
+    if (*at >= end) return NULL;
+    const char *field = *at;
+    *at += strlen(field) + 1;
+    return field;
+}
+
+/* Copies text into a buffer, never cutting a UTF-8 character in half. */
+static void copy_field(const char *from, char *to, size_t size)
+{
+    size_t length = strlen(from);
+    if (length > size - 1) {
+        length = size - 1;
+        while (length > 0 && ((unsigned char)from[length] & 0xc0) == 0x80) length--;
+    }
+    memcpy(to, from, length);
+    to[length] = '\0';
+}
+
+/* ------------------------------------------------------------------ nf/storage.h */
+
+nf_result nf_storage_access(void)
+{
+    call c;
+    if (!begin(&c, STORAGE, "access", "()I")) return NF_UNAVAILABLE;
+    return finish_result(&c);
+}
+
+nf_result nf_storage_request_access(int id)
+{
+    call c;
+    if (!begin(&c, STORAGE, "requestAccess", "(I)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, (jint)id);
+}
+
+int nf_storage_volumes(nf_volume *out, int capacity)
+{
+    call c;
+    if (!begin(&c, STORAGE, "volumes", "()[B")) return 0;
+    size_t size = 0;
+    char *text = read_fields(&c, (*c.env)->CallStaticObjectMethod(c.env, c.type, c.method), &size);
+    end(&c);
+    if (text == NULL) return 0;
+    const char *at = text, *name, *path, *flags;
+    int count = 0;
+    while ((name = next_field(&at, text + size)) != NULL && (path = next_field(&at, text + size)) != NULL &&
+           (flags = next_field(&at, text + size)) != NULL) {
+        if (out != NULL && count < capacity) {
+            nf_volume *volume = &out[count];
+            copy_field(name, volume->name, sizeof volume->name);
+            copy_field(path, volume->path, sizeof volume->path);
+            volume->primary = strchr(flags, 'p') != NULL;
+            volume->removable = strchr(flags, 'r') != NULL;
+            volume->read_only = strchr(flags, 'o') != NULL;
+        }
+        count++;
+    }
+    free(text);
+    return count;
+}
+
+nf_result nf_storage_scan(const char *path)
+{
+    call c;
+    if (!begin(&c, STORAGE, "scan", "([B)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, bytes(&c, path));
+}
+
+/* ------------------------------------------------------------------ nf/package.h */
+
+nf_result nf_package_read(const char *path, nf_package *package)
+{
+    enum { LABEL, ID, VERSION, VERSION_CODE, MIN_SDK, TARGET_SDK, FIELDS };
+    call c;
+    if (package == NULL) return NF_FAILED;
+    memset(package, 0, sizeof *package);
+    if (!begin(&c, PACKAGES, "read", "([B)[B")) return NF_UNAVAILABLE;
+    size_t size = 0;
+    char *text = read_fields(&c, (*c.env)->CallStaticObjectMethod(c.env, c.type, c.method, bytes(&c, path)), &size);
+    end(&c);
+    if (text == NULL) return NF_FAILED;
+    const char *at = text, *field[FIELDS];
+    bool whole = true;
+    for (int i = 0; i < FIELDS; i++) whole = (field[i] = next_field(&at, text + size)) != NULL && whole;
+    if (whole) {
+        copy_field(field[LABEL], package->label, sizeof package->label);
+        copy_field(field[ID], package->id, sizeof package->id);
+        copy_field(field[VERSION], package->version, sizeof package->version);
+        package->version_code = strtoll(field[VERSION_CODE], NULL, 10);
+        package->min_sdk = atoi(field[MIN_SDK]);
+        package->target_sdk = atoi(field[TARGET_SDK]);
+    }
+    free(text);
+    return whole ? NF_OK : NF_FAILED;
+}
+
+nf_result nf_package_icon(const char *path, const char *png, int size)
+{
+    call c;
+    if (!begin(&c, PACKAGES, "saveIcon", "([B[BI)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, bytes(&c, path), bytes(&c, png), (jint)size);
+}
+
+nf_result nf_package_install(const char *path)
+{
+    call c;
+    if (!begin(&c, PACKAGES, "install", "([B)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, bytes(&c, path));
 }

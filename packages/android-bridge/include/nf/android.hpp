@@ -13,6 +13,7 @@
  */
 
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -160,6 +161,41 @@ inline nf_result ask(int id, const std::string& title, const std::string& text =
     return nf_biometric_ask(id, title.c_str(), text.c_str(), allowScreenLock);
 }
 }  // namespace biometric
+
+namespace storage {
+struct Volume {
+    std::string name, path;
+    bool primary = false, removable = false, readOnly = false;
+};
+inline nf_result access() { return nf_storage_access(); }
+inline nf_result requestAccess(int id) { return nf_storage_request_access(id); }
+inline std::vector<Volume> volumes() {
+    std::vector<nf_volume> raw(16);
+    const int count = nf_storage_volumes(raw.data(), static_cast<int>(raw.size()));
+    std::vector<Volume> volumes;
+    for (int i = 0; i < count && i < static_cast<int>(raw.size()); i++) {
+        const nf_volume& volume = raw[static_cast<std::size_t>(i)];
+        volumes.push_back({volume.name, volume.path, volume.primary, volume.removable, volume.read_only});
+    }
+    return volumes;
+}
+inline nf_result scan(const std::string& path) { return nf_storage_scan(path.c_str()); }
+}  // namespace storage
+
+namespace package {
+struct Info {
+    std::string label, id, version;
+    std::int64_t versionCode = 0;
+    int minSdk = 0, targetSdk = 0;
+};
+inline std::optional<Info> read(const std::string& path) {
+    nf_package raw;
+    if (nf_package_read(path.c_str(), &raw) != NF_OK) return std::nullopt;
+    return Info{raw.label, raw.id, raw.version, raw.version_code, raw.min_sdk, raw.target_sdk};
+}
+inline nf_result saveIcon(const std::string& path, const std::string& png, int size) { return nf_package_icon(path.c_str(), png.c_str(), size); }
+inline nf_result install(const std::string& path) { return nf_package_install(path.c_str()); }
+}  // namespace package
 
 }  // namespace nf
 

@@ -156,7 +156,7 @@ process, which is killed between runs so native globals start fresh and a crash
 never takes the IDE down.
 
 Programs reach Android's Java-only APIs (dialogs, file picker, speech, notifications,
-location, fingerprint...) through the bundled `android-bridge` library
+location, fingerprint, storage, APK files...) through the bundled `android-bridge` library
 (`packages/android-bridge`): `libnfandroid.so` finds the Kotlin objects of
 `feature/runner/.../bridge/` in `JNI_OnLoad`, which runs because hosts load it with
 `System.load`, and answers come back in one event queue (`nf_poll_event`). The same
