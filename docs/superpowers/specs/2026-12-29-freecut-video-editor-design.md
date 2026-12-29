@@ -4,7 +4,7 @@
 
 A CapCut-like video editor as an example project: cuts, layers, overlays, captions and what a professional tool needs around them,
 fast on a phone, and organised (SOLID, Clean Code) so that it can keep growing. The ground is prepared for a generator of captions from
-the sound, which is not part of this work. Name, look and icons are original.
+the sound, which came in the second stage. Name, look and icons are original.
 
 ## Decisions
 
@@ -31,11 +31,15 @@ keyframes, vector shapes that move, animated texts, more effects, speed.
 * **Movements have a unit**: the clip, its words or its letters. The same small function moves any of them.
 * **The palette is black, white and warm greys**, so that the only strong colors on the screen are those of the movie.
 * **The preview adapts** its number of rows to the speed of the phone; the export never does.
+* **Captions are written on the phone** by whisper.cpp, a bundled static library (`whisper`). The model is too large to bundle, and
+  downloads stay the user's choice: the browser gets it, and the program imports the file.
+* **One caption track for each language**, with its own style. Whisper translates into English only; other languages go through
+  the clipboard as numbered lines, to whatever translator the user trusts. No network permission is needed.
 * Files of the first version still open.
 
 ## Left out on purpose
 
-Speech recognition, speed curves, selecting several clips, .cube filters, online templates and music.
+Speed curves, selecting several clips, .cube filters, online templates and music.
 
 ## Checks
 

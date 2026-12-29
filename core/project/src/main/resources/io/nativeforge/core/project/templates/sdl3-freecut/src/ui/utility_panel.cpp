@@ -1,5 +1,4 @@
 #include "edit/operations.h"
-#include "studio/captioning.h"
 #include "studio/cover.h"
 #include "studio/silence.h"
 #include "ui/panels.h"
@@ -89,7 +88,7 @@ constexpr Utility kUtilities[] = {
     {Icon::Crop, "Thirds", toggle<&storage::Preferences::thirds>},
     {Icon::Mask, "Safe areas", toggle<&storage::Preferences::safeAreas>},
     {Icon::Next, "Go to time", goTo},
-    {Icon::Caption, "Captions", [](Desk& desk) { studio::exportSubtitles(desk.session(), ".srt"); }},
+    {Icon::Caption, "Captions", [](Desk& desk) { desk.open(captions(desk)); }},
     {Icon::Edit, "Rename", rename},
     {Icon::Duplicate, "Copy", duplicate},
     {Icon::Film, "Details", showDetails},

@@ -39,6 +39,8 @@ SFML_VERSION=3.1.0
 # Linked into SFML 3.1 (network: TLS and SFTP; graphics: text shaping and bidirectional text).
 MBEDTLS_VERSION=3.6.8
 LIBSSH2_VERSION=1.11.1
+WHISPER_VERSION=1.9.6
+WHISPER_COMMIT=96ec4d9823e9d0211944172da35f9f29134af990
 HARFBUZZ_VERSION=15.2.0
 SHEENBIDI_VERSION=3.1.0
 SHEENBIDI_COMMIT=ad1e91b4fc0f70480bd817931c05699837b1b7fb
@@ -306,6 +308,13 @@ fetch_sources() {
   [ "$ONLY" = android-bridge ] && return  # its sources are in this repository
   if wanted mbedtls; then fetch_mbedtls; fi
   [ "$ONLY" = mbedtls ] && return
+  if wanted whisper; then
+    clone_tag https://github.com/ggml-org/whisper.cpp "v$WHISPER_VERSION" "whisper-$WHISPER_VERSION" "$WHISPER_COMMIT"
+    # Whisper asks whether to stop only once it has listened to 30 seconds, which a slow phone needs a minute for.
+    git -C "$SRC/whisper-$WHISPER_VERSION" diff --quiet &&
+      git -C "$SRC/whisper-$WHISPER_VERSION" apply "$REPO/packages/whisper/cancel.patch"
+  fi
+  [ "$ONLY" = whisper ] && return
   fetch_new_sources
   [ -n "$ONLY" ] && return
   # Debian repacked 3.4.22 a second time (+ds2).
@@ -890,6 +899,56 @@ build_mbedtls() { # abi
   cp "$SRC/mbedtls-package/LICENSE" "$S/share/licenses/mbedtls/LICENSE"
 }
 
+# whisper.cpp: speech to text on the processor of the phone, in one static library. On arm64 it has its kernels twice:
+# for every phone, and for those with half precision and dot products (2018 and later), which are several times faster.
+# packages/whisper/nf_kernels.c chooses when the program runs.
+build_whisper() { # abi
+  local abi=$1 B=$WORK/build/$1/whisper S=$WORK/stage/$1/whisper C=$SRC/whisper-$WHISPER_VERSION P=$REPO/packages/whisper
+  [ -f "$S/lib/libwhisper.a" ] && return
+  rm -rf "$B" "$B-fast" "$S"; mkdir -p "$B" "$S/lib/cmake/whisper" "$S/include" "$S/share/licenses/whisper"
+  # Asserts name source files: without the build's own paths, every machine makes the same archive.
+  local flags="-ffile-prefix-map=$C=whisper" llamafile=ON
+  # Its kernels need half precision, which not every armeabi-v7a phone has.
+  [ "$abi" = armeabi-v7a ] && llamafile=OFF
+  kernels() { # build folder, extra options...
+    local bld=$1; shift
+    cmk "$C" "$bld" $(common $abi) -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF \
+      -DWHISPER_BUILD_SERVER=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF -DGGML_LLAMAFILE=$llamafile \
+      -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags" "$@"
+  }
+  kernels "$B"
+  local script=$B/merge.mri lib
+  { echo "create $B/libwhisper.a"
+    for lib in whisper ggml ggml-base; do echo "addlib $(find "$B" -name "lib$lib.a" | head -1)"; done; } > "$script"
+  if [ "$abi" = arm64-v8a ]; then
+    kernels "$B-fast" -DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+    # Every symbol of each copy gets a name of its own, also those of inline functions: nothing compiled for newer
+    # phones may stand in for its like on the others.
+    local kind bld
+    for kind in base fast; do
+      bld=$B; [ $kind = fast ] && bld=$B-fast
+      cp "$(find "$bld" -name libggml-cpu.a | head -1)" "$B/$kind.a"
+      "$LLVM/llvm-nm" --defined-only --extern-only --format=just-symbols "$B/$kind.a" | grep -v ':$' | sed '/^$/d' | sort -u |
+        awk -v k=$kind '{ print $1, "nf_" k "_" $1 }' > "$B/$kind.names"
+      "$LLVM/llvm-objcopy" --redefine-syms="$B/$kind.names" "$B/$kind.a"
+      echo "addlib $B/$kind.a" >> "$script"
+    done
+    (cd "$P" && "$LLVM/clang" --target=$(triple $abi)$API -std=c17 -O2 -fPIC -Wall -Wextra -Werror -c nf_kernels.c -o "$B/nf_kernels.o")
+    echo "addmod $B/nf_kernels.o" >> "$script"
+  else
+    echo "addlib $(find "$B" -name libggml-cpu.a | head -1)" >> "$script"
+  fi
+  printf 'save\nend\n' >> "$script"
+  "$LLVM/llvm-ar" -M < "$script"
+  "$LLVM/llvm-strip" --strip-debug "$B/libwhisper.a"
+  cp "$B/libwhisper.a" "$S/lib/"
+  cp "$C/include/whisper.h" "$C"/ggml/include/{ggml,ggml-alloc,ggml-backend,ggml-cpu}.h "$S/include/"
+  cp "$P/whisper-config.cmake" "$S/lib/cmake/whisper/"
+  cp "$C/LICENSE" "$S/share/licenses/whisper/LICENSE"
+  # Its matrix multiplication comes from llamafile.
+  sed -n '1,/^$/s|^// \{0,1\}||p' "$C/ggml/src/ggml-cpu/llamafile/sgemm.cpp" > "$S/share/licenses/whisper/llamafile-LICENSE"
+}
+
 # libnfandroid.so, from this repository: no download. Its Java side is in feature/runner.
 build_android_bridge() { # abi
   local abi=$1 S=$WORK/stage/$1/android-bridge P=$REPO/packages/android-bridge
@@ -1093,7 +1152,7 @@ package() {
   BOX2D_VERSION=$BOX2D_VERSION BOX3D_VERSION=$BOX3D_VERSION LUA_VERSION=$LUA_VERSION GLM_VERSION=$GLM_VERSION JSON_VERSION=$JSON_VERSION \
   RAYGUI_VERSION=$RAYGUI_VERSION ENTT_VERSION=$ENTT_VERSION FLECS_VERSION=$FLECS_VERSION MINIAUDIO_VERSION=$MINIAUDIO_VERSION SQLITE_VERSION=$SQLITE_VERSION NCURSES_VERSION=$NCURSES_VERSION SLINT_VERSION=$SLINT_VERSION \
   ALLEGRO_VERSION=$ALLEGRO_VERSION MESON_VERSION=$MESON_VERSION CYTHON_VERSION=$CYTHON_VERSION PYTHON_WASI_VERSION=$PYTHON_WASI_VERSION \
-  ANDROID_BRIDGE_VERSION=$ANDROID_BRIDGE_VERSION MBEDTLS_VERSION=$MBEDTLS_VERSION \
+  ANDROID_BRIDGE_VERSION=$ANDROID_BRIDGE_VERSION MBEDTLS_VERSION=$MBEDTLS_VERSION WHISPER_VERSION=$WHISPER_VERSION \
   python3 - "$WORK/stage" "$OUT" "$SDL3_VERSION" "$RAYLIB_VERSION" "$SFML_VERSION" $ABIS <<'PY'
 import hashlib, json, os, subprocess, sys
 stage, out, sdl3, raylib, sfml, *abis = sys.argv[1:]
@@ -1176,6 +1235,9 @@ specs = {
     "mbedtls": dict(version=v["MBEDTLS_VERSION"],
                     description="Mbed TLS 3: TLS 1.2 and 1.3 for clients and servers, certificates, AES-GCM, SHA-2, elliptic curves (C)",
                     build=dict(linkLibraries=["mbedtls", "mbedx509", "mbedcrypto"])),
+    "whisper": dict(version=v["WHISPER_VERSION"],
+                    description="whisper.cpp: speech to text in 99 languages, without a network; needs a model file (C)",
+                    build=dict(linkLibraries=["whisper", "log", "dl", "m"])),
     "sqlite3": dict(version=v["SQLITE_VERSION"],
                     description="SQLite 3: SQL database in a single file, with FTS5, R*Tree, JSON and math functions (C)",
                     build=dict(linkLibraries=["sqlite3", "dl", "m"])),
@@ -1261,6 +1323,7 @@ if [ -z "${PACKAGE_ONLY:-}" ]; then
     if wanted sqlite3; then build_sqlite "$abi"; fi
     if wanted flecs; then build_flecs "$abi"; fi
     if wanted mbedtls; then build_mbedtls "$abi"; fi
+    if wanted whisper; then build_whisper "$abi"; fi
     if wanted android-bridge; then build_android_bridge "$abi"; fi
     if wanted slint; then build_slint "$abi"; fi
     if wanted ncursesw; then build_ncurses "$abi"; fi

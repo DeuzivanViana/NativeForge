@@ -395,17 +395,18 @@ object ProjectTemplates {
                 "Every number can move through keyframes with curves, shapes draw themselves and repeat, and texts arrive " +
                 "whole, by words or by letters. Clips have speed with the pitch of the voice kept, crop, masks, green " +
                 "screen and blend modes; sound has volume, " +
-                "fades, beats that clips snap to and voice-over. Captions come from SRT and WebVTT files or are placed " +
-                "where somebody speaks, and can light up word by word. Exports up to 4K in H.264 or H.265 with the phone's " +
-                "own encoder, and projects save themselves, with undo. The project is made to grow: thirteen layers behind " +
+                "fades, beats that clips snap to and voice-over. Captions are written from what is said, in 30 languages and " +
+                "with an English translation, by whisper.cpp on the phone itself (you download its model once), or come from " +
+                "SRT and WebVTT files; several languages can be seen at once, and words light up as they are said. Exports up to 4K in H.264 or H.265 with the phone's " +
+                "own encoder, and projects save themselves, with undo. The project is made to grow: fourteen layers behind " +
                 "small interfaces, tests that drive the screens without a window (Run tests), and docs/ that say where each " +
-                "new thing goes, a speech recognizer such as whisper.cpp included.",
+                "new thing goes.",
             category = TemplateCategory.EXAMPLE,
             runtime = RuntimeKind.SDL3,
             languages = listOf(Language.CPP),
             // Each folder is a library of its own.
             buildSystems = listOf(BuildSystemKind.CMAKE),
-            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge"),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge", "whisper"),
             minimumStandard = "c++20",
             exportPermissions = AppPermission.MICROPHONE.androidNames + AppPermission.STORAGE.androidNames +
                 AppPermission.VIBRATE.androidNames,

@@ -56,14 +56,17 @@ Status listen(const timeline::Project& project, bool musicToo, media::MediaLibra
     return Status::success();
 }
 
-Status transcribe(const timeline::Project& project, bool musicToo, captions::Transcriber& transcriber, const std::string& language,
-                  const captions::CueLimits& limits, media::MediaLibrary& library, Progress& progress, std::vector<captions::Cue>& cues) {
+Status transcribe(const timeline::Project& project, bool musicToo, captions::Transcriber& transcriber, const captions::Request& request, media::MediaLibrary& library,
+                  Progress& progress, std::vector<captions::Transcript>& found) {
     captions::Speech speech;
     if (Status status = listen(project, musicToo, library, progress, speech); !status.ok()) return status;
     progress.report(0);
-    if (Status status = transcriber.transcribe(speech, language, progress, cues); !status.ok()) return status;
-    if (cues.empty()) return Status::failure("No speech was found in this project");
-    if (transcriber.writesText()) cues = captions::reflow(cues, limits);
+    if (Status status = transcriber.transcribe(speech, request, progress, found); !status.ok()) return status;
+    std::erase_if(found, [](const captions::Transcript& transcript) { return transcript.cues.empty(); });
+    if (found.empty()) return Status::failure("No speech was found in this project");
+    if (transcriber.writesText()) {
+        for (captions::Transcript& transcript : found) transcript.cues = captions::reflow(transcript.cues, captions::limitsFor(transcript.language));
+    }
     return Status::success();
 }
 

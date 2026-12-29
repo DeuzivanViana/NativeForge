@@ -16,7 +16,7 @@ void describe(P& p, Visit visit) {
     visit("look", p.look); visit("preview", p.preview); visit("vibration", p.vibration); visit("snapping", p.snapping);
     visit("thirds", p.thirds); visit("safeAreas", p.safeAreas); visit("ratioWidth", p.ratioWidth); visit("ratioHeight", p.ratioHeight);
     visit("formatOfFirst", p.formatOfFirst); visit("shortSide", p.shortSide); visit("framesPerSecond", p.framesPerSecond); visit("codec", p.codec); visit("quality", p.quality);
-    visit("speechModel", p.speechModel); visit("speechLanguage", p.speechLanguage);
+    visit("speechModel", p.speechModel); visit("speechLanguage", p.speechLanguage); visit("speechToEnglish", p.speechToEnglish);
 }
 
 template <typename T>
@@ -46,6 +46,11 @@ PreferencesFile::PreferencesFile(std::string path) : path_(std::move(path)) {
     now_.framesPerSecond = std::clamp(now_.framesPerSecond, 24, 60);
     now_.codec = std::clamp(now_.codec, 0, 1);
     now_.quality = std::clamp(now_.quality, 0.0f, 1.0f);
+}
+
+std::string PreferencesFile::beside(const std::string& name) const {
+    const size_t slash = path_.find_last_of('/');
+    return slash == std::string::npos ? name : files::join(path_.substr(0, slash), name);
 }
 
 void PreferencesFile::save() const {

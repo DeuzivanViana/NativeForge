@@ -3,6 +3,7 @@
 #include "fakes.h"
 #include "studio/captioning.h"
 #include "studio/importer.h"
+#include "studio/silence.h"
 
 using namespace freecut;
 using studio::ImportAs;
@@ -48,8 +49,9 @@ public:
     std::string name() const override { return "One word"; }
     std::string description() const override { return ""; }
     bool writesText() const override { return true; }
-    Status transcribe(const captions::Speech&, const std::string&, Progress&, std::vector<captions::Cue>& cues) override {
-        cues.push_back({kSecond, 2 * kSecond, "hello", {}});
+    Status transcribe(const captions::Speech&, const captions::Request& request, Progress&, std::vector<captions::Transcript>& found) override {
+        found.push_back({"pt", {{kSecond, 2 * kSecond, "olá", {}}}});
+        if (request.alsoEnglish) found.push_back({"en", {{kSecond, 2 * kSecond, "hello", {}}}});
         return Status::success();
     }
 };
@@ -140,11 +142,45 @@ TEST(playing_ends_where_the_project_ends) {
 TEST(any_recognizer_makes_captions) {
     Desk desk;
     desk.import({kVideo}, ImportAs::Main);
-    studio::transcribe(*desk.session, desk.worker, std::make_shared<OneWord>());
+    studio::transcribe(*desk.session, desk.worker, std::make_shared<OneWord>(), {.language = "auto", .alsoEnglish = true});
     fakes::finish(desk.worker);
-    const auto cues = captions::fromProject(desk.project());
+    const auto cues = captions::fromProject(desk.project(), "en");
+    CHECK(captions::languagesOf(desk.project()) == (std::vector<std::string>{"pt", "en"}));
     CHECK_EQ(size_t{1}, cues.size());
     CHECK_EQ(std::string("hello"), cues.front().text);
-    studio::exportSubtitles(*desk.session, ".srt");
+    studio::exportSubtitles(*desk.session, ".srt", "en");
     CHECK_EQ(std::string("1\n00:00:01,000 --> 00:00:02,000\nhello\n\n"), desk.device.phone.saved);
+}
+
+TEST(a_model_is_checked_before_it_is_kept) {
+    Desk desk;
+    const auto bring = [&](const char* contents) {
+        // The fake phone "copies" the address itself into the file.
+        studio::importModel(*desk.session, desk.worker, {contents, "ggml-base.bin"});
+        fakes::finish(desk.worker);
+    };
+    bring("<html>");
+    CHECK(!studio::hasModel(desk.tools));
+    bring("lmgg and the rest");
+    CHECK(studio::hasModel(desk.tools));
+    bring("<html>");
+    CHECK(studio::hasModel(desk.tools));  // the good one stays
+}
+
+TEST(a_translation_goes_through_the_clipboard) {
+    Desk desk;
+    desk.session->change([](timeline::Project& project) { captions::addToProject(project, {{0, kSecond, "bom dia", {}}}, true, "pt"); });
+    studio::copyForTranslation(*desk.session, "pt", "es");
+    CHECK(desk.device.phone.copied.find("1| bom dia") != std::string::npos);
+    desk.device.phone.copied = "1| buenos días";
+    studio::pasteTranslation(*desk.session, "pt", "es");
+    CHECK_EQ(std::string("buenos días"), captions::fromProject(desk.project(), "es").front().text);
+}
+
+TEST(silences_are_cut_out_in_one_step) {
+    Desk desk;
+    desk.import({kVideo}, ImportAs::Main);
+    studio::cutSilences(*desk.session, desk.worker);  // a tone that never stops
+    fakes::finish(desk.worker);
+    CHECK_EQ(10 * kSecond, desk.project().duration());
 }

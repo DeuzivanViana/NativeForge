@@ -32,8 +32,14 @@ internal object FreeCutFiles {
         ),
         Layer(
             "captions",
-            modules = listOf("caption_track", "cue_layout", "speech_finder", "subtitle_file"),
+            modules = listOf(
+                "caption_track", "cue_layout", "languages", "speech_finder", "speech_model", "subtitle_file", "translation",
+            ),
             headers = listOf("cue", "transcriber"),
+        ),
+        Layer(
+            "speech",
+            modules = listOf("whisper_transcriber"),
         ),
         Layer(
             "media",
@@ -85,8 +91,8 @@ internal object FreeCutFiles {
                 "screen", "theme",
             ),
             sources = listOf(
-                "clip_panels", "key_panel", "look_panels", "project_panels", "shape_panels", "text_panels",
-                "utility_panel",
+                "caption_panels", "clip_panels", "key_panel", "look_panels", "project_panels", "shape_panels",
+                "text_panels", "utility_panel",
             ),
         ),
         Layer(

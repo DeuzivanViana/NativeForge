@@ -8,6 +8,11 @@ namespace freecut::files {
 
 namespace fs = std::filesystem;
 
+bool exists(const std::string& path) {
+    std::error_code error;
+    return !path.empty() && std::filesystem::is_regular_file(path, error);
+}
+
 std::optional<std::string> read(const std::string& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return std::nullopt;

@@ -28,21 +28,22 @@ std::vector<edit::Span> silencesBetween(const std::vector<captions::Cue>& phrase
 
 void cutSilences(Session& session, Worker& worker) {
     session.pause();
-    auto phrases = std::make_shared<std::vector<captions::Cue>>();
+    auto heard = std::make_shared<std::vector<captions::Transcript>>();
     media::MediaLibrary& library = session.tools().library;
     worker.run(
         "Looking for silences",
-        [phrases, &library, project = session.project()](Progress& progress) {
+        [heard, &library, project = session.project()](Progress& progress) {
             captions::Speech speech;
             if (const Status status = engine::listen(project, false, library, progress, speech); !status.ok()) return status;
-            return captions::SpeechFinder{}.transcribe(speech, "auto", progress, *phrases);
+            return captions::SpeechFinder{}.transcribe(speech, {}, progress, *heard);
         },
-        [&session, phrases](const Status& status) {
+        [&session, heard](const Status& status) {
             if (!status.ok()) return session.say(status);
+            const std::vector<captions::Cue>& phrases = heard->front().cues;
             const timeline::Project& project = session.project();
             const std::vector<timeline::Clip>& clips = project.main().clips;
-            const std::vector<edit::Span> silences = silencesBetween(*phrases, clips.empty() ? 0 : clips.back().end());
-            if (phrases->empty() || silences.empty()) return session.say(phrases->empty() ? "Nobody seems to speak here" : "There are no silences to cut");
+            const std::vector<edit::Span> silences = silencesBetween(phrases, clips.empty() ? 0 : clips.back().end());
+            if (phrases.empty() || silences.empty()) return session.say(phrases.empty() ? "Nobody seems to speak here" : "There are no silences to cut");
             const Micros before = project.duration();
             session.change([&](timeline::Project& changed) { edit::cutOut(changed, silences); });
             session.say(preciseClockText(before - session.project().duration()) + " of silence cut out");

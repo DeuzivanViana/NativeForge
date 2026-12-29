@@ -27,7 +27,7 @@ class FreeCutTemplateTest {
         assertEquals(BuildSystemKind.CMAKE, project.config.buildSystem)
         assertEquals(RuntimeKind.SDL3, project.config.runtime)
         assertEquals("c++20", project.config.standard)
-        assertEquals(listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge"), project.config.packages)
+        assertEquals(listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge", "whisper"), project.config.packages)
         val cmake = project.files.getValue("CMakeLists.txt")
         assertTrue("project(demo LANGUAGES C CXX)" in cmake && "add_library(main SHARED src/main.cpp)" in cmake)
         assertTrue("add_test(NAME freecut_tests" in cmake)
@@ -53,7 +53,9 @@ class FreeCutTemplateTest {
     @Test
     fun `a speech recognizer has its place`() {
         assertTrue("class Transcriber" in project.files.getValue("src/captions/transcriber.h"))
-        assertTrue("captions::Transcribers transcribers()" in project.files.getValue("src/main.cpp"))
+        assertTrue("captions::Transcribers transcribers(" in project.files.getValue("src/main.cpp"))
+        val whisperUsers = project.files.filterValues { "#include <whisper.h>" in it }.keys
+        assertEquals(setOf("src/speech/whisper_transcriber.cpp"), whisperUsers)
         assertTrue("transcribers()" in project.files.getValue("docs/CAPTIONS.md"))
     }
 }

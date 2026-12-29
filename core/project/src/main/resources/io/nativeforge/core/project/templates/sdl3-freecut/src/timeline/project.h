@@ -28,8 +28,9 @@ enum class TrackKind { Main, Overlay, Effect, Text, Caption, Audio };
 struct Track {
     TrackId id = TrackId::None;
     TrackKind kind = TrackKind::Main;
-    std::vector<Clip> clips;  // by start, never over each other
+    std::vector<Clip> clips{};  // by start, never over each other
     bool hidden = false, muted = false;
+    std::string language{};  // of captions, as in captions/languages.h; empty: nobody said
 
     bool operator==(const Track&) const = default;
 };
@@ -50,7 +51,7 @@ struct Project {
     std::string name;
     Canvas canvas;
     std::vector<Asset> assets;
-    std::vector<Track> tracks{Track{TrackId{1}, TrackKind::Main, {}, false, false}};  // the main one is always there
+    std::vector<Track> tracks{Track{.id = TrackId{1}, .kind = TrackKind::Main}};  // the main one is always there
     bool linked = true;  // what lies over a main clip moves with it
     uint32_t nextId = 2;
 

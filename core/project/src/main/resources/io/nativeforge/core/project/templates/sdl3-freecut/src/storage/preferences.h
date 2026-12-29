@@ -23,6 +23,7 @@ struct Preferences {
 
     std::string speechModel;  // a file; empty: none yet
     std::string speechLanguage = "auto";
+    bool speechToEnglish = false;  // a translation besides
 
     bool operator==(const Preferences&) const = default;
 };
@@ -33,6 +34,8 @@ public:
     explicit PreferencesFile(std::string path);
 
     const Preferences& get() const { return now_; }
+    // The path of another file that belongs to no project, in the same folder.
+    std::string beside(const std::string& name) const;
     // Writes the file at once.
     template <typename Change>
     void change(Change change) {

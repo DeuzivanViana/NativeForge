@@ -11,10 +11,13 @@
 * **New example: FreeCut, a video editor.** `sdl3-freecut` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
   layers of videos, photos, texts, vector shapes, effects and music; formats from 9:16 to 21:9; cut, trim, speed, keyframes
   with curves for every number, shapes that draw themselves and repeat, texts that arrive by words or letters, 30 transitions,
-  37 effects, 14 filters, masks, green screen, voice-over and beats; a neutral look, dark and light; SRT and WebVTT captions with words that light up; export up to 4K
-  in H.264 or H.265. Thirteen layers behind small interfaces, with tests that drive the screens without a window, and
-  `docs/` that say where each new thing goes. A speech recognizer that writes the captions, such as whisper.cpp, plugs in
-  at one interface (`docs/CAPTIONS.md` in the project); none is included yet. Not tried yet on a real phone.
+  37 effects, 14 filters, masks, green screen, voice-over and beats; a neutral look, dark and light; captions written from
+  what is said by whisper.cpp on the phone, with an English translation, any other language through the clipboard, SRT and
+  WebVTT, and words that light up; export up to 4K in H.264 or H.265. Fourteen layers behind small interfaces, with tests that drive the screens without a window, and
+  `docs/` that say where each new thing goes. The speech model is a file the user downloads once (31 to 547 MB). Not tried
+  yet on a real phone.
+* **New library: whisper.cpp 1.9.** `whisper`, static, about 0.8 MB per architecture: speech to text without a network,
+  for any program. On arm64 it uses half precision and dot products where the phone has them.
 * **New example: Vigil, a security camera.** `sdl3-vigil` (C++20, SDL3 + Mbed TLS): the phone watches with its camera, tells
   people, movement, new lights and a covered lens apart, records only then (H.264, from four seconds before), and serves a
   web panel over HTTPS with the live picture, recordings, charts and settings. An ESP32 can connect and take over the

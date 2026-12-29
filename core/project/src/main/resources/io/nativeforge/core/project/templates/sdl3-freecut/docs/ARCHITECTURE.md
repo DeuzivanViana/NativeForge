@@ -11,7 +11,8 @@ Each folder of `src/` is a layer. It may only include the ones it points to, dir
 base      results, time, worker jobs, files, text
 timeline  what a project is: tracks, clips, looks, keyframes      -> base
 edit      what can be done to a project; undo; snapping           -> timeline
-captions  cues, subtitle files, how a recognizer plugs in         -> edit
+captions  cues, languages, subtitle files, how a recognizer plugs in -> edit
+speech    the recognizer: whisper.cpp                             -> captions
 media     what is asked of codecs, as interfaces                  -> timeline
 audio     mixing, stretching time, loudness and beats             -> media
 render    what is seen at one moment; tables of effects           -> captions, media
@@ -79,6 +80,7 @@ a finger, which starts from the same project every time. The last two are one st
 | a panel | a `Panel` | `ui/panels.h` and the file it belongs to |
 | a kind of clip | a struct in `Content` | `timeline/clip.h`; the compiler then lists every place that must know it |
 | something every clip has | a field | `timeline/look.h`, `storage/project_json.cpp`, `render/frame_plan.cpp` |
+| a language to choose | an entry | `captions/languages.cpp` |
 | a speech recognizer | a `captions::Transcriber` | `transcribers()` in `main.cpp`; see [CAPTIONS.md](CAPTIONS.md) |
 | a subtitle format | a reader and a writer | `captions/subtitle_file.cpp` |
 | something to ask the phone | a method in `studio/phone.h` | both phones in `platform/` |
@@ -106,8 +108,7 @@ project and checks after each that it still makes sense. Add a test there for a 
 
 ## What comes next
 
-1. Captions written by a recognizer: see [CAPTIONS.md](CAPTIONS.md).
-2. Curves of speed: `MediaContent::speed` becomes an `Animated`, and `sourceTimeAt` its integral.
-3. Several clips selected at once: `Session::selection()` becomes a set.
-4. Filters from .cube files: another kind of entry in `render/catalog.h` with a 3D texture.
-5. Templates: a project whose media are exchanged is one already, `edit::replaceMedia` does the work.
+1. Curves of speed: `MediaContent::speed` becomes an `Animated`, and `sourceTimeAt` its integral.
+2. Several clips selected at once: `Session::selection()` becomes a set.
+3. Filters from .cube files: another kind of entry in `render/catalog.h` with a 3D texture.
+4. Templates: a project whose media are exchanged is one already, `edit::replaceMedia` does the work.

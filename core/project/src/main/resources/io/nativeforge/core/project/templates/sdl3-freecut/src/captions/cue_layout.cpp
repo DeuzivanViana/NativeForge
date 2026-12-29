@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "base/text.h"
+#include "captions/languages.h"
 
 namespace freecut::captions {
 namespace {
@@ -11,26 +12,36 @@ using timeline::TimedWord;
 
 bool endsSentence(std::string_view word) {
     while (!word.empty() && (word.back() == '"' || word.back() == '\'' || word.back() == ')')) word.remove_suffix(1);
+    if (word.ends_with("。") || word.ends_with("？") || word.ends_with("！")) return true;
     return !word.empty() && std::string_view(".!?").find(word.back()) != std::string_view::npos;
 }
 
 bool startsNewCue(const Cue& cue, const TimedWord& next, const CueLimits& limits) {
     const TimedWord& last = cue.words.back();
     return endsSentence(last.text) || next.start - (cue.start + last.end) >= limits.pause || next.end - cue.start > limits.longest ||
-           cue.words.size() >= limits.words || characterCount(cue.text) + 1 + characterCount(next.text) > limits.characters;
+           cue.words.size() >= limits.words || characterCount(cue.text) + (limits.spaces ? 1 : 0) + characterCount(next.text) > limits.characters;
 }
 
 }  // namespace
+
+CueLimits limitsFor(std::string_view language) {
+    if (writesSpaces(language)) return {};
+    return {.characters = 16, .words = 16, .spaces = false};
+}
 
 std::vector<Cue> layOut(const std::vector<TimedWord>& words, const CueLimits& limits) {
     std::vector<Cue> cues;
     for (const TimedWord& word : words) {
         if (cues.empty() || startsNewCue(cues.back(), word, limits)) cues.push_back({word.start, word.end, {}, {}});
         Cue& cue = cues.back();
-        if (!cue.text.empty()) cue.text += ' ';
+        if (!cue.text.empty() && limits.spaces) cue.text += ' ';
         cue.text += word.text;
         cue.end = word.end;
         cue.words.push_back({word.text, word.start - cue.start, word.end - cue.start});
+    }
+    // What is on the screen as one word cannot light up in parts.
+    if (!limits.spaces) {
+        for (Cue& cue : cues) cue.words.clear();
     }
     return cues;
 }

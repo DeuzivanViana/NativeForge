@@ -15,6 +15,7 @@ using timeline::Blend;
 
 constexpr float kRadians = std::numbers::pi_v<float> / 180;
 constexpr float kZoomRoom = 1.5f;    // frames are kept this much larger than the canvas, for zooming in
+constexpr float kBlurReach = 0.08f;  // of the strongest blur, in canvas heights
 constexpr int kBackdropShare = 8;    // the blurred backdrop is drawn this much smaller
 constexpr size_t kFramesInFlight = 3;
 constexpr int kLargestPicture = 2048;  // of a shape or a text whose letters move
@@ -159,8 +160,12 @@ void Compositor::drawPicture(const Layer& layer, const Picture& picture, float o
     p.setTexture("picture", 0, picture.texture);
     p.set("center", layer.x, layer.y).set("extent", width / 2, height / 2).set("angle", layer.rotation * kRadians).set("tilt", layer.tiltX * kRadians, layer.tiltY * kRadians).set("shape", width, height);
     p.set("crop", layer.crop.left, layer.crop.top, 1 - layer.crop.left - layer.crop.right, 1 - layer.crop.top - layer.crop.bottom);
-    p.set("flip", layer.flipX ? 1 : 0, layer.flipY ? 1 : 0).set("opacity", opacity).set("blur", layer.blur).set("shown", layer.shown >= 1 ? 2 : layer.shown);
+    p.set("flip", layer.flipX ? 1 : 0, layer.flipY ? 1 : 0).set("opacity", opacity).set("shown", layer.shown >= 1 ? 2 : layer.shown);
     p.set("size", width * static_cast<float>(height_), height * static_cast<float>(height_));
+    // A photo keeps its edges. A shape or a text has none, so its blur needs room around it.
+    const bool melts = !std::holds_alternative<render::MediaSource>(layer.source);
+    const float blur = layer.blur * kBlurReach, around = melts ? 2 * blur : 0;
+    p.set("blur", blur).set("melts", melts ? 1 : 0).set("more", around / width, around / height);
     const timeline::Mask& mask = layer.mask;
     p.setInt("maskShape", static_cast<int>(mask.shape)).set("maskPlace", mask.x, mask.y, mask.size, mask.rotation * kRadians);
     p.set("maskFeather", mask.feather).set("maskInverted", mask.inverted ? 1 : 0);

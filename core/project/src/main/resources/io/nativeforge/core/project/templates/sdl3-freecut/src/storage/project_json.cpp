@@ -141,7 +141,7 @@ void describe(V& v, Is<Asset> auto& a) {
 }
 
 template <typename V>
-void describe(V& v, Is<Track> auto& t) { v("id", t.id); v("kind", t.kind); v("hidden", t.hidden); v("muted", t.muted); v("clips", t.clips); }
+void describe(V& v, Is<Track> auto& t) { v("id", t.id); v("kind", t.kind); v("hidden", t.hidden); v("muted", t.muted); v("language", t.language); v("clips", t.clips); }
 
 template <typename V>
 void describe(V& v, Is<Canvas> auto& c) { v("ratioWidth", c.ratioWidth); v("ratioHeight", c.ratioHeight); v("background", c.background); v("fill", c.fill); v("blur", c.blur); }

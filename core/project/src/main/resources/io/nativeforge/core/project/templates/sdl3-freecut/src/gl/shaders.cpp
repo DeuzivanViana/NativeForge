@@ -34,17 +34,18 @@ std::string joined(std::initializer_list<std::string_view> parts) {
 const std::string_view kQuadVertex = R"(#version 300 es
 uniform vec2 center, extent;  // in canvas heights; the extent is half the size
 uniform float angle, aspect;
+uniform vec2 more;  // how much is drawn beyond the edges, as a part of the size
 uniform vec2 tilt;  // into the depth, around the lying and the standing axis
 out vec2 uv;
 void main() {
     vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-    vec2 p = (corner * 2.0 - 1.0) * extent;
+    vec2 p = (corner * 2.0 - 1.0) * extent * (1.0 + more);
     float depth = p.y * sin(tilt.x) + p.x * sin(tilt.y);
     p *= cos(tilt.yx);
     // Seen from one and a half canvas heights away.
     float w = max(1.0 + depth / 1.5, 0.1);
     p = center * w + vec2(p.x * cos(angle) - p.y * sin(angle), p.x * sin(angle) + p.y * cos(angle));
-    uv = corner;
+    uv = 0.5 + (corner - 0.5) * (1.0 + more);
     gl_Position = vec4(p.x * 2.0 / aspect, p.y * 2.0, 0.0, w);
 })";
 
@@ -99,7 +100,8 @@ std::string layerShader() {
 uniform sampler2D picture;
 uniform vec4 crop;       // left, top, width, height
 uniform vec2 flip;       // 1 where it is mirrored
-uniform float opacity, blur, shown;
+uniform float opacity, blur, shown;  // blur: how far it reaches, in canvas heights
+uniform float melts;     // 1: a blur goes over the edges of the picture and is empty beyond them
 uniform float ground;     // 1: white where there is nothing, for the darker of two
 uniform vec2 shape;      // width and height of what is seen, in canvas heights
 
@@ -119,12 +121,17 @@ vec4 at(vec2 p) { return texture(picture, toPicture(clamp(p, 0.0, 1.0))); }
 
 vec4 sampled() {
     if (blur > 0.0) {
+        // Each pixel turns the samples another way: without it, their pattern would be seen.
         vec4 sum = vec4(0.0);
-        for (int i = 0; i < 28; i++) {
-            float r = sqrt((float(i) + 0.5) / 28.0) * 0.06 * blur, a = float(i) * 2.39996;
-            sum += at(uv + vec2(cos(a), sin(a)) * r / shape);
+        float weight = 0.0, turn = noise(gl_FragCoord.xy) * 6.28319;
+        for (int i = 0; i < 40; i++) {
+            float r = sqrt((float(i) + 0.5) / 40.0), a = float(i) * 2.39996 + turn, w = exp(-2.5 * r * r);
+            vec2 p = uv + vec2(cos(a), sin(a)) * r * blur / shape;
+            vec2 inside = step(vec2(0.0), p) * step(p, vec2(1.0));
+            sum += at(p) * w * mix(1.0, inside.x * inside.y, melts);
+            weight += w;
         }
-        return sum / 28.0;
+        return sum / weight;
     }
     vec4 c = at(uv);
     if (sharpness > 0.0) {
@@ -203,8 +210,8 @@ void main() {
     if (grain > 0.0) rgb += (noise(floor(uv * size) + fract(time) * 97.0) - 0.5) * grain * 0.35;
     // Smooth edges for pictures that are turned.
     vec2 edge = min(uv, 1.0 - uv) / max(fwidth(uv), vec2(1e-6));
-    alpha *= clamp(min(edge.x, edge.y) + 0.5, 0.0, 1.0);
-    alpha *= masked() * (1.0 - step(shown, uv.x)) * opacity;
+    if (blur == 0.0 || melts == 0.0) alpha *= clamp(min(edge.x, edge.y) + 0.5, 0.0, 1.0);
+    alpha *= masked() * (shown > 1.0 ? 1.0 : 1.0 - step(shown, uv.x)) * opacity;
     color = vec4(clamp(rgb, 0.0, 1.0) * alpha + ground * (1.0 - alpha), alpha);
 })"});
 }

@@ -39,8 +39,8 @@ float backgroundOf(std::vector<float> windows) {
 
 }  // namespace
 
-Status SpeechFinder::transcribe(const Speech& speech, const std::string&, Progress& progress, std::vector<Cue>& cues) {
-    cues.clear();
+Status SpeechFinder::transcribe(const Speech& speech, const Request&, Progress& progress, std::vector<Transcript>& found) {
+    std::vector<Cue>& cues = found.emplace_back().cues;
     const std::vector<float> windows = loudness(speech.samples);
     if (windows.empty()) return Status::success();
     const float threshold = std::max(kFaintest, backgroundOf(windows) * kOverNoise);

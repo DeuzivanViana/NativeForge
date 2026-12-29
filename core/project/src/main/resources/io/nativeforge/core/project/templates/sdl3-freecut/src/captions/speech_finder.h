@@ -12,7 +12,7 @@ public:
     std::string name() const override { return "Find the speech"; }
     std::string description() const override { return "An empty caption for each phrase"; }
     bool writesText() const override { return false; }
-    Status transcribe(const Speech& speech, const std::string& language, Progress& progress, std::vector<Cue>& cues) override;
+    Status transcribe(const Speech& speech, const Request& request, Progress& progress, std::vector<Transcript>& found) override;
 };
 
 }  // namespace freecut::captions

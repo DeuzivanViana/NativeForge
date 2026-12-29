@@ -77,7 +77,7 @@ void place(Project& project, Clip clip, TrackKind kind, timeline::TrackId prefer
     if (track == tracks.end()) track = std::find_if(tracks.begin(), tracks.end(), fits);
     if (track == tracks.end()) {
         const auto after = std::find_if(tracks.begin(), tracks.end(), [kind](const Track& t) { return t.kind > kind; });
-        track = tracks.insert(after, Track{project.newId<timeline::TrackId>(), kind, {}, false, false});
+        track = tracks.insert(after, Track{.id = project.newId<timeline::TrackId>(), .kind = kind});
     }
     const auto before = std::find_if(track->clips.begin(), track->clips.end(), [&](const Clip& c) { return c.start > clip.start; });
     track->clips.insert(before, std::move(clip));

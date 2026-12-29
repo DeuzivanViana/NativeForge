@@ -765,6 +765,19 @@
     },
     {
       "group": "library",
+      "name": "whisper.cpp",
+      "license": "MIT",
+      "url": "https://github.com/ggml-org/whisper.cpp",
+      "description": "Speech to text, with ggml and llamafile's matrix multiplication",
+      "package": "whisper",
+      "texts": [
+        "packages/whisper-LICENSE",
+        "packages/whisper-llamafile-LICENSE"
+      ],
+      "version": "1.9.6"
+    },
+    {
+      "group": "library",
       "name": "android-bridge",
       "license": "Zlib",
       "url": "https://github.com/DeuzivanViana/NativeForge/tree/main/packages/android-bridge",

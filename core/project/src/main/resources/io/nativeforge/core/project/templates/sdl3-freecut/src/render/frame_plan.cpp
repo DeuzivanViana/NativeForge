@@ -19,7 +19,7 @@ using timeline::TrackKind;
 constexpr Micros kLastFrame = kSecond / 30;
 constexpr int kMostDetail = 4;
 constexpr float kTextRoom = 0.9f;   // of the canvas width
-constexpr float kSwell = 0.22f;     // how much larger the word being said gets
+constexpr float kSwell = 0.2f;      // how much larger the word being said gets, at most
 constexpr Micros kSwellTime = kSecond / 10, kArrival = kSecond / 4;
 
 float part(Micros time, Micros of) { return of <= 0 ? 1.0f : static_cast<float>(std::clamp(toSeconds(time) / toSeconds(of), 0.0, 1.0)); }
@@ -101,7 +101,9 @@ void moveUnits(const timeline::TextContent& text, const Clip& clip, const std::v
             const auto number = static_cast<int>(i);
             poseUnit(clip, others, local, Unit::Words, number, static_cast<int>(words.size()), layer.words[i]);
             if (i >= times.size()) continue;
-            if (swells) layer.words[i].scale *= 1 + kSwell * swelling(times[i], local);
+            // Only into the spaces beside it: a long word has less room for each letter.
+            const float room = std::min(kSwell, 0.5f / static_cast<float>(std::max<size_t>(characterCount(words[i]), 1)));
+            if (swells) layer.words[i].scale *= 1 + room * swelling(times[i], local);
             if (oneByOne && entrance != nullptr && entrance->unit == Unit::Words) entrance->pose(1 - part(local - times[i].start, kArrival), number, layer.words[i]);
         }
     }

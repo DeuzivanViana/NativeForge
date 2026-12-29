@@ -50,7 +50,7 @@ void SdlPhone::pick(PickKind kind, bool many, std::function<void(std::vector<Pic
         for (; chosen != nullptr && *chosen != nullptr; chosen++) files.push_back({*chosen, readableName(*chosen)});
         if (!files.empty()) asked->mailbox.post([asked, files = std::move(files)] { asked->picked(files); });
     };
-    // Phones know no type for .srt, so there everything is offered.
+    // Phones know no type for .srt or for models, so there everything is offered.
     const SDL_DialogFileFilter* const filter = kind == PickKind::Visuals ? &kVisuals : kind == PickKind::Sounds ? &kSounds : nullptr;
     SDL_ShowOpenFileDialog(answered, question, window_, filter, filter == nullptr ? 0 : 1, nullptr, many);
 }

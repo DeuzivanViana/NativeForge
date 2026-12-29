@@ -16,6 +16,9 @@
 #include "platform/sdl_audio.h"
 #include "platform/sdl_phone.h"
 #include "platform/sdl_window.h"
+#ifdef FREECUT_SPEECH
+#include "speech/whisper_transcriber.h"
+#endif
 #include "ui/app.h"
 
 using namespace freecut;
@@ -27,8 +30,15 @@ std::string dataFolder() {
     return folder ? folder.get() : ".";
 }
 
-// What can turn speech into captions. A recognizer such as whisper.cpp goes here: see docs/CAPTIONS.md.
-captions::Transcribers transcribers() { return {std::make_shared<captions::SpeechFinder>()}; }
+// What can turn speech into captions. Another recognizer goes here: see docs/CAPTIONS.md.
+captions::Transcribers transcribers([[maybe_unused]] const storage::PreferencesFile& preferences) {
+    captions::Transcribers all;
+#ifdef FREECUT_SPEECH
+    all.push_back(std::make_shared<speech::WhisperTranscriber>([&preferences] { return preferences.get().speechModel; }));
+#endif
+    all.push_back(std::make_shared<captions::SpeechFinder>());
+    return all;
+}
 
 void runProgram() {
     const platform::SdlLibrary sdl;
@@ -52,7 +62,7 @@ void runProgram() {
                  .store = store,
                  .phone = *phone,
                  .preferences = preferences,
-                 .transcribers = transcribers(),
+                 .transcribers = transcribers(preferences),
                  .wake = platform::SdlWindow::wake});
     window.run(app, *phone, mailbox);
 }

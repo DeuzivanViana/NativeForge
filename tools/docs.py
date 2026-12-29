@@ -37,6 +37,7 @@ INCLUDES = {
     "allegro": "allegro5/allegro.h", "imgui": "imgui.h", "lvgl": "lvgl.h", "slint": "slint_nativeforge.h",
     "native-app-glue": "android_native_app_glue.h", "opengles": "GLES3/gl3.h", "vulkan": "vulkan/vulkan.h",
     "box2d": "box2d/box2d.h", "box3d": "box3d/box3d.h", "lua": "lua.h", "sqlite3": "sqlite3.h", "flecs": "flecs.h",
+    "whisper": "whisper.h",
     "ncursesw": "ncurses.h", "mbedtls": "mbedtls/ssl.h", "android-bridge": "nf/android.h", "glm": "glm/glm.hpp",
     "nlohmann-json": "nlohmann/json.hpp", "entt": "entt/entt.hpp", "miniaudio": "miniaudio.h", "stb": "stb_image.h",
     "meson": "", "cython": "", "python-wasi": "",

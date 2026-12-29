@@ -18,7 +18,7 @@ class TextPanel final : public ClipPanel {
 public:
     TextPanel(Desk& desk, bool writing) : ClipPanel(desk), field_(isPlaceholder(content().text) ? std::string() : content().text, true), tab_(writing ? Tab::Write : Tab::Ready) {}
 
-    std::string_view title() const override { return isCaption() ? "Captions" : "Text"; }
+    std::string_view title() const override { return isCaption() ? "Style of the captions" : "Text"; }
     float height() const override { return tab_ == Tab::Write ? 190 : 262; }
     bool stillFits() const override { return ClipPanel::stillFits() && clip().as<TextContent>() != nullptr; }
     bool wantsKeyboard() const override { return tab_ == Tab::Write; }

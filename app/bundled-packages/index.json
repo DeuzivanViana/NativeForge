@@ -2339,6 +2339,84 @@
           "mbedcrypto"
         ]
       }
+    },
+    {
+      "name": "whisper",
+      "version": "1.9.6",
+      "description": "whisper.cpp: speech to text in 99 languages, without a network; needs a model file (C)",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/whisper-1.9.6.tar.xz",
+      "sha256": "dde1c8b17a7f585e0c20062b1cecae098aca27c731aab7ab5bb0a1a7689ee1b2",
+      "sizeBytes": 823884,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "whisper",
+          "log",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "whisper",
+      "version": "1.9.6",
+      "description": "whisper.cpp: speech to text in 99 languages, without a network; needs a model file (C)",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/whisper-1.9.6.tar.xz",
+      "sha256": "4e148b65f5e3c026eb9738182a27cfb2e394fa7d82ab8736b195d59e8816eb0f",
+      "sizeBytes": 760852,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "whisper",
+          "log",
+          "dl",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "whisper",
+      "version": "1.9.6",
+      "description": "whisper.cpp: speech to text in 99 languages, without a network; needs a model file (C)",
+      "architecture": "x86_64",
+      "depends": [],
+      "downloadUrl": "asset:packages/x86_64/whisper-1.9.6.tar.xz",
+      "sha256": "5f9f7a21d55a552a0b92f2c4abf2d4a26db6cd2fc64912e9133e6f0d7ba30c20",
+      "sizeBytes": 801208,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "whisper",
+          "log",
+          "dl",
+          "m"
+        ]
+      }
     }
   ]
 }

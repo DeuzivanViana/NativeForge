@@ -39,10 +39,14 @@ PanelPtr text(Desk& desk, bool writing);
 // What a new text says until the user writes: the first letter takes its place.
 inline constexpr char kNewText[] = "Your text";
 
+// ---------------------------------------------------------------- captions: caption_panels.cpp
+PanelPtr captions(Desk& desk);
+PanelPtr writeCaptions(Desk& desk);  // by a recognizer
+PanelPtr translate(Desk& desk, const std::string& from);
+
 // ---------------------------------------------------------------- the project: project_panels.cpp
 PanelPtr backdrops(Desk& desk);
 PanelPtr canvas(Desk& desk);
-PanelPtr captions(Desk& desk);
 PanelPtr voice(Desk& desk);
 PanelPtr utilities(Desk& desk);
 

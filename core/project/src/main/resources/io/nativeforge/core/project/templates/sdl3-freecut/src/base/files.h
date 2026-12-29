@@ -8,6 +8,7 @@
 
 namespace freecut::files {
 
+bool exists(const std::string& path);
 std::optional<std::string> read(const std::string& path);
 // Written under another name first and renamed when complete, so a full disk or a crash never leaves half a file.
 Status write(const std::string& path, std::string_view contents);

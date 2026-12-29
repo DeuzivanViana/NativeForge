@@ -1,10 +1,8 @@
 #include <array>
 
 #include "base/files.h"
-#include "captions/caption_track.h"
 #include "edit/operations.h"
 #include "render/catalog.h"
-#include "studio/captioning.h"
 #include "studio/importer.h"
 #include "ui/formats.h"
 #include "ui/panels.h"
@@ -110,100 +108,6 @@ private:
     Scroll formats_, fits_, colors_;
 };
 
-// ---------------------------------------------------------------- captions
-
-class CaptionPanel final : public Panel {
-public:
-    using Panel::Panel;
-
-    std::string_view title() const override { return "Captions"; }
-    float height() const override { return 312; }
-
-    void draw(Painter& p, Rect rect) override {
-        Rect buttons = rect.cutTop(p.u(38));
-        const float gap = p.u(8), width = (buttons.w - 2 * gap) / 3;
-        p.button(buttons.cutLeft(width), "Add", [this] { add(); }, ButtonStyle::Accent, Icon::Add);
-        buttons.cutLeft(gap);
-        p.button(buttons.cutLeft(width), "Import", [this] { import(); });
-        buttons.cutLeft(gap);
-        p.button(buttons, "Export", [this] { chooseFormat(); });
-        rect.cutTop(p.u(8));
-
-        Column rows(p, rect, scroll_, length_);
-        for (const auto& transcriber : session().tools().transcribers) {
-            const Rect row = rows.row(56).inset(0, p.u(3));
-            p.canvas.fill(row, color::raised, p.u(radius::medium));
-            Rect inner = row.inset(p.u(12), p.u(7));
-            p.icon(inner.cutLeft(p.u(26)), Icon::Listen, color::accent);
-            inner.cutLeft(p.u(12));
-            p.label(inner.cutTop(inner.h / 2), transcriber->name());
-            p.label(inner, transcriber->description(), Font::Small, color::muted);
-            p.onTap(row, [this, transcriber] { listen(transcriber); });
-        }
-        for (const timeline::Track& track : session().project().tracks) {
-            if (track.kind != timeline::TrackKind::Caption) continue;
-            for (const timeline::Clip& clip : track.clips) drawCaption(p, rows.row(36), clip);
-        }
-    }
-
-private:
-    void drawCaption(Painter& p, const Rect& row, const timeline::Clip& clip) {
-        if (!p.visible(row)) return;
-        if (clip.covers(session().playhead())) p.canvas.fill(row, color::raised, p.u(radius::small));
-        Rect inner = row.inset(p.u(8), 0);
-        const std::string& text = clip.as<timeline::TextContent>()->text;
-        const bool blank = text.empty() || text == captions::kToBeWritten;
-        p.label(inner.cutLeft(p.u(58)), preciseClockText(clip.start), Font::Small, color::muted);
-        p.label(inner, blank ? "Tap to write" : text, Font::Body, blank ? color::faint : color::text);
-        p.onTap(row, [this, id = clip.id, start = clip.start] {
-            session().seek(start);
-            session().select(id);
-            desk_.open(ui::panels::text(desk_, true));
-        });
-    }
-
-    bool any() const { return !captions::fromProject(session().project()).empty(); }
-
-    void add() {
-        const Micros at = session().playhead();
-        session().change([&](timeline::Project& project) { captions::addToProject(project, {{at, at + 2 * kSecond, "", {}}}, false); });
-        for (const timeline::Track& track : session().project().tracks) {
-            const timeline::Clip* clip = track.kind == timeline::TrackKind::Caption ? session().project().clipAt(track, at) : nullptr;
-            if (clip != nullptr) session().select(clip->id);
-        }
-        desk_.open(ui::panels::text(desk_, true));
-    }
-
-    // Asks before captions the user has are thrown away.
-    static void replace(Host& host, const studio::Session& session, std::function<void()> action) {
-        if (captions::fromProject(session.project()).empty()) action();
-        else host.ask(Dialog::confirm("Replace the captions?", "The ones there are now go. Undo brings them back.", "Replace", std::move(action)));
-    }
-
-    void import() {
-        session().tools().phone.pick(studio::PickKind::Subtitles, false, [&host = host(), &session = session(), life = session().life()](std::vector<studio::PickedFile> files) {
-            if (files.empty() || life.expired()) return;
-            replace(host, session, [&session, file = files.front()] { studio::importSubtitles(session, file, true); });
-        });
-    }
-
-    void listen(const std::shared_ptr<captions::Transcriber>& transcriber) {
-        replace(host(), session(), [&session = session(), &worker = host().worker(), transcriber] { studio::transcribe(session, worker, transcriber); });
-    }
-
-    void chooseFormat() {
-        if (!any()) {
-            session().say("There are no captions yet");
-            return;
-        }
-        host().ask(Dialog::menu("Export captions", {{"SubRip (.srt)", Icon::Caption, [&session = session()] { studio::exportSubtitles(session, ".srt"); }},
-                                                    {"WebVTT (.vtt)", Icon::Caption, [&session = session()] { studio::exportSubtitles(session, ".vtt"); }}}));
-    }
-
-    Scroll scroll_;
-    float length_ = 0;
-};
-
 // ---------------------------------------------------------------- a voice over the movie
 
 class VoicePanel final : public Panel {
@@ -274,7 +178,6 @@ PanelPtr backdrops(Desk& desk) {
 }
 
 PanelPtr canvas(Desk& desk) { return std::make_unique<CanvasPanel>(desk); }
-PanelPtr captions(Desk& desk) { return std::make_unique<CaptionPanel>(desk); }
 PanelPtr voice(Desk& desk) { return std::make_unique<VoicePanel>(desk); }
 
 }  // namespace freecut::ui::panels

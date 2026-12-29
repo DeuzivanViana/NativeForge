@@ -13,7 +13,10 @@ A video editor for phones, in C++20 with SDL3, OpenGL ES 3 and Android's own cod
 - **Vector shapes**: 19 outlines and your own drawing, with fill, gradient, line, dashes, glow, tilt, a line that draws
   itself, and copies in a row or a circle. All of it moves.
 - **Texts and captions**: 13 ready looks, fonts, outline, shadow, box, words that light up as they are said. SRT and WebVTT files go in and
-  out, and *Find the speech* puts an empty caption at each phrase.
+  out.
+- **Captions from speech**: whisper.cpp writes them on the phone itself, word by word, in the language it hears, and can
+  add an English translation. Any other language goes through the clipboard: copy the lines, translate them where you like,
+  paste them back. Each language has its own track and look.
 - **Sound**: volume, fades, the sound taken off a video, voice-over, beats.
 - **Export** up to 4K at 60 frames a second, in H.264 or H.265, to the gallery.
 - **Utilities**: cut the silences out, save a picture, guides for thirds and for what the apps cover, and more.
@@ -28,6 +31,12 @@ A video editor for phones, in C++20 with SDL3, OpenGL ES 3 and Android's own cod
 4. On the picture, drag what is selected, pinch it to size and turn it. With a keyframe set (the diamond beside *Play*), each
    change becomes another keyframe.
 5. **Export**.
+
+### Captions that write themselves
+
+**Captions**, **Write the captions**. The first time it asks for a speech model: tap one, the browser downloads it, and
+**Choose the downloaded file** brings it in. *Base* is a good start; *Small* understands more and takes longer. After that no
+network is needed, and the sound never leaves the phone.
 
 Voice-over needs the microphone, which the exported app may ask for. Inside NativeForge it only works when NativeForge itself
 has that permission.
@@ -44,4 +53,4 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 ## Where to go on
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how it is built and which file a new feature goes in.
-[docs/CAPTIONS.md](docs/CAPTIONS.md) shows how to plug in a speech recognizer that writes the captions.
+[docs/CAPTIONS.md](docs/CAPTIONS.md) says how captions are made from speech, and how to plug in another recognizer.

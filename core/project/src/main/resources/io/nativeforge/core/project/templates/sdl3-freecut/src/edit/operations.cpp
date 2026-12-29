@@ -275,7 +275,7 @@ void moveTo(Project& project, ClipId id, Micros start, int lanes) {
     if (to >= static_cast<int>(tracks.size()) || to < 0) {
         // Past the last one: a track of its own.
         const auto place = std::find_if(project.tracks.begin(), project.tracks.end(), [&](const Track& t) { return to < 0 ? t.kind == kind : t.kind > kind; });
-        project.tracks.insert(place, Track{project.newId<timeline::TrackId>(), kind, {std::move(clip)}, false, false});
+        project.tracks.insert(place, Track{.id = project.newId<timeline::TrackId>(), .kind = kind, .clips = {std::move(clip)}});
     } else {
         place(project, std::move(clip), kind, tracks[static_cast<size_t>(to)]);
     }

@@ -18,6 +18,7 @@ const std::map<std::string, std::set<std::string>> kAllowed{
     {"timeline", {"timeline", "base"}},
     {"edit", {"edit", "timeline", "base"}},
     {"captions", {"captions", "edit", "timeline", "base"}},
+    {"speech", {"speech", "captions", "timeline", "base"}},
     {"media", {"media", "timeline", "base"}},
     {"audio", {"audio", "media", "timeline", "base"}},
     {"render", {"render", "media", "captions", "timeline", "base"}},
