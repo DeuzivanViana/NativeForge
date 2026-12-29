@@ -132,6 +132,20 @@ TEST(text_goes_to_the_timeline) {
     CHECK(!user.app.wantsKeyboard());
 }
 
+TEST(a_project_is_safe_when_the_program_goes_out_of_sight) {
+    User user;
+    user.tap("New project");
+    user.device.phone.choice = {{"content://1", "video.mp4"}};
+    user.tap("Add media");
+    CHECK(user.waitsFor("0:00.0 / 0:10"));
+    user.app.onPause();
+    fakes::finish(user.app.background());
+    const auto projects = user.device.store.list();
+    CHECK_EQ(size_t{1}, projects.size());
+    CHECK_EQ(10 * kSecond, projects.front().duration);
+    CHECK(files::read(projects.front().cover).has_value());
+}
+
 TEST(an_empty_project_is_not_exported) {
     User user;
     user.tap("New project");

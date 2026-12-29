@@ -52,6 +52,8 @@ void EditorScreen::update() {
 void EditorScreen::onPause() {
     session_.pause();
     session_.save();
+    // Android may end a program that is out of sight, and the list of projects comes next.
+    studio::makeCover(host_.tools(), host_.background(), session_.id(), session_.project());
 }
 
 void EditorScreen::onGraphicsLost() {
