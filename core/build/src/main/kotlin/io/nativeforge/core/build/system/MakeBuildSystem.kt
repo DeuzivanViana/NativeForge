@@ -26,7 +26,7 @@ class MakeBuildSystem : BuildSystem {
         require(toolchain.make.exists()) { "make is not installed. Reinstall the toolchain from Settings." }
 
         val command = buildList {
-            addAll(listOf(toolchain.make.path, "-C", project.root.path, "-j${toolchain.parallelJobs}"))
+            addAll(listOf(toolchain.make.path, "-C", project.root.path, "-j${request.parallelJobs}"))
             // Termux's make defaults to Termux's own shell path, which does not exist here.
             add("SHELL=${toolchain.shell.path}")
             addAll(config.buildArguments)
@@ -59,7 +59,7 @@ class NinjaBuildSystem : BuildSystem {
         TargetNames.requireValid(config.buildTarget)
 
         val command = buildList {
-            addAll(listOf(toolchain.ninja.path, "-C", project.root.path, "-j", toolchain.parallelJobs.toString()))
+            addAll(listOf(toolchain.ninja.path, "-C", project.root.path, "-j", request.parallelJobs.toString()))
             addAll(config.buildArguments)
             if (config.buildTarget.isNotBlank()) add(config.buildTarget)
         }

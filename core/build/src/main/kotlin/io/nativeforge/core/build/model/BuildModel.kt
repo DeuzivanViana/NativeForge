@@ -26,7 +26,13 @@ data class BuildRequest(
      * project's settings that can make clang write files.
      */
     val trusted: Boolean = true,
-)
+) {
+    /**
+     * How many files compile at the same time: the project's own number, at most one per core
+     * (the project may come from a bigger phone), or the toolchain's automatic one.
+     */
+    val parallelJobs: Int get() = project.config.ownBuildJobs?.coerceAtMost(toolchain.cores) ?: toolchain.parallelJobs
+}
 
 enum class ArtifactKind { EXECUTABLE, SHARED_LIBRARY }
 

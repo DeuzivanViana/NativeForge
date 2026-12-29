@@ -38,8 +38,8 @@ object ProgramTargets {
      * `meson test`), or null when the build system has none or Meson is not installed.
      */
     fun testCommand(request: BuildRequest, buildDir: File): List<String>? = when (request.project.config.buildSystem) {
-        BuildSystemKind.CMAKE -> CMakeBuildSystem.testCommand(request.toolchain, buildDir)
-        BuildSystemKind.MESON -> MesonBuildSystem.mesonScript(request)?.let { MesonBuildSystem.testCommand(request.toolchain, it, buildDir) }
+        BuildSystemKind.CMAKE -> CMakeBuildSystem.testCommand(request.toolchain, buildDir, request.parallelJobs)
+        BuildSystemKind.MESON -> MesonBuildSystem.mesonScript(request)?.let { MesonBuildSystem.testCommand(request.toolchain, it, buildDir, request.parallelJobs) }
         else -> null
     }
 }

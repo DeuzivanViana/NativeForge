@@ -79,7 +79,7 @@ class MesonBuildSystem : BuildSystem {
 
         val target = config.buildTarget.trim().takeUnless { request.allTargets || it.isEmpty() }
         val build = buildList {
-            addAll(listOf(toolchain.ninja.path, "-C", buildDir.path, "-j", toolchain.parallelJobs.toString()))
+            addAll(listOf(toolchain.ninja.path, "-C", buildDir.path, "-j", request.parallelJobs.toString()))
             addAll(config.buildArguments)
             target?.let(::add)
         }
@@ -194,10 +194,10 @@ class MesonBuildSystem : BuildSystem {
         fun buildDirectory(project: Project, buildType: BuildType): File =
             project.buildDirectory(buildType).let { File(it.parentFile, "${it.name}-meson") }
 
-        /** Runs every test of the build in [buildDir] with `meson test`, showing the logs of the ones that fail. */
-        fun testCommand(toolchain: Toolchain, meson: File, buildDir: File): List<String> = listOf(
+        /** Runs every test of the build in [buildDir] with `meson test`, [jobs] at a time, showing the logs of the ones that fail. */
+        fun testCommand(toolchain: Toolchain, meson: File, buildDir: File, jobs: Int = toolchain.parallelJobs): List<String> = listOf(
             toolchain.python.path, meson.path, "test", "-C", buildDir.path, "--print-errorlogs",
-            "--num-processes", toolchain.parallelJobs.toString(),
+            "--num-processes", jobs.toString(),
         )
 
         /**

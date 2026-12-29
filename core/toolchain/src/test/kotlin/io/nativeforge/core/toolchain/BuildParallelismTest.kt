@@ -22,6 +22,15 @@ class BuildParallelismTest {
     }
 
     @Test
+    fun `choices go up to one job per core and include the current one`() {
+        assertEquals(listOf(1, 2, 4, 6, 8), BuildParallelism.choices(cores = 8))
+        assertEquals(listOf(1, 2, 4), BuildParallelism.choices(cores = 4))
+        assertEquals(listOf(1, 2, 4, 6, 8, 9), BuildParallelism.choices(cores = 9))
+        assertEquals(listOf(1, 2, 3, 4), BuildParallelism.choices(cores = 4, current = 3))
+        assertEquals(listOf(1), BuildParallelism.choices(cores = 1, current = 1))
+    }
+
+    @Test
     fun `reads MemAvailable from meminfo`() {
         val text = "MemTotal:        7864320 kB\nMemFree:          204800 kB\nMemAvailable:    2097152 kB\n"
         assertEquals(2_097_152, BuildParallelism.parseMemAvailableKb(text))

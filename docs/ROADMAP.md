@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* **Choose how many threads compile.** Builds already compiled several files at once, as many as the cores and the free
+  memory allowed. "Compile threads" in Build settings keeps that as Auto, or fixes a number up to one per core
+  (`buildJobs` in `nativeforge.json`), for every build system, exports and CTest or Meson tests.
 * **New example: Vigil, a security camera.** `sdl3-vigil` (C++20, SDL3 + Mbed TLS): the phone watches with its camera, tells
   people, movement, new lights and a covered lens apart, records only then (H.264, from four seconds before), and serves a
   web panel over HTTPS with the live picture, recordings, charts and settings. An ESP32 can connect and take over the

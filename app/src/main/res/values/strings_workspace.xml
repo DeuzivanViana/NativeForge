@@ -236,6 +236,12 @@
     <string name="build_settings_pch">Precompiled header</string>
     <string name="build_settings_pch_placeholder">none (for example src/pch.h)</string>
     <string name="build_settings_pch_hint">Compiled once and loaded by every source: put the big library headers (raylib.h, &lt;vector&gt;, imgui.h) in it.</string>
+    <string name="build_settings_jobs">Compile threads</string>
+    <string name="build_settings_jobs_auto">Auto</string>
+    <string name="build_settings_jobs_auto_hint">As many files at once as the cores and the free memory allow.</string>
+    <string name="build_settings_jobs_auto_now">As many files at once as the cores and the free memory allow: %1$d right now.</string>
+    <string name="build_settings_jobs_one_hint">One file at a time: the slowest, with the least memory and heat.</string>
+    <string name="build_settings_jobs_hint">Always up to %1$d files at once, also when memory is low. If a build is killed or the phone gets too hot, choose fewer.</string>
     <string name="build_settings_ccache">Compiler cache (ccache)</string>
     <string name="build_settings_ccache_summary">Reuses earlier compiles after a clean or a debug/release switch. Needs the ccache package (pkg install ccache).</string>
     <string name="build_settings_extra_args">Extra arguments</string>

@@ -34,8 +34,11 @@ interface Toolchain {
     /** POSIX shell used to run Makefile recipes. */
     val shell: File
 
-    /** Number of parallel jobs for make and ninja: cores, limited by free memory (see [BuildParallelism]). */
+    /** Compile jobs of a project that sets no number itself: cores, limited by free memory (see [BuildParallelism]). */
     val parallelJobs: Int get() = BuildParallelism.jobs()
+
+    /** Cores of the device: more jobs than this only cost memory. */
+    val cores: Int get() = Runtime.getRuntime().availableProcessors()
 
     /** ccache, when installed. Compile commands then run through it (see the build systems). */
     val compilerCache: File? get() = null

@@ -120,7 +120,7 @@ class CMakeBuildSystem : BuildSystem {
             config.cmakeOptions.forEach { (key, value) -> add("-D$key=$value") }
         }
         val build = buildList {
-            addAll(listOf(toolchain.cmake.path, "--build", buildDir.path, "--parallel", toolchain.parallelJobs.toString()))
+            addAll(listOf(toolchain.cmake.path, "--build", buildDir.path, "--parallel", request.parallelJobs.toString()))
             if (targets.isNotEmpty()) add("--target").also { addAll(targets) }
             if (generator == CMakeGenerator.MAKEFILES || config.buildArguments.isNotEmpty()) add("--")
             // Termux's make defaults to Termux's own shell path, which does not exist here.
@@ -203,9 +203,9 @@ class CMakeBuildSystem : BuildSystem {
             return entries["CMAKE_GENERATOR"].let { it != null && it != generator.cmakeName } || entries[PRESET_VARIABLE].orEmpty() != preset
         }
 
-        /** Runs every test of the build in [buildDir] with CTest, showing the output of the ones that fail. */
-        fun testCommand(toolchain: Toolchain, buildDir: File): List<String> = listOf(
-            toolchain.ctest.path, "--test-dir", buildDir.path, "--output-on-failure", "--parallel", toolchain.parallelJobs.toString(),
+        /** Runs every test of the build in [buildDir] with CTest, [jobs] at a time, showing the output of the ones that fail. */
+        fun testCommand(toolchain: Toolchain, buildDir: File, jobs: Int = toolchain.parallelJobs): List<String> = listOf(
+            toolchain.ctest.path, "--test-dir", buildDir.path, "--output-on-failure", "--parallel", jobs.toString(),
         )
     }
 }

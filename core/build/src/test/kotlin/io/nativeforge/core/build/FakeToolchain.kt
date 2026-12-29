@@ -21,6 +21,7 @@ class FakeToolchain(
     override val make = File(root, "bin/make")
     override val shell = File("/system/bin/sh")
     override val parallelJobs = 4
+    override val cores = 8
     override fun environment() = mapOf("PATH" to "${root.path}/bin")
     override fun programEnvironment(needed: Collection<String>) = environment() + programEnvironment
     override fun baseCompileFlags() = listOf("--target=aarch64-linux-android24")

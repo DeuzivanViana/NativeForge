@@ -260,6 +260,11 @@ data class ProjectConfig(
     /** Extra arguments for make, ninja or `cmake --build` (for example `-j4` or `VERBOSE=1`). */
     val buildArguments: List<String> = emptyList(),
     /**
+     * How many files compile at the same time. Null, as in new projects, chooses by the phone's
+     * cores and free memory at every build; read it through [ownBuildJobs].
+     */
+    val buildJobs: Int? = null,
+    /**
      * The program the build produces, relative to the project root. Null uses the build
      * system's default and, for Make and Ninja, the newest program the build wrote.
      */
@@ -301,6 +306,9 @@ data class ProjectConfig(
 ) {
     /** [tabWidth], unless a hand-edited file asks for one that makes no sense. */
     val ownTabWidth: Int? get() = tabWidth?.takeIf { it in TAB_WIDTHS }
+
+    /** [buildJobs], unless a hand-edited file asks for none or less. Builds cap it at the phone's cores. */
+    val ownBuildJobs: Int? get() = buildJobs?.takeIf { it >= 1 }
 
     /** The tab width to use: the project's own, or [default] (the one from Settings). */
     fun tabWidthOr(default: Int): Int = ownTabWidth ?: default

@@ -23,6 +23,15 @@ object BuildParallelism {
         return minOf(byCpu, byMemory)
     }
 
+    /**
+     * Job counts to offer on a phone with [cores], ending with one per core. [current], the count
+     * in use, is always among them, so a hand-edited one can be shown as chosen.
+     */
+    fun choices(cores: Int = Runtime.getRuntime().availableProcessors(), current: Int? = null): List<Int> =
+        (STEPS.filter { it < cores } + listOfNotNull(cores.coerceAtLeast(1), current)).distinct().sorted()
+
+    private val STEPS = listOf(1, 2, 4, 6, 8)
+
     /** `MemAvailable` from `/proc/meminfo` in MB, or null when it cannot be read (not Linux). */
     fun availableMemoryMb(meminfo: File = File("/proc/meminfo")): Long? =
         runCatching { parseMemAvailableKb(meminfo.readText())?.div(1024) }.getOrNull()

@@ -53,6 +53,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
     var sourceDir by remember { mutableStateOf(config.sourceDir) }
     var precompiledHeader by remember { mutableStateOf(config.precompiledHeader.orEmpty()) }
     var compilerCache by remember { mutableStateOf(config.compilerCache) }
+    var buildJobs by remember { mutableStateOf(config.ownBuildJobs) }
     var performanceOverlay by remember { mutableStateOf(config.performanceOverlay) }
     val scripts = remember(project.root) {
         BuildSystemKind.entries.associateWith { kind ->
@@ -87,6 +88,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         sourceDir = sourceDir.trim().trimStart('/').ifEmpty { "." },
                         precompiledHeader = precompiledHeader.trim().trimStart('/').ifEmpty { null },
                         compilerCache = compilerCache,
+                        buildJobs = buildJobs,
                         performanceOverlay = performanceOverlay,
                     )
                 }
@@ -179,6 +181,7 @@ fun BuildSettingsDialog(project: Project, onSave: ((ProjectConfig) -> ProjectCon
                         )
                     }
                 }
+                BuildJobsField(buildJobs, { buildJobs = it })
                 SwitchRow(
                     title = stringResource(R.string.build_settings_ccache),
                     checked = compilerCache,

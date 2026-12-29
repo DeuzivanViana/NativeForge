@@ -147,8 +147,7 @@ class SingleSourceBuildSystem(
         return BuildPlan(
             steps = steps,
             artifact = BuildArtifact(artifactFile, CompilerFlags.artifactKind(request), CompilerFlags.runtimeLibraries(request)),
-            // Cores, limited by free memory: each clang can take several hundred MB on a phone.
-            parallelJobs = toolchain.parallelJobs,
+            parallelJobs = request.parallelJobs,
         )
     }
 
