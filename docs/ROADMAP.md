@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* **Documentation for writing projects.** The website has a documentation tab, in English and Portuguese: project layout,
+  every key of `nativeforge.json`, runtimes, libraries, files, permissions, complete examples and the android-bridge
+  headers. The same guide is one Markdown file to hand to an AI assistant. Lists come from the code and CI compiles the examples.
 * **Choose how many threads compile.** Builds already compiled several files at once, as many as the cores and the free
   memory allowed. "Compile threads" in Build settings keeps that as Auto, or fixes a number up to one per core
   (`buildJobs` in `nativeforge.json`), for every build system, exports and CTest or Meson tests.

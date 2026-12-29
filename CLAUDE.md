@@ -64,6 +64,10 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
   Licenses screen (`ui/legal`), the notices in exports (`core/export/.../license`, `core/usecases/.../ExportLicenses.kt`),
   `THIRD_PARTY_NOTICES.md` and the web page (`site/`, published by `pages.yml`). `tools/licenses.py update` regenerates,
   `check` runs in CI. The privacy text exists twice: `legal/privacy.md` and `site/privacy.pt-BR.md`.
+* User documentation (how to write projects, for people and AI assistants): `site/docs/guide.{en,pt-BR}.md`, same headings
+  in both, with real example projects in `site/docs/examples/`. `tools/docs.py` fills in the libraries, templates and
+  android-bridge headers and writes `docs.html`, `docs-pt.html` and one Markdown file per language; `docs.py check` (CI)
+  fails when a `nativeforge.json` key, a permission or a library is missing, `.github/scripts/compile-docs.py` builds the examples.
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
 * Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and
   delegates to one part per feature in `app/.../ui/workspace/`: `WorkspaceFiles`

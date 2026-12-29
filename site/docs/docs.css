@@ -1,0 +1,32 @@
+.docs header, .docs .columns, .docs footer { max-width: 72rem; margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }
+.docs .columns { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; }
+.docs main { max-width: none; margin: 0; padding: 1.5rem 0 0; }
+.docs h1 { margin-bottom: .5rem; }
+.docs h2, .docs h3 { scroll-margin-top: 1rem; }
+.docs h3 { margin-top: 2.25rem; }
+.docs li { margin: .3rem 0; }
+.contents { font-size: .9rem; padding-top: 1.75rem; display: block; border: 0; }
+.contents details { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; border: 0; padding: 0; }
+.contents summary { font-weight: 600; }
+.contents ul { list-style: none; padding: 0; margin: .5rem 0; }
+.contents a { text-decoration: none; }
+.contents a:hover { text-decoration: underline; }
+code { font: .875em/1.5 ui-monospace, "Roboto Mono", Menlo, Consolas, monospace; background: var(--code); border-radius: 4px; padding: .1em .3em; overflow-wrap: anywhere; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow-x: auto; max-height: 36rem; margin: .5rem 0 1rem; }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: .8125rem; }
+.code { position: relative; }
+.code button { position: absolute; top: .5rem; right: .5rem; }
+button { font: inherit; font-size: .85rem; color: var(--accent); background: var(--back); border: 1px solid var(--line); border-radius: 6px; padding: .25rem .7rem; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin: 1rem 0; }
+.table { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; line-height: 1.5; }
+th, td { text-align: left; vertical-align: top; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); min-width: 6rem; }
+td:last-child { min-width: 14rem; }
+td code { overflow-wrap: normal; }
+@media (max-width: 60rem) {
+  .docs .columns { display: block; }
+  .contents { padding-top: 1rem; }
+  .contents details { position: static; max-height: none; }
+  .contents li { margin: .6rem 0; }
+}

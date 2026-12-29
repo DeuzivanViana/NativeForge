@@ -1,0 +1,8 @@
+{
+    "name": "touches",
+    "language": "cpp",
+    "standard": "c++20",
+    "buildSystem": "single",
+    "runtime": "sdl3",
+    "packages": ["sdl3", "sdl3-image", "sdl3-ttf"]
+}

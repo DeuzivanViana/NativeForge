@@ -12,6 +12,11 @@ touch screen or with a physical keyboard and mouse, using VS Code shortcuts.
 
 <p align="center"><img src="docs/icon.png" width="96" alt="NativeForge icon"></p>
 
+**[Documentation](https://deuzivanviana.github.io/NativeForge/docs.html)**
+([Português](https://deuzivanviana.github.io/NativeForge/docs-pt.html)): how to write a project, with every library,
+complete examples and the Android API for C and C++. It is also
+[one text file](https://deuzivanviana.github.io/NativeForge/nativeforge-docs.md) to give to an AI assistant.
+
 ## Screenshots
 
 ### Editor and projects
