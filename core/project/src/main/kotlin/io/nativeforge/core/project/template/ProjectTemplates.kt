@@ -387,6 +387,30 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
+            id = "sdl3-claquete",
+            displayName = "Video editor (Claquete)",
+            description = "SDL3 + OpenGL ES + MediaCodec: a video editor with layers, effects, captions and MP4 export.",
+            details = "Edits videos on a timeline: cut, trim, reorder, layers of videos, photos, texts, stickers and music, " +
+                "with 16 transitions, 21 effects, 14 filters and color adjustments. Clips have speed with the pitch of the " +
+                "voice kept, keyframes, entrance animations, crop, masks, green screen and blend modes; sound has volume, " +
+                "fades, beats that clips snap to and voice-over. Captions come from SRT and WebVTT files or are placed " +
+                "where somebody speaks, and can light up word by word. Exports up to 4K in H.264 or H.265 with the phone's " +
+                "own encoder, and projects save themselves, with undo. The project is made to grow: thirteen layers behind " +
+                "small interfaces, tests that drive the screens without a window (Run tests), and docs/ that say where each " +
+                "new thing goes, a speech recognizer such as whisper.cpp included.",
+            category = TemplateCategory.EXAMPLE,
+            runtime = RuntimeKind.SDL3,
+            languages = listOf(Language.CPP),
+            // Each folder is a library of its own.
+            buildSystems = listOf(BuildSystemKind.CMAKE),
+            packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge"),
+            minimumStandard = "c++20",
+            exportPermissions = AppPermission.MICROPHONE.androidNames + AppPermission.STORAGE.androidNames +
+                AppPermission.VIBRATE.androidNames,
+            cmakeLists = { TemplateResources.read("sdl3-claquete/CMakeLists.txt") },
+            sources = { ClaqueteFiles.all.associateWith { TemplateResources.read("sdl3-claquete/$it") } },
+        ),
+        SimpleTemplate(
             id = "sdl3-vigil",
             displayName = "Security camera (Vigil)",
             description = "SDL3 + Mbed TLS: records people, movement and new lights, with a web panel and an optional ESP32.",

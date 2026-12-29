@@ -5,6 +5,12 @@
 * **Choose how many threads compile.** Builds already compiled several files at once, as many as the cores and the free
   memory allowed. "Compile threads" in Build settings keeps that as Auto, or fixes a number up to one per core
   (`buildJobs` in `nativeforge.json`), for every build system, exports and CTest or Meson tests.
+* **New example: Claquete, a video editor.** `sdl3-claquete` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
+  layers of videos, photos, texts, stickers, effects and music; cut, trim, speed, keyframes, 16 transitions, 21 effects,
+  14 filters, masks, green screen, voice-over and beats; SRT and WebVTT captions with words that light up; export up to 4K
+  in H.264 or H.265. Thirteen layers behind small interfaces, with tests that drive the screens without a window, and
+  `docs/` that say where each new thing goes. A speech recognizer that writes the captions, such as whisper.cpp, plugs in
+  at one interface (`docs/CAPTIONS.md` in the project); none is included yet. Not tried yet on a real phone.
 * **New example: Vigil, a security camera.** `sdl3-vigil` (C++20, SDL3 + Mbed TLS): the phone watches with its camera, tells
   people, movement, new lights and a covered lens apart, records only then (H.264, from four seconds before), and serves a
   web panel over HTTPS with the live picture, recordings, charts and settings. An ESP32 can connect and take over the
