@@ -89,6 +89,12 @@ std::string SdlPhone::clipboard() const {
 
 void SdlPhone::setClipboard(const std::string& text) { SDL_SetClipboardText(text.c_str()); }
 
+std::string SdlPhone::language() const {
+    int count = 0;
+    const std::unique_ptr<SDL_Locale*, decltype(&SDL_free)> all(SDL_GetPreferredLocales(&count), SDL_free);
+    return all && count > 0 ? all.get()[0]->language : "";
+}
+
 Status SdlPhone::openPage(const std::string& address) { return SDL_OpenURL(address.c_str()) ? Status::success() : Status::failure("No browser opened"); }
 
 }  // namespace freecut::platform

@@ -26,6 +26,7 @@ private:
     using Moment = std::tuple<uint64_t, Micros, int, int>;  // of the project: its revision and the time
 
     void paint(Painter& p);
+    void measure(Painter& p);
     void drawGuides(Painter& p) const;
     const render::Outline* outlineOf(timeline::ClipId clip) const;
     const render::Outline* hit(Point at) const;
@@ -44,6 +45,9 @@ private:
     Moment painted_{};
     FramePace pace_;
     double stillAt_ = 0;     // when the picture gets sharp again
+    std::shared_ptr<const Pixels> scopes_;  // while they are wanted
+    bool measured_ = false;                 // they are of the picture there is
+    double measuredAt_ = 0;
     bool complete_ = false;  // all pictures were there
 
     // While a finger moves.

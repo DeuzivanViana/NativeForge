@@ -13,6 +13,9 @@ constexpr std::string_view linesOf(Icon icon) {
         case Icon::Add: return R"(<path d="M12 5V19M5 12H19"/>)";
         case Icon::Back: return R"(<path d="M14.5 5.5L8 12L14.5 18.5"/>)";
         case Icon::Previous: return R"(<path d="M15.5 6L9.5 12L15.5 18M6 6.5V17.5"/>)";
+        case Icon::Reverse: return R"(<path fill="#fff" d="M11 6.5L4 12L11 17.5ZM19.5 6.5L12.5 12L19.5 17.5Z"/>)";
+        case Icon::Steady: return R"(<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4H18.5A1.5 1.5 0 0 1 20 5.5V8M20 16V18.5A1.5 1.5 0 0 1 18.5 20H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M12 8V16M8 12H16"/>)";
+        case Icon::Level: return R"(<path d="M4 19.5H20M6.5 16V10M10.2 16V5M13.8 16V8M17.5 16V12"/>)";
         case Icon::Next: return R"(<path d="M8.5 6L14.5 12L8.5 18M18 6.5V17.5"/>)";
         case Icon::Close: return R"(<path d="M6 6L18 18M18 6L6 18"/>)";
         case Icon::Check: return R"(<path stroke-width="2.4" d="M5.5 12.5L10 17L18.5 7.5"/>)";

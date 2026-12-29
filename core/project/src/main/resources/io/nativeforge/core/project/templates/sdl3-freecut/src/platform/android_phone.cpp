@@ -48,6 +48,16 @@ public:
 
     Status saveAs(const std::string& path) override { return statusOf(nf::files::save(kSaveRequest, path, typeOf(path), files::nameOf(path).c_str()), "This phone cannot save files"); }
     Status share(const std::string& path) override { return statusOf(nf::shareFile(path, typeOf(path)), "No installed app takes this file"); }
+    Status download(const std::string& address, const std::string& path, Progress& progress) override {
+        const nf_result result = nf::net::download(address, path, [&progress](int64_t done, int64_t total) {
+            if (total > 0) progress.report(static_cast<double>(done) / static_cast<double>(total));
+            return !progress.cancelled();
+        });
+        if (result == NF_CANCELLED) return Status::cancelled();
+        if (result == NF_UNAVAILABLE) return Status::failure("This version of NativeForge cannot download: update it, or use the browser");
+        return result == NF_OK ? Status::success() : Status::failure("The download did not work. Is there a network, and room for it?");
+    }
+    void showSystemBars(bool shown, Color behind) override { nf::device::systemBars(shown, static_cast<uint32_t>(behind.r << 16 | behind.g << 8 | behind.b)); }
     void tick() override { nf::haptics::play(NF_HAPTIC_TICK); }
     void update() override {
         // Where a file was saved to is told by the system itself; the answers only have to leave the queue.

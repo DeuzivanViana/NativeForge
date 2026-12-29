@@ -1,5 +1,5 @@
-// The look, in one place: neutral greys, warm by a hair, and no color but that of the movie and of the clips on the
-// timeline, which is muted. What stands out does it by being light on dark, or dark on light. Lengths are in layout
+// The look, in one place: neutral greys, warm by a hair, and one soft color, a sage green, for what to press and what is
+// on. The clips on the timeline have muted colors of their own. Lengths are in layout
 // units (see Viewport).
 #pragma once
 
@@ -26,8 +26,8 @@ constexpr Palette kDark{
     .muted = Color::fromHex(0x9C9A96),
     .text = Color::fromHex(0xE9E7E3),
     .bright = Color::fromHex(0xFFFFFF),
-    .accent = Color::fromHex(0xEDEAE4),
-    .onAccent = Color::fromHex(0x141413),
+    .accent = Color::fromHex(0xA6CDBD),
+    .onAccent = Color::fromHex(0x10201A),
     .stage = Color::fromHex(0x080808),
     .danger = Color::fromHex(0xE5786F),
 };
@@ -41,8 +41,8 @@ constexpr Palette kLight{
     .muted = Color::fromHex(0x6E6B66),
     .text = Color::fromHex(0x242321),
     .bright = Color::fromHex(0x0C0C0B),
-    .accent = Color::fromHex(0x232220),
-    .onAccent = Color::fromHex(0xFAF9F7),
+    .accent = Color::fromHex(0x3B7564),
+    .onAccent = Color::fromHex(0xF8FBF9),
     .stage = Color::fromHex(0xDFDCD7),
     .danger = Color::fromHex(0xC0463C),
 };
@@ -70,6 +70,7 @@ inline const Color& danger = theme::now.danger;
 constexpr Color onPicture = Color::fromHex(0xFFFFFF);
 constexpr Color dim{0, 0, 0, 150};
 constexpr Color key = Color::fromHex(0xE8C98A);  // keyframes and beats
+constexpr Color marker = Color::fromHex(0xF0564E);
 }  // namespace color
 
 constexpr Color colorOf(timeline::TrackKind kind) {
@@ -85,15 +86,15 @@ constexpr Color colorOf(timeline::TrackKind kind) {
 }
 
 namespace radius {
-constexpr float small = 6, medium = 10, large = 16;
+constexpr float small = 6, medium = 9, large = 14;
 }  // namespace radius
 
 namespace size {
-constexpr float bar = 50;
-constexpr float icon = 21;
-constexpr float gutter = 14;
-constexpr float button = 40;
-constexpr float toolbar = 62;
+constexpr float bar = 44;
+constexpr float icon = 20;
+constexpr float gutter = 12;
+constexpr float button = 36;
+constexpr float toolbar = 54;
 }  // namespace size
 
 }  // namespace freecut::ui

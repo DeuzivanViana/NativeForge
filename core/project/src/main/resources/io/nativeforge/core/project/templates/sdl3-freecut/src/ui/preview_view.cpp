@@ -3,10 +3,13 @@
 #include <cmath>
 #include <numbers>
 
+#include "render/scopes.h"
+
 namespace freecut::ui {
 namespace {
 
 constexpr int kSharpest = 1080, kSharpestPlaying = 720, kSmooth = 360;  // pixels of the short side: more only costs battery
+constexpr double kMeasureEvery = 0.12;  // seconds between two looks of the scopes
 constexpr double kStill = 0.15;  // seconds without a new time, after which the picture gets sharp
 constexpr float kStickMove = 0.012f, kStickTurn = 3, kSmallest = 0.05f, kLargest = 12;
 constexpr float kHandle = 22;
@@ -34,6 +37,7 @@ void PreviewView::draw(Painter& p, const Rect& rect, bool editable) {
     paint(p);
     p.canvas.movie(texture_, movie_);
     if (editable) drawGuides(p);
+    if (scopes_) p.canvas.picture(scopes_, {rect.x + p.u(8), rect.y + p.u(8), p.u(196), p.u(72)}, p.u(radius::small));
     if (!editable || session_.playing()) return;
 
     const Painter::Clipped clipped = p.clip(rect);
@@ -89,8 +93,21 @@ void PreviewView::paint(Painter& p) {
         texture_ = stage.paint(session_.project(), std::get<1>(now), std::get<2>(now), std::get<3>(now));
         complete_ = settled && now == painted_;
         painted_ = now;
+        measured_ = false;
     }
     if (session_.playing() || (!complete_ && stage.settled())) p.keepMoving();
+    if (session_.tools().preferences.get().scopes) measure(p);
+    else scopes_.reset();
+}
+
+void PreviewView::measure(Painter& p) {
+    if (measured_ && scopes_) return;
+    if (scopes_ && p.seconds < measuredAt_ + kMeasureEvery) return p.lookAgainIn(static_cast<float>(measuredAt_ + kMeasureEvery - p.seconds));
+    constexpr float kArea = 14'400;
+    const float aspect = movie_.w / movie_.h, height = std::sqrt(kArea / aspect);
+    scopes_ = std::make_shared<const Pixels>(render::scopesOf(session_.stage().copy(std::max(1, static_cast<int>(height * aspect)), std::max(1, static_cast<int>(height)))));
+    measured_ = true;
+    measuredAt_ = p.seconds;
 }
 
 // ---------------------------------------------------------------- layers

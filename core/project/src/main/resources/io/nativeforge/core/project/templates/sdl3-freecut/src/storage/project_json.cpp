@@ -100,7 +100,7 @@ void describe(V& v, Is<Look> auto& l) {
 
 template <typename V>
 void describe(V& v, Is<MediaContent> auto& m) {
-    v("asset", m.asset); v("sourceStart", m.sourceStart); v("speed", m.speed); v("keepPitch", m.keepPitch); v("frozen", m.frozen);
+    v("asset", m.asset); v("sourceStart", m.sourceStart); v("speed", m.speed); v("keepPitch", m.keepPitch); v("frozen", m.frozen); v("steady", m.steady);
 }
 
 template <typename V>
@@ -137,7 +137,7 @@ void describe(V& v, Is<Clip> auto& c) {
 template <typename V>
 void describe(V& v, Is<Asset> auto& a) {
     v("id", a.id); v("kind", a.kind); v("path", a.path); v("name", a.name); v("duration", a.duration); v("width", a.width);
-    v("height", a.height); v("hasAudio", a.hasAudio);
+    v("height", a.height); v("hasAudio", a.hasAudio); v("reversedOf", a.reversedOf); v("reversedStart", a.reversedStart); v("motion", a.motion);
 }
 
 template <typename V>
@@ -148,7 +148,7 @@ void describe(V& v, Is<Canvas> auto& c) { v("ratioWidth", c.ratioWidth); v("rati
 
 template <typename V>
 void describe(V& v, Is<Project> auto& p) {
-    v("name", p.name); v("canvas", p.canvas); v("linked", p.linked); v("nextId", p.nextId); v("assets", p.assets); v("tracks", p.tracks);
+    v("name", p.name); v("canvas", p.canvas); v("linked", p.linked); v("markers", p.markers); v("nextId", p.nextId); v("assets", p.assets); v("tracks", p.tracks);
 }
 
 // ---------------------------------------------------------------- values
@@ -173,12 +173,38 @@ constexpr int lastOf(TrackKind) { return static_cast<int>(TrackKind::Audio); }
 template <typename T>
 constexpr bool kIsId = std::is_same_v<T, ClipId> || std::is_same_v<T, AssetId> || std::is_same_v<T, TrackId>;
 
+// Thousands of numbers, so they are written short: three whole ones for each point.
+constexpr float kPathScale = 100'000;
+
+Json writePath(const SharedPath& motion) {
+    if (!motion) return nullptr;
+    Json points = Json::array();
+    for (const Shift& shift : motion->points) {
+        for (const float value : {shift.x, shift.y, shift.turn}) points.push_back(std::lround(value * kPathScale));
+    }
+    return {{"from", motion->from}, {"step", motion->step}, {"points", std::move(points)}};
+}
+
+void readPath(const Json& json, SharedPath& motion) {
+    if (!json.is_object() || !json.contains("points") || !json["points"].is_array()) return;
+    MotionPath path;
+    path.from = json.value("from", Micros{0});
+    path.step = json.value("step", path.step);
+    const Json& points = json["points"];
+    if (path.step <= 0 || !std::all_of(points.begin(), points.end(), [](const Json& number) { return number.is_number(); })) return;
+    const auto at = [&](size_t i) { return points[i].get<float>() / kPathScale; };
+    for (size_t i = 0; i + 2 < points.size(); i += 3) path.points.push_back({at(i), at(i + 1), at(i + 2)});
+    if (!path.points.empty()) motion.path = std::make_shared<const MotionPath>(std::move(path));
+}
+
 template <typename T>
 Json Writer::write(const T& value) {
     if constexpr (std::is_arithmetic_v<T> || std::is_same_v<T, std::string>) {
         return value;
     } else if constexpr (std::is_enum_v<T>) {
         return static_cast<std::underlying_type_t<T>>(value);
+    } else if constexpr (std::is_same_v<T, SharedPath>) {
+        return writePath(value);
     } else if constexpr (std::is_same_v<T, Color>) {
         return value.packed();
     } else if constexpr (std::is_same_v<T, Animated>) {
@@ -268,6 +294,8 @@ void Reader::read(const Json& json, T& value) {
         if (!json.is_array()) return;
         value.clear();
         for (const Json& item : json) read(item, value.emplace_back());
+    } else if constexpr (std::is_same_v<T, SharedPath>) {
+        readPath(json, value);
     } else if constexpr (std::is_same_v<T, Content>) {
         if (json.is_object()) {
             const auto kind = json.find("kind");
@@ -305,6 +333,10 @@ void repair(Project& project) {
     project.canvas.ratioHeight = std::clamp(project.canvas.ratioHeight, 1, 100);
     std::stable_sort(project.tracks.begin(), project.tracks.end(), [](const Track& a, const Track& b) { return a.kind < b.kind; });
     if (project.tracks.empty() || project.tracks.front().kind != TrackKind::Main) project.tracks.insert(project.tracks.begin(), Track{});
+
+    std::erase_if(project.markers, [](Micros time) { return time < 0; });
+    std::sort(project.markers.begin(), project.markers.end());
+    project.markers.erase(std::unique(project.markers.begin(), project.markers.end()), project.markers.end());
 
     // Ids must be unique, and new ones larger than all.
     std::set<uint32_t> ids;

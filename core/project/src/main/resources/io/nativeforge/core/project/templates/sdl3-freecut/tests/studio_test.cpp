@@ -1,6 +1,9 @@
 #include "captions/caption_track.h"
 #include "check.h"
 #include "fakes.h"
+#include "studio/leveling.h"
+#include "studio/reversal.h"
+#include "studio/stabilizing.h"
 #include "studio/captioning.h"
 #include "studio/importer.h"
 #include "studio/silence.h"
@@ -167,6 +170,29 @@ TEST(a_model_is_checked_before_it_is_kept) {
     CHECK(studio::hasModel(desk.tools));  // the good one stays
 }
 
+TEST(a_model_from_the_network_must_be_the_one_that_was_meant) {
+    Desk desk;
+    CHECK_EQ(std::string("pt"), studio::spokenLanguage(desk.tools));
+    captions::SpeechModel model = captions::speechModels().front();
+    desk.device.phone.served = "abc";
+    studio::downloadModel(*desk.session, desk.worker, model);
+    fakes::finish(desk.worker);
+    CHECK(!studio::hasModel(desk.tools));
+    model.sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    studio::downloadModel(*desk.session, desk.worker, model);
+    fakes::finish(desk.worker);
+    CHECK(studio::hasModel(desk.tools));
+    CHECK(desk.device.phone.page.starts_with("https://") && desk.device.phone.page.ends_with(".bin"));
+}
+
+TEST(leveled_clips_are_as_loud_as_each_other) {
+    Desk desk;
+    desk.import({kMusic}, ImportAs::Sound);
+    studio::levelVolume(*desk.session, desk.worker);
+    fakes::finish(desk.worker);
+    CHECK(std::abs(desk.session->selected()->sound.volume.at(0) - 0.126f / 0.3535f) < 0.01f);
+}
+
 TEST(a_translation_goes_through_the_clipboard) {
     Desk desk;
     desk.session->change([](timeline::Project& project) { captions::addToProject(project, {{0, kSecond, "bom dia", {}}}, true, "pt"); });
@@ -175,6 +201,47 @@ TEST(a_translation_goes_through_the_clipboard) {
     desk.device.phone.copied = "1| buenos días";
     studio::pasteTranslation(*desk.session, "pt", "es");
     CHECK_EQ(std::string("buenos días"), captions::fromProject(desk.project(), "es").front().text);
+}
+
+TEST(a_clip_is_reversed_once_and_then_only_turned_around) {
+    fakes::Device device;
+    device.library.files["video reversed.mp4"] = samples::video();
+    device.library.files["video"] = samples::video();
+    studio::Tools tools = device.tools();
+    studio::Worker worker(tools.wake);
+    samples::ThreeClips s;
+    studio::Session session(tools, "p", s.project);
+    session.select(s.b);
+    const auto assetOf = [&] { return session.project().clip(s.b)->as<timeline::MediaContent>()->asset; };
+    const timeline::AssetId original = assetOf();
+    studio::reverseClip(session, worker);
+    fakes::finish(worker);
+    const timeline::AssetId reversed = assetOf();
+    CHECK(reversed != original);
+    CHECK(session.project().asset(reversed) != nullptr && session.project().asset(reversed)->reversedOf == original);
+    CHECK_EQ(size_t{1200}, device.writers.written.pictures.size());  // 10 s at 60: the copy to read from, and the file
+    CHECK(files::write(session.project().asset(original)->path, "video").ok());
+    studio::reverseClip(session, worker);
+    CHECK(!worker.busy());
+    CHECK(assetOf() == original);
+    std::remove(session.project().asset(original)->path.c_str());
+}
+
+TEST(a_clip_is_stabilized_after_one_look_at_its_file) {
+    fakes::Device device;
+    studio::Tools tools = device.tools();
+    studio::Worker worker(tools.wake);
+    samples::ThreeClips s;
+    studio::Session session(tools, "p", s.project);
+    session.select(s.b);
+    studio::stabilize(session, worker);
+    fakes::finish(worker);
+    CHECK(session.selected()->as<timeline::MediaContent>()->steady > 0);
+    CHECK(studio::motionKnown(session.project(), *session.selected()));
+    session.select(s.c);  // of the same file
+    studio::stabilize(session, worker);
+    CHECK(!worker.busy());
+    CHECK(session.selected()->as<timeline::MediaContent>()->steady > 0);
 }
 
 TEST(silences_are_cut_out_in_one_step) {

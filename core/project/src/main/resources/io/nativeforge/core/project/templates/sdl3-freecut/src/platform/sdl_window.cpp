@@ -11,15 +11,12 @@ using ui::Key;
 using ui::PointerAction;
 
 constexpr Sint32 kKeyboardMs = 80;  // how often to look at the keyboard while text can be typed
-constexpr float kUnitsAcross = 360, kWidestInDp = 480;
+constexpr float kUnitsAcross = 392, kWidestInDp = 480;
 
-// On a computer the program is a window shaped like a phone; Android always gives it the whole screen.
+// On a computer the program is a window shaped like a phone. On Android it gets all there is anyway; asking for the full
+// screen would hide the clock, the notifications and the navigation buttons (see Phone::showSystemBars).
 constexpr int kWindowWidth = 440, kWindowHeight = 880;
-#ifdef SDL_PLATFORM_ANDROID
-constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
-#else
 constexpr SDL_WindowFlags kWindowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE;
-#endif
 
 std::optional<Key> keyOf(const SDL_KeyboardEvent& event) {
     const bool control = (event.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0, shift = (event.mod & SDL_KMOD_SHIFT) != 0;
@@ -173,7 +170,7 @@ void SdlWindow::fitToWindow(ui::App& app) {
     size_ = {width, height};
     density_ = {windowWidth > 0 ? width / static_cast<float>(windowWidth) : 1, windowHeight > 0 ? height / static_cast<float>(windowHeight) : 1};
 
-    // A unit is 1/360 of the short side. A tablet counts as at most 480 dp wide, so text keeps the size it has on a
+    // A unit is 1/392 of the short side. A tablet counts as at most 480 dp wide, so text keeps the size it has on a
     // phone and the extra room shows more of the timeline.
     const float dp = std::max(1.0f, SDL_GetWindowDisplayScale(window_.get()));
     const float unit = std::max(1.0f, std::min(std::min(width, height), kWidestInDp * dp) / kUnitsAcross);
@@ -182,6 +179,11 @@ void SdlWindow::fitToWindow(ui::App& app) {
     ui::Rect safe{0, 0, width, height};
     if (SDL_Rect area; SDL_GetWindowSafeArea(window_.get(), &area)) {
         safe = {static_cast<float>(area.x) * density_.x, static_cast<float>(area.y) * density_.y, static_cast<float>(area.w) * density_.x, static_cast<float>(area.h) * density_.y};
+    }
+    // Upright, what Android leaves out at the sides is only where its gestures begin, and nothing lies there.
+    if (height > width) {
+        safe.x = 0;
+        safe.w = width;
     }
     safe.h = std::max(height / 4, std::min(safe.h, height - static_cast<float>(keyboardHeight_) - safe.y));
     if (canvas_ == nullptr || unit != unit_) {

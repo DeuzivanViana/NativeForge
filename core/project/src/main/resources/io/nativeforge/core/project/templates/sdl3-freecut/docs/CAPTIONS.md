@@ -14,9 +14,10 @@ speaks, by loudness, and leaves the text to the user.
 `src/speech/` is the only place that knows [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), the library `whisper` of
 NativeForge. It runs on the processor of the phone, without a network.
 
-* **The model** is a file the user downloads with the browser and chooses once. `captions/speech_model.cpp` lists the ones offered:
-  larger ones understand more and take longer. `studio::importModel` looks at its first bytes and copies it next to the preferences.
-* **The language** is found out from the first seconds, or chosen, which is safer when a movie begins with music.
+* **The model** is a file that is downloaded once. `captions/speech_model.cpp` lists the ones offered, with the SHA-256 each must have:
+  larger ones understand more and take longer. `studio::downloadModel` brings one through `Phone::download` (`nf_download` of the
+  android-bridge) and keeps it next to the preferences, and `studio::importModel` does so with a file the user has.
+* **The language** is the one of the phone until the user chooses another, or lets Whisper find it out from the first seconds.
 * **Words** are put together from Whisper's tokens, each with its time, so that they light up when they are said. Languages without
   spaces are cut by letters instead: `captions::limitsFor`.
 * **English** is the one language Whisper translates into. It listens a second time for it.

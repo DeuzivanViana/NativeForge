@@ -70,6 +70,7 @@ void App::draw(Canvas& canvas, uint64_t now) {
     using Look = storage::Preferences::Look;
     const Look look = tools_.preferences.get().look;
     theme::now = look == Look::Light || (look == Look::System && !tools_.phone.prefersDark()) ? kLight : kDark;
+    updateSystemBars();
     canvas.fill(view_.screen, color::background, 0);
     screen_->draw(p, view_.safe);
     if (dialog_) drawDialog(p, *dialog_, view_.safe, [this] { closeDialog(); });
@@ -83,15 +84,22 @@ void App::draw(Canvas& canvas, uint64_t now) {
     }
 }
 
+void App::updateSystemBars() {
+    const std::pair wanted{!screen_->wantsWholeScreen(), color::background};
+    if (bars_ == wanted) return;
+    bars_ = wanted;
+    tools_.phone.showSystemBars(wanted.first, wanted.second);
+}
+
 void App::drawProgress(Painter& p, const Rect& safe) {
     p.touch.cover();
     p.canvas.fill(view_.screen, color::dim, 0);
-    const Rect box = Rect{safe.x + (safe.w - p.u(280)) / 2, safe.center().y - p.u(62), p.u(280), p.u(124)};
+    const Rect box = Rect{safe.x + (safe.w - p.u(252)) / 2, safe.center().y - p.u(54), p.u(252), p.u(108)};
     p.canvas.fill(box, color::surface, p.u(radius::large));
-    Rect rest = box.inset(p.u(18), p.u(14));
+    Rect rest = box.inset(p.u(14), p.u(10));
     Job& job = *worker_.current();
     const float part = job.progress().fraction();
-    Rect line = rest.cutTop(p.u(28));
+    Rect line = rest.cutTop(p.u(26));
     p.label(line.cutRight(p.u(48)), percent(part), Font::Body, color::muted, Side::Right);
     p.label(line, job.title(), Font::Body);
     const Rect bar = rest.cutTop(p.u(16)).inset(0, p.u(6));
@@ -105,12 +113,12 @@ void App::drawProgress(Painter& p, const Rect& safe) {
 
 void App::drawMessage(Painter& p, const Rect& safe) {
     if (now_ >= messageUntil_) return;
-    const float width = std::min(safe.w - p.u(32), p.u(340)), padding = p.u(14);
-    const float height = p.paragraph({0, 0, width - 2 * padding, 0}, message_, Font::Body, color::text, false) + 2 * p.u(10);
+    const float width = std::min(safe.w - p.u(32), p.u(320)), padding = p.u(12);
+    const float height = p.paragraph({0, 0, width - 2 * padding, 0}, message_, Font::Body, color::text, false) + 2 * p.u(8);
     const Rect box{safe.x + (safe.w - width) / 2, safe.y + p.u(size::bar + 8), width, height};
     p.canvas.fill(box, color::raised, p.u(radius::medium));
     p.canvas.outline(box, color::line, p.u(radius::medium), p.u(1));
-    p.paragraph(box.inset(padding, p.u(10)), message_, Font::Body, color::text);
+    p.paragraph(box.inset(padding, p.u(8)), message_, Font::Body, color::text);
     p.onTap(box, [this] { messageUntil_ = 0; });
 }
 

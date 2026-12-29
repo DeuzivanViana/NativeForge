@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "edit/cuts.h"
 #include "edit/operations.h"
 #include "studio/cover.h"
 #include "ui/panels.h"
@@ -9,7 +10,7 @@
 namespace freecut::ui {
 namespace {
 
-constexpr float kTransport = 42, kTimeline = 212, kPanelBar = 44;
+constexpr float kTransport = 40, kTimeline = 208, kPanelBar = 38;
 
 // What a keyframe of the picture holds.
 constexpr timeline::Animated timeline::Transform::* kKeyed[] = {&timeline::Transform::x, &timeline::Transform::y, &timeline::Transform::scale, &timeline::Transform::rotation,
@@ -206,8 +207,8 @@ void EditorScreen::draw(Painter& p, const Rect& safe) {
 
 void EditorScreen::drawBar(Painter& p, Rect rect) {
     p.iconButton(rect.cutLeft(p.u(size::bar)), Icon::Back, [this] { leave(); });
-    rect.cutRight(p.u(10));
-    p.button(rect.cutRight(p.u(92)).inset(0, p.u(8)), "Export", [this] {
+    rect.cutRight(p.u(8));
+    p.button(rect.cutRight(p.u(66)).inset(0, p.u(8)), "Export", [this] {
         if (session_.project().duration() == 0) {
             session_.say("Add a video or a photo first");
             return;
@@ -216,10 +217,10 @@ void EditorScreen::drawBar(Painter& p, Rect rect) {
         session_.pause();
         export_ = std::make_unique<ExportSheet>(host_, session_, [this] { oldExport_ = std::move(export_); });
     }, ButtonStyle::Accent);
-    p.iconButton(rect.cutRight(p.u(44)), Icon::More, [this] { open(panels::utilities(*this)); });
+    p.iconButton(rect.cutRight(p.u(38)), Icon::More, [this] { open(panels::utilities(*this)); });
     const timeline::Canvas& canvas = session_.project().canvas;
     const std::string ratio = std::to_string(canvas.ratioWidth) + ":" + std::to_string(canvas.ratioHeight);
-    p.button(rect.cutRight(p.u(56)).inset(0, p.u(9)), ratio, [this] { open(panels::canvas(*this)); }, ButtonStyle::Plain);
+    p.button(rect.cutRight(p.u(56)).inset(0, p.u(8)), ratio, [this] { open(panels::canvas(*this)); }, ButtonStyle::Plain);
     rect.cutRight(p.u(6));
     p.label(rect, session_.project().name);
 }
@@ -237,7 +238,7 @@ void EditorScreen::drawSettings(Painter& p, Rect rect) {
 void EditorScreen::drawTransport(Painter& p, Rect rect) {
     const Rect middle = rect;
     rect = rect.inset(p.u(size::gutter), 0);
-    const float button = p.u(38);
+    const float button = p.u(32);
     const auto right = [&](Icon icon, Painter::Action action, bool enabled = true, Color color = color::text) { p.iconButton(rect.cutRight(button), icon, std::move(action), color, enabled); };
     right(wide_ ? Icon::Shrink : Icon::Expand, [this] { wide_ = !wide_; });
     if (!wide_) {
@@ -249,7 +250,28 @@ void EditorScreen::drawTransport(Painter& p, Rect rect) {
         }
     }
     p.label(rect, preciseClockText(session_.playhead()) + " / " + clockText(session_.project().duration()), Font::Small, color::muted);
-    p.iconButton(middle.centered(p.u(44)), session_.playing() ? Icon::Pause : Icon::Play, [this] { togglePlay(); }, color::bright);
+    p.onTap(rect.cutLeft(p.u(120)), [this] { panels::goToTime(*this); });
+
+    Rect centre = middle.centered(p.u(44));
+    centre = {centre.x - p.u(38), middle.y, centre.w + p.u(76), middle.h};
+    jumpButton(p, centre.cutLeft(p.u(38)), Icon::Previous, -1);
+    jumpButton(p, centre.cutRight(p.u(38)), Icon::Next, 1);
+    p.iconButton(centre, session_.playing() ? Icon::Pause : Icon::Play, [this] { togglePlay(); }, color::bright);
+}
+
+// To the edge of the clip on that side, then to the next cuts; held, to the end of the project on that side.
+void EditorScreen::jumpButton(Painter& p, const Rect& rect, Icon icon, int direction) {
+    const timeline::Project& project = session_.project();
+    const auto cut = edit::nextCut(project, session_.selection(), session_.playhead(), direction);
+    p.iconButton(rect, icon, [this, cut] {
+        session_.pause();
+        session_.seek(*cut);
+    }, color::text, cut.has_value());
+    p.onHold(rect, {.begin = [this, to = direction < 0 ? 0 : project.duration()](Point) {
+                        session_.pause();
+                        session_.tools().tick();
+                        session_.seek(to);
+                    }, .move = {}, .end = {}});
 }
 
 void EditorScreen::drawPanel(Painter& p, Rect rect) {
@@ -259,7 +281,7 @@ void EditorScreen::drawPanel(Painter& p, Rect rect) {
     Rect bar = rect.cutTop(p.u(kPanelBar));
     const Rect done = bar.cutRight(p.u(34));
     p.iconButton(done, Icon::Check, [this] { closePanel(); }, color::accent);
-    if (auto forAll = panel_->forAll()) p.button(bar.cutRight(p.u(66)).inset(0, p.u(8)), "To all", std::move(forAll));
+    if (auto forAll = panel_->forAll()) p.button(bar.cutRight(p.u(58)).inset(0, p.u(5)), "To all", std::move(forAll));
     p.label(bar, panel_->title(), Font::Body, color::text);
     rect.cutBottom(p.u(6));
     panel_->draw(p, rect);

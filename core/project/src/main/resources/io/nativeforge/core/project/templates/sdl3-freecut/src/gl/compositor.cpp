@@ -96,6 +96,18 @@ void Compositor::copyTo(unsigned framebuffer, int width, int height) {
     copy_.use().setTexture("picture", 0, canvas_->texture()).set("opacity", 1).set("ground", 0).set("upsideDown", 1).draw();
 }
 
+Pixels Compositor::copy(int width, int height) {
+    if (!canvas_) return {};
+    Target small(width, height);
+    copyTo(small.framebuffer(), width, height);
+    Pixels pixels = Pixels::blank(width, height);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.rgba.data());
+    // OpenGL gives the lowest row first.
+    for (int y = 0; y < height / 2; y++) std::swap_ranges(pixels.at(0, y), pixels.at(0, y) + width * 4, pixels.at(0, height - 1 - y));
+    return pixels;
+}
+
 // ---------------------------------------------------------------- steps
 
 void Compositor::carryOut(const render::DrawTransition& step) {
@@ -160,6 +172,7 @@ void Compositor::drawPicture(const Layer& layer, const Picture& picture, float o
     p.setTexture("picture", 0, picture.texture);
     p.set("center", layer.x, layer.y).set("extent", width / 2, height / 2).set("angle", layer.rotation * kRadians).set("tilt", layer.tiltX * kRadians, layer.tiltY * kRadians).set("shape", width, height);
     p.set("crop", layer.crop.left, layer.crop.top, 1 - layer.crop.left - layer.crop.right, 1 - layer.crop.top - layer.crop.bottom);
+    p.set("hold", layer.hold.x, layer.hold.y, layer.hold.turn, layer.hold.zoom).set("whole", layer.aspect);
     p.set("flip", layer.flipX ? 1 : 0, layer.flipY ? 1 : 0).set("opacity", opacity).set("shown", layer.shown >= 1 ? 2 : layer.shown);
     p.set("size", width * static_cast<float>(height_), height * static_cast<float>(height_));
     // A photo keeps its edges. A shape or a text has none, so its blur needs room around it.
@@ -180,6 +193,8 @@ void Compositor::drawBackdrop(const Layer& layer, const Picture& picture, Target
     auto small = pool_.take(width, height), other = pool_.take(width, height);
     Layer cover;
     cover.crop = layer.crop;
+    cover.hold = layer.hold;
+    cover.aspect = layer.aspect;
     cover.scale = std::max(aspect() / picture.width, 1 / picture.height) * 1.1f;
     small->clear(0, 0, 0, 1);
     drawPicture(cover, picture, 1, *small, Blend::Normal);

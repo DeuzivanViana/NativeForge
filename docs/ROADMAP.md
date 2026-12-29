@@ -27,6 +27,12 @@
   `docs/` describe architecture, detection, protocol and security, and tests cover
   both ends of the protocol. Not tried yet with a real ESP32.
 * **New library: Mbed TLS 3.6.** `mbedtls`, static, about 0.7 MB per architecture: TLS 1.3 and cryptography for any program.
+* **FreeCut, third stage.** Reverse for videos and sound, a stabilizer that follows the camera, volume leveling, and scopes for
+  light and colors. A tap on the head of the playhead leaves a red mark that clips snap to, buttons beside Play go from cut
+  to cut, and Delete is always in reach. Auto captions download their model inside the app, checked by its SHA-256, and begin
+  with the language of the phone. A more compact look with a soft sage color, a new home screen with + in the bottom bar, and
+  the status bar and navigation buttons stay. The preview is no longer black after a split; decoders, thumbnails, closing
+  and saving each have threads of their own, and thumbnails are kept on disk.
 * **android-bridge 1.4: downloads and system bars.** `nf_download` fetches a file over HTTPS with progress, and
   `nf_system_bars` shows or hides the status and navigation bars with icons that fit the colour behind them.
 * **android-bridge 1.3: secrets.** `nf/secret.h` seals keys and passwords with the Android Keystore.

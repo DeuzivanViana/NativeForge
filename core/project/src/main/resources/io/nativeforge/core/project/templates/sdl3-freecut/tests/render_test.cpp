@@ -3,6 +3,7 @@
 #include <set>
 
 #include "check.h"
+#include "render/scopes.h"
 #include "render/frame_plan.h"
 #include "samples.h"
 
@@ -172,4 +173,15 @@ TEST(ready_texts_name_what_there_is) {
         CHECK(isKnown(fonts(), clip.as<timeline::TextContent>()->style.font));
         CHECK(isKnown(entrances(), clip.look.motion.in) && isKnown(entrances(), clip.look.motion.out) && isKnown(loops(), clip.look.motion.loop));
     }
+}
+
+TEST(scopes_show_light_and_colors) {
+    Pixels red = Pixels::blank(20, 10);
+    for (size_t i = 0; i < red.rgba.size(); i += 4) red.rgba[i] = 200;
+    const Pixels scopes = render::scopesOf(red);
+    // Not very light: its line is in the lower part of the left picture.
+    const int line = scopes.height - 1 - static_cast<int>(200 * 0.2126 / 255 * (scopes.height - 1));
+    CHECK(scopes.at(60, line)[0] > 200);
+    CHECK(scopes.at(60, 20)[0] == 0);
+    CHECK(render::scopesOf({}).width == scopes.width);
 }

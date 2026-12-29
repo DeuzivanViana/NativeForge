@@ -14,6 +14,8 @@ public:
     void draw(Painter& p, const Rect& rect);
 
 private:
+    void drawTool(Painter& p, const Rect& place, Icon icon, std::string_view label, Color ink, Painter::Action action);
+
     Desk& desk_;
     Scroll scroll_;
     timeline::ClipId shownFor_ = timeline::ClipId::None;

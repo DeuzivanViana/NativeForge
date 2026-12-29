@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "base/color.h"
 #include "base/pixels.h"
 #include "base/progress.h"
 #include "base/status.h"
@@ -37,9 +38,15 @@ public:
     // A tap of the vibration motor that a finger can feel, such as when a clip snaps.
     virtual void tick() = 0;
     virtual void keepAwake(bool awake) = 0;
+    // The bars with the clock and with the navigation buttons, which lie on `behind`.
+    virtual void showSystemBars(bool shown, Color behind) = 0;
     virtual bool prefersDark() const = 0;
     virtual std::string clipboard() const = 0;
     virtual void setClipboard(const std::string& text) = 0;
+    // Of its texts, as in captions/languages.h.
+    virtual std::string language() const = 0;
+    // Brings a file from an https address. From any thread; nothing is left when it fails.
+    virtual Status download(const std::string& address, const std::string& path, Progress& progress) = 0;
     virtual Status openPage(const std::string& address) = 0;  // in the browser
 };
 

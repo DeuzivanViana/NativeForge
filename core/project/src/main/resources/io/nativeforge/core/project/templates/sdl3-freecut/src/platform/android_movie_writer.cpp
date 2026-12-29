@@ -117,7 +117,7 @@ private:
         AMediaFormat_setInt32(video.get(), AMEDIAFORMAT_KEY_COLOR_FORMAT, kFromSurface);
         AMediaFormat_setInt32(video.get(), AMEDIAFORMAT_KEY_BIT_RATE, format.videoBitRate);
         AMediaFormat_setInt32(video.get(), AMEDIAFORMAT_KEY_FRAME_RATE, format.framesPerSecond);
-        AMediaFormat_setInt32(video.get(), AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, 1);  // seconds, so the movie is easy to edit again
+        AMediaFormat_setInt32(video.get(), AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, format.everyFrameWhole ? 0 : 1);  // seconds, so the movie is easy to edit again
         // BT.709, limited range: what players expect of a video that does not say.
         AMediaFormat_setInt32(video.get(), "color-standard", 1);
         AMediaFormat_setInt32(video.get(), "color-transfer", 3);

@@ -142,6 +142,6 @@ TEST(languages_without_spaces_are_cut_too) {
 TEST(languages_are_listed_once) {
     std::set<std::string_view> codes;
     for (const Language& language : languages()) CHECK(codes.insert(language.code).second && !language.name.empty());
-    CHECK_EQ(std::string_view("Português"), languageName("pt"));
+    CHECK_EQ(std::string_view("Português (Brasil)"), languageName("pt"));
     CHECK_EQ(std::string_view("xx"), languageName("xx"));
 }

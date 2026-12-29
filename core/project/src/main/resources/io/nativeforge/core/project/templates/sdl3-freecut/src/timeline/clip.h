@@ -29,6 +29,7 @@ struct MediaContent {
     double speed = 1;
     bool keepPitch = true;
     bool frozen = false;  // shows the picture at sourceStart all the time
+    float steady = 0;     // how much of the trembling is taken out, to 1; needs the motion of the asset
 
     bool operator==(const MediaContent&) const = default;
 };

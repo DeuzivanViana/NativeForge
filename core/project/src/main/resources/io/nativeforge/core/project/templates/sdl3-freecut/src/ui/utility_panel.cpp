@@ -9,6 +9,8 @@ namespace {
 using studio::Session;
 using timeline::Project;
 
+constexpr Micros kFrame = kSecond / 30;
+
 // What is needed now and then, each as one button. A new one is a line in `kUtilities`.
 struct Utility {
     Icon icon;
@@ -47,9 +49,17 @@ void muteVideos(Desk& desk) {
     session.say(sounds ? "The videos are silent now" : "The videos can be heard again");
 }
 
-void goTo(Desk& desk) {
+template <int direction>
+void step(Desk& desk) {
     Session& session = desk.session();
-    desk.host().ask(Dialog::prompt("Go to second", std::to_string(session.playhead() / kSecond), "Go", [&session](const std::string& text) { session.seek(fromSeconds(std::strtod(text.c_str(), nullptr))); }));
+    session.pause();
+    session.seek(session.playhead() + direction * kFrame);
+}
+
+void clearMarkers(Desk& desk) {
+    Session& session = desk.session();
+    if (session.project().markers.empty()) session.say("Tap the head of the playhead to mark a moment");
+    else session.change([](Project& project) { project.markers.clear(); });
 }
 
 void evenPictures(Desk& desk) {
@@ -87,7 +97,10 @@ constexpr Utility kUtilities[] = {
     {Icon::Ratio, "Format", [](Desk& desk) { desk.open(canvas(desk)); }},
     {Icon::Crop, "Thirds", toggle<&storage::Preferences::thirds>},
     {Icon::Mask, "Safe areas", toggle<&storage::Preferences::safeAreas>},
-    {Icon::Next, "Go to time", goTo},
+    {Icon::Level, "Scopes", toggle<&storage::Preferences::scopes>},
+    {Icon::Previous, "Frame back", step<-1>},
+    {Icon::Next, "Frame on", step<1>},
+    {Icon::Beat, "Clear marks", clearMarkers},
     {Icon::Caption, "Captions", [](Desk& desk) { desk.open(captions(desk)); }},
     {Icon::Edit, "Rename", rename},
     {Icon::Duplicate, "Copy", duplicate},
@@ -103,7 +116,7 @@ public:
 
     void draw(Painter& p, Rect rect) override {
         constexpr size_t kColumns = 4;
-        const float gap = p.u(8), width = (rect.w - gap * (kColumns - 1)) / kColumns, height = p.u(66);
+        const float gap = p.u(8), width = (rect.w - gap * (kColumns - 1)) / kColumns, height = p.u(58);
         const Painter::Clipped clipped = p.clip(rect);
         p.scroll(rect, scroll_, static_cast<float>((std::size(kUtilities) + kColumns - 1) / kColumns) * (height + gap), Axis::Down);
         const storage::Preferences& preferences = host().tools().preferences.get();
@@ -111,9 +124,9 @@ public:
             const Utility& utility = kUtilities[i];
             const Rect place{rect.x + static_cast<float>(i % kColumns) * (width + gap), rect.y + static_cast<float>(i / kColumns) * (height + gap) - scroll_.at, width, height};
             if (!p.visible(place)) continue;
-            const bool on = (utility.label == "Thirds" && preferences.thirds) || (utility.label == "Safe areas" && preferences.safeAreas);
+            const bool on = (utility.label == "Thirds" && preferences.thirds) || (utility.label == "Safe areas" && preferences.safeAreas) || (utility.label == "Scopes" && preferences.scopes);
             p.canvas.fill(place, on ? color::accent : color::raised, p.u(radius::medium));
-            Rect inner = place.inset(p.u(3), p.u(9));
+            Rect inner = place.inset(p.u(3), p.u(6));
             p.icon(inner.cutTop(p.u(26)), utility.icon, on ? color::onAccent : color::text);
             p.label(inner, utility.label, Font::Small, on ? color::onAccent : color::muted, Side::Center);
             p.onTap(place, [this, &utility] { utility.run(desk_); });
@@ -125,6 +138,12 @@ private:
 };
 
 }  // namespace
+
+void goToTime(Desk& desk) {
+    Session& session = desk.session();
+    session.pause();
+    desk.host().ask(Dialog::prompt("Go to second", std::to_string(session.playhead() / kSecond), "Go", [&session](const std::string& text) { session.seek(fromSeconds(std::strtod(text.c_str(), nullptr))); }));
+}
 
 PanelPtr utilities(Desk& desk) { return std::make_unique<UtilityPanel>(desk); }
 

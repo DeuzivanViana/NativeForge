@@ -37,6 +37,8 @@ std::string join(const std::string& folder, std::string_view name) { return (fs:
 
 std::string nameOf(const std::string& path) { return fs::path(path).filename().string(); }
 
+std::string stemOf(const std::string& path) { return fs::path(path).stem().string(); }
+
 std::string freePath(const std::string& folder, const std::string& name) {
     const fs::path wanted(name);
     std::string path = join(folder, name);

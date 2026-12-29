@@ -8,11 +8,17 @@
 namespace freecut::captions {
 
 struct SpeechModel {
-    std::string_view name, size, about, page;
+    std::string_view name, size, about;
+    std::string_view file;    // its name
+    std::string_view sha256;  // of what is in it
+    bool many;                // it writes most languages well
 };
 
 // From the fastest to the best.
 std::span<const SpeechModel> speechModels();
+std::string addressOf(const SpeechModel& model);
+// Where all of them are, for a browser.
+extern const std::string_view kModelPage;
 // By its first bytes.
 bool looksLikeModel(const std::string& path);
 

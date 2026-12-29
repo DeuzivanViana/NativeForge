@@ -8,6 +8,7 @@
 
 #include "render/catalog.h"
 #include "render/shape_source.h"
+#include "render/steady.h"
 #include "timeline/project.h"
 
 namespace freecut::render {
@@ -56,6 +57,8 @@ struct Layer {
     // Of a text whose words or letters move on their own: where each is. Empty: they stay.
     std::vector<Pose> words, letters;
     timeline::Crop crop;
+    Hold hold;            // against the trembling of the camera
+    float aspect = 1;     // of the whole picture, before the crop
     timeline::Adjustments adjust;
     timeline::Styled filter, effect;
     timeline::Mask mask;

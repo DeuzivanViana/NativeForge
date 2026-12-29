@@ -88,4 +88,11 @@ void Mixer::add(const timeline::Project& project, const Clip& clip, Micros time,
     }
 }
 
+void reverse(float* samples, size_t frames) {
+    for (size_t i = 0, j = frames; i + 1 < j; i++) {
+        j--;
+        std::swap_ranges(samples + i * 2, samples + i * 2 + 2, samples + j * 2);
+    }
+}
+
 }  // namespace freecut::audio

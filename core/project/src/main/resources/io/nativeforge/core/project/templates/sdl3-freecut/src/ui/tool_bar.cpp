@@ -5,6 +5,8 @@
 #include "edit/operations.h"
 #include "studio/beats.h"
 #include "studio/importer.h"
+#include "studio/leveling.h"
+#include "studio/reversal.h"
 #include "ui/panels.h"
 
 namespace freecut::ui {
@@ -17,7 +19,7 @@ using timeline::Clip;
 using timeline::Project;
 using timeline::TrackKind;
 
-constexpr float kButton = 66;
+constexpr float kButton = 60;
 constexpr Micros kNewClip = 3 * kSecond, kFreeze = 2 * kSecond;
 
 // The selected clip, as the conditions below see it.
@@ -32,6 +34,7 @@ struct Selected {
     }
     bool isMedia() const { return clip.as<timeline::MediaContent>() != nullptr; }
     bool isVideo() const { return asset() != nullptr && asset()->kind == timeline::AssetKind::Video && track != TrackKind::Audio; }
+    bool isMoving() const { return asset() != nullptr && asset()->kind != timeline::AssetKind::Image && !clip.as<timeline::MediaContent>()->frozen; }
     bool isText() const { return clip.as<timeline::TextContent>() != nullptr; }
     bool isEffect() const { return clip.as<timeline::EffectContent>() != nullptr; }
     bool isPicture() const { return track != TrackKind::Audio && !isEffect(); }
@@ -155,12 +158,16 @@ constexpr Tool kProjectTools[] = {
     {Icon::Settings, "Utilities", nullptr, openPanel<panels::utilities>},
 };
 
+// Delete is not here: it always stands at the right, wherever the others are scrolled to.
 constexpr Tool kClipTools[] = {
     {Icon::Split, "Split", nullptr, split},
     {Icon::Edit, "Write", [](const Selected& s) { return s.isText(); }, openPanel<writeText>},
     {Icon::Style, "Style", [](const Selected& s) { return s.isText(); }, openPanel<styleText>},
     {Icon::Speed, "Speed", [](const Selected& s) { return s.isMedia() && s.asset() != nullptr && s.asset()->kind != timeline::AssetKind::Image; }, openPanel<panels::speed>},
+    {Icon::Reverse, "Reverse", [](const Selected& s) { return s.isMoving(); }, [](Desk& desk) { studio::reverseClip(desk.session(), desk.host().worker()); }},
+    {Icon::Steady, "Stabilize", [](const Selected& s) { return s.isMoving() && s.isVideo(); }, openPanel<panels::steady>},
     {Icon::Volume, "Volume", [](const Selected& s) { return timeline::makesSound(s.project, s.clip) || (s.isMedia() && s.asset() != nullptr && s.asset()->hasAudio); }, openPanel<panels::volume>},
+    {Icon::Level, "Level", [](const Selected& s) { return s.isMedia() && s.asset() != nullptr && s.asset()->hasAudio; }, [](Desk& desk) { studio::levelVolume(desk.session(), desk.host().worker()); }},
     {Icon::Beat, "Beats", [](const Selected& s) { return s.track == TrackKind::Audio; }, [](Desk& desk) { studio::markBeats(desk.session(), desk.host().worker()); }},
     {Icon::Sticker, "Shape", [](const Selected& s) { return s.clip.as<timeline::ShapeContent>() != nullptr; }, openPanel<panels::shape>},
     {Icon::Keyframe, "Keyframes", nullptr, openPanel<panels::keyframes>},
@@ -181,7 +188,6 @@ constexpr Tool kClipTools[] = {
     {Icon::Drop, "To main", [](const Selected& s) { return s.track == TrackKind::Overlay && s.isPicture(); }, apply<edit::dropToMain>},
     {Icon::Duplicate, "Duplicate", nullptr, duplicate},
     {Icon::EyeOff, "Track", [](const Selected& s) { return s.track != TrackKind::Main; }, toggleTrack},
-    {Icon::Delete, "Delete", nullptr, remove},
 };
 
 }  // namespace
@@ -208,8 +214,10 @@ void ToolBar::draw(Painter& p, const Rect& rect) {
     Rect rest = rect;
     if (clip != nullptr) {
         const Rect back = rest.cutLeft(p.u(38));
-        p.canvas.fill(back.inset(p.u(6), p.u(9)), color::raised, p.u(radius::small));
+        p.canvas.fill(back.inset(p.u(5), p.u(9)), color::raised, p.u(radius::small));
         p.iconButton(back, Icon::Back, [this] { desk_.session().select(timeline::ClipId::None); });
+        drawTool(p, rest.cutRight(p.u(kButton)), Icon::Delete, "Delete", color::danger, [this] { remove(desk_); });
+        p.canvas.fill({rest.right(), rest.y + p.u(12), p.u(1), rest.h - p.u(24)}, color::line, 0);
     }
     const Painter::Clipped clipped = p.clip(rest);
     p.scroll(rest, scroll_, p.u(kButton) * static_cast<float>(tools.size()), Axis::Across);
@@ -218,12 +226,16 @@ void ToolBar::draw(Painter& p, const Rect& rect) {
         const Rect place{x, rest.y, p.u(kButton), rest.h};
         x += place.w;
         if (!p.visible(place)) continue;
-        Rect inner = place.inset(p.u(1), p.u(8));
         const bool unlinked = tool->icon == Icon::Link && !session.project().linked;
-        p.icon(inner.cutTop(p.u(26)), unlinked ? Icon::Unlink : tool->icon, tool->icon == Icon::Delete ? color::danger : color::text);
-        p.label(inner, tool->label, Font::Small, color::muted, Side::Center);
-        p.onTap(place, [this, tool] { tool->run(desk_); });
+        drawTool(p, place, unlinked ? Icon::Unlink : tool->icon, tool->label, color::text, [this, tool] { tool->run(desk_); });
     }
+}
+
+void ToolBar::drawTool(Painter& p, const Rect& place, Icon icon, std::string_view label, Color ink, Painter::Action action) {
+    Rect inner = place.inset(p.u(1), p.u(6));
+    p.icon(inner.cutTop(p.u(24)), icon, ink);
+    p.label(inner, label, Font::Small, color::muted, Side::Center);
+    p.onTap(place, std::move(action));
 }
 
 }  // namespace freecut::ui

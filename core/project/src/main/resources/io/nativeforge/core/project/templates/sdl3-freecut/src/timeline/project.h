@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "timeline/clip.h"
+#include "timeline/motion_path.h"
 
 namespace freecut::timeline {
 
@@ -18,6 +19,10 @@ struct Asset {
     Micros duration = 0;  // 0 for pictures
     int width = 0, height = 0;  // as it is seen, after its rotation
     bool hasAudio = false;
+    // Of a copy that runs backwards: the file it was made of, and from where in it. See edit/reversal.h.
+    AssetId reversedOf = AssetId::None;
+    Micros reversedStart = 0;
+    SharedPath motion{};  // once it was looked for, to take the trembling out
 
     bool operator==(const Asset&) const = default;
 };
@@ -53,6 +58,7 @@ struct Project {
     std::vector<Asset> assets;
     std::vector<Track> tracks{Track{.id = TrackId{1}, .kind = TrackKind::Main}};  // the main one is always there
     bool linked = true;  // what lies over a main clip moves with it
+    std::vector<Micros> markers{};  // moments the user marked, in order
     uint32_t nextId = 2;
 
     Micros duration() const;

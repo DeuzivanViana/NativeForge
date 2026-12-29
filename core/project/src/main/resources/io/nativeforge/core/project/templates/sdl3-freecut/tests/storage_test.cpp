@@ -18,11 +18,14 @@ timeline::Project fullProject() {
     timeline::Project project = s.project;
     project.name = "Férias \"2026\"";
     project.canvas = {16, 9, {1, 2, 3}, 0.4f};
+    project.markers = {kSecond, 3 * kSecond};
     edit::setTransition(project, s.a, "dissolve", kSecond);
     edit::setSpeed(project, s.b, 1.3);
     timeline::Look& look = project.clip(s.b)->look;
     look.transform.x.addKey({0, 0.1f, timeline::easingNamed("hold")});
     look.transform.x.addKey({kSecond, 0.7f});
+    project.clip(s.b)->as<timeline::MediaContent>()->steady = 0.4f;
+    project.assets.front().motion.path = std::make_shared<const timeline::MotionPath>(timeline::MotionPath{.from = kSecond, .points = {{}, {0.125f, -0.25f, 0.5f}}});
     look.mask.shape = timeline::MaskShape::Heart;
     look.chroma.on = true;
     look.blend = timeline::Blend::Screen;

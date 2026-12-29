@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "audio/wav_file.h"
 #include "base/files.h"
 #include "media/media_library.h"
 
@@ -13,27 +14,9 @@ namespace {
 constexpr int kRecordRate = 48'000;
 constexpr size_t kLongest = static_cast<size_t>(kRecordRate) * 60 * 30;  // half an hour
 
-template <typename Value>
-void put(std::string& file, Value value) {
-    file.append(reinterpret_cast<const char*>(&value), sizeof value);  // phones and PCs are little-endian, as WAV is
-}
-
 std::string wavOf(const std::vector<int16_t>& samples) {
-    const auto bytes = static_cast<uint32_t>(samples.size() * sizeof(int16_t));
-    std::string file = "RIFF";
-    put<uint32_t>(file, 36 + bytes);
-    file += "WAVEfmt ";
-    put<uint32_t>(file, 16);
-    put<uint16_t>(file, 1);  // plain numbers
-    put<uint16_t>(file, 1);  // one channel
-    put<uint32_t>(file, kRecordRate);
-    put<uint32_t>(file, kRecordRate * 2);
-    put<uint16_t>(file, 2);
-    put<uint16_t>(file, 16);
-    file += "data";
-    put<uint32_t>(file, bytes);
-    file.append(reinterpret_cast<const char*>(samples.data()), bytes);
-    return file;
+    const size_t bytes = samples.size() * sizeof(int16_t);
+    return audio::wavHeader(1, kRecordRate, static_cast<uint32_t>(bytes)).append(reinterpret_cast<const char*>(samples.data()), bytes);
 }
 
 }  // namespace

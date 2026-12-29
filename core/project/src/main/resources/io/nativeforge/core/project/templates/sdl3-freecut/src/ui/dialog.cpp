@@ -5,7 +5,7 @@
 namespace freecut::ui {
 namespace {
 
-constexpr float kWidth = 300, kPadding = 18, kRow = 46, kButton = 42, kGap = 12;
+constexpr float kWidth = 264, kPadding = 14, kRow = 40, kButton = 36, kGap = 10;
 
 }  // namespace
 

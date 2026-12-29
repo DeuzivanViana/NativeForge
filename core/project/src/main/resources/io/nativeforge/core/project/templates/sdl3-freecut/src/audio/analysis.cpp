@@ -34,6 +34,39 @@ float Waveform::peak(Micros from, Micros to) const {
     return first >= last ? 0.0f : *std::max_element(peaks.begin() + static_cast<std::ptrdiff_t>(first), peaks.begin() + static_cast<std::ptrdiff_t>(last));
 }
 
+Loudness loudnessOf(media::AudioReader& reader, Micros from, Micros to, const Progress& progress) {
+    constexpr size_t kWindow = media::kSampleRate / 10;
+    constexpr double kSilence = 1e-5;        // power: 50 dB under the loudest there is
+    constexpr double kFarBelow = 0.1;        // 10 dB under the average: pauses, breath
+    Loudness loudness;
+    std::vector<double> powers;
+    std::vector<float> block(kWindow * 2);
+    reader.seek(from);
+    for (int64_t left = media::timeToSamples(to - from); left > 0 && !progress.cancelled();) {
+        const size_t got = reader.read(block.data(), static_cast<size_t>(std::min<int64_t>(left, kWindow)));
+        if (got == 0) break;
+        left -= static_cast<int64_t>(got);
+        double power = 0;
+        for (size_t i = 0; i < got * 2; i++) {
+            power += static_cast<double>(block[i]) * block[i];
+            loudness.peak = std::max(loudness.peak, std::abs(block[i]));
+        }
+        powers.push_back(power / static_cast<double>(got * 2));
+    }
+    const auto averageOver = [&powers](double least) {
+        double sum = 0;
+        size_t count = 0;
+        for (const double power : powers) {
+            if (power < least) continue;
+            sum += power;
+            count++;
+        }
+        return count == 0 ? 0.0 : sum / static_cast<double>(count);
+    };
+    loudness.level = static_cast<float>(std::sqrt(averageOver(std::max(averageOver(kSilence) * kFarBelow, kSilence))));
+    return loudness;
+}
+
 Waveform waveformOf(media::AudioReader& reader, const Progress& progress) {
     Waveform waveform;
     forEachBlock(reader, kPeakWindow, progress, [&](const float* samples, size_t frames) {

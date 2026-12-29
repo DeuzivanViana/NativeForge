@@ -116,7 +116,16 @@ uniform float maskFeather, maskInverted;
 uniform vec3 key;
 uniform vec2 keyReach;   // 0: no green screen
 
-vec2 toPicture(vec2 p) { return crop.xy + mix(p, 1.0 - p, flip) * crop.zw; }
+uniform vec4 hold;       // x, y, angle and zoom: moves the picture under its edges, to stand still
+uniform float whole;     // width by height of all of the picture
+
+vec2 toPicture(vec2 p) {
+    vec2 at = crop.xy + mix(p, 1.0 - p, flip) * crop.zw;
+    if (hold.w <= 1.0) return at;
+    vec2 middle = (at - 0.5) * vec2(whole, 1.0) / hold.w;
+    float c = cos(hold.z), s = sin(hold.z);
+    return (vec2(middle.x * c - middle.y * s, middle.x * s + middle.y * c) + hold.xy) / vec2(whole, 1.0) + 0.5;
+}
 vec4 at(vec2 p) { return texture(picture, toPicture(clamp(p, 0.0, 1.0))); }
 
 vec4 sampled() {

@@ -162,6 +162,10 @@ Layer layerOf(const Project& project, const Clip& clip, Micros local, bool isMai
         const float width = asset == nullptr ? 1.0f : static_cast<float>(std::max(asset->width, 1)) * seenWidth;
         const float height = asset == nullptr ? 1.0f : static_cast<float>(std::max(asset->height, 1)) * seenHeight;
         fitInside(layer, width / height, canvas);
+        if (asset != nullptr && asset->motion && media->steady > 0) {
+            layer.aspect = static_cast<float>(std::max(asset->width, 1)) / static_cast<float>(std::max(asset->height, 1));
+            layer.hold = steadyAt(*asset->motion, std::get<MediaSource>(layer.source).time, media->steady, layer.aspect);
+        }
         if (isMain && project.canvas.fill) {
             const float larger = std::max(canvas / layer.width, 1 / layer.height);
             layer.width *= larger;

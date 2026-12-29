@@ -158,7 +158,7 @@ public:
           sound_(path_ + ".pcm", std::ios::binary) {
         const std::string codec = format.codec == media::VideoCodec::Hevc ? "libx265 -tag:v hvc1" : "libx264";
         video_ = run("ffmpeg -y -f rawvideo -pix_fmt rgba -s " + std::to_string(format.width) + "x" + std::to_string(format.height) + " -r " + std::to_string(format.framesPerSecond) +
-                         " -i - -vf vflip -pix_fmt yuv420p -c:v " + codec + " -preset veryfast -b:v " + std::to_string(format.videoBitRate) + " " + shellQuoted(path_ + ".mp4") + " >/dev/null",
+                         " -i - -vf vflip -pix_fmt yuv420p -c:v " + codec + (format.everyFrameWhole ? " -g 1" : "") + " -preset veryfast -b:v " + std::to_string(format.videoBitRate) + " " + shellQuoted(path_ + ".mp4") + " >/dev/null",
                      "w");
     }
     ~PipeWriter() override {

@@ -22,6 +22,7 @@ public:
     bool onKey(Key key) override;
     void onText(std::string_view text) override;
     bool wantsKeyboard() const override;
+    bool wantsWholeScreen() const override { return wide_ && !export_; }
     void onPause() override;
     void onGraphicsLost() override;
 
@@ -33,6 +34,7 @@ private:
     void closePanel() override;
 
     void drawBar(Painter& p, Rect rect);
+    void jumpButton(Painter& p, const Rect& rect, Icon icon, int direction);
     void drawTransport(Painter& p, Rect rect);
     void drawPanel(Painter& p, Rect rect);
     void leave();

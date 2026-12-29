@@ -18,17 +18,19 @@ internal object FreeCutFiles {
     private val layers = listOf(
         Layer(
             "base",
-            modules = listOf("files", "job", "text", "time"),
+            modules = listOf("files", "job", "sha256", "text", "time"),
             headers = listOf("color", "pixels", "progress", "status", "threads"),
         ),
         Layer(
             "timeline",
             modules = listOf("animated", "easing", "project", "properties"),
-            headers = listOf("clip", "look"),
+            headers = listOf("clip", "look", "motion_path"),
         ),
         Layer(
             "edit",
-            modules = listOf("drawing", "editor", "operations", "placement", "snapping"),
+            modules = listOf(
+                "cuts", "drawing", "editor", "markers", "operations", "placement", "reversal", "snapping",
+            ),
         ),
         Layer(
             "captions",
@@ -48,11 +50,11 @@ internal object FreeCutFiles {
         ),
         Layer(
             "audio",
-            modules = listOf("analysis", "mixer", "pcm_converter", "time_stretcher"),
+            modules = listOf("analysis", "mixer", "pcm_converter", "time_stretcher", "wav_file"),
         ),
         Layer(
             "render",
-            modules = listOf("frame_plan", "shape_source"),
+            modules = listOf("frame_plan", "scopes", "shape_source", "steady"),
             headers = listOf("catalog", "find_entry", "frame_painter"),
             sources = listOf(
                 "artwork", "effects", "filters", "movements", "outlines", "shape_presets", "text_presets",
@@ -65,10 +67,10 @@ internal object FreeCutFiles {
         Layer(
             "engine",
             modules = listOf(
-                "asset_previews", "exact_frames", "exporter", "player", "preview_cache", "preview_frames",
-                "samples", "transcription",
+                "asset_previews", "exact_frames", "exporter", "motion_finder", "player", "preview_cache",
+                "preview_frames", "reverser", "samples", "transcription",
             ),
-            headers = listOf("devices"),
+            headers = listOf("devices", "solo"),
         ),
         Layer(
             "gl",
@@ -77,7 +79,8 @@ internal object FreeCutFiles {
         Layer(
             "studio",
             modules = listOf(
-                "beats", "captioning", "cover", "importer", "saver", "session", "silence", "stage", "worker",
+                "beats", "captioning", "cover", "importer", "leveling", "reversal", "saver", "session", "silence",
+                "stabilizing", "stage", "worker",
             ),
             headers = listOf("phone", "tools"),
         ),
@@ -110,7 +113,7 @@ internal object FreeCutFiles {
     )
 
     private val tests = listOf(
-        "audio", "base", "captions", "edit", "engine", "layering", "media", "render", "storage",
+        "audio", "base", "captions", "edit", "engine", "layering", "media", "render", "steady", "storage",
         "studio", "timeline", "ui",
     )
 

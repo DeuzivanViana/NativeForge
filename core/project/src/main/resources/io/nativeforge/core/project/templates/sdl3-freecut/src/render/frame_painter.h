@@ -25,6 +25,8 @@ public:
     virtual unsigned texture() const = 0;
     // The same into a framebuffer, the way OpenGL counts its rows: from the bottom.
     virtual void copyTo(unsigned framebuffer, int width, int height) = 0;
+    // The same in memory, which takes the chip a moment: for small ones.
+    virtual Pixels copy(int width, int height) = 0;
     virtual const std::vector<Outline>& outlines() const = 0;
 };
 

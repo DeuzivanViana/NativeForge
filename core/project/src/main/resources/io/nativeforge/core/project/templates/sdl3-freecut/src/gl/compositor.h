@@ -20,6 +20,7 @@ public:
 
     void paint(const render::FramePlan& plan, media::FrameProvider& frames, int width, int height) override;
     unsigned texture() const override { return canvas_ ? canvas_->texture() : 0; }
+    Pixels copy(int width, int height) override;
     void copyTo(unsigned framebuffer, int width, int height) override;
     const std::vector<render::Outline>& outlines() const override { return outlines_; }
 

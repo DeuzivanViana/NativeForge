@@ -13,8 +13,8 @@ public:
     explicit WhisperTranscriber(std::function<std::string()> model) : model_(std::move(model)) {}
 
     std::string id() const override { return "whisper"; }
-    std::string name() const override { return "Write the captions"; }
-    std::string description() const override { return "From what is said, word by word"; }
+    std::string name() const override { return "Auto captions"; }
+    std::string description() const override { return "Written from the speech, in 30 languages"; }
     bool writesText() const override { return true; }
     bool needsModel() const override { return true; }
     Status transcribe(const captions::Speech& speech, const captions::Request& request, Progress& progress, std::vector<captions::Transcript>& found) override;

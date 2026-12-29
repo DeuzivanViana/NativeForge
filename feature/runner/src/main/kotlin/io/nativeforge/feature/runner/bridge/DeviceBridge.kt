@@ -17,6 +17,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
 import java.util.Locale
 
 /** `nf/device.h`: battery, network, torch, screen, theme and names. */
@@ -73,6 +74,8 @@ object DeviceBridge {
         val bars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         val hiding = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        // Up to Android 14 the program lies between the bars, and under them only while they are hidden.
+        WindowCompat.setDecorFitsSystemWindows(window, shown)
         var flags = window.decorView.systemUiVisibility and (bars or hiding).inv()
         if (isLight) flags = flags or bars
         if (!shown) flags = flags or hiding

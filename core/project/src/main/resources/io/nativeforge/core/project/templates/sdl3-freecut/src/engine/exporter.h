@@ -27,8 +27,11 @@ struct ExportTools {
     Graphics& graphics;
 };
 
+enum class Direction { Forwards, Backwards };
+
 // Writes the whole project to `path`, on the thread that calls it. What is unfinished is deleted.
-Status exportMovie(const timeline::Project& project, const media::MovieFormat& format, const std::string& path, const ExportTools& tools, Progress& progress);
+Status exportMovie(const timeline::Project& project, const media::MovieFormat& format, const std::string& path, const ExportTools& tools, Progress& progress,
+                   Direction direction = Direction::Forwards);
 
 // One moment of the project as a picture `height` pixels high, on the thread that calls it. Empty when it cannot be made.
 Pixels paintStill(const timeline::Project& project, Micros time, int height, media::MediaLibrary& library, Graphics& graphics);

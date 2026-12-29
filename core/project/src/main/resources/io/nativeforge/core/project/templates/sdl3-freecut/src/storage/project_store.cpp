@@ -116,7 +116,10 @@ void ProjectStore::removeUnusedMedia(const std::string& id, const timeline::Proj
         for (const timeline::Clip& clip : track.clips) {
             const auto* media = clip.as<timeline::MediaContent>();
             const timeline::Asset* asset = media == nullptr ? nullptr : project.asset(media->asset);
-            if (asset != nullptr) used.insert(files::nameOf(asset->path));
+            if (asset == nullptr) continue;
+            used.insert(files::nameOf(asset->path));
+            // To turn it around again.
+            if (const timeline::Asset* original = project.asset(asset->reversedOf)) used.insert(files::nameOf(original->path));
         }
     }
     std::error_code error;

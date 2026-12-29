@@ -12,6 +12,7 @@ using PanelPtr = std::unique_ptr<Panel>;
 // ---------------------------------------------------------------- the selected clip: clip_panels.cpp
 PanelPtr speed(Desk& desk);
 PanelPtr volume(Desk& desk);
+PanelPtr steady(Desk& desk);
 PanelPtr animation(Desk& desk);
 PanelPtr transform(Desk& desk);
 PanelPtr blend(Desk& desk);
@@ -49,5 +50,6 @@ PanelPtr backdrops(Desk& desk);
 PanelPtr canvas(Desk& desk);
 PanelPtr voice(Desk& desk);
 PanelPtr utilities(Desk& desk);
+void goToTime(Desk& desk);  // asks for one
 
 }  // namespace freecut::ui::panels

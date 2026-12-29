@@ -1,8 +1,11 @@
 #include <cmath>
 
 #include "check.h"
+#include "edit/cuts.h"
 #include "edit/drawing.h"
 #include "edit/editor.h"
+#include "edit/markers.h"
+#include "edit/reversal.h"
 #include "edit/snapping.h"
 #include "samples.h"
 
@@ -247,6 +250,48 @@ TEST(edges_stick_to_other_clips_and_beats) {
 }
 
 // Thousands of random edits: whatever is done, the tracks stay in order.
+TEST(a_marker_is_put_and_taken_away_by_the_same_tap) {
+    samples::ThreeClips s;
+    toggleMarker(s.project, 5 * kSecond, kSecond / 10);
+    toggleMarker(s.project, 2 * kSecond, kSecond / 10);
+    CHECK(s.project.markers == (std::vector<Micros>{2 * kSecond, 5 * kSecond}));
+    CHECK_EQ(2 * kSecond, snap(snapTargets(s.project, ClipId::None, 0), 2 * kSecond + 1000, 2000).time);
+    toggleMarker(s.project, 5 * kSecond + 1000, kSecond / 10);
+    CHECK(s.project.markers == std::vector<Micros>{2 * kSecond});
+}
+
+TEST(jumps_go_to_the_edges_of_the_clip_and_then_to_the_next_cuts) {
+    samples::ThreeClips s;
+    CHECK_EQ(10 * kSecond, *nextCut(s.project, s.b, 13 * kSecond, -1));
+    CHECK_EQ(20 * kSecond, *nextCut(s.project, s.b, 13 * kSecond, 1));
+    CHECK_EQ(20 * kSecond, *nextCut(s.project, ClipId::None, 10 * kSecond, 1));
+    CHECK(!nextCut(s.project, ClipId::None, 0, -1));
+    CHECK(!nextCut(s.project, ClipId::None, s.project.duration(), 1));
+}
+
+TEST(a_reversed_clip_shows_the_same_part_and_comes_back) {
+    samples::ThreeClips s;
+    trimStart(s.project, s.a, 2 * kSecond);
+    setSpeed(s.project, s.a, 2);  // 2 s to 10 s of the file, in 4 s
+    CHECK(otherWayAround(s.project, *s.project.clip(s.a)) == nullptr);
+    timeline::Asset reversed = samples::video("reversed.mp4", 8 * kSecond);
+    reversed.reversedOf = s.project.assets.front().id;
+    reversed.reversedStart = 2 * kSecond;
+    const timeline::AssetId copy = addAsset(s.project, reversed);
+    trimEnd(s.project, s.a, 3 * kSecond);  // 2 s to 8 s
+    s.project.clip(s.a)->sound.beats = {3 * kSecond, 5 * kSecond};
+    const timeline::Clip before = *s.project.clip(s.a);
+    const timeline::Asset* other = otherWayAround(s.project, before);
+    CHECK(other != nullptr && other->id == copy);
+    CHECK(turnAround(s.project, s.a, copy).ok());
+    const Clip& clip = *s.project.clip(s.a);
+    CHECK_EQ(2 * kSecond, clip.as<MediaContent>()->sourceStart);
+    CHECK_EQ(3 * kSecond, clip.duration);
+    CHECK(clip.sound.beats == (std::vector<Micros>{5 * kSecond, 7 * kSecond}));
+    CHECK(turnAround(s.project, s.a, otherWayAround(s.project, clip)->id).ok());
+    CHECK(*s.project.clip(s.a) == before);
+}
+
 TEST(any_mix_of_edits_leaves_a_sound_project) {
     samples::ThreeClips s;
     Project project = s.project;

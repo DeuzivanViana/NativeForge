@@ -7,7 +7,7 @@ namespace freecut::captions {
 namespace {
 
 constexpr std::array kLanguages = std::to_array<Language>({
-    {"pt", "Português"}, {"en", "English"},   {"es", "Español"},   {"fr", "Français"},  {"de", "Deutsch"},          {"it", "Italiano"},
+    {"pt", "Português (Brasil)"}, {"en", "English"},   {"es", "Español"},   {"fr", "Français"},  {"de", "Deutsch"},          {"it", "Italiano"},
     {"ja", "日本語"},    {"ko", "한국어"},    {"zh", "中文"},      {"ru", "Русский"},   {"ar", "العربية"},          {"hi", "हिन्दी"},
     {"id", "Indonesia"}, {"tr", "Türkçe"},    {"vi", "Tiếng Việt"}, {"th", "ไทย"},       {"pl", "Polski"},           {"nl", "Nederlands"},
     {"uk", "Українська"}, {"ro", "Română"},   {"cs", "Čeština"},   {"el", "Ελληνικά"},  {"hu", "Magyar"},           {"sv", "Svenska"},

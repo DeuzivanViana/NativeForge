@@ -37,6 +37,9 @@ private:
     std::vector<float> scratch_;
 };
 
+// Turns pairs of samples around, the last one first.
+void reverse(float* samples, size_t frames);
+
 // The volume of a clip at a time from its start, fades included.
 float gainAt(const timeline::Clip& clip, Micros local);
 

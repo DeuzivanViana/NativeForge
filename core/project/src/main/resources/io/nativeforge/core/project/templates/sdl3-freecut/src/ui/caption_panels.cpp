@@ -154,7 +154,7 @@ class WritePanel final : public Panel {
 public:
     using Panel::Panel;
 
-    std::string_view title() const override { return "Write the captions"; }
+    std::string_view title() const override { return "Auto captions"; }
     float height() const override { return 330; }
 
     void draw(Painter& p, Rect rect) override {
@@ -167,14 +167,15 @@ private:
 
     void drawWishes(Painter& p, Rect rect) {
         const storage::Preferences& now = preferences().get();
-        p.button(rect.cutBottom(p.u(44)), "Write", [this] { write(); }, ButtonStyle::Accent, Icon::Caption);
+        p.button(rect.cutBottom(p.u(size::button)), "Write them", [this] { write(); }, ButtonStyle::Accent, Icon::Caption);
         rect.cutBottom(p.u(8));
         Column rows(p, rect, scroll_, length_);
         p.label(rows.row(28), "Spoken language", Font::Small, color::muted);
         std::vector<std::string_view> names{"Find it out"};
         int current = 0;
+        const std::string spoken = studio::spokenLanguage(session().tools());
         for (const captions::Language& language : captions::languages()) {
-            if (language.code == now.speechLanguage) current = static_cast<int>(names.size());
+            if (language.code == spoken) current = static_cast<int>(names.size());
             names.push_back(language.name);
         }
         p.chips(rows.row(36).inset(0, p.u(1)), names, current, languages_, [this](int i) {
@@ -187,15 +188,25 @@ private:
     }
 
     void drawModels(Painter& p, Rect rect) {
-        p.button(rect.cutBottom(p.u(44)), "Choose the downloaded file", [this] { choose(); }, ButtonStyle::Accent, Icon::Import);
+        Rect buttons = rect.cutBottom(p.u(size::button));
+        const float half = (buttons.w - p.u(8)) / 2;
+        p.button(buttons.cutLeft(half), "I have a file", [this] { choose(); }, ButtonStyle::Plain, Icon::Import);
+        p.button(buttons.cutRight(half), "In the browser", [this] {
+            if (const Status status = session().tools().phone.openPage(std::string(captions::kModelPage)); !status.ok()) session().say(status);
+        });
         rect.cutBottom(p.u(8));
         Column rows(p, rect, scroll_, length_);
-        p.paragraph(rows.row(38), "It needs a speech model once. Tap one to download it in the browser, then choose the file here.", Font::Small, color::muted);
-        for (const captions::SpeechModel& model : captions::speechModels()) {
-            const std::string name = std::string(model.name) + "  " + std::string(model.size);
-            drawEntry(p, rows.row(54).inset(0, p.u(3)), Icon::Save, name, model.about, [this, &model] {
-                if (const Status status = session().tools().phone.openPage(std::string(model.page)); !status.ok()) session().say(status);
-            });
+        p.paragraph(rows.row(34), "It needs a speech model, once. Tap one to download it. What is said never leaves this phone.", Font::Small, color::muted);
+        // First the ones that know the language the user speaks.
+        const std::string spoken = studio::spokenLanguage(session().tools());
+        for (const bool fitting : {true, false}) {
+            for (const captions::SpeechModel& model : captions::speechModels()) {
+                if ((spoken == "en" || model.many) != fitting) continue;
+                drawEntry(p, rows.row(50).inset(0, p.u(3)), Icon::Save, std::string(model.name) + "  \u00B7  " + std::string(model.size), model.about, [this, &model] {
+                    choosing_ = false;
+                    studio::downloadModel(session(), host().worker(), model);
+                });
+            }
         }
     }
 
@@ -211,7 +222,7 @@ private:
         const auto found = std::find_if(all.begin(), all.end(), [](const auto& transcriber) { return transcriber->needsModel(); });
         if (found == all.end()) return;
         const storage::Preferences& now = preferences().get();
-        const captions::Request request{now.speechLanguage, now.speechToEnglish};
+        const captions::Request request{studio::spokenLanguage(session().tools()), now.speechToEnglish};
         replace(host(), !captions::languagesOf(session().project()).empty(),
                 [&session = session(), &worker = host().worker(), transcriber = *found, request] { studio::transcribe(session, worker, transcriber, request); });
         desk_.open(captions(desk_));

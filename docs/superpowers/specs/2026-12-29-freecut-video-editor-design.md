@@ -49,3 +49,21 @@ Speed curves, selecting several clips, .cube filters, online templates and music
 * `FreeCutTemplateTest`: the file list equals the resource folder, layers, packages, permissions.
 
 Voice-over inside the IDE needs `RECORD_AUDIO` in NativeForge's own manifest, which it does not declare; exported apps do.
+
+## Stage 3: speed, reverse, stabilizer, compact look
+
+Asked for: a timeline that loads faster, no black preview after a split, quick ways to the edges of a clip, delete without
+scrolling, marks at the playhead, the bars of the phone, a soft color, a compact interface with a better home screen, reverse, a
+stabilizer, and automatic captions in Brazilian Portuguese.
+
+* **Preview.** The black picture came from a second decoder being opened for the new half while the first was still busy. Decoders
+  belong to files now, not to clips. The stutters came from joining decoder threads and writing JSON on the screen's thread.
+* **Thumbnails** are kept in `previews/`, which can be deleted at any time.
+* **Reverse** makes a file instead of decoding backwards while playing: a phone would have to decode a second of video for each
+  picture. It costs time and room once, and only for the part that is used.
+* **Stabilizer.** The path is stored, the correction is worked out for each frame. So the strength can be changed without
+  another look at the video. The correction is limited by the zoom, never the other way around: edges cannot show.
+* **Marks** belong to the project and stay at their time when clips move, because they are mostly put to the music.
+* **Captions.** The models stay out of the program (31 MB to 547 MB). The addresses are fixed to one revision, and what comes must
+  have the expected SHA-256.
+* **Bars of the phone.** `nf_system_bars` in the android-bridge, because SDL only knows "full screen" or not.

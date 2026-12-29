@@ -7,6 +7,7 @@ namespace freecut::edit {
 
 std::vector<Micros> snapTargets(const Project& project, ClipId moving, Micros playhead) {
     std::vector<Micros> targets{0, playhead};
+    targets.insert(targets.end(), project.markers.begin(), project.markers.end());
     for (const Track& track : project.tracks) {
         for (const Clip& clip : track.clips) {
             if (clip.id == moving) continue;

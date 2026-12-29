@@ -14,7 +14,7 @@ using Json = nlohmann::json;
 template <typename P, typename Visit>
 void describe(P& p, Visit visit) {
     visit("look", p.look); visit("preview", p.preview); visit("vibration", p.vibration); visit("snapping", p.snapping);
-    visit("thirds", p.thirds); visit("safeAreas", p.safeAreas); visit("ratioWidth", p.ratioWidth); visit("ratioHeight", p.ratioHeight);
+    visit("thirds", p.thirds); visit("safeAreas", p.safeAreas); visit("scopes", p.scopes); visit("ratioWidth", p.ratioWidth); visit("ratioHeight", p.ratioHeight);
     visit("formatOfFirst", p.formatOfFirst); visit("shortSide", p.shortSide); visit("framesPerSecond", p.framesPerSecond); visit("codec", p.codec); visit("quality", p.quality);
     visit("speechModel", p.speechModel); visit("speechLanguage", p.speechLanguage); visit("speechToEnglish", p.speechToEnglish);
 }

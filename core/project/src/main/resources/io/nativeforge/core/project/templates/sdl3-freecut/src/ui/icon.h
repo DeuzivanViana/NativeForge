@@ -8,7 +8,7 @@ enum class Icon {
     Split, Delete, Duplicate, Replace, Speed, Volume, Mute, Fade, Animation, Filter, Adjust, Crop, Mask, Key, Blend, Opacity,
     Keyframe, KeyframeOn, Transform, Freeze, Detach, Lift, Drop, Transition, Style, Font, Align, Words,
     Media, Music, Text, Sticker, Overlay, Caption, Effect, Ratio, Background, Voice, Beat, Link, Unlink, Eye, EyeOff,
-    Edit, Paste, Film, Picture, Flip, Snapshot, Import, Listen,
+    Edit, Paste, Film, Picture, Flip, Snapshot, Import, Listen, Reverse, Steady, Level,
 };
 
 }  // namespace freecut::ui

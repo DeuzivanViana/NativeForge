@@ -28,6 +28,7 @@ public:
     void paint(const render::FramePlan& plan, media::FrameProvider& frames, int width, int height) override { compositor_.paint(plan, frames, width, height); }
     unsigned texture() const override { return compositor_.texture(); }
     void copyTo(unsigned framebuffer, int width, int height) override { compositor_.copyTo(framebuffer, width, height); }
+    Pixels copy(int width, int height) override { return compositor_.copy(width, height); }
     const std::vector<render::Outline>& outlines() const override { return compositor_.outlines(); }
 
 private:
@@ -41,15 +42,7 @@ public:
 
     Pixels paint(const render::FramePlan& plan, media::FrameProvider& frames, int width, int height) override {
         painter_.paint(plan, frames, width, height);
-        const gl::Target target(width, height);
-        painter_.copyTo(target.framebuffer(), width, height);
-        glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer());
-        Pixels pixels = Pixels::blank(width, height);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.rgba.data());
-        // OpenGL gives the lowest row first.
-        for (int y = 0; y < height / 2; y++) std::swap_ranges(pixels.at(0, y), pixels.at(0, y) + width * 4, pixels.at(0, height - 1 - y));
-        return pixels;
+        return painter_.copy(width, height);
     }
 
 private:

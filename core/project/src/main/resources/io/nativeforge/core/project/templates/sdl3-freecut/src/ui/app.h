@@ -1,6 +1,8 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "ui/gestures.h"
@@ -46,6 +48,7 @@ public:
 private:
     void show(std::unique_ptr<Screen> screen);
     void closeDialog();
+    void updateSystemBars();
     void drawProgress(Painter& p, const Rect& safe);
     void drawMessage(Painter& p, const Rect& safe);
 
@@ -62,6 +65,7 @@ private:
     std::string message_;
     uint64_t messageUntil_ = 0, now_ = 0, lastDraw_ = 0;
     float nextFrame_ = 0;
+    std::optional<std::pair<bool, Color>> bars_;  // as the phone was asked for them
     bool running_ = true;
     studio::Worker background_, worker_;  // last: their jobs end before what they use
 };

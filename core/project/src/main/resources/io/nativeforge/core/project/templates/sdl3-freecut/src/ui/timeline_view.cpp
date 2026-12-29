@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "edit/markers.h"
 #include "edit/operations.h"
 #include "edit/snapping.h"
 #include "timeline/properties.h"
@@ -16,7 +17,7 @@ using timeline::ClipId;
 using timeline::Track;
 using timeline::TrackKind;
 
-constexpr float kRuler = 24, kLaneGap = 5, kAddButton = 40;
+constexpr float kRuler = 26, kLaneGap = 5, kAddButton = 40;
 constexpr float kNearest = 600, kFarthest = 3;     // zoom, units per second
 constexpr float kSnapReach = 8;                    // units
 constexpr float kHandle = 13, kHandleReach = 26;
@@ -79,9 +80,38 @@ void TimelineView::draw(Painter& p, const Rect& rect) {
     drawRuler(p, rest.cutTop(p.u(kRuler)));
     drawTracks(p, rest);
     if (guide_) p.canvas.fill({xOf(*guide_) - p.u(0.5f), rect.y, p.u(1), rect.h}, color::accent, 0);
+    drawMarkers(p, rect);
+    drawPlayhead(p, rect);
+}
+
+void TimelineView::drawMarkers(Painter& p, const Rect& rect) {
+    const Rect seen{rect.x - p.u(8), rect.y, rect.w + p.u(16), rect.h};
+    for (const Micros time : session_.project().markers) {
+        const float x = xOf(time);
+        if (x < seen.x || x > seen.right()) continue;
+        p.canvas.fill({x - p.u(0.6f), rect.y, p.u(1.2f), rect.h}, color::marker, 0);
+        p.canvas.fill({x - p.u(3.5f), rect.y, p.u(7), p.u(9)}, color::marker, p.u(2));
+        p.onTap({x - p.u(12), rect.y, p.u(24), p.u(kRuler)}, [this, time] {
+            session_.pause();
+            glide_ = 0;
+            session_.seek(time);
+        });
+    }
+}
+
+// Its head is a button that marks this moment, or takes the mark away.
+void TimelineView::drawPlayhead(Painter& p, const Rect& rect) {
     const float x = rect.center().x;
-    p.canvas.fill({x - p.u(0.8f), rect.y + p.u(4), p.u(1.6f), rect.h - p.u(4)}, color::bright, p.u(0.8f));
-    p.canvas.fill({x - p.u(4), rect.y + p.u(2), p.u(8), p.u(8)}, color::bright, p.u(4));
+    const bool marked = edit::markerNear(session_.project(), session_.playhead(), spanOf(kSnapReach * unit_)).has_value();
+    p.canvas.fill({x - p.u(0.8f), rect.y + p.u(10), p.u(1.6f), rect.h - p.u(10)}, color::bright, p.u(0.8f));
+    const Rect head{x - p.u(9), rect.y + p.u(2), p.u(18), p.u(18)};
+    p.canvas.fill(head, marked ? color::marker : color::bright, head.h / 2);
+    p.icon(head, marked ? Icon::Check : Icon::Add, marked ? color::onPicture : color::background, 13);
+    p.onTap({x - p.u(22), rect.y, p.u(44), p.u(kRuler)}, [this] {
+        session_.tools().tick();
+        const Micros reach = spanOf(kSnapReach * unit_);
+        session_.change([&](timeline::Project& project) { edit::toggleMarker(project, session_.playhead(), reach); });
+    });
 }
 
 // ---------------------------------------------------------------- time

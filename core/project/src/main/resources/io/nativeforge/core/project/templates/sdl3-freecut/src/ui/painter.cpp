@@ -114,8 +114,8 @@ void Painter::button(const Rect& rect, std::string_view text, Action action, But
 }
 
 void Painter::chip(const Rect& rect, std::string_view text, bool on, Action action) {
-    canvas.fill(rect, on ? color::text : color::raised, rect.h / 2);
-    label(rect, text, Font::Body, on ? color::background : color::text, Side::Center);
+    canvas.fill(rect, on ? color::accent : color::raised, rect.h / 2);
+    label(rect, text, Font::Body, on ? color::onAccent : color::text, Side::Center);
     onTap(rect, std::move(action));
 }
 

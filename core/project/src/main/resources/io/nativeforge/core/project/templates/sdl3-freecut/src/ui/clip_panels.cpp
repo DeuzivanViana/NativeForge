@@ -4,6 +4,7 @@
 
 #include "edit/operations.h"
 #include "render/catalog.h"
+#include "studio/stabilizing.h"
 #include "ui/panels.h"
 
 namespace freecut::ui::panels {
@@ -77,6 +78,34 @@ public:
              [](Clip& c, Micros, float to) { c.sound.fadeOut = fromSeconds(to); });
         toggle(p, rect.cutTop(p.u(Column::kRow)), "Mute", sound.muted, [](Clip& c) { c.sound.muted = !c.sound.muted; });
     }
+};
+
+// ---------------------------------------------------------------- stabilizer
+
+class SteadyPanel final : public ClipPanel {
+public:
+    explicit SteadyPanel(Desk& desk) : ClipPanel(desk) {
+        if (clip().as<timeline::MediaContent>()->steady == 0) turnOn();
+    }
+
+    std::string_view title() const override { return "Stabilize"; }
+    float height() const override { return 176; }
+    bool stillFits() const override { return ClipPanel::stillFits() && clip().as<timeline::MediaContent>() != nullptr; }
+
+    void draw(Painter& p, Rect rect) override {
+        const float steady = clip().as<timeline::MediaContent>()->steady;
+        const bool on = steady > 0;
+        p.toggle(rect.cutTop(p.u(Column::kRow)), "Hold the picture still", on, [this, on] {
+            if (on) apply([](Clip& c) { c.as<timeline::MediaContent>()->steady = 0; });
+            else turnOn();
+        });
+        if (!on) return;
+        tune(p, rect.cutTop(p.u(Column::kRow)), "Strength", steady, {0.05f, 1, 0.5f}, percent(steady), [](Clip& c, Micros, float to) { c.as<timeline::MediaContent>()->steady = std::max(to, 0.05f); });
+        p.paragraph(rect.cutTop(p.u(34)), "A stronger one also calms slow movements, and shows a little less of the picture.", Font::Small, color::faint);
+    }
+
+private:
+    void turnOn() const { studio::stabilize(session(), host().worker()); }
 };
 
 // ---------------------------------------------------------------- animation
@@ -194,6 +223,7 @@ private:
 }  // namespace
 
 PanelPtr speed(Desk& desk) { return std::make_unique<SpeedPanel>(desk); }
+PanelPtr steady(Desk& desk) { return std::make_unique<SteadyPanel>(desk); }
 PanelPtr volume(Desk& desk) { return std::make_unique<VolumePanel>(desk); }
 PanelPtr animation(Desk& desk) { return std::make_unique<AnimationPanel>(desk); }
 PanelPtr transform(Desk& desk) { return std::make_unique<TransformPanel>(desk); }

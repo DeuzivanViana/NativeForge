@@ -17,9 +17,11 @@ public:
     Status copy(const std::string& source, const std::string& path, Progress& progress) override;
     Status savePicture(const Pixels& pixels, const std::string& path) override;
     void keepAwake(bool awake) override;
+    void showSystemBars(bool, Color) override {}
     bool prefersDark() const override;
     std::string clipboard() const override;
     void setClipboard(const std::string& text) override;
+    std::string language() const override;
     Status openPage(const std::string& address) override;
 
     // With every frame.

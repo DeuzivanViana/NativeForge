@@ -16,6 +16,7 @@ struct MovieFormat {
     int framesPerSecond = 30;
     int videoBitRate = 10'000'000, audioBitRate = 192'000;
     VideoCodec codec = VideoCodec::H264;
+    bool everyFrameWhole = false;  // none needs the ones before it: large, and quick to read in any order
 };
 
 // Writes a movie file. Pictures are drawn with OpenGL ES into the frame that is current between beginFrame() and

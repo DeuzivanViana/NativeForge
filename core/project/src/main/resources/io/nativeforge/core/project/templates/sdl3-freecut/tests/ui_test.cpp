@@ -42,7 +42,7 @@ public:
     App app{device.tools()};
 
     User() {
-        app.resize({{0, 0, 360, 760}, {0, 0, 360, 760}, 1});
+        app.resize({{0, 0, 392, 830}, {0, 0, 392, 830}, 1});
         look();
     }
     void look() {
@@ -62,7 +62,7 @@ public:
     }
     void tap(const std::string& text) {
         // The bar at the bottom goes on to the right.
-        for (int i = 0; i < 8 && !sees(text); i++) swipe({300, 730}, {120, 730});
+        for (int i = 0; i < 8 && !sees(text); i++) swipe({300, 800}, {120, 800});
         const WrittenCanvas::Text* found = find(text);
         if (found == nullptr) {
             check::fail(__FILE__, __LINE__, "\"" + text + "\" is not on the screen");
@@ -76,6 +76,8 @@ public:
         app.onPointer(PointerAction::Up, at, now_);
         look();
     }
+    // The + in the middle of the bar at the bottom.
+    void beginProject() { tap(Point{196, 805}); }
     void swipe(Point from, Point to) {
         app.onPointer(PointerAction::Down, from, now_);
         for (int i = 1; i <= 8; i++) {
@@ -92,7 +94,7 @@ public:
 
 private:
     const WrittenCanvas::Text* find(const std::string& text) const {
-        const auto found = std::find_if(canvas_.texts.rbegin(), canvas_.texts.rend(), [&](const auto& drawn) { return drawn.text == text && drawn.at.x > 0 && drawn.at.x < 360; });
+        const auto found = std::find_if(canvas_.texts.rbegin(), canvas_.texts.rend(), [&](const auto& drawn) { return drawn.text == text && drawn.at.x > 0 && drawn.at.x < 392; });
         return found == canvas_.texts.rend() ? nullptr : &*found;
     }
 
@@ -114,7 +116,7 @@ struct Touched {
 TEST(a_movie_is_made_from_the_first_tap_to_the_file) {
     User user;
     CHECK(user.sees("Nothing here yet"));
-    user.tap("New project");
+    user.beginProject();
     user.device.phone.choice = {{"content://1", "video.mp4"}};
     user.tap("Add media");
     CHECK(user.waitsFor("0:00.0 / 0:10"));
@@ -135,7 +137,7 @@ TEST(a_movie_is_made_from_the_first_tap_to_the_file) {
 
 TEST(text_goes_to_the_timeline) {
     User user;
-    user.tap("New project");
+    user.beginProject();
     user.device.phone.choice = {{"content://1", "video.mp4"}};
     user.tap("Add media");
     CHECK(user.waitsFor("0:00.0 / 0:10"));
@@ -162,7 +164,7 @@ TEST(the_look_is_chosen_in_the_settings) {
 
 TEST(the_utilities_are_at_hand_in_the_editor) {
     User user;
-    user.tap("New project");
+    user.beginProject();
     user.device.phone.choice = {{"content://1", "video.mp4"}};
     user.tap("Add media");
     CHECK(user.waitsFor("0:00.0 / 0:10"));
@@ -188,7 +190,7 @@ TEST(the_preview_gets_coarser_on_a_slow_phone_and_finer_again) {
 
 TEST(a_project_is_safe_when_the_program_goes_out_of_sight) {
     User user;
-    user.tap("New project");
+    user.beginProject();
     user.device.phone.choice = {{"content://1", "video.mp4"}};
     user.tap("Add media");
     CHECK(user.waitsFor("0:00.0 / 0:10"));
@@ -200,9 +202,60 @@ TEST(a_project_is_safe_when_the_program_goes_out_of_sight) {
     CHECK(files::read(projects.front().cover).has_value());
 }
 
+TEST(the_buttons_beside_play_go_from_cut_to_cut) {
+    User user;
+    user.beginProject();
+    user.device.phone.choice = {{"content://1", "video.mp4"}, {"content://2", "video.mp4"}};
+    user.tap("Add media");
+    CHECK(user.waitsFor("0:00.0 / 0:20"));
+    const Point before{155, 548}, after{237, 548};
+    user.tap(after);
+    CHECK(user.sees("0:10.0 / 0:20"));
+    user.tap(after);
+    CHECK(user.sees("0:20.0 / 0:20"));
+    user.tap(before);
+    CHECK(user.sees("0:10.0 / 0:20"));
+}
+
+TEST(a_tap_on_the_head_of_the_playhead_marks_the_moment) {
+    User user;
+    user.beginProject();
+    user.device.phone.choice = {{"content://1", "video.mp4"}};
+    user.tap("Add media");
+    CHECK(user.waitsFor("0:00.0 / 0:10"));
+    user.swipe({300, 650}, {188, 650});
+    user.tap(Point{196, 578});
+    user.app.onPause();
+    fakes::finish(user.app.background());
+    timeline::Project saved;
+    CHECK(user.device.store.load(user.device.store.list().front().id, saved).ok());
+    CHECK_EQ(size_t{1}, saved.markers.size());
+    CHECK(!saved.markers.empty() && saved.markers.front() > kSecond);
+}
+
+TEST(delete_is_always_in_reach) {
+    User user;
+    user.beginProject();
+    user.device.phone.choice = {{"content://1", "video.mp4"}};
+    user.tap("Add media");
+    CHECK(user.waitsFor("0:00.0 / 0:10"));
+    user.tap("Edit");
+    CHECK(user.sees("Split"));
+    CHECK(user.sees("Delete"));
+    user.tap("Delete");
+    CHECK(user.sees("0:00.0 / 0:00"));
+}
+
+TEST(the_bars_of_the_phone_stay) {
+    User user;
+    CHECK(user.device.phone.bars);
+    user.beginProject();
+    CHECK(user.device.phone.bars);
+}
+
 TEST(an_empty_project_is_not_exported) {
     User user;
-    user.tap("New project");
+    user.beginProject();
     user.tap("Export");
     CHECK(!user.sees("Resolution"));
     CHECK(user.sees("Add a video or a photo first"));

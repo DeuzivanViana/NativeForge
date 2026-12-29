@@ -11,33 +11,37 @@ namespace freecut::engine {
 namespace {
 
 constexpr size_t kSoundBlock = 1024;
+constexpr size_t kBackwardsBlock = media::kSampleRate / 2;  // each begins with a seek, so there are fewer
 constexpr double kHevcSaves = 0.62;
 
 int even(double value) { return static_cast<int>(std::lround(value / 2)) * 2; }
 
 // Draws and mixes everything into the writer.
-Status write(const timeline::Project& project, const media::MovieFormat& format, media::MovieWriter& writer, const ExportTools& tools, Progress& progress) {
+Status write(const timeline::Project& project, const media::MovieFormat& format, media::MovieWriter& writer, const ExportTools& tools, Progress& progress, Direction direction) {
+    const bool backwards = direction == Direction::Backwards;
+    const size_t longest = backwards ? kBackwardsBlock : kSoundBlock;
     const std::unique_ptr<render::FramePainter> painter = tools.graphics.makePainter();
     ExactFrames frames(tools.library, project);
     audio::Mixer mixer(tools.library);
-    std::vector<float> sound(kSoundBlock * 2);
+    std::vector<float> sound(longest * 2);
     const Micros duration = project.duration();
     const int64_t count = std::max<int64_t>(1, duration * format.framesPerSecond / kSecond), samples = media::timeToSamples(duration);
     int64_t mixed = 0;
     for (int64_t i = 0; i < count; i++) {
         if (progress.cancelled()) return Status::cancelled();
         const Micros time = i * kSecond / format.framesPerSecond;
-        const render::FramePlan plan = render::planFrame(project, time);
+        const render::FramePlan plan = render::planFrame(project, backwards ? (count - 1 - i) * kSecond / format.framesPerSecond : time);
         frames.keepOnly(plan);
         painter->paint(plan, frames, format.width, format.height);
         painter->copyTo(writer.beginFrame(), format.width, format.height);
         if (Status status = writer.endFrame(time); !status.ok()) return status;
 
         // Sound keeps up with the pictures, so players find both close to each other in the file.
-        const int64_t upTo = std::min(samples, media::timeToSamples(time + kSecond / format.framesPerSecond) + static_cast<int64_t>(kSoundBlock));
+        const int64_t upTo = std::min(samples, media::timeToSamples(time + kSecond / format.framesPerSecond) + static_cast<int64_t>(longest));
         while (mixed < upTo) {
-            const auto block = static_cast<size_t>(std::min<int64_t>(kSoundBlock, samples - mixed));
-            mixer.mix(project, media::samplesToTime(mixed), sound.data(), block);
+            const auto block = static_cast<size_t>(std::min<int64_t>(static_cast<int64_t>(longest), samples - mixed));
+            mixer.mix(project, media::samplesToTime(backwards ? samples - mixed - static_cast<int64_t>(block) : mixed), sound.data(), block);
+            if (backwards) audio::reverse(sound.data(), block);
             if (Status status = writer.addSound(sound.data(), block); !status.ok()) return status;
             mixed += static_cast<int64_t>(block);
         }
@@ -67,12 +71,12 @@ int64_t expectedSize(const media::MovieFormat& format, Micros duration) {
     return static_cast<int64_t>(toSeconds(duration) * (static_cast<double>(format.videoBitRate) + format.audioBitRate) / 8);
 }
 
-Status exportMovie(const timeline::Project& project, const media::MovieFormat& format, const std::string& path, const ExportTools& tools, Progress& progress) {
+Status exportMovie(const timeline::Project& project, const media::MovieFormat& format, const std::string& path, const ExportTools& tools, Progress& progress, Direction direction) {
     if (project.duration() == 0) return Status::failure("There is nothing to export yet");
     Status status = Status::success();
     {
         const std::unique_ptr<media::MovieWriter> writer = tools.writers.create(path, format, status);
-        if (writer) status = write(project, format, *writer, tools, progress);
+        if (writer) status = write(project, format, *writer, tools, progress, direction);
     }
     if (!status.ok()) std::remove(path.c_str());
     return status;

@@ -48,10 +48,40 @@ A shape stays a formula until the very end: `render::shapeAt` works out its outl
 them. So a shape is sharp at any size, and a new outline needs no new shader. Texts that move by letters are drawn once into a texture,
 and only the pieces of it move.
 
+`engine::PreviewFrames` keeps a decoder when its clip is cut in two or another clip of the same file comes, and shows a rough picture
+(`VideoReader::frameNear`) until the exact one is there. While a finger runs over the timeline the picture is painted smaller.
+
 While playing, `ui::FramePace` measures how fast frames come and draws the preview with fewer rows on a phone that cannot keep up. The
 export is not touched by it.
 
 Sound goes through `audio::Mixer`, for the loudspeaker and for the file. While playing, the sound is the clock and pictures follow it.
+
+## Which thread does what
+
+| Thread | Work |
+| --- | --- |
+| the screen | events, the interface, painting the preview |
+| one for each video on the screen | decoding for the preview, ahead of time |
+| one that closes | ends decoders nobody needs, which takes a phone a moment |
+| two for thumbnails, one for waveforms | `engine::AssetPreviews`, first rough and then exact; kept in `previews/` of the project |
+| samples | the small pictures of effects and filters |
+| the loudspeaker's | `audio::Mixer`, through a buffer that `engine::Player` fills |
+| one that saves | `studio::Saver` writes the project |
+| workers | one job each that the user waits for, or not: exports, captions, imports, the reverser, the stabilizer |
+
+Those that are not urgent step back (`base/threads.h`), so that the finger and the sound come first.
+
+## Reverse and the stabilizer
+
+Both look at a file once and keep what they found, so the preview stays quick.
+
+* **Reverse.** Decoders only go forwards. `engine::reverse` writes the part a clip uses into a file in which every picture stands
+  alone, and reads that one backwards into the file that stays. `Asset::reversedOf` remembers where it came from, and
+  `edit::turnAround` changes the clip from one file to the other.
+* **Stabilizer.** `engine::findMotion` compares each small gray picture of the video with the one before (Lucas and Kanade's method on
+  copies of several sizes, with doubt about what moves in front) and adds the movements up to a `timeline::MotionPath`.
+  `render::steadyAt` smooths it at the moment that is drawn and says how to move, turn and enlarge the picture so that it follows the
+  smooth path and no edge gets into sight. One uniform of the layer shader does the rest.
 
 ## Editing
 
@@ -83,7 +113,7 @@ a finger, which starts from the same project every time. The last two are one st
 | a language to choose | an entry | `captions/languages.cpp` |
 | a speech recognizer | a `captions::Transcriber` | `transcribers()` in `main.cpp`; see [CAPTIONS.md](CAPTIONS.md) |
 | a subtitle format | a reader and a writer | `captions/subtitle_file.cpp` |
-| something to ask the phone | a method in `studio/phone.h` | both phones in `platform/` |
+| something to ask the phone | a method in `studio/phone.h` | both phones in `platform/`; what only Java can do goes into NativeForge's android-bridge first |
 | a color, a corner radius, another palette | | `ui/theme.h` |
 
 New files are picked up by CMake on their own. Effects show up in their panel, with a picture of what they do, without another line.
@@ -103,7 +133,7 @@ New files are picked up by CMake on their own. Effects show up in their panel, w
 ## Tests
 
 `tests/` needs no window, no phone and no codec. `ui_test.cpp` drives the whole program by what is written on its screen: it taps
-"New project", adds a video, exports it and looks at what the encoder got. `edit_test.cpp` also throws thousands of random edits at a
+the +, adds a video, exports it and looks at what the encoder got. `edit_test.cpp` also throws thousands of random edits at a
 project and checks after each that it still makes sense. Add a test there for a feature, and one beside the layer for the logic.
 
 ## What comes next

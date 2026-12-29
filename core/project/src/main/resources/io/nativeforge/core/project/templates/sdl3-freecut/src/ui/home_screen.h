@@ -21,7 +21,8 @@ private:
     enum class Tab { Projects, Settings };
 
     void drawTabs(Painter& p, Rect rect);
-    void drawProjects(Painter& p, Rect rest);
+    void drawProjects(Painter& p, const Rect& rest);
+    void drawLatest(Painter& p, const Rect& rect, const storage::ProjectSummary& project);
     void reload();
     void create();
     void showMenu(const storage::ProjectSummary& project);

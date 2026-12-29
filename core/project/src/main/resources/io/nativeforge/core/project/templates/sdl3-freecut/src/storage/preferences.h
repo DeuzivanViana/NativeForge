@@ -12,7 +12,7 @@ struct Preferences {
     Look look = Look::System;
     Preview preview = Preview::Auto;
     bool vibration = true, snapping = true;
-    bool thirds = false, safeAreas = false;  // lines over the preview, never in the movie
+    bool thirds = false, safeAreas = false, scopes = false;  // over the preview, never in the movie
 
     int ratioWidth = 9, ratioHeight = 16;  // of new projects
     bool formatOfFirst = true;             // they take the one of the first video instead
@@ -22,7 +22,7 @@ struct Preferences {
     float quality = 0.5f;
 
     std::string speechModel;  // a file; empty: none yet
-    std::string speechLanguage = "auto";
+    std::string speechLanguage;  // "auto": found out by listening; empty: the one of the phone
     bool speechToEnglish = false;  // a translation besides
 
     bool operator==(const Preferences&) const = default;

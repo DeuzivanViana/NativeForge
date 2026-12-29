@@ -40,6 +40,7 @@ public:
     void paint(const render::FramePlan&, media::FrameProvider&, int, int) override { painted_++; }
     unsigned texture() const override { return 1; }
     void copyTo(unsigned, int, int) override {}
+    Pixels copy(int width, int height) override { return Pixels::blank(width, height); }
     const std::vector<render::Outline>& outlines() const override { return outlines_; }
 
 private:
@@ -121,6 +122,8 @@ class FakePhone final : public studio::Phone {
 public:
     std::vector<studio::PickedFile> choice;  // what the user picks
     std::string copied, page;
+    std::string served = "lmgg and more";  // what a download brings
+    bool bars = false;
     std::string shared, saved;               // the contents of the last ones
 
     void pick(studio::PickKind, bool, std::function<void(std::vector<studio::PickedFile>)> picked) override {
@@ -142,9 +145,15 @@ public:
     Status savePicture(const Pixels&, const std::string& path) override { return files::write(path, "picture"); }
     void tick() override {}
     void keepAwake(bool) override {}
+    void showSystemBars(bool shown, Color) override { bars = shown; }
     bool prefersDark() const override { return true; }
     std::string clipboard() const override { return copied; }
     void setClipboard(const std::string& text) override { copied = text; }
+    std::string language() const override { return "pt"; }
+    Status download(const std::string& address, const std::string& path, Progress&) override {
+        page = address;
+        return files::write(path, served);
+    }
     Status openPage(const std::string& address) override {
         page = address;
         return Status::success();

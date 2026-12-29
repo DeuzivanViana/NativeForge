@@ -16,6 +16,8 @@ public:
 
     // Paints with what the decoders have so far, asking them for the rest, and returns the texture.
     unsigned paint(const timeline::Project& project, Micros time, int width, int height);
+    // The last picture, made small.
+    Pixels copy(int width, int height) { return painter_ ? painter_->copy(width, height) : Pixels{}; }
     // Where the layers of the last picture are.
     const std::vector<render::Outline>& outlines() const;
     // False while pictures are still on their way.

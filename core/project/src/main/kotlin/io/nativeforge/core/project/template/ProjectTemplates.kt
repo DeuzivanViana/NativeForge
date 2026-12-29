@@ -393,10 +393,11 @@ object ProjectTemplates {
             details = "Edits videos on a timeline: cut, trim, reorder, layers of videos, photos, texts, vector shapes and " +
                 "music, in any format from 9:16 to 21:9, with 30 transitions, 37 effects, 14 filters and color adjustments. " +
                 "Every number can move through keyframes with curves, shapes draw themselves and repeat, and texts arrive " +
-                "whole, by words or by letters. Clips have speed with the pitch of the voice kept, crop, masks, green " +
-                "screen and blend modes; sound has volume, " +
-                "fades, beats that clips snap to and voice-over. Captions are written from what is said, in 30 languages and " +
-                "with an English translation, by whisper.cpp on the phone itself (you download its model once), or come from " +
+                "whole, by words or by letters. Clips have speed with the pitch of the voice kept, reverse, a " +
+                "stabilizer, crop, masks, green screen and blend modes; sound has volume, leveling, " +
+                "fades, beats that clips snap to and voice-over. A tap on the playhead marks a moment, and scopes show light " +
+                "and colors. Captions are written from what is said, in 30 languages and " +
+                "with an English translation, by whisper.cpp on the phone itself (it downloads its model once), or come from " +
                 "SRT and WebVTT files; several languages can be seen at once, and words light up as they are said. Exports up to 4K in H.264 or H.265 with the phone's " +
                 "own encoder, and projects save themselves, with undo. The project is made to grow: fourteen layers behind " +
                 "small interfaces, tests that drive the screens without a window (Run tests), and docs/ that say where each " +
@@ -409,7 +410,7 @@ object ProjectTemplates {
             packages = listOf("sdl3", "sdl3-image", "sdl3-ttf", "nlohmann-json", "opengles", "android-bridge", "whisper"),
             minimumStandard = "c++20",
             exportPermissions = AppPermission.MICROPHONE.androidNames + AppPermission.STORAGE.androidNames +
-                AppPermission.VIBRATE.androidNames,
+                AppPermission.VIBRATE.androidNames + AppPermission.INTERNET.androidNames,
             cmakeLists = { TemplateResources.read("sdl3-freecut/CMakeLists.txt") },
             sources = { FreeCutFiles.all.associateWith { TemplateResources.read("sdl3-freecut/$it") } },
         ),

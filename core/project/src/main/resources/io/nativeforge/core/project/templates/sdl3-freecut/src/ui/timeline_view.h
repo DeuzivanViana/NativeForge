@@ -45,6 +45,8 @@ private:
 
     void noteTouches(Painter& p, const Rect& rect);
     void glide(Painter& p);
+    void drawMarkers(Painter& p, const Rect& rect);
+    void drawPlayhead(Painter& p, const Rect& rect);
     void drawRuler(Painter& p, const Rect& rect);
     void drawTracks(Painter& p, const Rect& rect);
     void drawClip(Painter& p, const Rect& rect, const timeline::Clip& clip, const timeline::Track& track);
