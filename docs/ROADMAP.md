@@ -8,10 +8,10 @@
 * **Choose how many threads compile.** Builds already compiled several files at once, as many as the cores and the free
   memory allowed. "Compile threads" in Build settings keeps that as Auto, or fixes a number up to one per core
   (`buildJobs` in `nativeforge.json`), for every build system, exports and CTest or Meson tests.
-* **New example: FreeCut, a video editor.** `sdl3-freecut` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
+* **New example: Kortavo, a video editor.** `sdl3-kortavo` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
   layers of videos, photos, texts, vector shapes, effects and music; formats from 9:16 to 21:9; cut, trim, speed, keyframes
   with curves for every number, shapes that draw themselves and repeat, texts that arrive by words or letters, 30 transitions,
-  37 effects, 14 filters, masks, green screen, voice-over and beats; a neutral look, dark and light; captions written from
+  effects, 14 filters, masks, green screen, voice-over and beats; a neutral look, dark and light; captions written from
   what is said by whisper.cpp on the phone, with an English translation, any other language through the clipboard, SRT and
   WebVTT, and words that light up; export up to 4K in H.264 or H.265. Fourteen layers behind small interfaces, with tests that drive the screens without a window, and
   `docs/` that say where each new thing goes. The speech model is a file the user downloads once (31 to 547 MB). Not tried
@@ -27,12 +27,18 @@
   `docs/` describe architecture, detection, protocol and security, and tests cover
   both ends of the protocol. Not tried yet with a real ESP32.
 * **New library: Mbed TLS 3.6.** `mbedtls`, static, about 0.7 MB per architecture: TLS 1.3 and cryptography for any program.
-* **FreeCut, third stage.** Reverse for videos and sound, a stabilizer that follows the camera, volume leveling, and scopes for
+* **Kortavo, third stage.** Reverse for videos and sound, a stabilizer that follows the camera, volume leveling, and scopes for
   light and colors. A tap on the head of the playhead leaves a red mark that clips snap to, buttons beside Play go from cut
   to cut, and Delete is always in reach. Auto captions download their model inside the app, checked by its SHA-256, and begin
   with the language of the phone. A more compact look with a soft sage color, a new home screen with + in the bottom bar, and
   the status bar and navigation buttons stay. The preview is no longer black after a split; decoders, thumbnails, closing
   and saving each have threads of their own, and thumbnails are kept on disk.
+* **Kortavo, fourth stage, and its new name.** The video editor was called FreeCut before. Effects are a stack now: 70 of them in ten
+  groups with a search, up to eight on a clip, each with settings that keyframes can move, a color and a stretch of its own.
+  Texts and shapes turn into outlines whose points can be moved, added, curved and rounded, with several contours and
+  keyframes. The preview reads small copies of large videos while the export reads the originals, and a decoder that fails
+  while playing is replaced instead of leaving a still picture. The home screen has equal cards, formats to begin with, and a
+  round + that rises above the bar.
 * **android-bridge 1.4: downloads and system bars.** `nf_download` fetches a file over HTTPS with progress, and
   `nf_system_bars` shows or hides the status and navigation bars with icons that fit the colour behind them.
 * **android-bridge 1.3: secrets.** `nf/secret.h` seals keys and passwords with the Android Keystore.
