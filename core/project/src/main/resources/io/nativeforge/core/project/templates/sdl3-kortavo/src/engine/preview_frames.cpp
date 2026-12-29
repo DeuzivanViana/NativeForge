@@ -30,9 +30,10 @@ PreviewFrames::Stream::~Stream() {
     thread_.join();
 }
 
-void PreviewFrames::Stream::wish(Micros time) {
+void PreviewFrames::Stream::wish(Micros time, bool moves) {
     {
         const std::lock_guard lock(mutex_);
+        moves_ = moves;
         if (wish_ == time) return;
         if (std::llabs(time - wish_) > kJump) hurry_ = true;
         wish_ = time;
@@ -64,6 +65,7 @@ void PreviewFrames::Stream::work(media::MediaLibrary& library, timeline::Asset f
         changed_.wait(lock, [this] { return ends_ || wish_ != done_ || rough_; });
         if (ends_) return;
         const Micros time = wish_;
+        const bool moves = moves_;
         const bool jumps = done_ < 0 || std::llabs(time - done_) > kJump;
         hurry_ = false;
         lock.unlock();
@@ -78,7 +80,7 @@ void PreviewFrames::Stream::work(media::MediaLibrary& library, timeline::Asset f
                 reader = library.openVideo(file.path);
                 if (reader) reader->stopWhen(&hurry_);
             }
-            if (reader) frame = jumps ? reader->frameNear(time) : reader->frameBy(time, kPatience, there);
+            if (reader) frame = jumps ? reader->frameNear(time) : moves ? reader->frameBy(time, kPatience, there) : reader->frameAt(time);
         }
         // A decoder that has failed will not come back: phones take them away for other apps, and some just stop.
         if (!frame && !hurry_) reader.reset();
@@ -93,9 +95,9 @@ void PreviewFrames::Stream::work(media::MediaLibrary& library, timeline::Asset f
             continue;
         }
         tries = 0;
-        if (frame) std::swap(newest_, frame);
         done_ = time;
         rough_ = frame != nullptr && (jumps || !there) && !isImage;
+        if (frame) std::swap(newest_, frame);
         lock.unlock();
         frame.reset();  // the old picture may take the decoder's lock, so not inside of ours
         if (wake) wake();
@@ -198,7 +200,7 @@ void PreviewFrames::ask(const timeline::Project& project, const render::NeededFr
         open = streams_.emplace(needed.clip, std::move(stream)).first;
     }
     open->second->lastUse = use_;
-    open->second->wish(needed.source.time);
+    open->second->wish(needed.source.time, playing_);
 }
 
 PreviewFrames::Streams::iterator PreviewFrames::spareFor(const timeline::Asset& file, Micros time) {

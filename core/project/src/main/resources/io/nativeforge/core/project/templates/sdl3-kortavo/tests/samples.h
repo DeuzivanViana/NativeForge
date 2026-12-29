@@ -78,6 +78,30 @@ private:
     std::atomic<int>* failures_;
 };
 
+// One of a phone that cannot keep up: it begins at a whole picture every 2 s, and gets a tenth of a second further while
+// somebody is patient.
+class StrugglingVideo final : public media::VideoReader {
+public:
+    media::FramePtr frameAt(Micros time) override { return at(time); }
+    media::FramePtr frameBy(Micros time, std::chrono::milliseconds, bool& there) override {
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        if (time < at_) at_ = time - time % (2 * kSecond);
+        there = at_ + kSecond / 10 >= time;
+        return at(there ? time : at_ + kSecond / 10);
+    }
+    media::FramePtr frameNear(Micros time) override { return at(time - time % (2 * kSecond)); }
+
+private:
+    media::FramePtr at(Micros time) {
+        at_ = time;
+        auto frame = std::make_shared<media::PixelFrame>(Pixels::blank(16, 9));
+        frame->time = time;
+        return frame;
+    }
+
+    Micros at_ = 0;
+};
+
 // "video.mp4" of "/a/b/video 2.mp4", a copy.
 inline std::string originalName(const std::string& path) {
     const std::string name = files::nameOf(path);
@@ -92,6 +116,7 @@ public:
     int opened = 0;
     std::atomic<int> videosOpened{0}, refusals{0};  // refusals: how many times no decoder is free
     std::atomic<int> failures{0};                    // how many times a decoder stops in the middle of a video
+    bool struggles = false;                          // decoders cannot keep up
     int slowMs = 0;                                  // a frame takes
     std::vector<std::string> paths;                  // of the videos opened
 
@@ -116,6 +141,7 @@ public:
             const std::lock_guard lock(mutex_);
             paths.push_back(path);
         }
+        if (struggles) return std::make_unique<StrugglingVideo>();
         return std::make_unique<CountingVideo>(slowMs, &failures);
     }
     std::unique_ptr<media::AudioReader> openAudio(const std::string& path) override {

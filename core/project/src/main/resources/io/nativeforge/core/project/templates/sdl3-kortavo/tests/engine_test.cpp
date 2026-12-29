@@ -91,6 +91,35 @@ TEST(a_decoder_that_stops_is_replaced_and_the_preview_goes_on) {
     CHECK_EQ(3, library.videosOpened.load());
 }
 
+// The times of all pictures that are seen on the way to one that was asked for.
+std::vector<Micros> seenOnTheWay(bool playing) {
+    samples::FakeLibrary library;
+    library.struggles = true;
+    const samples::ThreeClips movie;
+    engine::PreviewFrames frames(library, {});
+    frames.setPlaying(playing);
+    std::vector<Micros> seen;
+    for (int i = 0; i < 20'000; i++) {
+        frames.request(movie.project, render::planFrame(movie.project, 19 * kSecond / 10), {});
+        const bool settled = frames.settled();
+        const auto frame = frames.frame(movie.a, timeline::AssetId::None, 0);
+        if (frame && (seen.empty() || seen.back() != frame->time)) seen.push_back(frame->time);
+        if (settled) break;
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    return seen;
+}
+
+TEST(a_slow_decoder_does_not_play_the_way_to_where_a_finger_stopped) {
+    const std::vector<Micros> seen = seenOnTheWay(false);
+    CHECK(seen.size() <= 2);  // a rough one at once, and the right one
+    CHECK_EQ(19 * kSecond / 10, seen.back());
+}
+
+TEST(a_slow_decoder_still_moves_while_the_movie_plays) {
+    CHECK(seenOnTheWay(true).size() > 4);
+}
+
 TEST(an_export_goes_on_with_another_decoder) {
     fakes::Device device;
     device.library.failures = 1;

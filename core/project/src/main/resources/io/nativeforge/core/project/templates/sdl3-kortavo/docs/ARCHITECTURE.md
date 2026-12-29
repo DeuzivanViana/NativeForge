@@ -50,7 +50,8 @@ thousands of lines, so `gl::ShapeBands` sorts them into strips, and each strip o
 and only the pieces of it move.
 
 `engine::PreviewFrames` keeps a decoder when its clip is cut in two or another clip of the same file comes, and shows a rough picture
-(`VideoReader::frameNear`) until the exact one is there. While a finger runs over the timeline the picture is painted smaller.
+(`VideoReader::frameNear`) until the exact one is there. The pictures on the way from one to the other are only shown
+while the movie plays: with a finger that has stopped, they would look like a movie that goes on by itself. While a finger runs over the timeline the picture is painted smaller.
 
 Large videos get a light copy in the background (`engine::LightCopies`: 540 rows, every picture whole), and only the preview reads it.
 `ExactFrames` has no way to it, so nothing of a copy can get into a movie. A decoder that fails is not the end of a video:

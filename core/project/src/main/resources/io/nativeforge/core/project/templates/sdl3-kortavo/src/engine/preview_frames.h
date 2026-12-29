@@ -34,6 +34,9 @@ public:
     media::FramePtr frame(timeline::ClipId clip, timeline::AssetId asset, Micros time) override;
     // False while a picture that was asked for has not arrived.
     bool settled() const;
+    // While the movie plays, a decoder that cannot keep up shows how far it is. Otherwise nobody wants to see its way: it
+    // would look as if the movie played on by itself.
+    void setPlaying(bool playing) { playing_ = playing; }
     // Closes everything, and waits until the decoders are free.
     void forgetAll();
 
@@ -45,7 +48,8 @@ private:
         Stream(media::MediaLibrary& library, const timeline::Asset& asset, const std::function<void()>& wake, media::FramePtr first);
         ~Stream();
 
-        void wish(Micros time);
+        // `moves`: the movie plays, and pictures on the way to `time` are better than none.
+        void wish(Micros time, bool moves);
         Micros wished() const;
         media::FramePtr newest() const;
         bool settled() const;
@@ -60,6 +64,7 @@ private:
         mutable std::mutex mutex_;
         std::condition_variable changed_;
         Micros wish_ = -1, done_ = -1;    // done_: the last wish that was worked on
+        bool moves_ = false;
         bool rough_ = false;              // the newest is only on the way to it
         std::atomic<bool> hurry_{false};  // what is being decoded is no longer wanted
         media::FramePtr newest_;
@@ -101,6 +106,7 @@ private:
     Closer closer_;
     Streams streams_;
     std::set<timeline::ClipId> wanted_;  // by the last request
+    bool playing_ = false;
     bool waiting_ = false;               // for a decoder to be free
     uint64_t use_ = 0;
 };

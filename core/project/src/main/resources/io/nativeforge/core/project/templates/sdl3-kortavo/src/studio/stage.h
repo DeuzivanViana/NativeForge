@@ -30,7 +30,10 @@ public:
     // Lets go of all decoders, which an export needs more.
     void rest();
     // While the movie plays, everything else waits.
-    void setPlaying(bool playing) { copies_.hold(playing); }
+    void setPlaying(bool playing) {
+        copies_.hold(playing);
+        frames_.setPlaying(playing);
+    }
     // How far a light copy is that is being made.
     std::optional<float> copying() const { return copies_.progress(); }
     // The graphics chip has lost everything: the next picture begins from nothing.
