@@ -1,0 +1,113 @@
+# How FreeCut is built
+
+The program is meant to grow. So the question behind every decision here is: *when the next feature comes, how many files that
+already work have to change?* For most features the answer is one, the table the feature is added to.
+
+## Layers
+
+Each folder of `src/` is a layer. It may only include the ones it points to, directly or further down.
+
+```
+base      results, time, worker jobs, files, text
+timeline  what a project is: tracks, clips, looks, keyframes      -> base
+edit      what can be done to a project; undo; snapping           -> timeline
+captions  cues, subtitle files, how a recognizer plugs in         -> edit
+media     what is asked of codecs, as interfaces                  -> timeline
+audio     mixing, stretching time, loudness and beats             -> media
+render    what is seen at one moment; tables of effects           -> captions, media
+storage   projects as JSON in folders                             -> timeline
+engine    playing, previews, thumbnails, exporting, listening     -> audio, render
+gl        the compositor, with OpenGL ES 3                        -> render
+studio    a project while it is open; importing; captioning       -> engine, storage
+ui        screens, panels and gestures, on a Canvas               -> studio
+platform  SDL, Android and the desktop, behind interfaces         -> ui, gl
+main.cpp  creates everything and connects it
+```
+
+* Only `platform/` and `main.cpp` know SDL and Android, and only `gl/` and `platform/` OpenGL. Everything else runs in the tests.
+* `ui/` never sees the compositor and `gl/` never sees a button.
+* `CMakeLists.txt` makes each layer a library, and `tests/layering_test.cpp` reads every `#include` and fails when one points the
+  wrong way. The picture above cannot quietly stop being true.
+
+## From a project to a picture
+
+`timeline::Project` is a plain value: it can be copied, compared and saved, and holds no picture and no decoder. Everything else
+follows from that.
+
+1. `render::planFrame` turns a project and a time into a `FramePlan`: which layers, where, with which effects. No pixels yet, so the
+   tests can read it.
+2. `render::FramePainter` paints a plan. It asks a `media::FrameProvider` for the pictures.
+3. The provider is the only difference between preview and export. `engine::PreviewFrames` never waits and gives the nearest picture
+   it has. `engine::ExactFrames` waits for the right one. The export therefore looks like the preview, because it is the same code.
+
+Pictures stay on the graphics chip all the way on a phone: the decoder writes into a hardware buffer, the compositor reads it as a
+texture, and the encoder's input is what it paints on.
+
+A shape stays a formula until the very end: `render::shapeAt` works out its outline as points, and one shader measures the distance to
+them. So a shape is sharp at any size, and a new outline needs no new shader. Texts that move by letters are drawn once into a texture,
+and only the pieces of it move.
+
+While playing, `ui::FramePace` measures how fast frames come and draws the preview with fewer rows on a phone that cannot keep up. The
+export is not touched by it.
+
+Sound goes through `audio::Mixer`, for the loudspeaker and for the file. While playing, the sound is the clock and pictures follow it.
+
+## Editing
+
+`edit/operations.h` has a function for each thing that can be done to a project. `edit::Editor` runs them on a copy and keeps the
+old one: that is the whole undo. An operation that fails leaves nothing behind, and one that is added needs no undo code.
+
+`studio::Session` offers this to the screens in three forms: `change()` for what ends at once, `tweak()` for a slider, and `drag()` for
+a finger, which starts from the same project every time. The last two are one step to undo.
+
+## Where to change what
+
+| To add... | Write | In |
+| --- | --- | --- |
+| an effect, a transition, a filter | an entry with its GLSL or its numbers | `render/effects.cpp`, `render/filters.cpp` |
+| an entrance or a movement | an entry with a function of time, for the clip, its words or its letters | `render/movements.cpp` |
+| a way between two keyframes | an entry with its curve | `timeline/easing.cpp` |
+| an outline of a shape | an entry with its corners | `render/outlines.cpp` |
+| a ready shape or a ready text | an entry that sets the values | `render/shape_presets.cpp`, `render/text_presets.cpp` |
+| a number that keyframes move | a field, and an entry | `timeline/clip.h` or `look.h`, `timeline/properties.cpp` |
+| a backdrop | an entry with its formula | `render/artwork.cpp` |
+| a font | an entry, and its files | `render/artwork.cpp`, `platform/font_book.cpp` |
+| a tool | an entry of the table, and an operation | `ui/tool_bar.cpp`, `edit/operations.cpp` |
+| a utility | an entry of the table | `ui/utility_panel.cpp` |
+| a format of the movie | an entry | `ui/formats.h` |
+| a setting | a field, and a row | `storage/preferences.h`, `ui/settings_view.cpp` |
+| a panel | a `Panel` | `ui/panels.h` and the file it belongs to |
+| a kind of clip | a struct in `Content` | `timeline/clip.h`; the compiler then lists every place that must know it |
+| something every clip has | a field | `timeline/look.h`, `storage/project_json.cpp`, `render/frame_plan.cpp` |
+| a speech recognizer | a `captions::Transcriber` | `transcribers()` in `main.cpp`; see [CAPTIONS.md](CAPTIONS.md) |
+| a subtitle format | a reader and a writer | `captions/subtitle_file.cpp` |
+| something to ask the phone | a method in `studio/phone.h` | both phones in `platform/` |
+| a color, a corner radius, another palette | | `ui/theme.h` |
+
+New files are picked up by CMake on their own. Effects show up in their panel, with a picture of what they do, without another line.
+
+## Rules that keep it simple
+
+* **Errors are values.** What can fail returns a `Status` with a sentence for the user.
+* **The screen never waits.** Long work goes to a `studio::Worker`: it gets a `Progress`, touches only what it was given, and what
+  follows runs back on the thread of the screen.
+* **Each thread has its own.** A reader, a mixer or a painter belongs to the thread that made it. What crosses threads is a value or
+  is shared and never changes.
+* **A frame is drawn from the state, all of it.** While drawing, a screen notes what can be touched where (`ui::TouchMap`), so what is
+  seen and what reacts cannot disagree. Nothing is drawn while nothing changes.
+* **Nothing is half done.** Projects are written under another name and renamed when complete, and an export that fails is deleted.
+* **A project is a folder** with everything it uses, so it survives when the gallery is tidied up.
+
+## Tests
+
+`tests/` needs no window, no phone and no codec. `ui_test.cpp` drives the whole program by what is written on its screen: it taps
+"New project", adds a video, exports it and looks at what the encoder got. `edit_test.cpp` also throws thousands of random edits at a
+project and checks after each that it still makes sense. Add a test there for a feature, and one beside the layer for the logic.
+
+## What comes next
+
+1. Captions written by a recognizer: see [CAPTIONS.md](CAPTIONS.md).
+2. Curves of speed: `MediaContent::speed` becomes an `Animated`, and `sourceTimeAt` its integral.
+3. Several clips selected at once: `Session::selection()` becomes a set.
+4. Filters from .cube files: another kind of entry in `render/catalog.h` with a 3D texture.
+5. Templates: a project whose media are exchanged is one already, `edit::replaceMedia` does the work.

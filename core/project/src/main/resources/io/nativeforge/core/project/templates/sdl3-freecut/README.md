@@ -1,0 +1,47 @@
+# FreeCut
+
+A video editor for phones, in C++20 with SDL3, OpenGL ES 3 and Android's own codecs.
+
+- **A timeline with layers**: videos and photos on the main track, and over them more videos, photos, texts, shapes,
+  backdrops and effects, with as many sounds as you like.
+- **Cutting**: split, trim, reorder by holding, duplicate, freeze, replace, slow motion and speed up to 8x with the pitch of voices kept.
+  Edges snap to other clips, to the playhead and to the beats of the music.
+- **Any format**: 9:16, 16:9, 1:1, 4:5 and more. A picture is seen whole, over its own blur or a color, or fills the screen.
+- **Looks**: 37 effects, 14 filters, 11 color adjustments, 30 transitions, crop, masks, green screen, opacity and blend modes.
+- **Movement**: every number of a clip can go through keyframes, with a curve you bend between each two. 27 entrances and
+  exits, for the clip, its words or its letters, and 12 movements that go on.
+- **Vector shapes**: 19 outlines and your own drawing, with fill, gradient, line, dashes, glow, tilt, a line that draws
+  itself, and copies in a row or a circle. All of it moves.
+- **Texts and captions**: 13 ready looks, fonts, outline, shadow, box, words that light up as they are said. SRT and WebVTT files go in and
+  out, and *Find the speech* puts an empty caption at each phrase.
+- **Sound**: volume, fades, the sound taken off a video, voice-over, beats.
+- **Export** up to 4K at 60 frames a second, in H.264 or H.265, to the gallery.
+- **Utilities**: cut the silences out, save a picture, guides for thirds and for what the apps cover, and more.
+- Dark, light or as the phone. The preview adapts to the speed of the phone.
+- Every change can be undone, and projects save themselves.
+
+## Use it
+
+1. Press **Run**, then **New project** and **Add media**.
+2. Tap a clip to work on it: the tools below change with what is selected. With nothing selected, they add things.
+3. Drag the timeline to move through the movie, pinch it to zoom. Hold a clip to move it.
+4. On the picture, drag what is selected, pinch it to size and turn it. With a keyframe set (the diamond beside *Play*), each
+   change becomes another keyframe.
+5. **Export**.
+
+Voice-over needs the microphone, which the exported app may ask for. Inside NativeForge it only works when NativeForge itself
+has that permission.
+
+## Build
+
+NativeForge builds it with CMake; **Run tests (CTest)** checks everything but the drawing and the codecs. On a computer with
+SDL3, SDL3_image, SDL3_ttf, nlohmann-json and OpenGL ES, the programs `ffmpeg` and `ffprobe` do the work of the codecs:
+
+```bash
+cmake -S . -B build && cmake --build build && ctest --test-dir build
+```
+
+## Where to go on
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how it is built and which file a new feature goes in.
+[docs/CAPTIONS.md](docs/CAPTIONS.md) shows how to plug in a speech recognizer that writes the captions.

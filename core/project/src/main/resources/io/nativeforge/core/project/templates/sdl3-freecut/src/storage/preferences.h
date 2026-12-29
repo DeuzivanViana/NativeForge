@@ -1,0 +1,53 @@
+#pragma once
+
+#include <string>
+
+namespace freecut::storage {
+
+// What the user sets once for all projects.
+struct Preferences {
+    enum class Look { System, Dark, Light };
+    enum class Preview { Auto, Sharp, Smooth };
+
+    Look look = Look::System;
+    Preview preview = Preview::Auto;
+    bool vibration = true, snapping = true;
+    bool thirds = false, safeAreas = false;  // lines over the preview, never in the movie
+
+    int ratioWidth = 9, ratioHeight = 16;  // of new projects
+    bool formatOfFirst = true;             // they take the one of the first video instead
+
+    // What the export begins with: the last choice.
+    int shortSide = 1080, framesPerSecond = 30, codec = 0;
+    float quality = 0.5f;
+
+    std::string speechModel;  // a file; empty: none yet
+    std::string speechLanguage = "auto";
+
+    bool operator==(const Preferences&) const = default;
+};
+
+// Keeps them in a file. A file that is damaged or missing gives the defaults.
+class PreferencesFile {
+public:
+    explicit PreferencesFile(std::string path);
+
+    const Preferences& get() const { return now_; }
+    // Writes the file at once.
+    template <typename Change>
+    void change(Change change) {
+        Preferences next = now_;
+        change(next);
+        if (next == now_) return;
+        now_ = next;
+        save();
+    }
+
+private:
+    void save() const;
+
+    std::string path_;
+    Preferences now_;
+};
+
+}  // namespace freecut::storage

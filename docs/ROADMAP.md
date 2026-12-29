@@ -5,9 +5,10 @@
 * **Choose how many threads compile.** Builds already compiled several files at once, as many as the cores and the free
   memory allowed. "Compile threads" in Build settings keeps that as Auto, or fixes a number up to one per core
   (`buildJobs` in `nativeforge.json`), for every build system, exports and CTest or Meson tests.
-* **New example: Claquete, a video editor.** `sdl3-claquete` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
-  layers of videos, photos, texts, stickers, effects and music; cut, trim, speed, keyframes, 16 transitions, 21 effects,
-  14 filters, masks, green screen, voice-over and beats; SRT and WebVTT captions with words that light up; export up to 4K
+* **New example: FreeCut, a video editor.** `sdl3-freecut` (C++20, SDL3 + OpenGL ES 3 + the NDK's MediaCodec): a timeline with
+  layers of videos, photos, texts, vector shapes, effects and music; formats from 9:16 to 21:9; cut, trim, speed, keyframes
+  with curves for every number, shapes that draw themselves and repeat, texts that arrive by words or letters, 30 transitions,
+  37 effects, 14 filters, masks, green screen, voice-over and beats; a neutral look, dark and light; SRT and WebVTT captions with words that light up; export up to 4K
   in H.264 or H.265. Thirteen layers behind small interfaces, with tests that drive the screens without a window, and
   `docs/` that say where each new thing goes. A speech recognizer that writes the captions, such as whisper.cpp, plugs in
   at one interface (`docs/CAPTIONS.md` in the project); none is included yet. Not tried yet on a real phone.

@@ -387,12 +387,14 @@ object ProjectTemplates {
             },
         ),
         SimpleTemplate(
-            id = "sdl3-claquete",
-            displayName = "Video editor (Claquete)",
+            id = "sdl3-freecut",
+            displayName = "Video editor (FreeCut)",
             description = "SDL3 + OpenGL ES + MediaCodec: a video editor with layers, effects, captions and MP4 export.",
-            details = "Edits videos on a timeline: cut, trim, reorder, layers of videos, photos, texts, stickers and music, " +
-                "with 16 transitions, 21 effects, 14 filters and color adjustments. Clips have speed with the pitch of the " +
-                "voice kept, keyframes, entrance animations, crop, masks, green screen and blend modes; sound has volume, " +
+            details = "Edits videos on a timeline: cut, trim, reorder, layers of videos, photos, texts, vector shapes and " +
+                "music, in any format from 9:16 to 21:9, with 30 transitions, 37 effects, 14 filters and color adjustments. " +
+                "Every number can move through keyframes with curves, shapes draw themselves and repeat, and texts arrive " +
+                "whole, by words or by letters. Clips have speed with the pitch of the voice kept, crop, masks, green " +
+                "screen and blend modes; sound has volume, " +
                 "fades, beats that clips snap to and voice-over. Captions come from SRT and WebVTT files or are placed " +
                 "where somebody speaks, and can light up word by word. Exports up to 4K in H.264 or H.265 with the phone's " +
                 "own encoder, and projects save themselves, with undo. The project is made to grow: thirteen layers behind " +
@@ -407,8 +409,8 @@ object ProjectTemplates {
             minimumStandard = "c++20",
             exportPermissions = AppPermission.MICROPHONE.androidNames + AppPermission.STORAGE.androidNames +
                 AppPermission.VIBRATE.androidNames,
-            cmakeLists = { TemplateResources.read("sdl3-claquete/CMakeLists.txt") },
-            sources = { ClaqueteFiles.all.associateWith { TemplateResources.read("sdl3-claquete/$it") } },
+            cmakeLists = { TemplateResources.read("sdl3-freecut/CMakeLists.txt") },
+            sources = { FreeCutFiles.all.associateWith { TemplateResources.read("sdl3-freecut/$it") } },
         ),
         SimpleTemplate(
             id = "sdl3-vigil",
