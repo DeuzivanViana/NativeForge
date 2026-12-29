@@ -39,6 +39,9 @@ jobs:
       - name: Check the regular expressions with Android's engine
         run: python3 .github/scripts/check-android-regex.py
 
+      - name: Check that the documentation matches the code
+        run: python3 tools/docs.py check
+
       # The remote web IDE's browser libraries are copied from npm: prove they match the pinned tarballs.
       - name: Check vendored web libraries
         run: core/remote/web/vendor.sh --check
@@ -138,6 +141,9 @@ jobs:
 
       - name: Compile the examples
         run: python3 .github/scripts/compile-examples.py
+
+      - name: Compile the documentation's examples
+        run: python3 .github/scripts/compile-docs.py
 
   # Installs bundled libraries and the Termux toolchain with the x86_64 APK on an emulator, then
   # builds and runs a C program with that clang (see .github/scripts/install-smoke.sh). Catches

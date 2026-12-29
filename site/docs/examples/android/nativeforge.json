@@ -1,0 +1,13 @@
+{
+    "name": "reminder",
+    "language": "cpp",
+    "standard": "c++20",
+    "buildSystem": "single",
+    "runtime": "native_activity",
+    "packages": ["raylib", "android-bridge"],
+    "export": {
+        "appName": "Reminder",
+        "packageId": "com.example.reminder",
+        "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.VIBRATE"]
+    }
+}

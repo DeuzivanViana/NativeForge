@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="docs.css">
+<link rel="alternate" type="text/markdown" href="{{MARKDOWN}}">
+</head>
+<body class="docs">
+<header>
+<p class="brand">NativeForge</p>
+<nav class="tabs"><a href="{{PAGE}}" aria-current="page">{{TAB_DOCS}}</a><a href="{{HOME}}">{{TAB_LEGAL}}</a><a href="{{OTHER}}" lang="{{OTHER_LANG}}" hreflang="{{OTHER_LANG}}">{{OTHER_NAME}}</a></nav>
+</header>
+<div class="columns">
+<nav class="contents" aria-label="{{CONTENTS_TITLE}}"><details open><summary>{{CONTENTS_TITLE}}</summary><ul>{{CONTENTS}}</ul></details></nav>
+<main>
+{{HEADING}}
+<p class="actions"><button type="button" id="copy-all" hidden>{{COPY}}</button><a href="{{MARKDOWN}}">{{DOWNLOAD}}</a><span id="status" role="status"></span></p>
+{{BODY}}
+</main>
+</div>
+<footer><p><a href="{{REPOSITORY}}">{{SOURCE}}</a></p></footer>
+<script>
+// Without scripts the page still has everything: only the copy buttons need them.
+if (matchMedia('(max-width: 60rem)').matches) document.querySelector('.contents details').open = false;
+if (navigator.clipboard) {
+  const all = document.getElementById('copy-all'), status = document.getElementById('status');
+  // Fetched now, because browsers only allow copying right after the tap.
+  const guide = fetch('{{MARKDOWN}}').then(r => r.ok ? r.text() : Promise.reject(r.status));
+  guide.then(text => {
+    all.hidden = false;
+    all.onclick = () => navigator.clipboard.writeText(text).then(() => status.textContent = '{{COPIED}}', () => status.textContent = '{{FAILED}}');
+  }, () => {});
+  for (const pre of document.querySelectorAll('pre')) {
+    const box = document.createElement('div'), button = document.createElement('button');
+    box.className = 'code';
+    button.type = 'button';
+    button.textContent = '{{COPY_CODE}}';
+    button.onclick = () => navigator.clipboard.writeText(pre.textContent + '\n').then(() => {
+      button.textContent = '{{COPIED}}';
+      setTimeout(() => button.textContent = '{{COPY_CODE}}', 1500);
+    }, () => {});
+    pre.replaceWith(box);
+    box.append(pre, button);
+  }
+}
+</script>
+</body>
+</html>

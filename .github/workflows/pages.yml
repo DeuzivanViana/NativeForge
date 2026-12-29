@@ -1,6 +1,7 @@
-name: Legal page
+name: Website
 
-# Publishes the licenses and privacy page (tools/licenses.py site) on GitHub Pages. It needs
+# Publishes the documentation (tools/docs.py site) and the licenses and privacy page
+# (tools/licenses.py site) on GitHub Pages. It needs
 # Settings > Pages > Source: "GitHub Actions" once; until then the page is only built.
 on:
   push:
@@ -9,6 +10,13 @@ on:
       - site/**
       - app/src/main/assets/legal/**
       - tools/licenses.py
+      - tools/docs.py
+      # What the documentation takes from the code.
+      - app/bundled-packages/index.json
+      - app/build.gradle.kts
+      - packages/android-bridge/include/**
+      - core/project/src/main/kotlin/io/nativeforge/core/project/model/ProjectConfig.kt
+      - core/project/src/main/kotlin/io/nativeforge/core/project/template/ProjectTemplates.kt
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -31,8 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build the page
-        run: python3 tools/licenses.py site _site
+      - name: Build the pages
+        run: |
+          python3 tools/licenses.py site _site
+          python3 tools/docs.py site _site
 
       - name: Check whether GitHub Pages is on
         id: pages

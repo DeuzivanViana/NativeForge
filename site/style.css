@@ -1,10 +1,14 @@
-:root { color-scheme: light dark; --text: #1d1f23; --muted: #5b616b; --back: #fbfbfa; --line: #dcdedf; --accent: #9a4a00; }
-@media (prefers-color-scheme: dark) { :root { --text: #e4e6e9; --muted: #9ba2ac; --back: #15171a; --line: #2d3136; --accent: #f0a35e; } }
+:root { color-scheme: light dark; --text: #1d1f23; --muted: #5b616b; --back: #fbfbfa; --line: #dcdedf; --accent: #9a4a00; --code: #f0f1f0; }
+@media (prefers-color-scheme: dark) { :root { --text: #e4e6e9; --muted: #9ba2ac; --back: #15171a; --line: #2d3136; --accent: #f0a35e; --code: #1e2125; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.6 system-ui, sans-serif; }
 main, header, footer { max-width: 44rem; margin: 0 auto; padding: 0 1.25rem; }
 header { padding-top: 2.5rem; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.tabs { margin-top: .75rem; }
+.tabs a { text-decoration: none; }
+.tabs a[aria-current] { color: var(--text); font-weight: 600; border-bottom: 2px solid var(--accent); }
+.brand { font-size: 1.25rem; font-weight: 600; margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .25rem; }
 h2 { font-size: 1.35rem; margin: 2.75rem 0 .5rem; }
 h3 { font-size: 1.05rem; margin: 1.75rem 0 .25rem; }

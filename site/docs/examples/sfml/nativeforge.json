@@ -1,0 +1,8 @@
+{
+    "name": "sfml_text",
+    "language": "cpp",
+    "standard": "c++20",
+    "buildSystem": "single",
+    "runtime": "native_activity",
+    "packages": ["sfml"]
+}

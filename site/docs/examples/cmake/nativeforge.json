@@ -1,0 +1,9 @@
+{
+    "name": "cmake_game",
+    "language": "cpp",
+    "standard": "c++20",
+    "buildSystem": "cmake",
+    "runtime": "native_activity",
+    "packages": ["raylib"],
+    "cmakeTarget": "main"
+}

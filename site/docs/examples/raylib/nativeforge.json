@@ -1,0 +1,14 @@
+{
+    "name": "catch",
+    "language": "cpp",
+    "standard": "c++20",
+    "buildSystem": "single",
+    "runtime": "native_activity",
+    "packages": ["raylib"],
+    "export": {
+        "appName": "Catch",
+        "packageId": "com.example.catchgame",
+        "orientation": "portrait",
+        "keepScreenOn": true
+    }
+}
