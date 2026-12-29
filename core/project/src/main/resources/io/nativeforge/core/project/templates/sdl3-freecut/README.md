@@ -35,7 +35,7 @@ A video editor for phones, in C++20 with SDL3, OpenGL ES 3 and Android's own cod
 ### Captions that write themselves
 
 **Captions**, **Write the captions**. The first time it asks for a speech model: tap one, the browser downloads it, and
-**Choose the downloaded file** brings it in. *Base* is a good start; *Small* understands more and takes longer. After that no
+**Choose the downloaded file** brings it in. *Base* is good in English; *Small* is needed for most other languages and takes longer. After that no
 network is needed, and the sound never leaves the phone.
 
 Voice-over needs the microphone, which the exported app may ask for. Inside NativeForge it only works when NativeForge itself

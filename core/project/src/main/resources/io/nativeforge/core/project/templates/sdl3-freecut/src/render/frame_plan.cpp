@@ -102,7 +102,7 @@ void moveUnits(const timeline::TextContent& text, const Clip& clip, const std::v
             poseUnit(clip, others, local, Unit::Words, number, static_cast<int>(words.size()), layer.words[i]);
             if (i >= times.size()) continue;
             // Only into the spaces beside it: a long word has less room for each letter.
-            const float room = std::min(kSwell, 0.5f / static_cast<float>(std::max<size_t>(characterCount(words[i]), 1)));
+            const float room = std::min(kSwell, 0.3f / static_cast<float>(std::max<size_t>(characterCount(words[i]), 1)));
             if (swells) layer.words[i].scale *= 1 + room * swelling(times[i], local);
             if (oneByOne && entrance != nullptr && entrance->unit == Unit::Words) entrance->pose(1 - part(local - times[i].start, kArrival), number, layer.words[i]);
         }
