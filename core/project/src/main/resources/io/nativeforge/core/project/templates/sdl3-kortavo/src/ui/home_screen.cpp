@@ -121,17 +121,11 @@ void HomeScreen::drawTabs(Painter& p, Rect rect) {
     drawPlus(p, create);
 }
 
-// A round button that is larger than the bar, with a soft light around it.
+// A round button that is larger than the bar.
 void HomeScreen::drawPlus(Painter& p, const Rect& place) {
     const float side = p.u(kPlus);
     const Rect button{place.center().x - side / 2, place.y - p.u(kPlusAbove), side, side};
-    const auto ring = [&](float wider, Color ink) {
-        const Rect around = button.inset(-p.u(wider), -p.u(wider));
-        p.canvas.fill(around, ink, around.h / 2);
-    };
-    for (float wider = 20; wider > 5; wider -= 2.5f) ring(wider, color::accent.withAlpha(0.035f));
-    ring(5, color::surface);
-    ring(0, color::accent);
+    p.canvas.fill(button, color::accent, side / 2);
     p.icon(button, Icon::Add, color::onAccent, 30);
     const Painter::Action begin = [this] { create(); };
     p.onTap(place, begin);
