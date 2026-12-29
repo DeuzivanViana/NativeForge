@@ -43,6 +43,14 @@ NF_API nf_result nf_keep_screen_on(bool on);
  */
 NF_API int nf_keyboard_height(void);
 
+/*
+ * The status bar with clock and notifications and the bar with the navigation buttons (since 1.4). `color` is 0xRRGGBB, what
+ * the program has behind them: Android's icons get dark on a light one, and phones where the program does not draw there
+ * itself show it. Keep out of their way: SDL_GetWindowSafeArea() tells what is left. SDL hides the bars of a window with
+ * SDL_WINDOW_FULLSCREEN, so leave that flag out.
+ */
+NF_API nf_result nf_system_bars(bool shown, uint32_t color);
+
 /* True when the phone uses its dark theme. */
 NF_API bool nf_dark_theme(void);
 

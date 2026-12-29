@@ -20,6 +20,8 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.provider.OpenableColumns
 import android.speech.RecognizerIntent
+import android.view.View
+import android.view.WindowManager
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -278,6 +280,29 @@ class BridgeBehaviorTest {
     @Test
     fun `no keyboard covers nothing`() {
         assertEquals(0, DeviceBridge.keyboardHeight())
+    }
+
+    @Test
+    fun `system bars come back with icons that fit the color behind them`() {
+        assertEquals(HostBridge.RESULT_OK, DeviceBridge.systemBars(true, 0xF7F6F4))
+        shadowOf(Looper.getMainLooper()).idle()
+        val light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        @Suppress("DEPRECATION")
+        assertEquals(light, activity.window.decorView.systemUiVisibility and light)
+        assertEquals(HostBridge.RESULT_OK, DeviceBridge.systemBars(true, 0x111111))
+        shadowOf(Looper.getMainLooper()).idle()
+        @Suppress("DEPRECATION")
+        assertEquals(0, activity.window.decorView.systemUiVisibility and light)
+        assertEquals(0, activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN)
+    }
+
+    @Test
+    fun `downloads only take HTTPS and answer for what does not exist`() {
+        val out = LongArray(2)
+        assertEquals(HostBridge.RESULT_FAILED, NetBridge.open("http://example.com/file".toByteArray(), out))
+        assertEquals(HostBridge.RESULT_FAILED, NetBridge.open("no address".toByteArray(), out))
+        assertEquals(-2, NetBridge.read(99, ByteArray(8)))
+        NetBridge.close(99)
     }
 
     @Test

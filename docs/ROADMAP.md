@@ -27,6 +27,8 @@
   `docs/` describe architecture, detection, protocol and security, and tests cover
   both ends of the protocol. Not tried yet with a real ESP32.
 * **New library: Mbed TLS 3.6.** `mbedtls`, static, about 0.7 MB per architecture: TLS 1.3 and cryptography for any program.
+* **android-bridge 1.4: downloads and system bars.** `nf_download` fetches a file over HTTPS with progress, and
+  `nf_system_bars` shows or hides the status and navigation bars with icons that fit the colour behind them.
 * **android-bridge 1.3: secrets.** `nf/secret.h` seals keys and passwords with the Android Keystore.
 * **Thin scroll bars that follow the theme.** The editor drew a 10 dp wide light grey block on every theme. Its bars, and
   the one of the build output, are now a 3 dp line, dark on dark themes and light on light ones. The editor's still

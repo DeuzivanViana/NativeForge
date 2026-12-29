@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Rect
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
@@ -12,7 +13,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
+import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import java.util.Locale
 
@@ -21,6 +24,9 @@ object DeviceBridge {
 
     /** The least part of the window's height that a keyboard takes. */
     private const val SMALLEST_KEYBOARD = 0.15f
+
+    /** From this luminance on, dark icons are easier to see than white ones. */
+    private const val LIGHT = 0.35f
 
     // Values of nf_network in nf/device.h.
     private const val NETWORK_NONE = 0
@@ -47,6 +53,37 @@ object DeviceBridge {
         val visible = Rect().also(window::getWindowVisibleDisplayFrame)
         val covered = window.height - visible.bottom
         return if (visible.bottom > 0 && covered > window.height * SMALLEST_KEYBOARD) covered else 0
+    }
+
+    /**
+     * Shows or hides the status and navigation bars. [color] is what the program has behind them, as 0xRRGGBB: the
+     * bars get it where the program does not reach under them, and their icons are dark on a light one.
+     */
+    @JvmStatic
+    @Suppress("DEPRECATION") // The new ways begin with Android 11, and colors are only ignored from 15 on.
+    fun systemBars(shown: Boolean, color: Int): Int = HostBridge.onMain { activity ->
+        val window = activity.window
+        val background = color or Color.BLACK
+        val isLight = Color.luminance(background) > LIGHT
+        if (shown) window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
+        val bars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val hiding = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        var flags = window.decorView.systemUiVisibility and (bars or hiding).inv()
+        if (isLight) flags = flags or bars
+        if (!shown) flags = flags or hiding
+        window.decorView.systemUiVisibility = flags
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return@onMain
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            controller.setSystemBarsAppearance(if (isLight) light else 0, light)
+            if (shown) controller.show(WindowInsets.Type.systemBars()) else controller.hide(WindowInsets.Type.systemBars())
+        }
     }
 
     /** Writes the charge in percent, 1 while charging, and the temperature in tenths of a degree Celsius. */

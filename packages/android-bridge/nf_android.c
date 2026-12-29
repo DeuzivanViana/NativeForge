@@ -12,6 +12,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,13 +22,13 @@
 #define PACKAGE "io/nativeforge/feature/runner/bridge/"
 #define LOG(...) __android_log_print(ANDROID_LOG_WARN, "NativeForgeBridge", __VA_ARGS__)
 
-enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, STORAGE, PACKAGES, SECRET, CLASS_COUNT };
+enum { HOST, APP, DEVICE, HAPTICS, CLIPBOARD, DIALOG, FILES, SPEECH, NOTIFY, LOCATION, BIOMETRIC, STORAGE, PACKAGES, SECRET, NET, CLASS_COUNT };
 
 static const char *const class_names[CLASS_COUNT] = {
     PACKAGE "HostBridge", PACKAGE "AppBridge", PACKAGE "DeviceBridge", PACKAGE "HapticsBridge",
     PACKAGE "ClipboardBridge", PACKAGE "DialogBridge", PACKAGE "FilesBridge", PACKAGE "SpeechBridge",
     PACKAGE "NotifyBridge", PACKAGE "LocationBridge", PACKAGE "BiometricBridge",
-    PACKAGE "StorageBridge", PACKAGE "PackageBridge", PACKAGE "SecretBridge",
+    PACKAGE "StorageBridge", PACKAGE "PackageBridge", PACKAGE "SecretBridge", PACKAGE "NetBridge",
 };
 
 static JavaVM *vm;
@@ -350,6 +351,13 @@ bool nf_dark_theme(void)
 {
     call c;
     return begin(&c, DEVICE, "darkTheme", "()Z") && finish_bool(&c);
+}
+
+nf_result nf_system_bars(bool shown, uint32_t color)
+{
+    call c;
+    if (!begin(&c, DEVICE, "systemBars", "(ZI)I")) return NF_UNAVAILABLE;
+    return finish_result(&c, (jboolean)shown, (jint)(color & 0xFFFFFF));
 }
 
 int nf_keyboard_height(void)
@@ -882,4 +890,70 @@ nf_result nf_secret_open(const char *name, const void *sealed, size_t size, void
     if (!secret_arguments_ok(name, sealed, size, out, written)) return NF_FAILED;
     if (!begin(&c, SECRET, "open", "([B[B)[B")) return NF_UNAVAILABLE;
     return finish_secret(&c, name, sealed, size, out, capacity, written);
+}
+
+/* ------------------------------------------------------------------ nf/net.h */
+
+#define DOWNLOAD_PIECE 65536
+
+/* Writes all of download `id` to `file`. */
+static nf_result receive(jint id, int64_t total, FILE *file, nf_download_progress progress, void *user)
+{
+    call c;
+    if (!begin(&c, NET, "read", "(I[B)I")) return NF_UNAVAILABLE;
+    nf_result result = NF_FAILED;
+    int64_t done = 0;
+    char *piece = malloc(DOWNLOAD_PIECE);
+    jbyteArray buffer = piece == NULL ? NULL : (*c.env)->NewByteArray(c.env, DOWNLOAD_PIECE);
+    while (buffer != NULL) {
+        jint count = (*c.env)->CallStaticIntMethod(c.env, c.type, c.method, id, buffer);
+        if (failed(c.env) || count < -1 || count > DOWNLOAD_PIECE) break;
+        if (count == -1) {
+            /* A connection that broke may look like the end. */
+            if (total < 0 || done == total) result = NF_OK;
+            break;
+        }
+        (*c.env)->GetByteArrayRegion(c.env, buffer, 0, count, (jbyte *)piece);
+        if (failed(c.env) || fwrite(piece, 1, (size_t)count, file) != (size_t)count) break;
+        done += count;
+        if (progress != NULL && !progress(done, total, user)) {
+            result = NF_CANCELLED;
+            break;
+        }
+    }
+    failed(c.env);
+    free(piece);
+    end(&c);
+    return result;
+}
+
+nf_result nf_download(const char *url, const char *path, nf_download_progress progress, void *user)
+{
+    call c;
+    if (url == NULL || path == NULL) return NF_FAILED;
+    if (!begin(&c, NET, "open", "([B[J)I")) return NF_UNAVAILABLE;
+    jlong about[2] = {0, -1};
+    jlongArray out = (*c.env)->NewLongArray(c.env, 2);
+    jint result = NF_FAILED;
+    if (!failed(c.env) && out != NULL) {
+        result = (*c.env)->CallStaticIntMethod(c.env, c.type, c.method, bytes(&c, url), out);
+        if (failed(c.env)) result = NF_FAILED;
+        if (result == NF_OK) (*c.env)->GetLongArrayRegion(c.env, out, 0, 2, about);
+    }
+    end(&c);
+    if (result != NF_OK) return (nf_result)result;
+
+    FILE *file = fopen(path, "wb");
+    nf_result received = NF_FAILED;
+    if (file != NULL) {
+        received = receive((jint)about[0], about[1], file, progress, user);
+        if (fclose(file) != 0 && received == NF_OK) received = NF_FAILED;
+        if (received != NF_OK) remove(path);
+    }
+    if (begin(&c, NET, "close", "(I)V")) {
+        (*c.env)->CallStaticVoidMethod(c.env, c.type, c.method, (jint)about[0]);
+        failed(c.env);
+        end(&c);
+    }
+    return received;
 }

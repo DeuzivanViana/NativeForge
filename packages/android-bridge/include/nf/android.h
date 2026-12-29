@@ -13,6 +13,7 @@
 #include "files.h"
 #include "haptics.h"
 #include "location.h"
+#include "net.h"
 #include "notify.h"
 #include "package.h"
 #include "secret.h"

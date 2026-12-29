@@ -2188,32 +2188,6 @@
       }
     },
     {
-      "name": "android-bridge",
-      "version": "1.3.0",
-      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
-      "architecture": "aarch64",
-      "depends": [],
-      "downloadUrl": "asset:packages/aarch64/android-bridge-1.3.0.tar.xz",
-      "sha256": "7039ad35683f33593c5470466fc79e20c1ff25c0660bf77c36c7a40e127e4612",
-      "sizeBytes": 19844,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "nfandroid"
-        ],
-        "runtimeLibraries": [
-          "lib/libnfandroid.so"
-        ]
-      }
-    },
-    {
       "name": "mbedtls",
       "version": "3.6.8",
       "description": "Mbed TLS 3: TLS 1.2 and 1.3 for clients and servers, certificates, AES-GCM, SHA-2, elliptic curves (C)",
@@ -2239,32 +2213,6 @@
       }
     },
     {
-      "name": "android-bridge",
-      "version": "1.3.0",
-      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
-      "architecture": "arm",
-      "depends": [],
-      "downloadUrl": "asset:packages/arm/android-bridge-1.3.0.tar.xz",
-      "sha256": "6b0821168ab0614f7d916b656e3ac5bef9f77389a3192f95999291ddd1b526a6",
-      "sizeBytes": 18508,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "nfandroid"
-        ],
-        "runtimeLibraries": [
-          "lib/libnfandroid.so"
-        ]
-      }
-    },
-    {
       "name": "mbedtls",
       "version": "3.6.8",
       "description": "Mbed TLS 3: TLS 1.2 and 1.3 for clients and servers, certificates, AES-GCM, SHA-2, elliptic curves (C)",
@@ -2286,32 +2234,6 @@
           "mbedtls",
           "mbedx509",
           "mbedcrypto"
-        ]
-      }
-    },
-    {
-      "name": "android-bridge",
-      "version": "1.3.0",
-      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
-      "architecture": "x86_64",
-      "depends": [],
-      "downloadUrl": "asset:packages/x86_64/android-bridge-1.3.0.tar.xz",
-      "sha256": "cae3fbe65d7c8cdb5fcc1671618dd533d0655f8feee1306be7cf53ecc7e4005e",
-      "sizeBytes": 20516,
-      "format": "tar.xz",
-      "target": "isolated",
-      "build": {
-        "includeDirs": [
-          "include"
-        ],
-        "libDirs": [
-          "lib"
-        ],
-        "linkLibraries": [
-          "nfandroid"
-        ],
-        "runtimeLibraries": [
-          "lib/libnfandroid.so"
         ]
       }
     },
@@ -2415,6 +2337,84 @@
           "log",
           "dl",
           "m"
+        ]
+      }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.4.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
+      "architecture": "aarch64",
+      "depends": [],
+      "downloadUrl": "asset:packages/aarch64/android-bridge-1.4.0.tar.xz",
+      "sha256": "e1f7fc799c940fa6fdc51fdf7b697eb4d7592bd778db2c9d769605db28af35c4",
+      "sizeBytes": 21140,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
+        ]
+      }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.4.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
+      "architecture": "arm",
+      "depends": [],
+      "downloadUrl": "asset:packages/arm/android-bridge-1.4.0.tar.xz",
+      "sha256": "5a4587ddb76f8cca4ba6bebf60591c17d966544f4b0ee997af8de5e0489fa345",
+      "sizeBytes": 19800,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
+        ]
+      }
+    },
+    {
+      "name": "android-bridge",
+      "version": "1.4.0",
+      "description": "Android APIs for C and C++: dialogs, file picker, speech, notifications, location, fingerprint, vibration, keystore...",
+      "architecture": "x86_64",
+      "depends": [],
+      "downloadUrl": "asset:packages/x86_64/android-bridge-1.4.0.tar.xz",
+      "sha256": "f6c67c2b44f80aaa2de9379bfb242bb5199d379e900556f8ffca72bb26cc204b",
+      "sizeBytes": 21908,
+      "format": "tar.xz",
+      "target": "isolated",
+      "build": {
+        "includeDirs": [
+          "include"
+        ],
+        "libDirs": [
+          "lib"
+        ],
+        "linkLibraries": [
+          "nfandroid"
+        ],
+        "runtimeLibraries": [
+          "lib/libnfandroid.so"
         ]
       }
     }

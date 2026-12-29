@@ -15,6 +15,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -61,6 +62,7 @@ inline nf_result request(int id, const std::string& names) { return nf_permissio
 }  // namespace permission
 
 namespace device {
+inline nf_result systemBars(bool shown, std::uint32_t color) { return nf_system_bars(shown, color); }
 inline int keyboardHeight() { return nf_keyboard_height(); }
 inline std::optional<nf_battery> battery() {
     nf_battery battery;
@@ -252,6 +254,14 @@ inline std::optional<std::vector<std::uint8_t>> open(const std::string& name, co
     return data;
 }
 }  // namespace secret
+
+namespace net {
+// Runs on the thread that calls it until the file is complete. `progress(done, total)` returns false to stop.
+inline nf_result download(const std::string& url, const std::string& path, std::function<bool(std::int64_t, std::int64_t)> progress = {}) {
+    const auto told = [](std::int64_t done, std::int64_t total, void* user) { return (*static_cast<std::function<bool(std::int64_t, std::int64_t)>*>(user))(done, total); };
+    return nf_download(url.c_str(), path.c_str(), progress ? +told : nullptr, &progress);
+}
+}  // namespace net
 
 }  // namespace nf
 
