@@ -19,7 +19,7 @@ internal object FreeCutFiles {
         Layer(
             "base",
             modules = listOf("files", "job", "text", "time"),
-            headers = listOf("color", "pixels", "progress", "status"),
+            headers = listOf("color", "pixels", "progress", "status", "threads"),
         ),
         Layer(
             "timeline",
@@ -65,7 +65,8 @@ internal object FreeCutFiles {
         Layer(
             "engine",
             modules = listOf(
-                "asset_previews", "exact_frames", "exporter", "player", "preview_frames", "samples", "transcription",
+                "asset_previews", "exact_frames", "exporter", "player", "preview_cache", "preview_frames",
+                "samples", "transcription",
             ),
             headers = listOf("devices"),
         ),
@@ -76,7 +77,7 @@ internal object FreeCutFiles {
         Layer(
             "studio",
             modules = listOf(
-                "beats", "captioning", "cover", "importer", "session", "silence", "stage", "worker",
+                "beats", "captioning", "cover", "importer", "saver", "session", "silence", "stage", "worker",
             ),
             headers = listOf("phone", "tools"),
         ),

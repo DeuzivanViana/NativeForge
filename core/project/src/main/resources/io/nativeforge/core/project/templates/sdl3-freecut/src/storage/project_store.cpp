@@ -13,7 +13,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr char kProjectFile[] = "project.json", kMedia[] = "media", kCover[] = "cover.png", kExports[] = "exports";
+constexpr char kProjectFile[] = "project.json", kMedia[] = "media", kPreviews[] = "previews", kCover[] = "cover.png", kExports[] = "exports";
 
 std::time_t toTime(fs::file_time_type time) {
     // C++20's clock_cast is missing in the C++ library of Android.
@@ -30,6 +30,7 @@ ProjectStore::ProjectStore(std::string root) : root_(std::move(root)) {
 
 std::string ProjectStore::folder(const std::string& id) const { return files::join(root_, id); }
 std::string ProjectStore::mediaFolder(const std::string& id) const { return files::join(folder(id), kMedia); }
+std::string ProjectStore::previewFolder(const std::string& id) const { return files::join(folder(id), kPreviews); }
 std::string ProjectStore::coverPath(const std::string& id) const { return files::join(folder(id), kCover); }
 
 std::string ProjectStore::exportFolder() const {
@@ -122,6 +123,11 @@ void ProjectStore::removeUnusedMedia(const std::string& id, const timeline::Proj
     std::vector<fs::path> unused;
     for (const fs::directory_entry& entry : fs::directory_iterator(mediaFolder(id), error)) {
         if (entry.is_regular_file(error) && used.count(entry.path().filename().string()) == 0) unused.push_back(entry.path());
+    }
+    for (const fs::directory_entry& entry : fs::directory_iterator(previewFolder(id), error)) {
+        // They are called like the file they belong to, and something more.
+        const std::string name = entry.path().filename().string();
+        if (std::none_of(used.begin(), used.end(), [&name](const std::string& file) { return name.starts_with(file + '.'); })) unused.push_back(entry.path());
     }
     for (const fs::path& path : unused) fs::remove(path, error);
 }

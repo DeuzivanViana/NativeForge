@@ -7,6 +7,7 @@ namespace freecut::ui {
 namespace {
 
 constexpr int kSharpest = 1080, kSharpestPlaying = 720, kSmooth = 360;  // pixels of the short side: more only costs battery
+constexpr double kStill = 0.15;  // seconds without a new time, after which the picture gets sharp
 constexpr float kStickMove = 0.012f, kStickTurn = 3, kSmallest = 0.05f, kLargest = 12;
 constexpr float kHandle = 22;
 
@@ -62,14 +63,25 @@ void PreviewView::drawGuides(Painter& p) const {
 void PreviewView::paint(Painter& p) {
     using Preview = storage::Preferences::Preview;
     const Preview wanted = session_.tools().preferences.get().preview;
-    auto sharpest = static_cast<float>(session_.playing() && wanted != Preview::Sharp ? kSharpestPlaying : kSharpest);
-    if (session_.playing()) {
+    // A picture that is gone in a moment, while it plays or a finger runs over the timeline, need not be so sharp.
+    const Micros time = session_.shownTime();
+    const bool moves = session_.playing() || (time != std::get<1>(painted_) && texture_ != 0);
+    auto sharpest = static_cast<float>(moves && wanted != Preview::Sharp ? kSharpestPlaying : kSharpest);
+    if (moves) {
         pace_.note(p.elapsed);
         if (wanted == Preview::Auto) sharpest = std::min(sharpest, std::min(movie_.w, movie_.h)) * pace_.detail();
         if (wanted == Preview::Smooth) sharpest = kSmooth;
+        if (!session_.playing()) stillAt_ = p.seconds + kStill;
     }
     const float scale = std::min(1.0f, sharpest / std::min(movie_.w, movie_.h));
-    const Moment now{session_.revision(), session_.shownTime(), std::max(2, static_cast<int>(movie_.w * scale)), std::max(2, static_cast<int>(movie_.h * scale))};
+    int width = std::max(2, static_cast<int>(movie_.w * scale)), height = std::max(2, static_cast<int>(movie_.h * scale));
+    if (!moves && p.seconds < stillAt_ && texture_ != 0) {
+        // The finger may only rest: sharp again a little later.
+        width = std::get<2>(painted_);
+        height = std::get<3>(painted_);
+        p.lookAgainIn(static_cast<float>(stillAt_ - p.seconds));
+    }
+    const Moment now{session_.revision(), time, width, height};
     studio::Stage& stage = session_.stage();
     // Asked before painting: a picture that comes in between is painted with the next frame.
     const bool settled = stage.settled();

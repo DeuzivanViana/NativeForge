@@ -1,6 +1,8 @@
 #include "captions/speech_finder.h"
 #include "check.h"
+#include "engine/asset_previews.h"
 #include "engine/exporter.h"
+#include "engine/preview_frames.h"
 #include "engine/transcription.h"
 #include "fakes.h"
 
@@ -28,7 +30,67 @@ public:
     }
 };
 
+// The preview at a time, until the right picture is there. Null when it does not come.
+media::FramePtr lookAt(engine::PreviewFrames& frames, const timeline::Project& project, Micros time, timeline::ClipId clip) {
+    for (int i = 0; i < 2000; i++) {
+        frames.request(project, render::planFrame(project, time), {});
+        if (frames.settled()) return frames.frame(clip, timeline::AssetId::None, time);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return nullptr;
+}
+
 }  // namespace
+
+TEST(a_split_clip_keeps_its_picture_and_its_decoder) {
+    samples::FakeLibrary library;
+    samples::ThreeClips movie;
+    engine::PreviewFrames frames(library, {});
+    CHECK(lookAt(frames, movie.project, 4 * kSecond, movie.a) != nullptr);
+    timeline::ClipId right = timeline::ClipId::None;
+    CHECK(edit::split(movie.project, movie.a, 4 * kSecond, &right).ok());
+    // At once, without waiting for any thread.
+    frames.request(movie.project, render::planFrame(movie.project, 4 * kSecond), {});
+    CHECK(frames.frame(right, timeline::AssetId::None, 4 * kSecond) != nullptr);
+    CHECK_EQ(1, library.videosOpened.load());
+}
+
+TEST(a_video_in_many_pieces_needs_few_decoders) {
+    samples::FakeLibrary library;
+    samples::ThreeClips movie;
+    engine::PreviewFrames frames(library, {});
+    for (int i = 1; i < 30; i++) (void)edit::split(movie.project, movie.project.clipAt(movie.project.main(), i * kSecond)->id, i * kSecond);
+    for (int i = 0; i < 30; i++) {
+        const Micros time = i * kSecond + kSecond / 2;
+        const auto frame = lookAt(frames, movie.project, time, movie.project.clipAt(movie.project.main(), time)->id);
+        CHECK(frame != nullptr && frame->time == time % (10 * kSecond));
+    }
+    CHECK_EQ(1, library.videosOpened.load());
+}
+
+TEST(a_decoder_that_was_busy_is_asked_again) {
+    samples::FakeLibrary library;
+    const samples::ThreeClips movie;
+    library.refusals = 2;
+    engine::PreviewFrames frames(library, {});
+    CHECK(lookAt(frames, movie.project, kSecond, movie.a) != nullptr);
+}
+
+TEST(asking_for_pictures_never_waits_for_a_decoder) {
+    samples::FakeLibrary library;
+    library.slowMs = 60;
+    timeline::Project project;
+    for (int i = 0; i < 12; i++) edit::addMedia(project, edit::addAsset(project, samples::video("video " + std::to_string(i) + ".mp4", kSecond)), i * kSecond);
+    engine::PreviewFrames frames(library, {});
+    double longest = 0;
+    for (int i = 0; i < 12; i++) {
+        const auto begin = std::chrono::steady_clock::now();
+        frames.request(project, render::planFrame(project, i * kSecond + 1), {});
+        longest = std::max(longest, std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    CHECK(longest < 0.04);
+}
 
 TEST(an_export_has_every_picture_and_all_the_sound) {
     fakes::Device device;
@@ -103,4 +165,30 @@ TEST(a_recognizer_does_not_hear_the_music) {
         CHECK(false && "music in what the recognizer hears");
         break;
     }
+}
+
+TEST(thumbnails_come_back_from_the_disk) {
+    fakes::Device device;
+    const std::string folder = files::join(device.folder.path(), "previews");
+    timeline::Asset asset = samples::video();
+    asset.id = timeline::AssetId{7};
+    const auto waitFor = [](const auto& ask) {
+        for (int i = 0; i < 2000 && !ask(); i++) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return ask() != nullptr;
+    };
+    {
+        engine::PreviewCache cache(folder);
+        Pixels red = Pixels::blank(20, 10);
+        for (size_t i = 0; i < red.rgba.size(); i += 4) red.rgba[i] = 255;
+        cache.add(asset, 3 * kSecond, red);
+    }
+    engine::AssetPreviews previews(device.library, device.graphics, folder, {});
+    CHECK(waitFor([&] { return previews.thumbnail(asset, 3 * kSecond); }));
+    CHECK_EQ(0, device.library.videosOpened.load());
+    const auto kept = previews.thumbnail(asset, 3 * kSecond);
+    CHECK(kept->width == 20 && kept->rgba[0] == 255 && kept->rgba[1] == 0);
+    // Until it is made, the nearest one stands in for another.
+    CHECK(previews.thumbnail(asset, 5 * kSecond) != nullptr);
+    CHECK(waitFor([&] { return previews.waveform(asset); }));
+    CHECK(engine::PreviewCache(folder).waveform(asset) != nullptr);
 }

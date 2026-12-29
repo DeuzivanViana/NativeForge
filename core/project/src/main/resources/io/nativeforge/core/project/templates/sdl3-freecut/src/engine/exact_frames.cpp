@@ -14,7 +14,9 @@ media::FramePtr ExactFrames::frame(timeline::ClipId clip, timeline::AssetId id, 
     }
     const auto [reader, isNew] = readers_.try_emplace(clip);
     if (isNew) reader->second = library_.openVideo(asset->path);
-    return reader->second ? reader->second->frameAt(time) : nullptr;
+    media::FramePtr frame = !reader->second ? nullptr : near_ ? reader->second->frameNear(time) : reader->second->frameAt(time);
+    missed_ |= frame == nullptr;
+    return frame;
 }
 
 void ExactFrames::keepOnly(const render::FramePlan& plan) {

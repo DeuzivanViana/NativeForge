@@ -61,11 +61,16 @@ public:
     media::FramePtr frameAt(Micros time) override {
         const Micros upTo = time + kTolerance;
         if (frame_ && frame_->time <= upTo && (ended_ || (following_ && following_->info.presentationTimeUs > upTo))) return frame_;
-        if ((frame_ && upTo < frame_->time) || upTo > position_ + kWorthASeek) seek(time);
+        if (lost_ || (frame_ && upTo < frame_->time) || upTo > position_ + kWorthASeek) seek(time);
 
         // Goes through the frames up to `time` and shows only the last of them; the one after it is kept for the next call.
         std::optional<TrackDecoder::Output> last;
         while (!following_ || following_->info.presentationTimeUs <= upTo) {
+            if (stop_ != nullptr && *stop_) {
+                if (last) decoder_->release(*last, false);
+                lost_ = true;
+                return nullptr;
+            }
             if (following_) {
                 if (last) decoder_->release(*last, false);
                 last = std::exchange(following_, std::nullopt);
@@ -84,12 +89,24 @@ public:
         return frame_;
     }
 
+    void stopWhen(const std::atomic<bool>* stop) override { stop_ = stop; }
+
+    // The picture a decoder can begin with. Those after it need all before them.
+    media::FramePtr frameNear(Micros time) override {
+        if (!lost_ && frame_ && time >= frame_->time && time <= position_ + kWorthASeek) return frameAt(time);
+        seek(time);
+        TrackDecoder::Output output;
+        if (!decoder_->next(output)) return nullptr;
+        show(output);
+        return frame_;
+    }
+
 private:
     CodecVideo(ReaderPtr reader, int width, int height, int rotation) : reader_(std::move(reader)), width_(width), height_(height), rotation_(rotation) {}
 
     void seek(Micros time) {
         following_.reset();
-        ended_ = false;
+        ended_ = lost_ = false;
         frame_.reset();
         decoder_->seek(time);
         position_ = time;
@@ -129,6 +146,8 @@ private:
     std::optional<TrackDecoder::Output> following_;
     Micros position_ = 0;
     bool ended_ = false;
+    bool lost_ = false;  // stopped halfway: only a seek helps
+    const std::atomic<bool>* stop_ = nullptr;
     media::FramePtr frame_;
 };
 

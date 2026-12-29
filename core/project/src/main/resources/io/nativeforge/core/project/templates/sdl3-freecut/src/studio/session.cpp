@@ -10,8 +10,8 @@ constexpr auto kSaveAfter = std::chrono::milliseconds(1200);
 }  // namespace
 
 Session::Session(Tools& tools, std::string id, timeline::Project project)
-    : tools_(tools), id_(std::move(id)), editor_(std::move(project)), stage_(tools.library, tools.graphics, tools.wake), previews_(tools.library, tools.graphics, tools.wake),
-      player_(tools.library, tools.output), savedRevision_(editor_.revision()), seenRevision_(0), lastChange_(Clock::now()) {
+    : tools_(tools), id_(std::move(id)), editor_(std::move(project)), stage_(tools.library, tools.graphics, tools.wake), previews_(tools.library, tools.graphics, tools.store.previewFolder(id_), tools.wake),
+      player_(tools.library, tools.output), saver_(tools.store, id_), savedRevision_(editor_.revision()), seenRevision_(0), lastChange_(Clock::now()) {
     tools_.store.removeUnusedMedia(id_, editor_.project());
     changed();
 }
@@ -120,13 +120,20 @@ void Session::update() {
         playhead_ = std::max<Micros>(player_.position(), 0);
         if (playhead_ >= project().duration()) pause();
     }
-    if (editor_.revision() != savedRevision_ && Clock::now() - lastChange_ > kSaveAfter) save();
+    if (editor_.revision() != savedRevision_ && Clock::now() - lastChange_ > kSaveAfter) {
+        savedRevision_ = editor_.revision();
+        saver_.save(project());
+    }
+    say(saver_.takeProblem());
 }
 
 void Session::save() {
-    if (editor_.revision() == savedRevision_) return;
-    savedRevision_ = editor_.revision();
-    say(tools_.store.save(id_, project()));
+    if (editor_.revision() != savedRevision_) {
+        savedRevision_ = editor_.revision();
+        saver_.save(project());
+    }
+    saver_.finish();
+    say(saver_.takeProblem());
 }
 
 }  // namespace freecut::studio

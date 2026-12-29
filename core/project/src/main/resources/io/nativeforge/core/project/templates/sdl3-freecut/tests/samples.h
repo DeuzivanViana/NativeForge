@@ -1,9 +1,12 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <numbers>
 #include <string>
+#include <thread>
 
 #include "base/files.h"
 #include "edit/operations.h"
@@ -56,11 +59,16 @@ private:
 // A picture that says which moment it is.
 class CountingVideo final : public media::VideoReader {
 public:
+    explicit CountingVideo(int slowMs = 0) : slowMs_(slowMs) {}
     media::FramePtr frameAt(Micros time) override {
+        std::this_thread::sleep_for(std::chrono::milliseconds(slowMs_));
         auto frame = std::make_shared<media::PixelFrame>(Pixels::blank(16, 9));
         frame->time = time;
         return frame;
     }
+
+private:
+    int slowMs_;
 };
 
 // "video.mp4" of "/a/b/video 2.mp4", a copy.
@@ -75,6 +83,8 @@ class FakeLibrary final : public media::MediaLibrary {
 public:
     std::map<std::string, timeline::Asset> files;
     int opened = 0;
+    std::atomic<int> videosOpened{0}, refusals{0};  // refusals: how many times no decoder is free
+    int slowMs = 0;                                  // a frame takes
 
     FakeLibrary() {
         files["video.mp4"] = video();
@@ -87,7 +97,14 @@ public:
         asset = found->second;
         return Status::success();
     }
-    std::unique_ptr<media::VideoReader> openVideo(const std::string&) override { return std::make_unique<CountingVideo>(); }
+    std::unique_ptr<media::VideoReader> openVideo(const std::string&) override {
+        if (refusals > 0) {
+            refusals--;
+            return nullptr;
+        }
+        videosOpened++;
+        return std::make_unique<CountingVideo>(slowMs);
+    }
     std::unique_ptr<media::AudioReader> openAudio(const std::string& path) override {
         opened++;
         const auto found = files.find(originalName(path));

@@ -7,6 +7,7 @@
 #include "edit/editor.h"
 #include "engine/asset_previews.h"
 #include "engine/player.h"
+#include "studio/saver.h"
 #include "studio/stage.h"
 #include "studio/tools.h"
 
@@ -70,6 +71,7 @@ public:
 
     // With every frame: moves the playhead along with the sound, and saves after a while without changes.
     void update();
+    // Now, and waits until it is done.
     void save();
 
 private:
@@ -83,6 +85,7 @@ private:
     Stage stage_;
     engine::AssetPreviews previews_;
     engine::Player player_;
+    Saver saver_;
     Micros playhead_ = 0;
     std::optional<Micros> look_;
     timeline::ClipId selection_ = timeline::ClipId::None;

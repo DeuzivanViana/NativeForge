@@ -20,6 +20,7 @@ struct ProjectSummary {
 // The projects of the program, each in a folder of its own with everything it uses:
 //     <root>/<id>/project.json   what was edited
 //     <root>/<id>/media/         the imported files
+//     <root>/<id>/previews/      small pictures of them, for the timeline
 //     <root>/<id>/cover.png      for the list
 // Files inside the folder have relative paths, so a folder can be copied or moved.
 class ProjectStore {
@@ -37,6 +38,8 @@ public:
     void removeUnusedMedia(const std::string& id, const timeline::Project& project) const;
 
     std::string mediaFolder(const std::string& id) const;
+    // Small pictures of the imported files, which can always be made again.
+    std::string previewFolder(const std::string& id) const;
     std::string coverPath(const std::string& id) const;
     // For files on their way out, such as exports.
     std::string exportFolder() const;

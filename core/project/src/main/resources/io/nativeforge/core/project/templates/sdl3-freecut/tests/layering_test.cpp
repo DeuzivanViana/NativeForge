@@ -14,7 +14,7 @@ namespace fs = std::filesystem;
 // The folders whose headers each layer may include. Only platform/ may use SDL and the system,
 // and only gl/ and platform/ OpenGL.
 const std::map<std::string, std::set<std::string>> kAllowed{
-    {"base", {"base"}},
+    {"base", {"base", "sys"}},
     {"timeline", {"timeline", "base"}},
     {"edit", {"edit", "timeline", "base"}},
     {"captions", {"captions", "edit", "timeline", "base"}},

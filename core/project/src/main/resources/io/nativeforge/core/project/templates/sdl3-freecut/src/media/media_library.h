@@ -2,6 +2,7 @@
 // computers; the tests have their own.
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -24,6 +25,11 @@ public:
     virtual ~VideoReader() = default;
     // The frame shown at `time`, waiting for the decoder. Fast when times go forward. Null only when nothing can be read.
     virtual FramePtr frameAt(Micros time) = 0;
+    // Some frame not long before `time` that comes soon, for a finger that moves on or a small picture. A call of
+    // frameAt() for the same time goes on from there.
+    virtual FramePtr frameNear(Micros time) { return frameAt(time); }
+    // While `stop` is true, which another thread may make it, a call may end early and without a frame.
+    virtual void stopWhen(const std::atomic<bool>* stop) { (void)stop; }
 };
 
 class AudioReader {

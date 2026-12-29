@@ -43,6 +43,7 @@ private:
     unsigned texture_ = 0;
     Moment painted_{};
     FramePace pace_;
+    double stillAt_ = 0;     // when the picture gets sharp again
     bool complete_ = false;  // all pictures were there
 
     // While a finger moves.

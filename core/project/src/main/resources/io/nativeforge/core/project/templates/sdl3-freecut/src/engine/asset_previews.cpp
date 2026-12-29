@@ -1,14 +1,17 @@
 #include "engine/asset_previews.h"
 
 #include <algorithm>
+#include <iterator>
 
+#include "base/threads.h"
 #include "engine/exact_frames.h"
 
 namespace freecut::engine {
 namespace {
 
 constexpr size_t kMostWishes = 60;       // older ones have scrolled away
-constexpr size_t kMostThumbnails = 400;  // about 20 MB
+constexpr size_t kMostThumbnails = 400;  // about 30 MB
+constexpr int kFarthestStandIn = 12;     // steps from a picture that is missing to one shown in its place
 
 // A project that shows nothing but the asset.
 timeline::Project projectOf(const timeline::Asset& asset) {
@@ -26,8 +29,10 @@ timeline::Project projectOf(const timeline::Asset& asset) {
 
 }  // namespace
 
-AssetPreviews::AssetPreviews(media::MediaLibrary& library, Graphics& graphics, std::function<void()> wake)
-    : library_(library), graphics_(graphics), wake_(std::move(wake)), thumbnailThread_([this] { makeThumbnails(); }), waveformThread_([this] { makeWaveforms(); }) {}
+AssetPreviews::AssetPreviews(media::MediaLibrary& library, Graphics& graphics, std::string folder, std::function<void()> wake)
+    : library_(library), graphics_(graphics), wake_(std::move(wake)), cache_(std::move(folder)), waveformThread_([this] { makeWaveforms(); }) {
+    for (std::thread& thread : thumbnailThreads_) thread = std::thread([this] { makeThumbnails(); });
+}
 
 AssetPreviews::~AssetPreviews() {
     {
@@ -35,7 +40,7 @@ AssetPreviews::~AssetPreviews() {
         ending_.cancel();
     }
     wished_.notify_all();
-    thumbnailThread_.join();
+    for (std::thread& thread : thumbnailThreads_) thread.join();
     waveformThread_.join();
 }
 
@@ -45,7 +50,7 @@ std::shared_ptr<const Pixels> AssetPreviews::thumbnail(const timeline::Asset& as
         const std::lock_guard lock(mutex_);
         const auto [thumbnail, isNew] = thumbnails_.try_emplace(moment);
         thumbnail->second.lastUse = ++use_;
-        if (!isNew) return thumbnail->second.pixels;
+        if (!isNew) return thumbnail->second.pixels ? thumbnail->second.pixels : nearest(moment);
         thumbnailWishes_.push_back({moment, asset});
         if (thumbnailWishes_.size() > kMostWishes) {
             thumbnails_.erase(thumbnailWishes_.front().moment);  // asked for again when it comes back
@@ -53,6 +58,20 @@ std::shared_ptr<const Pixels> AssetPreviews::thumbnail(const timeline::Asset& as
         }
     }
     wished_.notify_all();
+    const std::lock_guard lock(mutex_);
+    return nearest(moment);
+}
+
+std::shared_ptr<const Pixels> AssetPreviews::nearest(const Moment& moment) const {
+    const auto here = thumbnails_.lower_bound(moment);
+    auto after = here, before = here;
+    for (int i = 0; i < kFarthestStandIn; i++) {
+        if (before != thumbnails_.begin() && std::prev(before)->first.asset == moment.asset && (--before)->second.pixels) return before->second.pixels;
+        if (after != thumbnails_.end() && after->first.asset == moment.asset) {
+            if (after->second.pixels) return after->second.pixels;
+            ++after;
+        }
+    }
     return nullptr;
 }
 
@@ -68,32 +87,58 @@ std::shared_ptr<const audio::Waveform> AssetPreviews::waveform(const timeline::A
 }
 
 void AssetPreviews::makeThumbnails() {
-    const std::unique_ptr<OffscreenPainter> painter = graphics_.makeOffscreen();
+    stepBack();
+    std::unique_ptr<OffscreenPainter> painter;  // made when it is needed: often the disk has all there is to show
     timeline::Project project;
     std::unique_ptr<ExactFrames> frames;  // the file of the last wish stays open
+    const auto lasts = [](Wish& wish, std::vector<Wish>& wishes) {
+        if (wishes.empty()) return false;
+        wish = std::move(wishes.back());
+        wishes.pop_back();
+        return true;
+    };
     std::unique_lock lock(mutex_);
     for (;;) {
-        wished_.wait(lock, [this] { return ending_.cancelled() || !thumbnailWishes_.empty(); });
+        wished_.wait(lock, [this] { return ending_.cancelled() || !thumbnailWishes_.empty() || !laterWishes_.empty(); });
         if (ending_.cancelled()) return;
-        const Wish wish = std::move(thumbnailWishes_.back());
-        thumbnailWishes_.pop_back();
+        Wish wish;
+        const bool isNear = lasts(wish, thumbnailWishes_);
+        if (!isNear) lasts(wish, laterWishes_);
         lock.unlock();
-        if (!frames || project.assets.front().id != wish.asset.id) {
-            frames.reset();
-            project = projectOf(wish.asset);
-            frames = std::make_unique<ExactFrames>(library_, project);
+
+        std::shared_ptr<const Pixels> pixels = isNear ? cache_.picture(wish.asset, wish.moment.time) : nullptr;
+        const bool wasKept = pixels != nullptr;
+        if (!wasKept) {
+            if (!painter) painter = graphics_.makeOffscreen();
+            if (!frames || project.assets.front().id != wish.asset.id) {
+                frames.reset();
+                project = projectOf(wish.asset);
+                frames = std::make_unique<ExactFrames>(library_, project);
+            }
+            const bool isImage = wish.asset.kind == timeline::AssetKind::Image;
+            frames->beNear(isNear && !isImage);
+            const int width = std::clamp(static_cast<int>(kThumbnailHeight * project.canvas.aspect()) / 2 * 2, 16, kThumbnailHeight * 3);
+            if (painter) pixels = std::make_shared<const Pixels>(painter->paint(render::planFrame(project, wish.moment.time), *frames, width, kThumbnailHeight));
+            const bool missed = frames->missedOne();
+            if (missed) frames.reset();  // no decoder was free: the next time it may be
+            if (missed && isNear) pixels = nullptr;
+            if (pixels && !missed && !isNear) cache_.add(wish.asset, wish.moment.time, *pixels);
         }
-        const int width = std::clamp(static_cast<int>(kThumbnailHeight * project.canvas.aspect()) / 2 * 2, 16, kThumbnailHeight * 3);
-        auto pixels = painter ? std::make_shared<const Pixels>(painter->paint(render::planFrame(project, wish.moment.time), *frames, width, kThumbnailHeight)) : nullptr;
+
         lock.lock();
-        if (thumbnailWishes_.empty()) {
-            lock.unlock();
-            frames.reset();  // gives the decoder back
-            lock.lock();
+        const auto thumbnail = thumbnails_.find(wish.moment);
+        if (thumbnail != thumbnails_.end()) {
+            if (pixels) thumbnail->second.pixels = std::move(pixels);
+            // Those that scrolled away in the meantime are not worth a second look.
+            if (isNear && !wasKept) {
+                laterWishes_.push_back(std::move(wish));
+                if (laterWishes_.size() > kMostWishes) laterWishes_.erase(laterWishes_.begin());
+            }
         }
-        thumbnails_[wish.moment].pixels = std::move(pixels);
         forgetOld();
+        const bool rests = thumbnailWishes_.empty() && laterWishes_.empty();
         lock.unlock();
+        if (rests) frames.reset();  // gives the decoder back
         if (wake_) wake_();
         lock.lock();
     }
@@ -102,11 +147,12 @@ void AssetPreviews::makeThumbnails() {
 void AssetPreviews::forgetOld() {
     if (thumbnails_.size() <= kMostThumbnails) return;
     const auto oldest = std::min_element(thumbnails_.begin(), thumbnails_.end(), [](const auto& a, const auto& b) { return a.second.lastUse < b.second.lastUse; });
-    std::erase_if(thumbnailWishes_, [&](const Wish& wish) { return wish.moment == oldest->first; });
+    for (std::vector<Wish>* wishes : {&thumbnailWishes_, &laterWishes_}) std::erase_if(*wishes, [&](const Wish& wish) { return wish.moment == oldest->first; });
     thumbnails_.erase(oldest);
 }
 
 void AssetPreviews::makeWaveforms() {
+    stepBack();
     std::unique_lock lock(mutex_);
     for (;;) {
         wished_.wait(lock, [this] { return ending_.cancelled() || !waveformWishes_.empty(); });
@@ -114,9 +160,12 @@ void AssetPreviews::makeWaveforms() {
         const timeline::Asset asset = std::move(waveformWishes_.back());
         waveformWishes_.pop_back();
         lock.unlock();
-        std::shared_ptr<const audio::Waveform> waveform;
-        if (const std::unique_ptr<media::AudioReader> reader = library_.openAudio(asset.path)) {
-            waveform = std::make_shared<const audio::Waveform>(audio::waveformOf(*reader, ending_));
+        std::shared_ptr<const audio::Waveform> waveform = cache_.waveform(asset);
+        if (!waveform) {
+            if (const std::unique_ptr<media::AudioReader> reader = library_.openAudio(asset.path)) {
+                waveform = std::make_shared<const audio::Waveform>(audio::waveformOf(*reader, ending_));
+                if (!ending_.cancelled()) cache_.add(asset, *waveform);
+            }
         }
         lock.lock();
         waveforms_[asset.id] = std::move(waveform);
