@@ -18,12 +18,12 @@
     <string name="export_delete_key_title">Delete \'%1$s\'?</string>
     <string name="export_delete_key_message">The keystore file is removed from NativeForge. Apps signed with it can only be updated with a backup of this key.</string>
     <string name="export_target_android">Android app</string>
-    <string name="export_target_android_summary">APK to install and share, or AAB for Google Play</string>
+    <string name="export_target_android_summary">APK to share, or AAB for Google Play</string>
     <string name="export_target_web">Web page</string>
     <string name="export_target_web_summary">WebAssembly that runs in any browser</string>
     <string name="export_target_web_console_only">Console programs only</string>
     <string name="export_target_studio">Android Studio project</string>
-    <string name="export_target_studio_summary">Source project that builds the same app on a computer</string>
+    <string name="export_target_studio_summary">Builds the same app on a computer</string>
     <string name="export_section_studio">Android Studio project</string>
     <string name="export_studio_description">A zip with a Gradle project: your code, this app\'s settings, NativeForge\'s host screens and the same compiler options. Open it in Android Studio, or run ./gradlew assembleRelease, to build APKs for arm64, 32-bit ARM and x86_64 phones, and app bundles for Google Play. The first build downloads the NDK and the project\'s libraries.</string>
     <string name="export_studio_signing">Your signing key is not in the zip. To sign releases on the computer, back up the key under Android app › Signing key and fill in keystore.properties, as the project\'s README.md explains. The NativeForge device key stays on this device: for updates made on the computer, use a key of your own.</string>

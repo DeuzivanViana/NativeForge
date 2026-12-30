@@ -33,9 +33,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -89,7 +87,7 @@ import io.nativeforge.core.project.model.AppPermission
 import io.nativeforge.core.project.model.ExportSettings
 import io.nativeforge.core.project.model.RuntimeKind
 import io.nativeforge.core.ui.component.BottomActionBar
-import io.nativeforge.core.ui.component.ChoiceCard
+import io.nativeforge.core.ui.component.ChoiceRow
 import io.nativeforge.core.ui.component.CompactButtonPadding
 import io.nativeforge.core.ui.component.PrimaryActionButton
 import io.nativeforge.core.ui.component.CompactTopBar
@@ -366,30 +364,27 @@ internal enum class ExportTarget { ANDROID, STUDIO, WEB }
 
 @Composable
 private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Unit, webAvailable: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        ChoiceCard(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceRow(
             icon = Icons.Filled.PhoneAndroid,
             title = stringResource(R.string.export_target_android),
             subtitle = stringResource(R.string.export_target_android_summary),
             selected = selected == ExportTarget.ANDROID,
             onClick = { onSelect(ExportTarget.ANDROID) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-        ChoiceCard(
+        ChoiceRow(
             icon = Icons.Filled.Computer,
             title = stringResource(R.string.export_target_studio),
             subtitle = stringResource(R.string.export_target_studio_summary),
             selected = selected == ExportTarget.STUDIO,
             onClick = { onSelect(ExportTarget.STUDIO) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
-        ChoiceCard(
+        ChoiceRow(
             icon = Icons.Filled.Language,
             title = stringResource(R.string.export_target_web),
             subtitle = if (webAvailable) stringResource(R.string.export_target_web_summary) else stringResource(R.string.export_target_web_console_only),
             selected = selected == ExportTarget.WEB,
             onClick = { onSelect(ExportTarget.WEB) },
-            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
 }

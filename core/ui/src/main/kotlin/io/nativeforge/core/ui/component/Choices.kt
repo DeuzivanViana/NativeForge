@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Large selectable card with an icon, a title, a line of explanation and a radio mark: for a
- * choice between a few big options (export target, project location). Put two or three in a
- * row with `Modifier.weight(1f)`.
+ * choice between two big options (project location). Put them side by side with
+ * `Modifier.weight(1f)`; three or more fit better one below the other, as [ChoiceRow]s.
  */
 @Composable
 fun ChoiceCard(
@@ -42,6 +42,43 @@ fun ChoiceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    ChoiceSurface(selected, onClick, modifier) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ChoiceIcon(icon, selected)
+                Spacer(Modifier.weight(1f))
+                ChoiceMark(selected)
+            }
+            ChoiceText(title, subtitle, selected)
+        }
+    }
+}
+
+/** [ChoiceCard] as a row over the whole width, to put one below the other (export target). */
+@Composable
+fun ChoiceRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ChoiceSurface(selected, onClick, modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ChoiceIcon(icon, selected)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { ChoiceText(title, subtitle, selected) }
+            ChoiceMark(selected)
+        }
+    }
+}
+
+@Composable
+private fun ChoiceSurface(selected: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -49,22 +86,32 @@ fun ChoiceCard(
         color = if (selected) colors.primary.copy(alpha = 0.10f) else colors.surfaceContainerLow,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
         modifier = modifier.semantics { this.selected = selected },
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = if (selected) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (selected) colors.primary else colors.outline,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) colors.primary else colors.onSurface)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        }
-    }
+        content = content,
+    )
+}
+
+@Composable
+private fun ChoiceIcon(icon: ImageVector, selected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Icon(icon, contentDescription = null, tint = if (selected) colors.primary else colors.onSurfaceVariant, modifier = Modifier.size(24.dp))
+}
+
+@Composable
+private fun ChoiceMark(selected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Icon(
+        if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+        contentDescription = null,
+        tint = if (selected) colors.primary else colors.outline,
+        modifier = Modifier.size(18.dp),
+    )
+}
+
+@Composable
+private fun ChoiceText(title: String, subtitle: String, selected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) colors.primary else colors.onSurface)
+    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
 }
 
 /**
