@@ -58,7 +58,14 @@ internal object StudioReadme {
     }
 
     /** What only some projects need to know. */
-    private fun notes(request: StudioExportRequest): String = when (request.project.config.buildSystem) {
+    private fun notes(request: StudioExportRequest): String {
+        val cmake = StudioGradle.newerCMake(request.project)
+        return if (cmake == null) buildSystemNotes(request) else
+            "This project needs CMake $cmake, which Gradle does not install by itself: run `sdkmanager \"cmake;$cmake\"`, or choose\n" +
+                "it in Android Studio under SDK Manager > SDK Tools > CMake (with \"Show Package Details\").\n"
+    }
+
+    private fun buildSystemNotes(request: StudioExportRequest): String = when (request.project.config.buildSystem) {
         BuildSystemKind.MAKE, BuildSystemKind.NINJA ->
             "This project has its own build script, which needs a Unix shell: build it on Linux, macOS or, on Windows, inside WSL.\n"
         BuildSystemKind.MESON -> "This project is built with Meson, which comes along but needs Python 3 on the computer.\n"

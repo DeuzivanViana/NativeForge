@@ -41,7 +41,7 @@ android {
 
     externalNativeBuild.cmake {
         path = file("@CMAKE_LISTS@")
-        version = "@CMAKE_VERSION@"
+        version = "@CMAKE@"
     }
 
     // One APK per architecture and one for all of them. Remove an architecture you don't need.

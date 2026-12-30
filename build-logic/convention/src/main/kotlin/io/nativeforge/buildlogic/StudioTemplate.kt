@@ -28,7 +28,8 @@ fun Project.registerStudioTemplateTask(versionName: Provider<String>): TaskProvi
         "COMPILE_SDK" to STUDIO_COMPILE_SDK.toString(),
         "MIN_SDK" to NativeForgeConfig.MIN_SDK.toString(),
     )
-    val mark = Regex("@(${versions.keys.joinToString("|")})@")
+    val names = versions.keys.joinToString("|")
+    val mark = Regex("@($names)@")
     val root = rootProject.layout.projectDirectory
 
     // This commit's files first; its hash is unknown to GitHub while it was not pushed.
@@ -102,5 +103,5 @@ private val RUNTIME_CORE_SOURCES = mapOf(
 /** Exported projects compile against the newest API they can target. */
 private const val STUDIO_COMPILE_SDK = 36
 
-/** The newest CMake 3 in the Android SDK, close to the one on the phone. */
-private const val STUDIO_CMAKE = "3.31.6"
+/** The only CMake that this Android Gradle Plugin installs by itself; it refuses others until the user installs them. */
+private const val STUDIO_CMAKE = "3.22.1"

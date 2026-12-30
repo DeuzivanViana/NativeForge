@@ -19,6 +19,8 @@ app needs to be the same as NativeForge's own export: hosts, manifest, libraries
 * **Static part packed by the IDE's build**, so hosts, versions and package index always match the IDE that exports.
 * **CMake does the rest**, in a script given with `-C`: the project's own `CMakeLists.txt` is not touched. Libraries come from this
   repository at the IDE's commit, then its version's tag, then `main`, always checked by SHA-256.
+* **CMake 3.22.1**, the only one the Android Gradle Plugin installs by itself. A project that asks for a newer one gets it named in its
+  Gradle file, and its README says how to install it.
 * **Make, Ninja and Meson** run as a step of a small CMake project, since Gradle knows only CMake and ndk-build.
 * **Slint's compiler** for the computer comes from Slint's releases, pinned by SHA-256.
 * **The signing key never goes in the zip**; `keystore.properties` names it on the computer.

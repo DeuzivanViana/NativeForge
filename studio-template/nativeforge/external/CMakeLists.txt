@@ -1,7 +1,7 @@
 # Written by NativeForge. The project is built by Make, Ninja or Meson, which Gradle cannot run by
 # itself: this wraps the build (run.cmake) in a target that Gradle knows, and that target's file is
 # replaced with the program the build made.
-cmake_minimum_required(VERSION 3.26)
+cmake_minimum_required(VERSION 3.22)
 project(program C CXX)
 
 if(CMAKE_HOST_WIN32 AND NOT NF_BUILD_SYSTEM STREQUAL "MESON")

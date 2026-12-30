@@ -2,7 +2,9 @@ package io.nativeforge.core.export.studio
 
 import io.nativeforge.core.project.SourceArchive
 import io.nativeforge.core.project.model.BuildSystemKind
+import io.nativeforge.core.project.model.Project
 import io.nativeforge.core.project.model.ProjectConfig
+import java.io.File
 
 /** Fills in the `@NAME@` marks that depend on the project in the template's Gradle files. */
 internal object StudioGradle {
@@ -29,12 +31,35 @@ internal object StudioGradle {
                 BuildSystemKind.SINGLE -> "../nativeforge/builtin/CMakeLists.txt"
                 else -> "../nativeforge/external/CMakeLists.txt"
             },
+            "CMAKE" to (newerCMake(request.project) ?: DEFAULT_CMAKE),
             "CMAKE_TARGETS" to if (targets.isEmpty()) "" else "            targets += listOf(${targets.joinToString { "\"${escape(it)}\"" }})\n",
             "DEBUG_PRESET" to preset(config, config.cmakePreset),
             "RELEASE_PRESET" to preset(config, config.cmakeReleasePreset.ifBlank { config.cmakePreset }),
             "PROJECT_ASSETS" to if (settings.bundleAssets) PROJECT_ASSETS else "",
         )
     }
+
+    /**
+     * The CMake for a project that needs a newer one than [DEFAULT_CMAKE]: its CMakeLists.txt or its
+     * presets say so. Gradle does not install this one by itself, so README.md explains how to.
+     */
+    fun newerCMake(project: Project): String? {
+        val config = project.config
+        if (config.buildSystem != BuildSystemKind.CMAKE) return null
+        fun read(name: String) = File(project.root, name).takeIf { it.isFile }?.readText().orEmpty()
+        val needed = MINIMUM.find(read("CMakeLists.txt"))?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() } ?: (0 to 0)
+        val presets = if (config.cmakePreset.isBlank()) 0 else PRESETS_VERSION.find(read("CMakePresets.json"))?.groupValues?.get(1)?.toInt() ?: 0
+        return when {
+            needed.first >= 4 || presets > 10 -> "4.1.2"
+            needed.first == 3 && needed.second > 22 || presets > 3 -> "3.31.6"
+            else -> null
+        }
+    }
+
+    /** The only CMake that the Android Gradle Plugin installs by itself. */
+    private const val DEFAULT_CMAKE = "3.22.1"
+    private val MINIMUM = Regex("""^\s*cmake_minimum_required\s*\(\s*VERSION\s+(\d{1,4})\.(\d{1,4})""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    private val PRESETS_VERSION = Regex(""""version"\s*:\s*(\d{1,4})""")
 
     private fun preset(config: ProjectConfig, name: String): String =
         if (config.buildSystem != BuildSystemKind.CMAKE || config.cmakePreset.isBlank()) "" else ", \"--preset=${escape(name.trim())}\""

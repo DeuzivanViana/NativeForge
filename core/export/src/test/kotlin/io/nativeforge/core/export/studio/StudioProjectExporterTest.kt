@@ -132,6 +132,27 @@ class StudioProjectExporterTest {
     }
 
     @Test
+    fun `a project that needs a newer CMake gets it and says how to install it`() {
+        val config = ProjectConfig(name = "Rock", buildSystem = BuildSystemKind.CMAKE)
+        fun version(files: Map<String, String>) = Regex("version = \"(.*)\"").find(files.getValue("app/build.gradle.kts"))?.groupValues?.get(1)
+
+        file("CMakeLists.txt", "cmake_minimum_required(VERSION 3.22...4.2)")
+        val usual = export(config)
+        assertEquals("3.22.1", version(usual))
+        assertFalse("sdkmanager \"cmake" in usual.getValue("README.md"))
+
+        file("CMakeLists.txt", "# comment\nCMAKE_MINIMUM_REQUIRED( VERSION 3.28 )")
+        val newer = export(config)
+        assertEquals("3.31.6", version(newer))
+        assertContains(newer.getValue("README.md"), "sdkmanager \"cmake;3.31.6\"")
+
+        file("CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)")
+        file("CMakePresets.json", "{\"version\": 6}")
+        assertEquals("3.22.1", version(export(config)), "the presets are not used")
+        assertEquals("3.31.6", version(export(config.copy(cmakePreset = "dev"))))
+    }
+
+    @Test
     fun `the manifest keeps special characters of the name and gets orientation and permissions`() {
         val text = export(ProjectConfig(name = "Rock")).getValue("app/src/main/AndroidManifest.xml")
         val manifest = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(text.byteInputStream()).documentElement

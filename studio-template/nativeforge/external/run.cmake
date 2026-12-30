@@ -1,6 +1,6 @@
 # Written by NativeForge. Builds a copy of the project for one architecture with its own tool
 # (cmake -P run.cmake <settings.cmake>) and leaves the program it made in ${program}.
-cmake_minimum_required(VERSION 3.26)
+cmake_minimum_required(VERSION 3.22)
 include("${CMAKE_ARGV3}")
 
 if(NATIVEFORGE_RUNTIME STREQUAL "CONSOLE")
