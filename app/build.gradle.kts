@@ -2,6 +2,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.HasUnitTestBuilder
 import io.nativeforge.buildlogic.BundledPackagesTask
 import io.nativeforge.buildlogic.IdeAbi
+import io.nativeforge.buildlogic.StudioTemplateTask
 import io.nativeforge.buildlogic.registerStudioTemplateTask
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -118,7 +119,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyRuntimeTemplate, CopyRuntimeTemplateTask::outputDirectory)
-        variant.sources.assets?.addGeneratedSourceDirectory(studioTemplate, Zip::getDestinationDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(studioTemplate, StudioTemplateTask::outputDirectory)
 
         // assets/packages/ with this flavor's architecture only (source: app/bundled-packages/).
         val abi = IdeAbi.forFlavor(variant.flavorName)

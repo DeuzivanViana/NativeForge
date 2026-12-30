@@ -7,14 +7,14 @@ import org.gradle.api.tasks.bundling.Zip
 import org.gradle.kotlin.dsl.register
 
 /**
- * Registers the task that packs `studio-template.zip`, which "Export > Android Studio project"
+ * Registers the tasks that pack `studio-template.zip`, which "Export > Android Studio project"
  * turns into a project (StudioProjectExporter in core/export):
  *
  * - `studio-template/`, its Gradle and CMake files, with the versions this build uses filled in;
  * - the sources of the runtime that exported apps run in, the same ones `:runtime-template` compiles;
  * - the index of the bundled libraries of every architecture, and where to download them.
  */
-fun Project.registerStudioTemplateTask(versionName: Provider<String>): TaskProvider<Zip> {
+fun Project.registerStudioTemplateTask(versionName: Provider<String>): TaskProvider<StudioTemplateTask> {
     val catalog = libs
     fun version(alias: String) = catalog.findVersion(alias).get().requiredVersion
     val versions = mapOf(
@@ -44,7 +44,7 @@ fun Project.registerStudioTemplateTask(versionName: Provider<String>): TaskProvi
         output.set(layout.buildDirectory.file("studio/package-urls.txt"))
     }
 
-    return tasks.register<Zip>("studioTemplate") {
+    val zip = tasks.register<Zip>("zipStudioTemplate") {
         archiveFileName.set("studio-template.zip")
         destinationDirectory.set(layout.buildDirectory.dir("studio"))
         isPreserveFileTimestamps = false
@@ -80,6 +80,7 @@ fun Project.registerStudioTemplateTask(versionName: Provider<String>): TaskProvi
         from(root.file("app/bundled-packages/index.json")) { into("nativeforge-export") }
         from(packageUrls) { into("nativeforge-export") }
     }
+    return tasks.register<StudioTemplateTask>("studioTemplate") { template.set(zip.flatMap { it.archiveFile }) }
 }
 
 /** What the program hosts use of the core modules. These files are under LICENSE.runtime too. */

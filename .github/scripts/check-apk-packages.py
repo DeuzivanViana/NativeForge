@@ -2,7 +2,7 @@
 """Checks that a built IDE APK carries what package installs need.
 
 The bundled library index (assets/packages/index.json) must be there, every archive it names
-must be in the APK with the SHA-256 the index gives, and the runtime template and the `pkg`
+must be in the APK with the SHA-256 the index gives, and the templates of the exports and the `pkg`
 command's entry point must be present. Each APK is built for one ABI: its native libraries and
 bundled packages must be that ABI's only (plus the architecture-independent `all` packages). A packaging change (resource or asset
 shrinking, an aapt ignore pattern, a renamed asset folder) then fails CI instead of failing on
@@ -57,8 +57,9 @@ def main(path: str, abi: str) -> int:
         lib_abis = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.count("/") > 1})
         if lib_abis != [abi]:
             errors.append(f"native libraries for {lib_abis}, expected only {abi}")
-        if "assets/runtime/template.apk" not in names:
-            errors.append("assets/runtime/template.apk is missing (Export needs it)")
+        for asset in ("runtime/template.apk", "runtime/bundle-skeleton.zip", "studio-template.zip"):
+            if f"assets/{asset}" not in names:
+                errors.append(f"assets/{asset} is missing (Export needs it)")
         dex = b"".join(apk.read(n) for n in names if n.startswith("classes") and n.endswith(".dex"))
         for cls in (b"Lio/nativeforge/app/cli/PkgMain;", b"Lio/nativeforge/core/packages/PackageManager;"):
             if cls not in dex:
