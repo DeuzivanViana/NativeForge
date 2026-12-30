@@ -2,6 +2,7 @@ import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.api.variant.HasUnitTestBuilder
 import io.nativeforge.buildlogic.BundledPackagesTask
 import io.nativeforge.buildlogic.IdeAbi
+import io.nativeforge.buildlogic.registerStudioTemplateTask
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -107,6 +108,9 @@ val copyRuntimeTemplate = tasks.register<CopyRuntimeTemplateTask>("copyRuntimeTe
     templateBundleDirectory.from(project(":runtime-template").layout.buildDirectory.dir("outputs/bundle/release"))
 }
 
+// assets/studio-template.zip, for "Export > Android Studio project" (see studio-template/).
+val studioTemplate = registerStudioTemplateTask(versionName = provider { android.defaultConfig.versionName })
+
 extensions.configure<ApplicationAndroidComponentsExtension> {
     beforeVariants { variant ->
         // The JVM tests don't depend on the architecture: run them for one flavor only.
@@ -114,6 +118,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
     }
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyRuntimeTemplate, CopyRuntimeTemplateTask::outputDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(studioTemplate, Zip::getDestinationDirectory)
 
         // assets/packages/ with this flavor's architecture only (source: app/bundled-packages/).
         val abi = IdeAbi.forFlavor(variant.flavorName)

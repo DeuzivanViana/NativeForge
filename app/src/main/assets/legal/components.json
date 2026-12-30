@@ -5,7 +5,7 @@
       "name": "NativeForge runtime",
       "license": "Zlib",
       "url": "https://github.com/DeuzivanViana/NativeForge",
-      "description": "The files NativeForge copies into exported apps and web pages, under the runtime exception (LICENSE.runtime)",
+      "description": "The files NativeForge copies into exported apps, web pages and Android Studio projects, under the runtime exception (LICENSE.runtime)",
       "exports": [
         "app",
         "web"

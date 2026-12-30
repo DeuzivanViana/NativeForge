@@ -35,6 +35,7 @@ Read only what the task needs. Deeper docs:
 | `feature/assets` | Android | asset viewer (images, audio, fonts); GLES 3 model viewer with materials and analysis menus in `model/` |
 | `feature/metrics` | Android | performance overlay (plain Views) for runner and console; parsing in `core/common/.../metrics`, frame counter in runner's `frame_stats.c` |
 | `runtime-template` | Android app | host app for exported programs; built at IDE build time and embedded as `assets/runtime/template.apk` |
+| `studio-template` | files | Gradle and CMake files of exported Android Studio projects; `build-logic`'s `StudioTemplate.kt` packs them with the runtime's sources into `assets/studio-template.zip`, and `core/export/.../studio` turns that into a project |
 | `build-logic` | Gradle | convention plugins; SDK levels in `NativeForgeConfig.kt` |
 | `packages/` | scripts | `build-android-libs.sh` (rebuilds bundled libs with the NDK), `sources.sha256`, LVGL glue (`lv_nativeforge.*`), CPython for web exports (`python-wasi/freeze_stdlib.py`), Slint platform on SDL3 (`slint/slint_nativeforge.h`), C/C++ access to Android's Java APIs (`android-bridge/`) |
 
@@ -68,6 +69,10 @@ and test it with JUnit. Only `app` picks implementations (`AppContainer`).
   in both, with real example projects in `site/docs/examples/`. `tools/docs.py` fills in the libraries, templates and
   android-bridge headers and writes `docs.html`, `docs-pt.html` and one Markdown file per language; `docs.py check` (CI)
   fails when a `nativeforge.json` key, a permission or a library is missing, `.github/scripts/compile-docs.py` builds the examples.
+* Android Studio export: `studio-template/nativeforge/*.cmake` repeats, for the NDK, the flags and variables of `core/build`: a change there
+  (flags, `NATIVEFORGE_*` variables, a build system, a key of `nativeforge.json`) belongs in `StudioCMake.kt` or these files too. Core files that a
+  program host starts to use go in `RUNTIME_CORE_SOURCES` and `LICENSE.runtime`. CI builds examples and compares them with NativeForge's
+  APKs (`.github/scripts/build-studio-projects.py`).
 * Store listing and changelogs: `fastlane/metadata/android/{en-US,pt-BR}/`.
 * Workspace screen: `WorkspaceViewModel` keeps tabs, split editor and saving, and
   delegates to one part per feature in `app/.../ui/workspace/`: `WorkspaceFiles`

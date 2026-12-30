@@ -57,6 +57,16 @@ class SourceArchiveTest {
     }
 
     @Test
+    fun `prebuilt libraries stay only when asked for`() {
+        file("src/main.c")
+        bytes("lib/libown.a", "!<arch>\n".toByteArray())
+        bytes("lib/own.o", byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))
+
+        assertEquals(listOf("src/main.c"), SourceArchive.entries(root).map { it.first })
+        assertEquals(listOf("lib/libown.a", "src/main.c"), SourceArchive.entries(root, prebuiltLibraries = true).map { it.first })
+    }
+
+    @Test
     fun `build output, caches, git data and compiled binaries are left out`() {
         file("main.c")
         file("build/debug/main.o")

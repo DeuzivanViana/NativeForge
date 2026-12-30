@@ -145,6 +145,37 @@ jobs:
       - name: Compile the documentation's examples
         run: python3 .github/scripts/compile-docs.py
 
+  # Exports examples as Android Studio projects, builds them with Gradle and compares the APKs with
+  # NativeForge's own (see .github/scripts/build-studio-projects.py).
+  studio-projects:
+    name: Exported Android Studio projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Make the project and runtime templates
+        run: ./gradlew :app:studioTemplate :app:copyRuntimeTemplate --stacktrace
+
+      # One per host and build system, with libraries that are static, shared and generate code.
+      - name: Export examples
+        env:
+          NF_STUDIO_TEMPLATE: ${{ github.workspace }}/app/build/generated/assets/studioTemplate/studio-template.zip
+          NF_RUNTIME_TEMPLATE: ${{ github.workspace }}/app/build/generated/assets/copyRuntimeTemplate/runtime/template.apk
+          NF_STUDIO_OUT: ${{ runner.temp }}/studio
+          NF_STUDIO_PROJECTS: raylib-textured-model,sdl3-fieldbook:cmake,lvgl:make,sfml:meson,console,slint
+        run: ./gradlew :core:usecases:test --rerun --tests '*RealStudioExportTest' --stacktrace
+
+      - name: Build them and compare with NativeForge's APKs
+        run: python3 .github/scripts/build-studio-projects.py "$RUNNER_TEMP/studio" "$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)"
+
   # Installs bundled libraries and the Termux toolchain with the x86_64 APK on an emulator, then
   # builds and runs a C program with that clang (see .github/scripts/install-smoke.sh). Catches
   # what unit tests cannot: R8 removing code the installer needs, assets missing from the APK,

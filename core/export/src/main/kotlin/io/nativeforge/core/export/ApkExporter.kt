@@ -60,6 +60,23 @@ data class ExportRequest(
     val licenseNotices: String? = null,
 )
 
+/** What the runtime of an exported app starts: the program and, before it, [preloadLibraries], all in the app's library folder. */
+internal fun exportedLaunchSpec(
+    runtime: RuntimeKind,
+    settings: ExportSettings,
+    arguments: List<String>,
+    preloadLibraries: List<String>,
+) = LaunchSpec(
+    runtime = runtime,
+    program = ApkExporter.PROGRAM_LIBRARY,
+    preloadLibraries = preloadLibraries,
+    arguments = arguments,
+    relativeToNativeLibraryDir = true,
+    orientation = settings.orientation,
+    immersive = settings.immersive,
+    keepScreenOn = settings.keepScreenOn,
+)
+
 /**
  * Produces a standalone APK, or an Android App Bundle, from the runtime template:
  * 1. patches the manifest (package id, label, version, target API...), binary XML for APKs and
@@ -246,16 +263,8 @@ class ApkExporter(
         )
     }
 
-    private fun launchSpec(request: ExportRequest) = LaunchSpec(
-        runtime = request.runtime,
-        program = PROGRAM_LIBRARY,
-        preloadLibraries = request.binaries.first().runtimeLibraries.map { it.name },
-        arguments = request.arguments,
-        relativeToNativeLibraryDir = true,
-        orientation = request.settings.orientation,
-        immersive = request.settings.immersive,
-        keepScreenOn = request.settings.keepScreenOn,
-    )
+    private fun launchSpec(request: ExportRequest) =
+        exportedLaunchSpec(request.runtime, request.settings, request.arguments, request.binaries.first().runtimeLibraries.map { it.name })
 
     private fun ZipOutputStream.copyTemplateEntry(source: ZipFile, entry: ZipEntry, name: String, request: ExportRequest, written: MutableSet<String>) {
         val icon = request.iconForegroundPng

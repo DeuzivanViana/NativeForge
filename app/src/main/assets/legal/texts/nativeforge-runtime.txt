@@ -3,12 +3,22 @@ NativeForge runtime exception
 The NativeForge IDE is licensed under the GNU General Public License, version 3
 or (at your option) any later version (see LICENSE).
 
-As an exception, the files that NativeForge copies into the APKs and web pages
-it exports are also available under the zlib license below, so that programs
+As an exception, the files that NativeForge copies into the APKs, web pages and
+Android Studio projects it exports are also available under the zlib license below, so that programs
 written with NativeForge can be distributed under any license. These files are:
 
   * runtime-template/            (the host app that exported programs run in)
   * feature/runner/              (program hosts and the native shim, nativeforge_shim.c)
+  * feature/terminal/ and feature/metrics/
+                                 (the terminal and the performance overlay of exported programs;
+                                 termux.c is Termux's, under the Apache License 2.0)
+  * studio-template/             (the Gradle and CMake files of exported Android Studio projects)
+  * these files of core/common and core/project, which the hosts use:
+      core/common/src/main/kotlin/io/nativeforge/core/common/
+          ExternalFileName.kt, SafeFiles.kt, ThermalLevel.kt, metrics/
+      core/project/src/main/kotlin/io/nativeforge/core/project/
+          ProjectJson.kt, runtime/LaunchSpec.kt, and in model/: AppPermission.kt,
+          ExportSettings.kt, RuntimeKind.kt, TargetSdk.kt
   * packages/android-bridge/     (the android-bridge library, libnfandroid.so, and its headers)
   * core/export/src/main/resources/io/nativeforge/core/export/web/
                                  (the web page, WASI runtime and terminal of web exports)

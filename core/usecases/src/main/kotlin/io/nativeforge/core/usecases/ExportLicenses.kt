@@ -18,6 +18,12 @@ class ExportLicenses(private val catalog: () -> LicenseCatalog, private val pack
     fun forApp(project: Project, appName: String): String =
         write(ExportKind.APP, packages.nativeDependencies(project.config.packages).map { it.name }, appName)
 
+    /**
+     * The notices of an app that is built elsewhere from an Android Studio project with the
+     * bundled libraries [packageNames], which need not be installed.
+     */
+    fun forStudio(packageNames: List<String>, appName: String): String = write(ExportKind.APP, packageNames, appName)
+
     /** The notices of a web page whose program was built with [packageNames]. */
     fun forWeb(packageNames: List<String>, title: String): String = write(ExportKind.WEB, packageNames, title)
 

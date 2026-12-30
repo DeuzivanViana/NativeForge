@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.filled.Android
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Public
@@ -160,7 +162,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
         // A tablet on its side shows the Android settings in two columns; otherwise one column,
         // centred and at most 720dp wide.
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val twoColumns = maxWidth >= WindowWidths.Expanded && target == ExportTarget.ANDROID
+            val twoColumns = maxWidth >= WindowWidths.Expanded && target != ExportTarget.WEB
             Column(
                 Modifier
                     .fillMaxSize()
@@ -171,22 +173,25 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
             ) {
                 TargetPicker(target, onSelect = { target = it }, webAvailable = !graphical)
                 when (target) {
-                    ExportTarget.ANDROID -> {
+                    ExportTarget.ANDROID, ExportTarget.STUDIO -> {
+                        val studio = target == ExportTarget.STUDIO
+                        if (studio) StudioTargetInfo()
                         // What the app is and how it is built, then what it may do and how it is signed.
                         val appAndBuild: @Composable () -> Unit = {
                             AppSection(settings, viewModel)
                             IconSection(settings, state, viewModel, onPick = { pickIcon.launch("image/*") })
                             DisplaySection(settings, graphical, viewModel)
-                            BuildSection(settings, state, viewModel)
+                            // Gradle builds both a debug and a release app.
+                            BuildSection(settings, state, viewModel, chooseOptimization = !studio)
                         }
                         val packageAndSigning: @Composable () -> Unit = {
                             PermissionsSection(
                                 permissions = settings.permissions,
                                 onChange = { value -> viewModel.update { it.copy(permissions = value) } },
                             )
-                            PackageSection(settings, state, viewModel)
+                            PackageSection(settings, state, viewModel, chooseFormat = !studio)
                             LicensesSection(state.copyleftPackages)
-                            FormSection(stringResource(R.string.export_section_signing)) {
+                            if (!studio) FormSection(stringResource(R.string.export_section_signing)) {
                                 Column {
                                     DenseRow(
                                         title = stringResource(R.string.export_device_key),
@@ -262,6 +267,7 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                         onSave = { file -> saveSource = file; saveCopy.launch(file.name) },
                         onShare = { shareApk(context, it) },
                     )
+                    ExportTarget.STUDIO -> StudioResult(state, onSave = { zip -> saveSource = zip; saveCopy.launch(zip.name) })
                     ExportTarget.WEB -> WebResult(
                         state = state,
                         onPreview = { previewingWeb = true },
@@ -274,15 +280,26 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
                 }
             }
             val action: @Composable (Modifier) -> Unit = { modifier ->
-                val working = (if (target == ExportTarget.ANDROID) state.status else state.webStatus) is ExportStatus.Working
+                val (status, cancel) = when (target) {
+                    ExportTarget.ANDROID -> state.status to viewModel::cancelExport
+                    ExportTarget.STUDIO -> state.studioStatus to viewModel::cancelStudioExport
+                    ExportTarget.WEB -> state.webStatus to viewModel::cancelWebExport
+                }
                 // The button turns into Cancel under the finger, the first sign that the tap counted.
-                if (working) CancelButton(if (target == ExportTarget.ANDROID) viewModel::cancelExport else viewModel::cancelWebExport, modifier)
+                if (status is ExportStatus.Working) CancelButton(cancel, modifier)
                 else when (target) {
                     ExportTarget.ANDROID -> PrimaryActionButton(
                         text = if (settings.format == ExportSettings.Format.AAB) stringResource(R.string.export_build_aab) else stringResource(R.string.export_build_apk),
                         icon = Icons.Filled.Android,
                         enabled = true,
                         onClick = viewModel::export,
+                        modifier = modifier,
+                    )
+                    ExportTarget.STUDIO -> PrimaryActionButton(
+                        text = stringResource(R.string.export_build_studio),
+                        icon = Icons.Filled.FolderZip,
+                        enabled = true,
+                        onClick = viewModel::exportStudio,
                         modifier = modifier,
                     )
                     ExportTarget.WEB -> PrimaryActionButton(
@@ -344,8 +361,8 @@ fun ExportScreen(projectName: String, onBack: () -> Unit) {
 /** Widest the export form gets in two columns, on a tablet on its side. */
 private val TwoColumnWidth = 1200.dp
 
-/** Where the program goes: an Android app (APK/AAB) or a web page (WebAssembly). */
-internal enum class ExportTarget { ANDROID, WEB }
+/** Where the program goes: an Android app (APK/AAB), a project to build that app on a computer, or a web page (WebAssembly). */
+internal enum class ExportTarget { ANDROID, STUDIO, WEB }
 
 @Composable
 private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Unit, webAvailable: Boolean) {
@@ -356,6 +373,14 @@ private fun TargetPicker(selected: ExportTarget, onSelect: (ExportTarget) -> Uni
             subtitle = stringResource(R.string.export_target_android_summary),
             selected = selected == ExportTarget.ANDROID,
             onClick = { onSelect(ExportTarget.ANDROID) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+        ChoiceCard(
+            icon = Icons.Filled.Computer,
+            title = stringResource(R.string.export_target_studio),
+            subtitle = stringResource(R.string.export_target_studio_summary),
+            selected = selected == ExportTarget.STUDIO,
+            onClick = { onSelect(ExportTarget.STUDIO) },
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         ChoiceCard(
@@ -530,11 +555,11 @@ private fun DisplaySection(settings: ExportSettings, graphical: Boolean, viewMod
     }
 }
 
-/** Shared by both targets: optimization, arguments and the assets folder. */
+/** Shared by all targets: optimization, arguments and the assets folder. */
 @Composable
-private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel) {
+private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel, chooseOptimization: Boolean = true) {
     FormSection(stringResource(R.string.export_section_build)) {
-        Column {
+        if (chooseOptimization) Column {
             FieldLabel(stringResource(R.string.export_optimization))
             SegmentedChoice(
                 options = listOf(true, false),
@@ -566,23 +591,25 @@ private fun BuildSection(settings: ExportSettings, state: ExportUiState, viewMod
 }
 
 @Composable
-private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel) {
+private fun PackageSection(settings: ExportSettings, state: ExportUiState, viewModel: ExportViewModel, chooseFormat: Boolean) {
     FormSection(stringResource(R.string.export_section_package)) {
-        SegmentedChoice(
-            options = ExportSettings.Format.entries,
-            selected = settings.format,
-            onSelect = { value -> viewModel.update { it.copy(format = value) } },
-            label = { it.displayName },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            when (settings.format) {
-                ExportSettings.Format.APK -> stringResource(R.string.export_apk_hint, appAbi(state))
-                ExportSettings.Format.AAB -> stringResource(R.string.export_aab_hint)
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (chooseFormat) {
+            SegmentedChoice(
+                options = ExportSettings.Format.entries,
+                selected = settings.format,
+                onSelect = { value -> viewModel.update { it.copy(format = value) } },
+                label = { it.displayName },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                when (settings.format) {
+                    ExportSettings.Format.APK -> stringResource(R.string.export_apk_hint, appAbi(state))
+                    ExportSettings.Format.AAB -> stringResource(R.string.export_aab_hint)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         TargetSdkField(
             selected = settings.targetSdk,
             advice = TargetSdkAdvice.of(settings, state.project?.config?.runtime ?: RuntimeKind.CONSOLE),

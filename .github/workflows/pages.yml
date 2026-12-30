@@ -15,7 +15,7 @@ on:
       - app/bundled-packages/index.json
       - app/build.gradle.kts
       - packages/android-bridge/include/**
-      - core/project/src/main/kotlin/io/nativeforge/core/project/model/ProjectConfig.kt
+      - core/project/src/main/kotlin/io/nativeforge/core/project/model/**
       - core/project/src/main/kotlin/io/nativeforge/core/project/template/ProjectTemplates.kt
       - .github/workflows/pages.yml
   workflow_dispatch:

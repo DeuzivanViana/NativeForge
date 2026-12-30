@@ -33,10 +33,13 @@ object SourceArchive {
     data class Summary(val files: Int, val bytes: Long)
 
     /** File name to suggest for [project]'s archive. */
-    fun fileName(project: Project): String = "${safeName(project.name)}.zip"
+    fun fileName(project: Project): String = "${folderName(project.name)}.zip"
 
-    /** The files [write] packs, with their paths relative to [root] ('/'-separated), sorted. */
-    fun entries(root: File): List<Pair<String, File>> {
+    /**
+     * The files [write] packs, with their paths relative to [root] ('/'-separated), sorted.
+     * [prebuiltLibraries] keeps `.a` and `.so` files, which a build of the project may link.
+     */
+    fun entries(root: File, prebuiltLibraries: Boolean = false): List<Pair<String, File>> {
         val result = mutableListOf<Pair<String, File>>()
         fun visit(dir: File, prefix: String) {
             dir.listFiles().orEmpty().sortedBy { it.name }.forEach { child ->
@@ -47,7 +50,7 @@ object SourceArchive {
                         val skipped = child.name in SKIPPED_DIRS || (prefix.isEmpty() && child.name in SKIPPED_ROOT_DIRS)
                         if (!skipped) visit(child, "$path/")
                     }
-                    child.isFile -> if (child.name !in SKIPPED_FILES && !isBinary(child)) result += path to child
+                    child.isFile -> if (child.name !in SKIPPED_FILES && (prebuiltLibraries && isLibrary(child) || !isBinary(child))) result += path to child
                 }
             }
         }
@@ -64,7 +67,7 @@ object SourceArchive {
 
     /** [write] for a folder: entries go under `<folderName>/`. */
     fun write(root: File, folderName: String, output: OutputStream): Summary {
-        val top = safeName(folderName)
+        val top = folderName(folderName)
         var files = 0
         var bytes = 0L
         val used = HashSet<String>()
@@ -82,6 +85,9 @@ object SourceArchive {
         return Summary(files, bytes)
     }
 
+    /** A static or shared library by its name, not an object file or a program. */
+    fun isLibrary(file: File): Boolean = file.extension == "a" || file.extension == "so"
+
     /** Compiled output: ELF files (objects, programs, shared libraries) and static `ar` archives. */
     internal fun isBinary(file: File): Boolean {
         if (file.length() < 4) return false
@@ -97,7 +103,7 @@ object SourceArchive {
      * tools on Windows read `\` as a folder separator and would write it outside the folder the
      * user extracts to. Those characters become `_`.
      */
-    internal fun entryPath(path: String): String =
+    fun entryPath(path: String): String =
         path.split('/').joinToString("/") { segment -> segment.replace(Regex("""[\\\u0000-\u001F\u007F]"""), "_") }
 
     /** [name], or `name~2`, `name~3`... when a cleaned name already went in. */
@@ -108,6 +114,7 @@ object SourceArchive {
         return "$name~$n"
     }
 
-    private fun safeName(name: String): String =
+    /** [name] as a folder or file name that every system accepts. */
+    fun folderName(name: String): String =
         name.trim().replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_").trim('.', ' ').ifEmpty { "project" }
 }

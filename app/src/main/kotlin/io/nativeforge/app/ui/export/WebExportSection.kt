@@ -90,7 +90,7 @@ internal fun WebResult(state: ExportUiState, onPreview: () -> Unit, onSave: (Fil
 }
 
 @Composable
-private fun WebButton(text: String, filled: Boolean = false, onClick: () -> Unit) {
+internal fun WebButton(text: String, filled: Boolean = false, onClick: () -> Unit) {
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
     }
@@ -101,7 +101,7 @@ private fun WebButton(text: String, filled: Boolean = false, onClick: () -> Unit
     }
 }
 
-private fun shareZip(context: Context, zip: File) {
+internal fun shareZip(context: Context, zip: File) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", zip)
     val intent = Intent(Intent.ACTION_SEND)
         .setType("application/zip")

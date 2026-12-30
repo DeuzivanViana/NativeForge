@@ -18,6 +18,7 @@ import io.nativeforge.app.signing.SigningKeyRepository
 import io.nativeforge.app.ui.progress.InstallNarrator
 import io.nativeforge.app.ui.progress.TaskStatus
 import io.nativeforge.core.build.model.BuildProgress
+import io.nativeforge.core.common.Outcome
 import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.Logger
 import io.nativeforge.core.export.ApkExporter
@@ -36,7 +37,9 @@ import io.nativeforge.core.toolchain.Abi
 import io.nativeforge.core.usecases.AppExportEvent
 import io.nativeforge.core.usecases.AppExportFailure
 import io.nativeforge.core.usecases.ExportAppUseCase
+import io.nativeforge.core.usecases.ExportStudioUseCase
 import io.nativeforge.core.usecases.ExportWebUseCase
+import io.nativeforge.core.usecases.StudioExport
 import io.nativeforge.core.usecases.WebExportCheck
 import io.nativeforge.core.usecases.WebExportEvent
 import io.nativeforge.core.usecases.WebExportFailure
@@ -103,6 +106,10 @@ data class ExportUiState(
     val webPage: File? = null,
     /** Set while asking to download the WASI sysroot; the download size when the package list knows it. */
     val webDownloadPrompt: WebDownloadPrompt? = null,
+    /** Android Studio project export: [ExportStatus.Done] holds the zip. */
+    val studioStatus: ExportStatus = ExportStatus.Idle,
+    /** The exported Android Studio project, for what to say about it. */
+    val studioExport: StudioExport? = null,
 )
 
 class WebDownloadPrompt(val sizeBytes: Long?)
@@ -115,6 +122,7 @@ class ExportRuntime(
     val abi: Abi,
     val templateApk: () -> File,
     val bundleSkeleton: () -> File,
+    val studioTemplate: () -> File,
     val outputDirectory: () -> File,
 )
 
@@ -122,8 +130,9 @@ class ExportRuntime(
 class PendingImport(val bytes: ByteArray, val fileName: String, val aliases: List<KeystoreAlias>? = null)
 
 /**
- * The Export screen: export settings, signing keys, and the APK/AAB and web exports, whose
- * steps are [ExportAppUseCase]'s and [ExportWebUseCase]'s ([appExport], [webExport]).
+ * The Export screen: export settings, signing keys, and the APK/AAB, web and Android Studio exports, whose
+ * steps are [ExportAppUseCase]'s, [ExportWebUseCase]'s and [ExportStudioUseCase]'s
+ * ([appExport], [webExport], [studioExport]).
  *
  * Gets only what it uses (see `exportViewModel` in `di/ViewModelFactories.kt`).
  *
@@ -138,6 +147,7 @@ class ExportViewModel(
     private val defaultKey: SigningKeyStore,
     private val appExport: ExportAppUseCase,
     private val webExport: ExportWebUseCase,
+    private val studioExport: ExportStudioUseCase,
     private val copyleftPackages: (Project) -> List<String>,
     private val runtime: ExportRuntime,
     private val strings: AppStrings,
@@ -434,6 +444,45 @@ class ExportViewModel(
             }
         }
     }
+
+    private var studioJob: Job? = null
+
+    /** Writes the project as a Gradle project for Android Studio: nothing is built or downloaded here. */
+    fun exportStudio() {
+        val project = _state.value.project ?: return
+        val settings = _state.value.settings ?: return
+        val problems = ExportValidator.validate(settings)
+        if (problems.isNotEmpty()) return _state.update { it.copy(problems = problems) }
+        if (studioJob?.isCompleted == false) return
+        val startedAt = SystemClock.elapsedRealtime()
+        _state.update {
+            it.copy(
+                studioStatus = ExportStatus.Working(TaskStatus(strings.get(R.string.export_studio_packaging), startedAt = startedAt)),
+                studioExport = null,
+                saveMessage = null,
+            )
+        }
+        studioJob = viewModelScope.launch {
+            reportingErrors(::studioFailed) {
+                saveJob?.cancel()
+                val current = save() ?: project
+                val outputDirectory = withContext(dispatchers.io) { runtime.outputDirectory() }
+                val icon = { iconFile()?.let { iconForeground(it, settings.iconFill) } }
+                when (val result = studioExport.export(current, settings, runtime.studioTemplate, outputDirectory, icon)) {
+                    is Outcome.Success -> _state.update {
+                        val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+                        it.copy(studioStatus = ExportStatus.Done(result.value.zip, seconds), studioExport = result.value)
+                    }
+                    is Outcome.Failure -> studioFailed(result.error.message)
+                }
+            }
+        }
+    }
+
+    /** Stops the Android Studio export (see [cancelExport]). */
+    fun cancelStudioExport() = cancel(studioJob) { status -> _state.update { it.copy(studioStatus = status) } }
+
+    private fun studioFailed(message: String) = _state.update { it.copy(studioStatus = ExportStatus.Failed(message)) }
 
     private fun webFailed(message: String) = _state.update { it.copy(webStatus = ExportStatus.Failed(message)) }
 

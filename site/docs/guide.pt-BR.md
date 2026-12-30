@@ -266,6 +266,7 @@ São dois passos: declarar em `export.permissions` e perguntar ao usuário enqua
 **Export**, no menu, faz o app final:
 
 * **APK** instala direto. **AAB** é o que o Google Play pede. Os dois contêm o programa só para o processador deste celular. Guarde a chave de assinatura: as atualizações precisam da mesma.
+* **Android Studio project** é um zip com um projeto Gradle que gera o mesmo app no computador, para arm64, ARM de 32 bits e x86_64: abra no Android Studio ou rode `./gradlew assembleRelease bundleRelease`. Ele baixa as bibliotecas sozinho. A chave de assinatura não vai junto (faça o backup dela em Export e preencha `keystore.properties`). Pacotes do Termux e Cython não vão, e projetos `make` e `ninja` precisam de Linux, macOS ou WSL.
 * **Web page** transforma um programa de console em um arquivo HTML com WebAssembly. Ele pode usar as bibliotecas padrão de C e C++, pacotes só de cabeçalhos (`glm`, `nlohmann-json`, `stb`, `entt`) e ncurses. Não pode usar runtimes gráficos, pacotes compilados, threads nem sockets.
 
 Os avisos de licença das bibliotecas vão para o app exportado. O projeto em si pode ter qualquer licença, desde que respeite as das bibliotecas: a Slint, por exemplo, é GPLv3 ou a licença gratuita própria dela.

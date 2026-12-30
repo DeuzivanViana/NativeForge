@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Export screen: Android app, web page and signing keys. -->
+<!-- Export screen: Android app, Android Studio project, web page and signing keys. -->
 <resources>
     <string name="export_title">Export</string>
     <string name="export_section_signing">Signing key</string>
@@ -22,6 +22,16 @@
     <string name="export_target_web">Web page</string>
     <string name="export_target_web_summary">WebAssembly that runs in any browser</string>
     <string name="export_target_web_console_only">Console programs only</string>
+    <string name="export_target_studio">Android Studio project</string>
+    <string name="export_target_studio_summary">Source project that builds the same app on a computer</string>
+    <string name="export_section_studio">Android Studio project</string>
+    <string name="export_studio_description">A zip with a Gradle project: your code, this app\'s settings, NativeForge\'s host screens and the same compiler options. Open it in Android Studio, or run ./gradlew assembleRelease, to build APKs for arm64, 32-bit ARM and x86_64 phones, and app bundles for Google Play. The first build downloads the NDK and the project\'s libraries.</string>
+    <string name="export_studio_signing">Your signing key is not in the zip. To sign releases on the computer, back up the key under Android app › Signing key and fill in keystore.properties, as the project\'s README.md explains. The NativeForge device key stays on this device: for updates made on the computer, use a key of your own.</string>
+    <string name="export_build_studio">Export project</string>
+    <string name="export_studio_packaging">Writing the project…</string>
+    <string name="export_studio_ready">Android Studio project ready</string>
+    <string name="export_studio_missing_packages">Not in the project: %1$s. These packages were built for the phone only, so the project will not build on a computer until you add them to it yourself.</string>
+    <string name="export_studio_prebuilt">Compiled libraries in your project: %1$s. They work only on the processor type they were built for.</string>
     <string name="export_bundle_ready">App bundle ready</string>
     <string name="export_apk_ready">APK ready</string>
     <string name="export_save_to">Save to…</string>

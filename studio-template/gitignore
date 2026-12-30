@@ -1,0 +1,16 @@
+.gradle/
+.idea/
+.kotlin/
+.cxx/
+build/
+local.properties
+*.iml
+
+# Libraries that CMake downloads.
+/nativeforge/packages/
+
+# Never publish your signing key.
+keystore.properties
+*.jks
+*.keystore
+*.p12

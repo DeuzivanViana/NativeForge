@@ -39,7 +39,7 @@ core/lsp, core/assets: no project dependencies
 * `app` is the only place that chooses implementations (`di/AppContainer.kt`).
 * `core/usecases` holds the operations that combine modules which stay independent of each
   other: `BuildProjectUseCase` (update bundled libraries, install the project's missing
-  packages, build), `ExportAppUseCase` and `ExportWebUseCase`. The Build button, clangd, the
+  packages, build), `ExportAppUseCase`, `ExportWebUseCase` and `ExportStudioUseCase`. The Build button, clangd, the
   remote IDE and the Export screen all go through them, so they cannot drift apart. Each takes
   its collaborators as small interfaces or functions (`ProjectPackages`, `runBuild`,
   `packageApp`) and is tested with fakes; the screens only turn their events into text.
@@ -222,6 +222,19 @@ in the APK, so they are taken from there). `ProtoManifestPatcher` edits the
 protocol buffer manifest through the small wire-format codec in
 `bundle/Protobuf.kt`, `base/native.pb` is trimmed to the included ABIs, and the
 bundle gets a JAR signature only, with `META-INF/MANIFEST.MF` first.
+
+### Exporting an Android Studio project
+
+`StudioProjectExporter` writes a zip and builds nothing: it fills in `studio-template.zip`, made with the IDE from
+`studio-template/`, the sources of the program hosts and the index of the bundled libraries of all architectures.
+
+* The user's project goes unchanged into `app/src/main/cpp/`. `:app` is the runtime template, and `:runtime:*` are the hosts as source.
+* `nativeforge/project.cmake` holds the project's settings. `nativeforge.cmake`, given to CMake with `-C`, downloads the
+  libraries (SHA-256 checked) and sets the flags and variables that `core/build` sets on the phone. `program.cmake` puts
+  the program into the app as `libnf_program.so`, with the shared libraries it needs.
+* The built-in build has a CMake file of its own (`builtin/`); Make, Ninja and Meson run from `external/` with the NDK's clang.
+* Manifest, launch specification, assets and libraries equal those of NativeForge's own APK, which CI checks. The program
+  itself is compiled by the NDK's clang, so its machine code differs.
 
 ### Exporting to the web (WebAssembly)
 

@@ -13,7 +13,7 @@ Settings > About > Licenses.
 
 | Component | License | Notes |
 | --- | --- | --- |
-| [NativeForge runtime](https://github.com/DeuzivanViana/NativeForge) | Zlib | The files NativeForge copies into exported apps and web pages, under the runtime exception (LICENSE.runtime) |
+| [NativeForge runtime](https://github.com/DeuzivanViana/NativeForge) | Zlib | The files NativeForge copies into exported apps, web pages and Android Studio projects, under the runtime exception (LICENSE.runtime) |
 | [Kotlin, coroutines and serialization](https://github.com/JetBrains/kotlin) | Apache-2.0 | Language runtime and libraries, with the JetBrains annotations |
 | [AndroidX and Jetpack Compose](https://github.com/androidx/androidx) | Apache-2.0 | User interface and platform libraries, with the Material icons |
 | [JSpecify](https://github.com/jspecify/jspecify) | Apache-2.0 | Annotations used by AndroidX and coroutines |

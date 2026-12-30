@@ -241,6 +241,6 @@ Third-party components keep their own licenses, listed in
 under Settings › About › Licenses. What the app stores and sends is in its
 [privacy text](app/src/main/assets/legal/privacy.md). Both are also on
 [the project's page](https://deuzivanviana.github.io/NativeForge/). Programs you write and export
-with NativeForge are yours; the runtime template and native shim that exported
-APKs include are also offered under the zlib license (see
+with NativeForge are yours; the runtime template, program hosts and project files that
+exported apps and Android Studio projects include are also offered under the zlib license (see
 [LICENSE.runtime](LICENSE.runtime)), so exported programs can use any license.

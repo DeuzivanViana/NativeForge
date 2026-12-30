@@ -16,10 +16,13 @@ import io.nativeforge.core.common.coroutines.DispatcherProvider
 import io.nativeforge.core.common.process.OutputStream
 import io.nativeforge.core.common.process.ProcessSpec
 import io.nativeforge.core.export.signing.SigningKeyStore
+import io.nativeforge.core.export.studio.StudioExportRequest
+import io.nativeforge.core.export.studio.StudioProjectExporter
 import io.nativeforge.core.project.FileSystemProjectRepository
 import io.nativeforge.core.project.template.ProjectTemplates
 import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.core.usecases.ExportAppUseCase
+import io.nativeforge.core.usecases.ExportStudioUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +41,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -67,7 +72,17 @@ class ExportViewModelTest {
         emit(BuildEvent.Finished(BuildResult(success, BuildArtifact(program, ArtifactKind.EXECUTABLE, emptyList()), emptyList(), 10)))
     }
 
-    private suspend fun TestScope.viewModel(): ExportViewModel {
+    /** An Android Studio template with nothing but its (empty) package index. */
+    private fun studioTemplate(): File = File(root, "studio-template.zip").also { file ->
+        ZipOutputStream(file.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry(StudioProjectExporter.PACKAGE_INDEX))
+            zip.write("""{"packages": []}""".toByteArray())
+        }
+    }
+
+    private suspend fun TestScope.viewModel(
+        writeStudioProject: (StudioExportRequest) -> Outcome<File> = { Outcome.Success(it.outputZip) },
+    ): ExportViewModel {
         val dispatchers = object : DispatcherProvider {
             override val io = dispatcher
             override val default = dispatcher
@@ -89,8 +104,9 @@ class ExportViewModelTest {
             defaultKey = SigningKeyStore(File(root, "key.p12"), "secret".toCharArray()),
             appExport = app,
             webExport = container.exportWeb,
+            studioExport = ExportStudioUseCase({ _, _ -> "" }, writeStudioProject, dispatchers),
             copyleftPackages = { emptyList() },
-            runtime = ExportRuntime(container.abi, { File(root, "template.apk") }, { File(root, "skeleton.zip") }, { root }),
+            runtime = ExportRuntime(container.abi, { File(root, "template.apk") }, { File(root, "skeleton.zip") }, ::studioTemplate, { root }),
             strings = container.strings,
             logger = NoOpLogger,
             dispatchers = dispatchers,
@@ -145,5 +161,29 @@ class ExportViewModelTest {
         linked.complete(true)
         advanceUntilIdle()
         assertIs<ExportStatus.Done>(viewModel.state.value.status)
+    }
+
+    @Test
+    fun `an Android Studio project is written without a build and names what it lacks`() = runTest(dispatcher) {
+        val requests = mutableListOf<StudioExportRequest>()
+        val viewModel = viewModel(writeStudioProject = { requests += it; Outcome.Success(it.outputZip) })
+        val packages = viewModel.state.value.project!!.config.packages
+        viewModel.update { it.copy(appName = "Renamed") }
+        viewModel.exportStudio()
+        assertEquals("Writing the project…", assertIs<ExportStatus.Working>(viewModel.state.value.studioStatus).task.title)
+
+        advanceUntilIdle()
+        assertIs<ExportStatus.Done>(viewModel.state.value.studioStatus)
+        assertEquals("Renamed", requests.single().settings.appName)
+        assertEquals("Renamed", requests.single().project.config.export.appName, "nativeforge.json is saved first")
+        assertEquals(packages, viewModel.state.value.studioExport?.missingPackages, "the empty index has none of them")
+    }
+
+    @Test
+    fun `a failed Android Studio export says why`() = runTest(dispatcher) {
+        val viewModel = viewModel(writeStudioProject = { error("No space left on device") })
+        viewModel.exportStudio()
+        advanceUntilIdle()
+        assertEquals("No space left on device", assertIs<ExportStatus.Failed>(viewModel.state.value.studioStatus).message)
     }
 }

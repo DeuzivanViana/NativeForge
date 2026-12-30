@@ -37,11 +37,13 @@ fun AppContainer.exportViewModel(projectName: String) = ExportViewModel(
     defaultKey = signingKeyStore,
     appExport = exportApp,
     webExport = exportWeb,
+    studioExport = exportStudio,
     copyleftPackages = { exportLicenses.copyleftPackages(it) },
     runtime = ExportRuntime(
         abi = abi,
         templateApk = ::runtimeTemplateApk,
         bundleSkeleton = ::runtimeBundleSkeleton,
+        studioTemplate = ::studioTemplate,
         outputDirectory = { exportsDirectory },
     ),
     strings = strings,

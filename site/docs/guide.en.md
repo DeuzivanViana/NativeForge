@@ -266,6 +266,7 @@ Two steps: declare it in `export.permissions`, and ask the user while the progra
 **Export** in the menu makes the final app:
 
 * **APK** installs directly. **AAB** is what Google Play asks for. Both contain the program for the processor of this phone only. Keep the signing key: updates need the same one.
+* **Android Studio project** is a zip with a Gradle project that builds the same app on a computer, for arm64, 32-bit ARM and x86_64: open it in Android Studio or run `./gradlew assembleRelease bundleRelease`. It downloads the libraries by itself. The signing key is not in it (back it up in Export and fill in `keystore.properties`). Termux packages and Cython do not go along, and `make` and `ninja` projects need Linux, macOS or WSL.
 * **Web page** turns a console program into one HTML file with WebAssembly. It can use the C and C++ standard libraries, header-only packages (`glm`, `nlohmann-json`, `stb`, `entt`) and ncurses. It cannot use graphical runtimes, compiled packages, threads or sockets.
 
 The notices of the libraries go into the exported app. The project itself can have any license, as long as it respects those of its libraries: Slint, for one, is GPLv3 or its own royalty-free license.

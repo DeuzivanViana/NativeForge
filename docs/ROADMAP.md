@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* **Export to Android Studio.** Export > "Android Studio project" writes a zip with a Gradle project that builds the same app
+  on a computer, in Android Studio or with `./gradlew`: APKs for arm64-v8a, armeabi-v7a and x86_64, one with all three, and
+  the app bundle. It carries the project's code, its export settings, the program hosts and NativeForge's compiler options,
+  and downloads the bundled libraries by their SHA-256. Works with every build system (Make and Ninja need Linux, macOS or
+  WSL). The signing key stays on the phone. Not carried: Termux packages and Cython. CI builds exported examples and
+  compares them with NativeForge's own APKs.
 * **Documentation for writing projects.** The website has a documentation tab, in English and Portuguese: project layout,
   every key of `nativeforge.json`, runtimes, libraries, files, permissions, complete examples and the android-bridge
   headers. The same guide is one Markdown file to hand to an AI assistant. Lists come from the code and CI compiles the examples.

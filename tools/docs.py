@@ -23,7 +23,8 @@ DOCS = SITE / "docs"
 PACKAGES = ROOT / "app/bundled-packages"
 BRIDGE = ROOT / "packages/android-bridge/include/nf"
 CORE = ROOT / "core/project/src/main"
-CONFIG = CORE / "kotlin/io/nativeforge/core/project/model/ProjectConfig.kt"
+MODEL = CORE / "kotlin/io/nativeforge/core/project/model"
+CONFIG = [MODEL / name for name in ("ProjectConfig.kt", "RuntimeKind.kt", "ExportSettings.kt", "AppPermission.kt")]
 TEMPLATES = CORE / "kotlin/io/nativeforge/core/project/template/ProjectTemplates.kt"
 TEMPLATE_FILES = "core/project/src/main/resources/io/nativeforge/core/project/templates"
 REPOSITORY = "https://github.com/DeuzivanViana/NativeForge"
@@ -273,7 +274,7 @@ def site(out: Path) -> int:
 
 def config_facts() -> tuple[dict[str, set[str]], dict[str, set[str]], set[str]]:
     """Keys of nativeforge.json by class, values of the enum keys, and the permissions the app offers."""
-    text = CONFIG.read_text()
+    text = "\n".join(file.read_text() for file in CONFIG)
 
     def constructor(name: str) -> str:
         return re.search(rf"data class {name}\((.*?)\n\)", text, re.DOTALL).group(1)
@@ -309,7 +310,7 @@ def json_problems(where: str, text: str, keys: dict, values: dict, names: set[st
 def find_problems() -> list[str]:
     keys, values, permissions = config_facts()
     if len(keys["ProjectConfig"]) < 20 or len(permissions) < 15 or not {"runtime", "buildSystem", "orientation"} <= values.keys():
-        return ["ProjectConfig.kt changed shape: update config_facts() in tools/docs.py"]
+        return ["The files of nativeforge.json's model changed shape: update config_facts() in tools/docs.py"]
     names = {p["name"] for p in packages()}
     problems = [f"package {n} needs a line in INCLUDES of tools/docs.py" for n in sorted(names - INCLUDES.keys())]
     problems += [f"INCLUDES of tools/docs.py names {n}, which is not bundled" for n in sorted(INCLUDES.keys() - names)]

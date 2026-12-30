@@ -16,6 +16,7 @@ import io.nativeforge.core.common.io.StampedCopy
 import io.nativeforge.core.common.process.JvmProcessRunner
 import io.nativeforge.core.export.ApkExporter
 import io.nativeforge.core.export.license.LicenseCatalog
+import io.nativeforge.core.export.studio.StudioProjectExporter
 import io.nativeforge.core.export.web.WebExporter
 import io.nativeforge.core.export.signing.ApksigSigningEngine
 import io.nativeforge.core.export.signing.SigningKeyStore
@@ -36,6 +37,7 @@ import io.nativeforge.core.toolchain.WasiToolchain
 import io.nativeforge.core.usecases.BuildProjectUseCase
 import io.nativeforge.core.usecases.ExportAppUseCase
 import io.nativeforge.core.usecases.ExportLicenses
+import io.nativeforge.core.usecases.ExportStudioUseCase
 import io.nativeforge.core.usecases.ExportWebUseCase
 import io.nativeforge.core.usecases.ManagedProjectPackages
 import io.nativeforge.core.usecases.ProjectPackages
@@ -163,6 +165,9 @@ class AppContainer(context: Context) {
         ExportWebUseCase(toolchain, { wasiToolchain }, projectPackages, isTrusted, buildService::build, exportLicenses::forWeb, { webExporter.export(it) }, dispatchers)
     }
 
+    /** Export a project as a Gradle project for Android Studio (Export screen). */
+    val exportStudio by lazy { ExportStudioUseCase(exportLicenses::forStudio, { StudioProjectExporter().export(it) }, dispatchers) }
+
     /** The remote web IDE (Remote access screen): trusted browsers, TLS key and server. */
     val remoteAccess: io.nativeforge.app.remote.RemoteAccessManager by lazy { io.nativeforge.app.remote.RemoteAccessManager(appContext, this) }
 
@@ -196,6 +201,7 @@ class AppContainer(context: Context) {
 
     private val runtimeTemplate = StampedCopy(appContext.cacheDir, "runtime-template", "apk")
     private val runtimeBundle = StampedCopy(appContext.cacheDir, "runtime-bundle", "zip")
+    private val studioProject = StampedCopy(appContext.cacheDir, "studio-template", "zip")
 
     /**
      * Changes with every installation. The version alone does not: two builds of the same version may carry different
@@ -211,6 +217,9 @@ class AppContainer(context: Context) {
 
     /** The runtime template's app bundle without dex and native libraries (see app/build.gradle.kts). */
     fun runtimeBundleSkeleton(): File = runtimeBundle.get(installStamp) { appContext.assets.open("runtime/bundle-skeleton.zip") }
+
+    /** The files every exported Android Studio project shares (see build-logic's StudioTemplate.kt). */
+    fun studioTemplate(): File = studioProject.get(installStamp) { appContext.assets.open("studio-template.zip") }
 }
 
 private object AndroidLogger : Logger {

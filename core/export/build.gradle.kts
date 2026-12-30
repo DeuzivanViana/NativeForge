@@ -10,4 +10,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.apksig)
     implementation(libs.bouncycastle.pkix)
+    implementation(libs.commons.compress)
 }
